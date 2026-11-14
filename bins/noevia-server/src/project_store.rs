@@ -841,6 +841,9 @@ pub fn router_with_app(
         "reseal",
         "discovery",
         "call",
+        // council p18-4: the toolbox and skill pickers (tool_select.rs; 404 unless NOEVIA_RUST_TOOL_SELECT=1).
+        "tool-select",
+        "skill-select",
     ] {
         let (store, app) = (store.clone(), app.clone());
         router = router.route(
