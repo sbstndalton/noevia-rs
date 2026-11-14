@@ -148,7 +148,10 @@ impl Service {
     /// #1880 core `chatMachines.busy(machineId)`: whether a chat turn, core's or a native one, runs on `machine`
     /// now. An unreadable state answers busy (a measurement is then refused, never started beside a turn).
     pub fn busy(&self, machine: &str) -> bool {
-        self.inner.lock().map_or(true, |r| r.busy(machine))
+        match self.inner.lock() {
+            Ok(r) => r.busy(machine),
+            Err(_) => true,
+        }
     }
     /// Waits up to [`TURN_WAIT`] until `id` is no longer the active measurement.
     async fn wait_run_gone(&self, id: &str) -> Result<(), registry::Refusal> {
@@ -1548,7 +1551,7 @@ mod cancellation_tests {
 /// #1880 in this process: [`Service::begin_native_turn`] against `turnBegin`'s rules (council p18-3).
 #[cfg(test)]
 mod native_turn_tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
     use super::*;
 
     fn running(service: &Service, machine: &str) -> tokio::sync::watch::Receiver<bool> {
