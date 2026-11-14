@@ -54,8 +54,10 @@ pub mod health;
 pub mod health_routes;
 pub mod identity;
 pub mod idle_unload_read;
+// Council p21: the in-app MCP project_search in the front (NOEVIA_RUST_INAPP_SEARCH).
 #[cfg(feature = "rust-storage-reads")]
 pub mod inapp_search;
+#[cfg(feature = "rust-storage-reads")]
 pub mod inapp_writes;
 pub mod inference_machines;
 pub mod kiwix_tools;

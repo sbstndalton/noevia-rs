@@ -63,6 +63,10 @@ pub struct Request {
     pub write: bool,
     /// core `mcpAuthHeaders()` for this scope: the Nextcloud pass-through, or `None`.
     pub nextcloud: Option<Vec<(String, String)>>,
+    /// For the in-app server's `project_search`: core's wanted versions of the project's files
+    /// (`rag.cjs` `fileVersions`, a string or `null` each), or `None` when core sent none (then the
+    /// search is core's server's; inapp_search.rs).
+    pub search_versions: Option<project_retrieval::search::Versions>,
 }
 
 impl Request {
@@ -93,6 +97,20 @@ impl Request {
             ),
             _ => return Err("invalid nextcloud"),
         };
+        let search_versions = match body.get("searchVersions") {
+            JValue::Null | JValue::Undefined => None,
+            JValue::Obj(items) => Some(
+                items
+                    .iter()
+                    .map(|(file, want)| match want {
+                        JValue::Str(v) => Ok((file.clone(), Some(v.clone()))),
+                        JValue::Null => Ok((file.clone(), None)),
+                        _ => Err("invalid searchVersions"),
+                    })
+                    .collect::<Result<project_retrieval::search::Versions, _>>()?,
+            ),
+            _ => return Err("invalid searchVersions"),
+        };
         Ok(Request {
             user,
             workspace_user: optional("workspaceUser")?,
@@ -103,6 +121,7 @@ impl Request {
             edit_target: optional("editTarget")?,
             write: body.get("write").as_bool() == Some(true),
             nextcloud,
+            search_versions,
         })
     }
 }
@@ -205,6 +224,19 @@ pub trait Backend: Send + Sync {
         _pid: Option<&str>,
         _name: &str,
         _arguments: &JValue,
+    ) -> impl Future<Output = Option<JValue>> + Send {
+        std::future::ready(None)
+    }
+    /// The in-app server's `project_search` answered by this front (inapp_search.rs, behind
+    /// NOEVIA_RUST_INAPP_SEARCH), or `None` for a call to the server as before. `uid`/`pid` are what
+    /// the call's token carries; `versions` is the request's `searchVersions`.
+    fn inapp_search(
+        &self,
+        _uid: &str,
+        _pid: Option<&str>,
+        _name: &str,
+        _arguments: &JValue,
+        _versions: Option<&project_retrieval::search::Versions>,
     ) -> impl Future<Output = Option<JValue>> + Send {
         std::future::ready(None)
     }
@@ -428,10 +460,22 @@ pub async fn execute<B: Backend>(b: &B, limits: &Mutex<RateLimit>, req: &Request
             .await
         {
             Some(answer) => Some(answer),
-            None => {
-                b.inapp_read(uid, pid.as_deref(), name, &req.arguments)
+            None => match b
+                .inapp_read(uid, pid.as_deref(), name, &req.arguments)
+                .await
+            {
+                Some(answer) => Some(answer),
+                None => {
+                    b.inapp_search(
+                        uid,
+                        pid.as_deref(),
+                        name,
+                        &req.arguments,
+                        req.search_versions.as_ref(),
+                    )
                     .await
-            }
+                }
+            },
         },
         None => None,
     };
@@ -662,6 +706,18 @@ impl Backend for AppBackend {
         .await
         .ok()
         .flatten()
+    }
+
+    async fn inapp_search(
+        &self,
+        uid: &str,
+        pid: Option<&str>,
+        name: &str,
+        arguments: &JValue,
+        versions: Option<&project_retrieval::search::Versions>,
+    ) -> Option<JValue> {
+        crate::inapp_search::answer(Arc::clone(&self.app), uid, pid, name, arguments, versions)
+            .await
     }
 
     async fn servers(&self) -> Vec<ServerSpec> {
