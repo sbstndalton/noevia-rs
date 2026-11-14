@@ -639,6 +639,9 @@ impl Backend for AppBackend {
         name: &str,
         arguments: &JValue,
     ) -> Option<JValue> {
+        if name == crate::inapp_search::NAME {
+            return crate::inapp_search::answer(&self.app, uid, pid, arguments).await;
+        }
         if !crate::project_file_read::inapp_enabled() {
             return None;
         }

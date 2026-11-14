@@ -181,10 +181,29 @@ pub fn inapp_answer(
     arguments: &JValue,
     active: impl FnOnce(&str) -> bool,
 ) -> Option<JValue> {
+    if !matches!(name, "project_list_files" | "project_read_file") {
+        return None;
+    }
+    let (dir, project) = inapp_project(data_dir, uid, pid, name, arguments, active)?;
+    server_projects::file_read::inapp_result(&dir, project.as_ref(), name, arguments)
+}
+
+/// What every in-app tool the front answers checks before it runs (also the search tool,
+/// inapp_search.rs): the token's claims within core's caps, the call's body within core's
+/// listener's, the account active, and the account's directory with the call's project as stored
+/// now (`None` in the pair: the call has no project, or none of that id). `None` leaves the call
+/// to core's server.
+pub(crate) fn inapp_project(
+    data_dir: &Path,
+    uid: &str,
+    pid: Option<&str>,
+    name: &str,
+    arguments: &JValue,
+    active: impl FnOnce(&str) -> bool,
+) -> Option<(std::path::PathBuf, Option<JValue>)> {
     // core's verifyToken refuses a token over 4 096 characters (a 401): a long id is core's. The
     // token carries the id JSON-escaped, so the escaped length is what counts.
-    if !matches!(name, "project_list_files" | "project_read_file")
-        || uid.is_empty()
+    if uid.is_empty()
         || uid.len() > 200
         || pid.is_some_and(|p| json_len(p) > 2048)
         || !inapp_body_fits(name, arguments)
@@ -207,7 +226,7 @@ pub fn inapp_answer(
     if !dir.is_dir() {
         return None;
     }
-    server_projects::file_read::inapp_result(&dir, project.as_ref(), name, arguments)
+    Some((dir, project))
 }
 
 #[cfg(test)]
