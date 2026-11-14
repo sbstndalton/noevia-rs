@@ -139,6 +139,7 @@ pub mod source_job_routes;
 pub mod source_storage_io;
 pub mod specialists_routes;
 pub mod static_files;
+pub mod static_residual;
 pub mod stats_routes;
 #[cfg(feature = "rust-storage-browse")]
 pub mod storage_browse_routes;
@@ -1056,9 +1057,19 @@ async fn handle(
     {
         return secrets_rotate_routes::serve(&app, req).await;
     }
+    // Platform (council p17): with NOEVIA_RUST_STATIC_RESIDUAL=1 a bundle request whose raw path
+    // is not canonical is served at Node's WHATWG pathname (static_residual.rs); unset, Node's.
+    let mut bundle_at: Option<String> = None;
+    if app.config.static_residual && matches!(native, None | Some(routes::Native::Static)) {
+        let method = req.method().as_str();
+        bundle_at = static_residual::bundle_path(method, &path, whatwg.as_deref(), switches);
+        if bundle_at.is_some() {
+            native = Some(routes::Native::Static);
+        }
+    }
     let served_bundle = match native {
         Some(routes::Native::Ready) => true,
-        Some(routes::Native::Static) => static_files::canonical(&path),
+        Some(routes::Native::Static) => static_files::canonical(&path) || bundle_at.is_some(),
         Some(
             routes::Native::Account
             | routes::Native::Projects
@@ -1509,9 +1520,10 @@ async fn handle(
                 health::ready(&app.config.upstream, app.version.as_deref()).await
             }
         }
-        Some(routes::Native::Static) if static_files::canonical(&path) => {
+        Some(routes::Native::Static) if static_files::canonical(&path) || bundle_at.is_some() => {
             let statics = app.statics.clone();
             let (method, headers) = (req.method().clone(), req.headers().clone());
+            let path = bundle_at.unwrap_or(path);
             // File reads and first-time compression are blocking work.
             tokio::task::spawn_blocking(move || statics.serve(&method, &headers, &path))
                 .await
