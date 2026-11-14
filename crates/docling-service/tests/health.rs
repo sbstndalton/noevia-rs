@@ -298,13 +298,14 @@ fn oracle_python() -> Option<String> {
 }
 
 fn reference_healthy(python: &str, url: &str, timeout: Duration) -> bool {
+    let seconds = timeout.as_secs_f64().to_string();
     std::process::Command::new(python)
         .args([
             "-I",
             "-c",
             "import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=float(sys.argv[2]))",
             url,
-            &timeout.as_secs_f64().to_string(),
+            seconds.as_str(),
         ])
         .env_remove("http_proxy")
         .env_remove("HTTP_PROXY")
