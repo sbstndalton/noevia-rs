@@ -1,0 +1,197 @@
+//! `POST /v1/retrieval/files-context` on the store listener (council p19, retrieval area): core
+//! `rag.cjs` `filesContext` asking the front through `rust-retrieval.cjs`, under the same
+//! `NOEVIA_RUST_RETRIEVAL` as the search (`/v1/retrieval/search`). Token `rust-files-context-v1`.
+//!
+//! Body: `{user, projectId, query, files, external, attached, images, hits?}`.
+//! - `files`: the readable sources as Node holds them, each with its `content` read (an external
+//!   source's getter resolved by the client) and every other field as stored;
+//! - `external`: per file, `source-text.cjs` `isExternal(f)` (its text is in its own file), so
+//!   `lengthOf` reads the saved `chars` as Node does;
+//! - `hits` (optional): the excerpts Node's own search found. With it the front only composes
+//!   (Node's shadow compare: no second embed of the question); without it the front searches
+//!   natively when a file is large, as `filesContext` does.
+//!
+//! Answer, always 200 for a well-formed body:
+//! - `{text, placed, injected}`: what `filesContext` returns (`text` `null` for no files, and then
+//!   no `placed`/`injected`: `onSources` was not called) and what it gives `onSources`, with Node's
+//!   key order;
+//! - `{threw: true}`: Node's `filesContext` would throw reading these files (a nullish file);
+//! - `{defer: reason}`: Node answers (the reasons of [`super::answer`], and `off` when the front's
+//!   switch is off). A malformed body is a 400 `{error}`.
+//!
+//! The caller has checked the per-start secret. Nothing calls the route unless Node's switch is
+//! `on` or `shadow` and the front names the token: with both unset nothing changes.
+use std::sync::Arc;
+
+use chat_prepare::retrieval::{Answer, Request, Source as ReadableFile};
+use js_json::JValue;
+use project_retrieval::hits::Hit;
+
+use super::{answer, answer_with, max_chars, Native};
+use crate::native_retrieval::{Mode, Outcome, STORE_DEADLINE};
+
+/// The capability token the front names for this route.
+pub const FEATURE: &str = "rust-files-context-v1";
+
+/// A parsed body.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Body {
+    pub user: String,
+    pub project_id: JValue,
+    pub query: String,
+    pub files: Vec<ReadableFile>,
+    pub attached: bool,
+    pub images: bool,
+    /// Node's own excerpts: compose only.
+    pub hits: Option<Vec<Hit>>,
+}
+
+impl Body {
+    /// The request [`super::answer_with`] takes.
+    pub fn request(&self) -> Request<'_> {
+        Request {
+            project_id: &self.project_id,
+            readable: (0..self.files.len()).collect(),
+            files: self.files.clone(),
+            query: &self.query,
+            user: &self.user,
+            attached: self.attached,
+            images: self.images,
+        }
+    }
+}
+
+/// `false`, `true`, or missing/`null` (`false`): anything else is malformed.
+fn flag(v: &JValue, what: &str) -> Result<bool, String> {
+    match v {
+        JValue::Undefined | JValue::Null => Ok(false),
+        JValue::Bool(b) => Ok(*b),
+        _ => Err(format!("{what} must be a boolean")),
+    }
+}
+
+/// One hit as `rust-retrieval.cjs` `hitsOf` accepts it: string file and body, finite score.
+fn hit_of(v: &JValue) -> Option<Hit> {
+    let file = v.get("file").as_str()?.to_owned();
+    let body = v.get("body").as_str()?.to_owned();
+    let score = v.get("score").as_num().filter(|s| s.is_finite())?;
+    Some(Hit { file, body, score })
+}
+
+/// Parses the body. `user` `null` (or missing) is the shared index's request (an empty user,
+/// which [`super::answer`] defers); `query` is Node's `String(query || '')`-free value: the
+/// client sends a string.
+pub fn parse(raw: &[u8]) -> Result<Body, String> {
+    let text = std::str::from_utf8(raw).map_err(|_| "invalid JSON".to_owned())?;
+    let body = js_json::parse(text).map_err(|_| "invalid JSON".to_owned())?;
+    if !body.is_object() {
+        return Err("invalid JSON".to_owned());
+    }
+    let user = match body.get("user") {
+        JValue::Undefined | JValue::Null => String::new(),
+        JValue::Str(u) if !u.is_empty() => u.clone(),
+        _ => return Err("user must be a non-empty string or null".to_owned()),
+    };
+    let project_id = body.get("projectId").clone();
+    if project_id.is_nullish() {
+        return Err("projectId required".to_owned());
+    }
+    let query = match body.get("query") {
+        JValue::Str(q) => q.clone(),
+        _ => return Err("query must be a string".to_owned()),
+    };
+    let JValue::Arr(files) = body.get("files") else {
+        return Err("files must be an array".to_owned());
+    };
+    let external = match body.get("external") {
+        JValue::Undefined | JValue::Null => vec![JValue::Bool(false); files.len()],
+        JValue::Arr(e) if e.len() == files.len() => e.clone(),
+        _ => return Err("external must be an array as long as files".to_owned()),
+    };
+    let mut sources = Vec::with_capacity(files.len());
+    for (file, ext) in files.iter().zip(&external) {
+        sources.push(ReadableFile {
+            file: file.clone(),
+            external: flag(ext, "external")?,
+        });
+    }
+    let hits = match body.get("hits") {
+        JValue::Undefined | JValue::Null => None,
+        JValue::Arr(list) => Some(
+            list.iter()
+                .map(hit_of)
+                .collect::<Option<Vec<Hit>>>()
+                .ok_or_else(|| "hits must be {file, body, score} each".to_owned())?,
+        ),
+        _ => return Err("hits must be an array".to_owned()),
+    };
+    Ok(Body {
+        user,
+        project_id,
+        query,
+        files: sources,
+        attached: flag(body.get("attached"), "attached")?,
+        images: flag(body.get("images"), "images")?,
+        hits,
+    })
+}
+
+/// The answer's JSON text (Node's key order).
+pub fn reply(native: &Native) -> String {
+    let value = match native {
+        Native::Defer(why) => JValue::obj([("defer", JValue::Str((*why).to_owned()))]),
+        Native::Answer(Answer::Threw) => JValue::obj([("threw", JValue::Bool(true))]),
+        Native::Answer(Answer::Answered { block, reported }) => {
+            let mut pairs = vec![("text", block.clone().map_or(JValue::Null, JValue::Str))];
+            if let Some((placed, injected)) = reported {
+                pairs.push(("placed", placed.clone()));
+                pairs.push(("injected", injected.clone()));
+            }
+            JValue::obj(pairs)
+        }
+    };
+    js_json::stringify(&value).unwrap_or_else(|| "{\"defer\":\"encoding\"}".to_owned())
+}
+
+/// Compose only, over Node's own excerpts: `filesContext` with `searchProject` answered by
+/// `hits` (asked only when a file is large and the index runs, as Node asked its own).
+pub async fn compose(body: &Body, hits: Vec<Hit>) -> Native {
+    let request = body.request();
+    answer_with(&request, true, max_chars(), move |_| async move {
+        Outcome::Hits(hits)
+    })
+    .await
+}
+
+/// The whole route after the secret check: `(status, JSON text)`.
+pub async fn store_answer(app: Arc<crate::App>, raw: &[u8]) -> (u16, String) {
+    let bad = |why: String| {
+        (
+            400,
+            js_json::stringify(&JValue::obj([("error", JValue::Str(why))]))
+                .unwrap_or_else(|| "{}".to_owned()),
+        )
+    };
+    let body = match parse(raw) {
+        Ok(b) => b,
+        Err(why) => return bad(why),
+    };
+    if app.config.retrieval.mode == Mode::Off {
+        return (200, reply(&Native::Defer("off")));
+    }
+    let native = match body.hits.clone() {
+        Some(hits) => compose(&body, hits).await,
+        None => {
+            let request = body.request();
+            match tokio::time::timeout(STORE_DEADLINE, answer(app, &request)).await {
+                Ok(native) => native,
+                Err(_) => Native::Defer("deadline"),
+            }
+        }
+    };
+    (200, reply(&native))
+}
+
+#[cfg(test)]
+#[path = "route_tests.rs"]
+mod tests;

@@ -324,6 +324,9 @@ pub async fn answer(app: Arc<crate::App>, request: &Request<'_>) -> Native {
     answer_with(request, rag_available, max_chars(), search).await
 }
 
+#[path = "native_files_context/route.rs"]
+pub mod route;
+
 #[cfg(test)]
 #[path = "native_files_context/tests.rs"]
 mod tests;

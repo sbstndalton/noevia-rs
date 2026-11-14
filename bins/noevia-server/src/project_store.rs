@@ -724,6 +724,30 @@ pub fn router_with_app(
             }
         }),
     );
+    // Council p19: Node's filesContext through the native one (native_files_context/route.rs).
+    let files_context_store = store.clone();
+    let files_context_app = app.clone();
+    router = router.route(
+        "/v1/retrieval/files-context",
+        post(move |headers: HeaderMap, raw: Bytes| {
+            let store = files_context_store.clone();
+            let app = files_context_app.clone();
+            async move {
+                if !authorised(&store, &headers) {
+                    return error(StatusCode::UNAUTHORIZED, "unauthorized");
+                }
+                let Some(app) = app else {
+                    return reply(StatusCode::OK, &json!({ "defer": "unavailable" }));
+                };
+                let (status, body) =
+                    crate::native_files_context::route::store_answer(app, &raw).await;
+                reply_text(
+                    StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+                    body,
+                )
+            }
+        }),
+    );
     // Port contract 2026-11-04 RS-1: the preset reload baseline's authority.
     router = router.merge(preset_baseline_routes(
         store.clone(),
