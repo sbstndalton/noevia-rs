@@ -337,7 +337,7 @@ pub fn extract(
     Ok(inspected.digest)
 }
 
-fn write_tree(entries: &BTreeMap<String, Entry>, destination: &Path) -> std::io::Result<()> {
+pub(crate) fn write_tree(entries: &BTreeMap<String, Entry>, destination: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     std::fs::DirBuilder::new().mode(0o700).create(destination)?;
     let mut order: Vec<&String> = entries.keys().collect();
