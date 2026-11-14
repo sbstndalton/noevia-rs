@@ -24,7 +24,8 @@
 //!
 //! **Failure.** core answers 503 ("Task facts are unavailable.") when its settings read throws, and the
 //! front turns any answer but a well-formed 200 into its own 503. The native read keeps that: a settings
-//! store that cannot be opened or read is [`Decision::Unavailable`] (the reads' 503), never "off".
+//! store that cannot be opened or read is [`Decision::Unavailable`] (the reads' 503), never "off", even
+//! when the env sets the flag (features.cjs `enabled` needs its store context in every case).
 //! (The start path's code_routes.rs `feature` reads an unreadable setting as off; the facts do not.)
 //!
 //! **Modes.** `shadow` asks core as before, also works out the front's answer, and logs one
@@ -73,8 +74,7 @@ impl Settings {
     pub fn from_lookup(get: &impl Fn(&str) -> Option<String>) -> Settings {
         Settings {
             mode: Mode::parse(get(SWITCH).as_deref()),
-            browser_engine: get(crate::browser_routes::ENGINE)
-                .is_some_and(|raw| !js_blank(&raw)),
+            browser_engine: get(crate::browser_routes::ENGINE).is_some_and(|raw| !js_blank(&raw)),
         }
     }
 }
@@ -125,12 +125,12 @@ pub fn flag_of(surface: Surface) -> server_features::Feature {
 /// (`features.enabled`), then the role, then `owner: 'front'`.
 pub fn decide(i: Inputs) -> Decision {
     let feature = flag_of(i.surface);
-    // features.cjs `selected`: the env value wins and the settings are not read at all.
-    let stored = match (i.env, i.stored) {
-        (Some(_), _) => None,
-        (None, Ok(stored)) => stored,
-        (None, Err(())) => return Decision::Unavailable,
+    // features.cjs `enabled` runs inside `live()`, which throws (core's 503) when the settings store
+    // is not there, whatever the env says; with it there, `selected` lets the env value win.
+    let Ok(stored) = i.stored else {
+        return Decision::Unavailable;
     };
+    let stored = if i.env.is_some() { None } else { stored };
     let availability = match i.surface {
         // rust-browser-executor.cjs: the front's engine decides while the front runs Browser tasks.
         Surface::Browser if i.browser_engine => server_features::Availability::Available,
@@ -195,17 +195,15 @@ pub fn owned(app: &App, surface: Surface) -> bool {
     }
 }
 
-/// The flag's env value and, without one, its typed setting read now (blocking: the settings
-/// store). The store not opening or not reading is `Err`.
+/// The flag's env value and its typed setting read now (blocking: the settings store). The store not
+/// opening or not reading is `Err`. The setting is read even with an env value, as features.cjs's
+/// `live()` needs its store for every `enabled`.
 pub fn read_flag(app: &App, surface: Surface) -> (Option<bool>, Result<Option<bool>, ()>) {
     let feature = flag_of(surface);
     let env = server_features::Feature::ALL
         .iter()
         .position(|f| *f == feature)
         .and_then(|i| app.config.feature_context_env.get(i).copied().flatten());
-    if env.is_some() {
-        return (env, Ok(None));
-    }
     let stored = app.writes.writer().map_err(|_| ()).and_then(|w| {
         w.read(|r| server_account::feature_context::startup::selected(r, feature))
             .map_err(|_| ())
@@ -299,12 +297,14 @@ mod tests {
     }
 
     #[test]
-    fn env_wins_and_skips_the_settings_read() {
+    fn env_wins_over_the_setting_but_not_over_a_missing_store() {
         for surface in [Surface::Code, Surface::Browser] {
             let mut i = inputs(surface, true);
             i.env = Some(true);
             i.stored = Err(());
-            assert_eq!(decide(i), Decision::Front, "env on, store broken");
+            assert_eq!(decide(i), Decision::Unavailable, "env on, store broken");
+            i.stored = Ok(Some(false));
+            assert_eq!(decide(i), Decision::Front, "env on beats a saved off");
             i.env = Some(false);
             i.stored = Ok(Some(true));
             assert_eq!(decide(i), Decision::Off, "env off beats a saved on");
@@ -339,9 +339,18 @@ mod tests {
 
     #[test]
     fn core_answers_reduce_to_decisions() {
-        assert_eq!(core_decision(200, br#"{"enabled":false}"#, true), Some(Decision::Off));
-        assert_eq!(core_decision(200, br#"{"enabled":false}"#, false), Some(Decision::Off));
-        assert_eq!(core_decision(200, br#"{"enabled":true}"#, false), Some(Decision::Member));
+        assert_eq!(
+            core_decision(200, br#"{"enabled":false}"#, true),
+            Some(Decision::Off)
+        );
+        assert_eq!(
+            core_decision(200, br#"{"enabled":false}"#, false),
+            Some(Decision::Off)
+        );
+        assert_eq!(
+            core_decision(200, br#"{"enabled":true}"#, false),
+            Some(Decision::Member)
+        );
         assert_eq!(
             core_decision(200, br#"{"enabled":true,"owner":"front"}"#, true),
             Some(Decision::Front)

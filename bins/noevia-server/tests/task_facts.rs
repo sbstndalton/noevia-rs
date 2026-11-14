@@ -449,7 +449,8 @@ async fn shadow_asks_core_and_uses_its_answer() {
         .await;
     assert_eq!(s, 404);
     // core unavailable: the reads' 503, as before.
-    *rig.core.scripted.lock().unwrap() = Some((503, json!({"error": "Task facts are unavailable."})));
+    *rig.core.scripted.lock().unwrap() =
+        Some((503, json!({"error": "Task facts are unavailable."})));
     let (s, _) = rig.call(OWNER, "GET", "/api/code/active", None).await;
     assert_eq!(s, 503);
     assert_eq!(rig.asked("code"), 2);
