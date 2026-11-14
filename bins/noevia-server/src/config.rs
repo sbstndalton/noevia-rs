@@ -111,6 +111,9 @@ pub struct Config {
     pub code: crate::code_routes::Settings,
     /// Browser tasks in the front (browser_routes.rs, `NOEVIA_RUST_BROWSER=1`).
     pub browser: crate::browser_routes::Settings,
+    /// The task facts of a surface the front runs, from the front itself (task_facts.rs,
+    /// `NOEVIA_RUST_TASK_FACTS=shadow|rust`; unset: core's bridge, as before).
+    pub task_facts: crate::task_facts::Settings,
     /// The Offline Wikipedia tools in the front (kiwix_tools.rs, `NOEVIA_RUST_KIWIX_TOOLS=1`).
     pub kiwix: crate::kiwix_tools::Settings,
     /// Track R11: the inference budget and idle unload PUTs (`NOEVIA_RUST_MODEL_WRITES`).
@@ -510,6 +513,7 @@ impl Config {
             code_egress: crate::code_egress::Settings::from_lookup(&get)?,
             code: crate::code_routes::Settings::from_lookup(&get),
             browser: crate::browser_routes::Settings::from_lookup(&get),
+            task_facts: crate::task_facts::Settings::from_lookup(&get),
             kiwix: crate::kiwix_tools::Settings::from_lookup(&get),
             model_writes: crate::model_writes_routes::Settings::from_lookup(&get),
             model_pull_hub: crate::model_pull_routes::Hub::default(),

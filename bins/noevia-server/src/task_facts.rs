@@ -30,8 +30,10 @@
 //! **Modes.** `shadow` asks core as before, also works out the front's answer, and logs one
 //! `tasks.facts_shadow` line when they differ (core's answer is used); `rust` answers from the front
 //! and does not call core at all for an owned surface.
+use crate::App;
 use js_json::{wtf16, JValue};
 use server_projects::task_journals::Surface;
+use std::sync::Arc;
 
 /// The switch.
 pub const SWITCH: &str = "NOEVIA_RUST_TASK_FACTS";
@@ -182,6 +184,48 @@ pub fn shadow_line(surface: Surface, core: Option<&Decision>, front: &Decision) 
         ("front", JValue::from(name(Some(front)))),
     ]);
     format!("[tasks] {}", wtf16::stringify(&entry).unwrap_or_default())
+}
+
+/// Whether the front runs this surface's tasks itself (`NOEVIA_CODE_EXECUTOR=rust`,
+/// `NOEVIA_RUST_BROWSER=1`): only then does core's bridge answer with the flag alone.
+pub fn owned(app: &App, surface: Surface) -> bool {
+    match surface {
+        Surface::Code => app.config.code.executor,
+        Surface::Browser => app.config.browser.executor,
+    }
+}
+
+/// The flag's env value and, without one, its typed setting read now (blocking: the settings
+/// store). The store not opening or not reading is `Err`.
+pub fn read_flag(app: &App, surface: Surface) -> (Option<bool>, Result<Option<bool>, ()>) {
+    let feature = flag_of(surface);
+    let env = server_features::Feature::ALL
+        .iter()
+        .position(|f| *f == feature)
+        .and_then(|i| app.config.feature_context_env.get(i).copied().flatten());
+    if env.is_some() {
+        return (env, Ok(None));
+    }
+    let stored = app.writes.writer().map_err(|_| ()).and_then(|w| {
+        w.read(|r| server_account::feature_context::startup::selected(r, feature))
+            .map_err(|_| ())
+    });
+    (env, stored)
+}
+
+/// The front's own decision for an owned surface.
+pub async fn native(app: &Arc<App>, surface: Surface, admin: bool) -> Decision {
+    let reader = Arc::clone(app);
+    let (env, stored) = tokio::task::spawn_blocking(move || read_flag(&reader, surface))
+        .await
+        .unwrap_or((None, Err(())));
+    decide(Inputs {
+        surface,
+        admin,
+        env,
+        stored,
+        browser_engine: app.config.task_facts.browser_engine,
+    })
 }
 
 #[cfg(test)]

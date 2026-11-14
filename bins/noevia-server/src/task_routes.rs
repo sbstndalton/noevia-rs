@@ -80,13 +80,32 @@ pub(crate) enum Facts {
     Front,
 }
 
-async fn facts(app: &App, user: &str, surface: Surface, admin: bool) -> Option<Facts> {
+async fn facts(app: &Arc<App>, user: &str, surface: Surface, admin: bool) -> Option<Facts> {
+    use crate::task_facts::{self as native, Decision, Mode};
+    let mode = app.config.task_facts.mode;
+    let owned = native::owned(app, surface);
+    if owned && mode == Mode::Rust {
+        // task_facts.rs: core's bridge would answer only the flag and the role; the front reads both.
+        return match native::native(app, surface, admin).await {
+            Decision::Off => Some(Facts::Off),
+            Decision::Member => Some(Facts::Member),
+            Decision::Front => Some(Facts::Front),
+            Decision::Unavailable => None,
+        };
+    }
     let body = json!({ "user": user, "surface": surface.kind(), "admin": admin });
     let (status, bytes) = app
         .config
         .research
         .node_call(FACTS_PATH, &body, FACTS_DEADLINE)
         .await?;
+    if owned && mode == Mode::Shadow {
+        let front = native::native(app, surface, admin).await;
+        let core = native::core_decision(status, &bytes, admin);
+        if core.as_ref() != Some(&front) {
+            println!("{}", native::shadow_line(surface, core.as_ref(), &front));
+        }
+    }
     if status != 200 {
         return None;
     }
@@ -119,12 +138,12 @@ async fn facts(app: &App, user: &str, surface: Surface, admin: bool) -> Option<F
 }
 
 /// The Browser flag and role, as the reads ask them (browser_routes.rs).
-pub(crate) async fn browser_flag(app: &App, user: &str, admin: bool) -> Option<Facts> {
+pub(crate) async fn browser_flag(app: &Arc<App>, user: &str, admin: bool) -> Option<Facts> {
     facts(app, user, Surface::Browser, admin).await
 }
 
 /// The Code flag and role, as the reads ask them (code_routes.rs).
-pub(crate) async fn code_flag(app: &App, user: &str, admin: bool) -> Option<Facts> {
+pub(crate) async fn code_flag(app: &Arc<App>, user: &str, admin: bool) -> Option<Facts> {
     facts(app, user, Surface::Code, admin).await
 }
 
