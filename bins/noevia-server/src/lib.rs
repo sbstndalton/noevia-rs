@@ -148,6 +148,7 @@ pub mod storage_integration_routes;
 pub mod storage_metadata_worker;
 #[cfg(feature = "rust-storage-reads")]
 pub mod storage_read_routes;
+pub mod task_facts;
 pub mod task_routes;
 #[cfg(feature = "rust-storage-reads")]
 pub mod text_write_op;
