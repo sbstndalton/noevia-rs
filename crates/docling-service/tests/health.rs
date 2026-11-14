@@ -93,8 +93,15 @@ const SHORT: Duration = Duration::from_millis(400);
 /// (name, script, path, healthy)
 fn scenarios() -> Vec<(&'static str, Vec<Reply>, &'static str, bool)> {
     let many_headers: String = (0..101).map(|i| format!("X-{i}: v\r\n")).collect();
-    let hundred_headers: String = (0..99).map(|i| format!("X-{i}: v\r\n")).collect();
+    let ninety_eight: String = (0..98).map(|i| format!("X-{i}: v\r\n")).collect();
     let long_header = format!("X-Long: {}\r\n", "a".repeat(70_000));
+    let rotation = |hops: usize| -> Vec<Reply> {
+        let mut script: Vec<Reply> = (0..hops)
+            .map(|i| redirect(302, ["/a", "/b", "/c"][i % 3]))
+            .collect();
+        script.push(ok("200 OK"));
+        script
+    };
     let chain = |n: usize| -> Vec<Reply> {
         let mut script: Vec<Reply> = (1..=n)
             .map(|i| redirect(302, &format!("/hop{i}")))
@@ -265,14 +272,25 @@ fn scenarios() -> Vec<(&'static str, Vec<Reply>, &'static str, bool)> {
             "/health",
             false,
         ),
+        // http.client counts the blank line too: 99 header lines pass, 100 do not.
         (
-            "100 headers",
+            "99 header lines",
             vec![Reply::Bytes(format!(
-                "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n{hundred_headers}\r\n"
+                "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n{ninety_eight}\r\n"
             ))],
             "/health",
             true,
         ),
+        (
+            "100 header lines",
+            vec![Reply::Bytes(format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nX-Extra: v\r\n{ninety_eight}\r\n"
+            ))],
+            "/health",
+            false,
+        ),
+        // The 10-redirect cap counts distinct URLs (urllib's redirect_dict), each at most 4 times.
+        ("12 hops over 3 URLs", rotation(12), "/health", true),
         (
             "header line too long",
             vec![Reply::Bytes(format!(

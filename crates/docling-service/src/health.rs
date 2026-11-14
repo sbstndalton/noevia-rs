@@ -3,11 +3,12 @@
 //! as plain std networking (no new dependency, no TLS).
 //!
 //! Healthy means what `urlopen` returning means: the final answer has a status from 200 to 299, after
-//! skipping `100 Continue` answers and following at most 10 redirects (301, 302, 303, 307, 308 with a
-//! `Location` or `URI` header; the same URL at most 4 times). Everything else is unhealthy: any other
-//! status, a refused or silent connection (the timeout counts per socket operation, as Python's
-//! does), a status line that is not `HTTP/1.x` with three digits, a header line over 65,536 bytes or
-//! more than 100 headers (http.client's limits), a redirect to a URL without a host.
+//! skipping `100 Continue` answers and following redirects (301, 302, 303, 307, 308 with a
+//! `Location` or `URI` header) to at most 10 distinct URLs, each at most 4 times. Everything else is
+//! unhealthy: any other status, a refused or silent connection (the timeout counts per socket
+//! operation, as Python's does), a status line that is not `HTTP/1.x` with three digits, a header
+//! line over 65,536 bytes or 100 header lines counting the blank one (http.client's limits), a
+//! redirect to a URL without a host.
 //!
 //! Stricter than the reference, never looser: a redirect to `https:` or `ftp:` is unhealthy here
 //! (Python would try it), and proxy variables are ignored (Python would honour `http_proxy`, which
@@ -304,13 +305,17 @@ fn status_of(line: &[u8]) -> Result<u16, Unhealthy> {
 
 fn read_headers(reader: &mut impl BufRead) -> Result<Vec<(String, String)>, Unhealthy> {
     let mut headers: Vec<(String, String)> = Vec::new();
+    // http.client's _read_headers counts every line it reads, the terminating blank one included,
+    // and refuses more than MAX_HEADERS: at most 99 header lines pass.
+    let mut lines = 0usize;
     loop {
         let line = read_line(reader)?;
+        lines += 1;
+        if lines > MAX_HEADERS {
+            return Err(Unhealthy::Protocol("too many headers"));
+        }
         if line.is_empty() || line == b"\r\n" || line == b"\n" {
             return Ok(headers);
-        }
-        if headers.len() >= MAX_HEADERS {
-            return Err(Unhealthy::Protocol("too many headers"));
         }
         let text = String::from_utf8_lossy(&line);
         let text = text.trim_end_matches(['\r', '\n']);
@@ -333,7 +338,8 @@ fn read_headers(reader: &mut impl BufRead) -> Result<Vec<(String, String)>, Unhe
 /// Probe `url` the way `urlopen(url, timeout)` would; Ok when the reference would return.
 pub fn probe(url: &str, timeout: Duration) -> Result<u16, Unhealthy> {
     let mut target = parse(url)?;
-    let mut visited: Vec<String> = Vec::new();
+    // urllib's redirect_dict: times each distinct URL was a target; its size caps the redirects.
+    let mut visited: Vec<(String, usize)> = Vec::new();
     loop {
         let (status, location) = exchange(&target, timeout)?;
         if (200..300).contains(&status) {
@@ -349,12 +355,17 @@ pub fn probe(url: &str, timeout: Duration) -> Result<u16, Unhealthy> {
             return Err(Unhealthy::Redirect("not plain http"));
         };
         let next_url = next.url();
-        if visited.iter().filter(|seen| **seen == next_url).count() >= MAX_REPEATS
-            || visited.len() >= MAX_REDIRECTIONS
-        {
+        let seen = visited
+            .iter()
+            .find(|(url, _)| *url == next_url)
+            .map_or(0, |(_, count)| *count);
+        if seen >= MAX_REPEATS || visited.len() >= MAX_REDIRECTIONS {
             return Err(Unhealthy::Redirect("loop"));
         }
-        visited.push(next_url);
+        match visited.iter_mut().find(|(url, _)| *url == next_url) {
+            Some((_, count)) => *count += 1,
+            None => visited.push((next_url, 1)),
+        }
         target = next;
     }
 }
