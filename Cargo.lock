@@ -2191,6 +2191,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "model-manager-proxy"
+version = "0.1.0"
+dependencies = [
+ "form_urlencoded",
+ "js-json",
+]
+
+[[package]]
+name = "model-pull"
+version = "0.1.0"
+dependencies = [
+ "chat-turn",
+ "js-json",
+]
+
+[[package]]
 name = "model-router"
 version = "0.1.0"
 dependencies = [
@@ -2432,6 +2448,8 @@ dependencies = [
  "long-profile",
  "mcp-frame",
  "mcp-servers",
+ "model-manager-proxy",
+ "model-pull",
  "model-stream",
  "model-writes",
  "offsite-backup-format",
@@ -3156,6 +3174,15 @@ dependencies = [
  "mcp-frame",
  "prompt-framing",
  "proptest",
+]
+
+[[package]]
+name = "reviewed-source"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "sha2",
+ "tempfile",
 ]
 
 [[package]]
