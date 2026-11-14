@@ -338,7 +338,7 @@ pub fn auto_roles_markers(src: &str) -> usize {
 
 /// The shell function for one file: `[ -f "$1" ] || { echo none; return; }`, then the evaluation.
 pub fn version(spec: &Spec, file: &Path) -> &'static str {
-    version_with(spec, file, &|f, e| evaluate(f, e))
+    version_with(spec, file, &evaluate)
 }
 
 /// [`version`] with a chosen evaluator.

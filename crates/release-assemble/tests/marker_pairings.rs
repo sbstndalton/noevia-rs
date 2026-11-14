@@ -382,12 +382,14 @@ fn marker_pairings_match_the_shell() {
         for round in 0..rounds() {
             let root = dir.path().join(format!("{}-{round}", p.name));
             fs::create_dir_all(&root).expect("mkdir");
+            // Every other DAV round is a v1/v1 pair, so the moved-file refusals are compared too.
+            let forced = p.name == "dav-listener" && round % 2 == 0;
             // Core: absent, a value (good or lookalike), or a module without the export.
-            match rng.below(4) {
+            match if forced { 2 } else { rng.below(4) } {
                 0 => {}
                 1 => put(&root, p.core.file, "module.exports.other = 1;\n"),
                 _ => {
-                    let v = if rng.below(2) == 0 {
+                    let v = if forced || rng.below(2) == 0 {
                         &core_vals[0]
                     } else {
                         &core_vals[rng.below(core_vals.len())]
@@ -400,7 +402,7 @@ fn marker_pairings_match_the_shell() {
                 }
             }
             // Front: no file, no entry, a marker, or a malformed entry.
-            let lib = match rng.below(5) {
+            let lib = match if forced { 2 } else { rng.below(5) } {
                 0 => None,
                 1 => Some("pub const FEATURES: &[&str] = &[\"rust-x\"];\n".to_string()),
                 4 => Some(format!(
@@ -408,7 +410,7 @@ fn marker_pairings_match_the_shell() {
                     s.rust[0]
                 )),
                 _ => {
-                    let m = if rng.below(2) == 0 {
+                    let m = if forced || rng.below(2) == 0 {
                         s.rust[0]
                     } else {
                         s.rust[rng.below(s.rust.len())]
@@ -497,6 +499,17 @@ fn marker_pairings_match_the_shell() {
             "{name} reached {reached} verdicts"
         );
     }
+    let dav_moved = seen
+        .keys()
+        .filter(|k| {
+            k.starts_with("dav-listener: assemble-release: DAV listener ownership pairing: ")
+                && (k.ends_with("remains") || k.ends_with("absent"))
+        })
+        .count();
+    assert!(
+        dav_moved >= 2,
+        "DAV moved-file refusals reached: {dav_moved}"
+    );
 }
 
 #[test]
