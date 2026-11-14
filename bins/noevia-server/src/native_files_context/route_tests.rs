@@ -210,3 +210,145 @@ fn compose_defers_images_and_throws_on_a_nullish_file() {
 fn the_front_names_the_token() {
     assert!(crate::FEATURES.contains(&FEATURE));
 }
+
+// The images half (`withImages`): `searchProjectWithImages` given.
+
+use project_retrieval::search::{ImageHit, ImageRow, WithImages};
+
+fn image(file: &str, score: f64) -> ImageHit {
+    ImageHit {
+        row: ImageRow {
+            file: file.into(),
+            meta: format!(r#"{{"source":"{file}","page":2}}"#),
+        },
+        label: Some(format!("label {file}")),
+        hash: Some("img:qa".into()),
+        score,
+    }
+}
+
+fn found(text: Vec<Hit>) -> WithImages {
+    WithImages {
+        text,
+        images: vec![image("qa-a.png", 0.7), image("not-here.png", 0.9)],
+        indexed: vec![
+            ImageRow {
+                file: "qa-a.png".into(),
+                meta: r#"{"source":"qa-a.png"}"#.into(),
+            },
+            ImageRow {
+                file: "not-here.png".into(),
+                meta: "[]".into(),
+            },
+        ],
+    }
+}
+
+/// Runs [`answer_images_with`], counting searches.
+fn run_images(b: &Body, rag: bool, answer: Outcome<WithImages>) -> ((Native, Option<Images>), usize) {
+    let asked = std::cell::Cell::new(0);
+    let out = block_on(answer_images_with(b, rag, 120_000, |_| {
+        asked.set(asked.get() + 1);
+        async move { answer }
+    }));
+    (out, asked.get())
+}
+
+#[test]
+fn images_search_runs_for_small_files_too_and_keeps_only_the_requests_files() {
+    let b = body(&format!(
+        r#"{{"user":"{USER}","projectId":"p","query":"apple","files":[{{"name":"qa-a.png","content":""}},{{"name":"qa-b.md","content":"zebra"}}],"images":true}}"#
+    ));
+    let text = vec![Hit {
+        file: "qa-b.md".into(),
+        body: "zebra".into(),
+        score: 0.4,
+    }];
+    let ((native, images), asked) = run_images(&b, true, Outcome::Hits(found(text)));
+    assert_eq!(asked, 1, "withImages searches without a large file");
+    let images = images.unwrap();
+    assert_eq!(images.found.images.len(), 1);
+    assert_eq!(images.found.images[0].row.file, "qa-a.png");
+    assert_eq!(images.found.indexed.len(), 1);
+    // No large file: the text half is not placed (`hits = large.length > 0 ? found.text : []`).
+    let Native::Answer(Answer::Answered {
+        reported: Some((_, injected)),
+        ..
+    }) = &native
+    else {
+        panic!("{native:?}");
+    };
+    let JValue::Arr(injected) = injected else { panic!() };
+    assert!(injected.iter().all(|e| e.get("kind").as_str() == Some("file")));
+    let reply = reply_with(&native, Some(&images));
+    assert!(
+        reply.ends_with(r#","images":{"hits":[{"file":"qa-a.png","kind":"image","meta":{"source":"qa-a.png","page":2},"label":"label qa-a.png","hash":"img:qa","score":0.7}],"indexed":[{"file":"qa-a.png","kind":"image","meta":{"source":"qa-a.png"}}]}}"#),
+        "{reply}"
+    );
+}
+
+#[test]
+fn images_with_a_large_file_place_the_text_half_as_excerpts() {
+    let big = "walrus ".repeat(600);
+    let b = body(&format!(
+        r#"{{"user":"{USER}","projectId":"p","query":"walrus","files":[{{"name":"big.txt","content":"{big}"}}],"images":true}}"#
+    ));
+    let text = vec![Hit {
+        file: "big.txt".into(),
+        body: "walrus walrus".into(),
+        score: 0.5,
+    }];
+    let ((native, images), _) = run_images(&b, true, Outcome::Hits(found(text)));
+    assert!(images.unwrap().found.images.is_empty(), "no image of the request's files");
+    let Native::Answer(Answer::Answered {
+        reported: Some((placed, _)),
+        ..
+    }) = native
+    else {
+        panic!();
+    };
+    let JValue::Arr(placed) = placed else { panic!() };
+    assert_eq!(placed.len(), 1);
+    assert_eq!(placed[0].get("kind").as_str(), Some("excerpt"));
+}
+
+#[test]
+fn images_without_an_index_call_no_on_images_and_a_deferral_defers() {
+    let b = body(r#"{"user":"u1","projectId":"p","query":"q","files":[{"name":"a.md","content":"x"}],"images":true}"#);
+    let ((native, images), asked) = run_images(&b, false, Outcome::Hits(WithImages::default()));
+    assert_eq!((asked, images), (0, None));
+    assert!(matches!(native, Native::Answer(Answer::Answered { block: Some(_), .. })));
+    assert!(!reply(&native).contains("\"images\""));
+    let ((native, images), _) = run_images(&b, true, Outcome::Defer("shared engine target"));
+    assert_eq!((native, images), (Native::Defer("shared engine target"), None));
+    let b = body(r#"{"user":"u1","projectId":"p","query":"q","files":[null],"images":true}"#);
+    let ((native, _), asked) = run_images(&b, true, Outcome::Hits(WithImages::default()));
+    assert_eq!((native, asked), (Native::Answer(Answer::Threw), 0));
+}
+
+#[test]
+fn an_unreadable_meta_drops_that_row_from_the_answer() {
+    let images = Images {
+        found: WithImages {
+            text: vec![],
+            images: vec![ImageHit {
+                row: ImageRow {
+                    file: "a.png".into(),
+                    meta: "not json".into(),
+                },
+                label: Some("l".into()),
+                hash: Some("h".into()),
+                score: 1.0,
+            }],
+            indexed: vec![],
+        },
+    };
+    let native = Native::Answer(Answer::Answered {
+        block: Some("T".into()),
+        reported: Some((JValue::Arr(vec![]), JValue::Arr(vec![]))),
+    });
+    assert_eq!(
+        reply_with(&native, Some(&images)),
+        r#"{"text":"T","placed":[],"injected":[],"images":{"hits":[],"indexed":[]}}"#
+    );
+}
