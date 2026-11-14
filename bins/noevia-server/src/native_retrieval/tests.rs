@@ -917,7 +917,7 @@ fn the_engine_switch_and_its_pairing() {
     let off =
         Retrieval::from_lookup(&lookup(&[("NOEVIA_RUST_RETRIEVAL_ENGINE", "lease")])).unwrap();
     assert_eq!((off.mode, off.engine), (Mode::Off, Engine::Lease));
-    let off = off.paired("http://127.0.0.1:9", Some(&"q".repeat(40)));
+    let off = off.paired("http://127.0.0.1:9", Some(PAIRING));
     assert!(off.admission.is_none(), "retrieval off: no lease");
     assert_eq!(
         Retrieval::from_lookup(&lookup(&[("NOEVIA_RUST_RETRIEVAL_ENGINE", "on")])).unwrap_err(),
@@ -925,7 +925,7 @@ fn the_engine_switch_and_its_pairing() {
     );
     let unset = Retrieval::from_lookup(&lookup(&[("NOEVIA_RUST_RETRIEVAL", "on")]))
         .unwrap()
-        .paired("http://127.0.0.1:9", Some(&"q".repeat(40)));
+        .paired("http://127.0.0.1:9", Some(PAIRING));
     assert_eq!(unset.engine, Engine::Off);
     assert!(unset.admission.is_none(), "unset: no lease, as today");
     let on = &[
@@ -938,11 +938,13 @@ fn the_engine_switch_and_its_pairing() {
     assert!(unpaired.admission.is_none(), "no secret: acts as off");
     let paired = Retrieval::from_lookup(&lookup(on))
         .unwrap()
-        .paired("http://127.0.0.1:9", Some(&"q".repeat(40)));
+        .paired("http://127.0.0.1:9", Some(PAIRING));
     assert!(paired.admission.is_some());
     assert!(format!("{paired:?}").contains("admission: true"));
     assert!(
-        !format!("{paired:?}").contains(&"q".repeat(40)),
+        !format!("{paired:?}").contains(PAIRING),
         "no secret in Debug"
     );
 }
+
+const PAIRING: &str = "qa-pairing-secret-0123456789abcdef0123";
