@@ -46,8 +46,7 @@ pub fn verify(data: &[u8], reference: &str, sha256: &str, limits: &Limits) -> Re
     if data.len() as u64 > limits.max_archive {
         return Err(Refused("source size limit".into()));
     }
-    let actual: String = Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect();
-    if actual != sha256 {
+    if crate::hex(&Sha256::digest(data)) != sha256 {
         return Err(Refused("source archive checksum mismatch".into()));
     }
     inspect(data, &root_of(reference), limits)

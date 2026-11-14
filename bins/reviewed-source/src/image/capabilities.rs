@@ -130,8 +130,7 @@ mod tests {
             ("capabilities", "[[\"noevia-code-verify/1\"]]"),
             ("capabilities", "{\"0\":\"noevia-code-verify/1\"}"),
         ] {
-            let name = if field == "capabilities" { "capabilities" } else { field };
-            assert_eq!(check(&with(field, value)), Err(Refusal::Field(name)), "{field}={value}");
+            assert_eq!(check(&with(field, value)), Err(Refusal::Field(field)), "{field}={value}");
         }
     }
 

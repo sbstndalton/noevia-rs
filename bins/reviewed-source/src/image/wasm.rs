@@ -105,10 +105,6 @@ pub fn read_lock(text: &str) -> BTreeMap<String, String> {
     out
 }
 
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
 fn is_pin(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
@@ -120,7 +116,7 @@ pub fn preflight(lock: std::io::Result<Vec<u8>>, module: std::io::Result<Vec<u8>
     let pins = read_lock(&String::from_utf8_lossy(&lock));
     let expected = pins.get(LOCK_KEY).filter(|pin| is_pin(pin)).ok_or(Reason::Lock)?;
     let bytes = module.map_err(|_| Reason::Missing)?;
-    if hex(&Sha256::digest(&bytes)) != *expected {
+    if crate::hex(&Sha256::digest(&bytes)) != *expected {
         return Err(Reason::Checksum);
     }
     let decoded = decode(&bytes).map_err(|_| Reason::Compile)?;
@@ -555,7 +551,11 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded, Malformed> {
                     if flags & 3 != 0 {
                         // elemkind (0x00 = funcref) or a reference type.
                         let kind = s.byte()?;
-                        if exprs { ref_type(kind)? } else if kind != 0 { return Err(Malformed) }
+                        if exprs {
+                            ref_type(kind)?;
+                        } else if kind != 0 {
+                            return Err(Malformed);
+                        }
                     }
                     let items = s.count(1)?;
                     for _ in 0..items {
@@ -664,4 +664,60 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded, Malformed> {
         exports,
         instantiable,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lock_lines_follow_the_javascript_pattern() {
+        let pins = read_lock("A=1\nB=2 \r\n C=3\nD =4\nE=5 x\nF=\nG=7\u{a0}\nH=8\u{85}\nA=9\nlower=1\n=0\nI==\n");
+        let pairs: Vec<(&str, &str)> = pins.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        assert_eq!(
+            pairs,
+            [("A", "9"), ("B", "2"), ("G", "7"), ("H", "8\u{85}"), ("I", "=")]
+        );
+    }
+
+    #[test]
+    fn leb128_bounds() {
+        let u = |bytes: &[u8]| Cursor::new(bytes).uleb(32);
+        assert_eq!(u(&[0x00]), Ok(0));
+        assert_eq!(u(&[0xe5, 0x8e, 0x26]), Ok(624_485));
+        assert_eq!(u(&[0x80, 0x00]), Ok(0));
+        assert_eq!(u(&[0xff, 0xff, 0xff, 0xff, 0x0f]), Ok(u64::from(u32::MAX)));
+        assert_eq!(u(&[0xff, 0xff, 0xff, 0xff, 0x1f]), Err(Malformed));
+        assert_eq!(u(&[0x80, 0x80, 0x80, 0x80, 0x80, 0x00]), Err(Malformed));
+        assert_eq!(u(&[0x80]), Err(Malformed));
+        let s = |bytes: &[u8]| Cursor::new(bytes).sleb(32);
+        assert_eq!(s(&[0x7f]), Ok(-1));
+        assert_eq!(s(&[0x3f]), Ok(63));
+        assert_eq!(s(&[0xc0, 0x00]), Ok(64));
+        assert_eq!(s(&[0xfa, 0xff, 0x03]), Ok(65530));
+        assert_eq!(s(&[0xff, 0xff, 0xff, 0xff, 0x07]), Ok(i64::from(i32::MAX)));
+        assert_eq!(s(&[0x80, 0x80, 0x80, 0x80, 0x78]), Ok(i64::from(i32::MIN)));
+        // The unused bits of the fifth byte must repeat the sign.
+        assert_eq!(s(&[0xff, 0xff, 0xff, 0xff, 0x0f]), Err(Malformed));
+        assert_eq!(s(&[0x80, 0x80, 0x80, 0x80, 0x70]), Err(Malformed));
+        assert_eq!(s(&[0x80, 0x80, 0x80, 0x80, 0x80, 0x00]), Err(Malformed));
+        let s64 = |bytes: &[u8]| Cursor::new(bytes).sleb(64);
+        assert_eq!(s64(&[0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00]), Ok(i64::MAX));
+        assert_eq!(s64(&[0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x7f]), Ok(i64::MIN));
+        assert_eq!(s64(&[0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01]), Err(Malformed));
+    }
+
+    #[test]
+    fn preflight_order() {
+        let module = b"\0asm\x01\0\0\0".to_vec();
+        let pin = crate::hex(&Sha256::digest(&module));
+        let lock = format!("{LOCK_KEY}={pin}\n").into_bytes();
+        let gone = || Err(std::io::Error::from(std::io::ErrorKind::NotFound));
+        assert_eq!(preflight(gone(), gone()), Err(Reason::Lock));
+        assert_eq!(preflight(Ok(lock.clone()), gone()), Err(Reason::Missing));
+        assert_eq!(preflight(Ok(lock.clone()), Ok(b"x".to_vec())), Err(Reason::Checksum));
+        // An empty module decodes and imports nothing, but exports none of the ABI.
+        assert_eq!(preflight(Ok(lock), Ok(module)), Err(Reason::Abi));
+        assert_eq!(Reason::Instantiate.to_string(), "the sandbox bridge (rust) failed (instantiate)");
+    }
 }
