@@ -615,7 +615,7 @@ fn gen_model_scan(r: &mut Rng, root: &Path) {
         )),
         7 => Some(format!("  {literal}\n")),
         8 => Some(format!("{from_path}\n")),
-        9 | 10 | 11 | 12 => Some(format!("'use strict';\n{path_line}\n{from_path}\n")),
+        9..=12 => Some(format!("'use strict';\n{path_line}\n{from_path}\n")),
         _ => Some(format!("'use strict';\n{literal}\n")),
     };
     if let Some(m) = marker {
