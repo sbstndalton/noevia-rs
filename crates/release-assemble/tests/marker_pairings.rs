@@ -1,0 +1,544 @@
+//! The Core marker readers (`src/core_marker.rs`) and the marker pairings (`src/marker_pairings.rs`) against
+//! the shell they port, read verbatim from `$ASSEMBLE_RELEASE_SH` (noevia's deploy/tools/assemble-release.sh):
+//! (1) the ten `*_core_version` / `auto_roles_core_owner` functions over generated Core modules, run with bash
+//! and node; (2) the seven pairing blocks (from `X_core_owner="$(…)"` to their last refusal) over generated
+//! trees, refusal text included.
+//!
+//! Without `ASSEMBLE_RELEASE_SH`, bash or node the comparison is skipped (a failure under
+//! `MARKER_PAIRINGS_ORACLE_REQUIRED=1` or `RELEASE_ASSEMBLE_ORACLES_REQUIRED=1`).
+//! `MARKER_PAIRINGS_ROUNDS` sets the number of generated inputs per reader or pairing (default 40).
+
+#![cfg(unix)]
+#![allow(clippy::indexing_slicing, clippy::expect_used)]
+
+mod common;
+
+use release_assemble::core_marker::{self, Spec};
+use release_assemble::marker_pairings::{self, MarkerPairing};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+fn required() -> bool {
+    [
+        "MARKER_PAIRINGS_ORACLE_REQUIRED",
+        "RELEASE_ASSEMBLE_ORACLES_REQUIRED",
+    ]
+    .iter()
+    .any(|k| std::env::var(k).is_ok_and(|v| v == "1"))
+}
+
+fn skip(what: &str) {
+    assert!(!required(), "{what} (required by the environment)");
+    common::skip(what);
+}
+
+fn tool(name: &str) -> bool {
+    Command::new(name)
+        .arg("--version")
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+}
+
+fn rounds() -> usize {
+    std::env::var("MARKER_PAIRINGS_ROUNDS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(40)
+}
+
+/// `NAME() {` up to the first line that is exactly `}`, as the script defines it.
+fn function_text(script: &str, name: &str) -> Option<String> {
+    let head = format!("{name}() {{\n");
+    let at = if script.starts_with(&head) {
+        0
+    } else {
+        script.find(&format!("\n{head}"))? + 1
+    };
+    let rest = &script[at..];
+    let end = rest.find("\n}\n")? + 3;
+    Some(rest[..end].to_string())
+}
+
+/// The script, or why the comparison cannot run.
+fn script() -> Option<(String, String)> {
+    let Ok(path) = std::env::var("ASSEMBLE_RELEASE_SH") else {
+        skip("marker pairings oracle: ASSEMBLE_RELEASE_SH not set");
+        return None;
+    };
+    if !tool("bash") || !tool("node") {
+        skip("marker pairings oracle: bash or node missing");
+        return None;
+    }
+    let text = fs::read_to_string(&path).expect("read ASSEMBLE_RELEASE_SH");
+    Some((path, text))
+}
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() % n as u64) as usize
+    }
+}
+
+/// The values a spec accepts, plus lookalikes.
+fn values(spec: &Spec) -> Vec<String> {
+    let mut out: Vec<String> = match spec.values {
+        core_marker::Values::Table(t) => t.iter().map(|(v, _)| (*v).to_string()).collect(),
+        core_marker::Values::AutoRoles => vec!["rust-auto-roles-write".into()],
+    };
+    let first = out[0].clone();
+    out.push(format!("{first} "));
+    out.push(format!("{first}9"));
+    out.push(
+        first
+            .trim_end_matches(|c: char| c.is_ascii_alphanumeric())
+            .to_string(),
+    );
+    out.push("legacy".into());
+    out
+}
+
+/// One generated Core module for `spec`.
+fn core_module(rng: &mut Rng, spec: &Spec) -> String {
+    let vals = values(spec);
+    let val = &vals[rng.below(vals.len())];
+    let name = spec.export;
+    let lit_word = match spec.absent {
+        core_marker::Absent::NoneUnlessLiteral(l) => l.to_string(),
+        core_marker::Absent::Invalid => "rust-auto-roles-write".into(),
+    };
+    let head = [
+        "",
+        "'use strict';\n",
+        "const x = require('./other.cjs');\nx.y().z;\n",
+        "const { a } = require('node:fs');\na();\n",
+        "// a comment\n",
+        "/* block */\n",
+    ][rng.below(6)];
+    let body = match rng.below(14) {
+        0 => format!("module.exports.{name} = '{val}';\n"),
+        1 => format!("exports.{name} = \"{val}\";\n"),
+        2 => format!("module.exports = {{ other: 1, {name}: '{val}' }};\n"),
+        3 => {
+            let (a, b) = val.split_at(val.len() / 2);
+            format!("const p = '{a}';\nmodule.exports.{name} = p + '{b}';\n")
+        }
+        4 => format!("module.exports.{name} = 1;\n// {val}\n"),
+        5 => format!("throw new Error('no');\nmodule.exports.{name} = '{val}';\n"),
+        6 => format!("module.exports.{name} = '{val}'\n}}\n"),
+        7 => format!("// {lit_word}1\nmodule.exports.other = 1;\n"),
+        8 => "module.exports.other = 1;\n".into(),
+        9 => format!("module.exports.{name} = undefined;\n"),
+        10 => format!("module.exports.{name} = `{val}`;\nconst q = '{val}';\n"),
+        11 => format!("module.exports.{name} = process.env.X || '{val}';\n"),
+        12 => format!("const s = '{val}';\n"),
+        _ => format!("module.exports.{name} = ['{val}'][0];\nmodule.exports.{name}2 = '{val}';\n"),
+    };
+    format!("{head}{body}")
+}
+
+#[test]
+fn core_markers_match_the_shell() {
+    let Some((path, script)) = script() else {
+        return;
+    };
+    let mut defs = String::new();
+    for spec in core_marker::ALL {
+        let text = function_text(&script, spec.shell_name);
+        assert!(text.is_some(), "{} not found in {path}", spec.shell_name);
+        defs.push_str(&text.unwrap_or_default());
+    }
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut rng = Rng(0x51ed_270b_27a9_3c4f);
+    let mut files: Vec<(Spec, std::path::PathBuf)> = Vec::new();
+    for spec in core_marker::ALL {
+        for k in 0..rounds() {
+            let p = dir.path().join(format!("{}-{k}.cjs", spec.name));
+            fs::write(&p, core_module(&mut rng, spec)).expect("write");
+            files.push((*spec, p));
+        }
+        // One known-good module per reader, a missing file and a directory.
+        let good = dir.path().join(format!("{}-good.cjs", spec.name));
+        fs::write(
+            &good,
+            format!("module.exports.{} = '{}';\n", spec.export, values(spec)[0]),
+        )
+        .expect("write");
+        files.push((*spec, good));
+        files.push((*spec, dir.path().join("missing.cjs")));
+        files.push((*spec, dir.path().to_path_buf()));
+    }
+    let mut body = String::from("set -u\nexport LC_ALL=C\n");
+    body.push_str(&defs);
+    body.push_str("while [ $# -gt 0 ]; do printf '%s\\n' \"$(\"$1\" \"$2\")\"; shift 2; done\n");
+    let sh = dir.path().join("core.sh");
+    fs::write(&sh, body).expect("write script");
+    let mut cmd = Command::new("bash");
+    cmd.arg(&sh);
+    for (spec, f) in &files {
+        cmd.arg(spec.shell_name).arg(f);
+    }
+    let out = cmd.output().expect("run bash");
+    assert!(
+        out.status.success(),
+        "bash: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8(out.stdout).expect("utf8");
+    let shell: Vec<&str> = text.lines().collect();
+    assert_eq!(shell.len(), files.len(), "one verdict per file");
+    let mut seen: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+    let mut diffs = Vec::new();
+    for ((spec, f), want) in files.iter().zip(&shell) {
+        let got = core_marker::version(spec, f);
+        seen.entry(spec.name)
+            .or_default()
+            .insert((*want).to_string());
+        if *want != got {
+            diffs.push(format!(
+                "{} on {}: shell {want}, rust {got}\n{}",
+                spec.name,
+                f.display(),
+                fs::read_to_string(f).unwrap_or_default()
+            ));
+        }
+    }
+    for (name, v) in &seen {
+        println!("COUNTS core_marker {name}: {v:?}");
+    }
+    assert!(
+        diffs.is_empty(),
+        "{} differences, first:\n{}",
+        diffs.len(),
+        diffs[0]
+    );
+    for spec in core_marker::ALL {
+        let got = &seen[spec.name];
+        assert!(
+            got.contains("invalid") && got.len() >= 3,
+            "{} reached {got:?}",
+            spec.name
+        );
+    }
+}
+
+/// An evaluation that never ends is cut by the 2 s vm limit on both sides.
+#[test]
+fn a_looping_getter_is_invalid() {
+    let Some((path, script)) = script() else {
+        return;
+    };
+    let spec = core_marker::LEASE;
+    let def = function_text(&script, spec.shell_name);
+    assert!(def.is_some(), "{} not found in {path}", spec.shell_name);
+    let dir = tempfile::tempdir().expect("tempdir");
+    let f = dir.path().join("loop.cjs");
+    fs::write(
+        &f,
+        "Object.defineProperty(module.exports, 'LEASE_CLIENT_MARKER', { get() { for (;;) {} } });\n",
+    )
+    .expect("write");
+    let out = Command::new("bash")
+        .arg("-c")
+        .arg(format!(
+            "{}{} \"$1\"",
+            def.unwrap_or_default(),
+            spec.shell_name
+        ))
+        .arg("x")
+        .arg(&f)
+        .output()
+        .expect("bash");
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim_end(), "invalid");
+    assert_eq!(core_marker::version(&spec, &f), "invalid");
+}
+
+/// Shell prefix, Core values, front markers and the line that ends the block, per pairing.
+struct Shape {
+    pairing: MarkerPairing,
+    prefix: &'static str,
+    rust: &'static [&'static str],
+    end: &'static str,
+}
+
+const SHAPES: &[Shape] = &[
+    Shape {
+        pairing: marker_pairings::LEASE,
+        prefix: "lease",
+        rust: &[
+            "noevia-maintenance-lease-authority/1",
+            "noevia-maintenance-lease-authority/2",
+            "noevia-maintenance-lease-authority/3",
+        ],
+        end: "must move together (core=$lease_core_owner rust=$lease_rs_owner)\"\n",
+    },
+    Shape {
+        pairing: marker_pairings::ADMISSION,
+        prefix: "admission",
+        rust: &[
+            "noevia-inference-admission-authority/1",
+            "noevia-inference-admission-authority/2",
+        ],
+        end: "must move together (core=$admission_core_owner rust=$admission_rs_owner)\"\n",
+    },
+    Shape {
+        pairing: marker_pairings::RESIDUAL,
+        prefix: "residual",
+        rust: &["rust-residual-fallbacks-v1", "rust-residual-fallbacks-v2"],
+        end: "|| die \"residual fallback pairing: Core and Rust must move together\"\n",
+    },
+    Shape {
+        pairing: marker_pairings::SOURCE_STARTUP,
+        prefix: "source_startup",
+        rust: &["rust-source-startup-v1", "rust-source-startup-v2"],
+        end: "|| die \"source startup ownership pairing: Core and Rust must move together\"\n",
+    },
+    Shape {
+        pairing: marker_pairings::DAV_LISTENER,
+        prefix: "dav_listener",
+        rust: &["rust-dav-listener-v1", "rust-dav-listener-v2"],
+        end: "\nfi\n",
+    },
+    Shape {
+        pairing: marker_pairings::OUTBOX,
+        prefix: "outbox",
+        rust: &[
+            "rust-index-outbox-v1",
+            "rust-index-outbox-v2",
+            "rust-index-outbox-v3",
+            "rust-index-outbox-v4",
+        ],
+        end: "Core and Rust capability versions must match\"\n",
+    },
+    Shape {
+        pairing: marker_pairings::MEDIA,
+        prefix: "media",
+        rust: &["rust-media-background-v1", "rust-media-background-v2"],
+        end: "must move together (core=$media_core_owner rust=$media_rs_owner)\"\n",
+    },
+];
+
+fn block(script: &str, s: &Shape) -> Option<String> {
+    let start = script.find(&format!("\n{}_core_owner=\"$(", s.prefix))? + 1;
+    let len = script.get(start..)?.find(s.end)? + s.end.len();
+    script.get(start..start + len).map(str::to_string)
+}
+
+fn put(root: &Path, rel: &str, text: &str) {
+    let p = root.join(rel);
+    fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+    fs::write(p, text).expect("write");
+}
+
+fn maybe(rng: &mut Rng, root: &Path, rel: &str, variants: &[&str]) {
+    if let Some(text) = variants.get(rng.below(variants.len() + 1)) {
+        put(root, rel, text);
+    }
+}
+
+#[test]
+fn marker_pairings_match_the_shell() {
+    let Some((path, script)) = script() else {
+        return;
+    };
+    let code_lines = function_text(&script, "code_lines")
+        .or_else(|| {
+            script
+                .lines()
+                .find(|l| l.starts_with("code_lines() {"))
+                .map(|l| format!("{l}\n"))
+        })
+        .expect("code_lines in the script");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut rng = Rng(0x6a09_e667_f3bc_c908);
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    for s in SHAPES {
+        let p = &s.pairing;
+        let blk = block(&script, s);
+        assert!(
+            blk.is_some(),
+            "the {} pairing block is not in {path}",
+            p.name
+        );
+        let core_def = function_text(&script, p.core.shell_name).expect("core reader");
+        let rs_def =
+            function_text(&script, &format!("{}_rs_version", s.prefix)).expect("rs reader");
+        let prims = dir.path().join(format!("{}.sh", p.name));
+        fs::write(&prims, format!("{code_lines}{core_def}{rs_def}")).expect("primitives");
+        let body = format!(
+            "set -euo pipefail\ndie() {{ echo \"assemble-release: $*\" >&2; exit 1; }}\n. \"$0\"\ntree=\"$1\"\n{}echo PASS\n",
+            blk.unwrap_or_default()
+        );
+        let core_vals = values(&p.core);
+        for round in 0..rounds() {
+            let root = dir.path().join(format!("{}-{round}", p.name));
+            fs::create_dir_all(&root).expect("mkdir");
+            // Core: absent, a value (good or lookalike), or a module without the export.
+            match rng.below(4) {
+                0 => {}
+                1 => put(&root, p.core.file, "module.exports.other = 1;\n"),
+                _ => {
+                    let v = if rng.below(2) == 0 {
+                        &core_vals[0]
+                    } else {
+                        &core_vals[rng.below(core_vals.len())]
+                    };
+                    put(
+                        &root,
+                        p.core.file,
+                        &format!("module.exports.{} = '{v}';\n", p.core.export),
+                    );
+                }
+            }
+            // Front: no file, no entry, a marker, or a malformed entry.
+            let lib = match rng.below(5) {
+                0 => None,
+                1 => Some("pub const FEATURES: &[&str] = &[\"rust-x\"];\n".to_string()),
+                4 => Some(format!(
+                    "pub const FEATURES: &[&str] = &[concat!(\"{}\")];\n",
+                    s.rust[0]
+                )),
+                _ => {
+                    let m = if rng.below(2) == 0 {
+                        s.rust[0]
+                    } else {
+                        s.rust[rng.below(s.rust.len())]
+                    };
+                    Some(format!(
+                        "pub const FEATURES: &[&str] = &[\"rust-x\", \"{m}\"];\n"
+                    ))
+                }
+            };
+            if let Some(lib) = lib {
+                put(&root, "rs/bins/noevia-server/src/lib.rs", &lib);
+            }
+            if p.name == "dav-listener" {
+                maybe(
+                    &mut rng,
+                    &root,
+                    "core/server/index.cjs",
+                    &[
+                        "const a = 1;\n",
+                        "  // davServer\n",
+                        "const h = createDavHandler();\n",
+                        "if (davConfig.available) {}\n",
+                        "if (davConfigXavailable) {}\n",
+                    ],
+                );
+                maybe(&mut rng, &root, "core/server/dav.cjs", &[""]);
+                maybe(&mut rng, &root, "core/server/dav-ops.cjs", &[""]);
+                maybe(
+                    &mut rng,
+                    &root,
+                    "rs/bins/noevia-server/src/main.rs",
+                    &[
+                        "fn main() { dav::start(c); }\n",
+                        "fn main() { dav::start(c); }\n",
+                        "// dav::start(c)\n",
+                        "fn main() { dav::start (c); }\n",
+                    ],
+                );
+                maybe(
+                    &mut rng,
+                    &root,
+                    "noevia/build/web-supervisor.sh",
+                    &[
+                        "want=rust-dav-listener-v1\n",
+                        "want=rust-dav-listener-v1\n",
+                        "# rust-dav-listener-v1\n",
+                    ],
+                );
+            }
+            let out = Command::new("bash")
+                .env("LC_ALL", "C")
+                .arg("-c")
+                .arg(&body)
+                .arg(&prims)
+                .arg(&root)
+                .output()
+                .expect("bash runs");
+            let shell = if out.status.success() {
+                String::from_utf8_lossy(&out.stdout).trim_end().to_string()
+            } else {
+                String::from_utf8_lossy(&out.stderr)
+                    .lines()
+                    .last()
+                    .unwrap_or_default()
+                    .to_string()
+            };
+            let rust = match marker_pairings::pairing(&root, p) {
+                Ok(()) => "PASS".to_string(),
+                Err(m) => format!("assemble-release: {m}"),
+            };
+            assert_eq!(shell, rust, "{} tree {}", p.name, root.display());
+            *seen.entry(format!("{}: {shell}", p.name)).or_default() += 1;
+        }
+    }
+    for (v, n) in &seen {
+        println!("COUNTS marker_pairing {n} x {v}");
+    }
+    for s in SHAPES {
+        let name = s.pairing.name;
+        let reached = seen
+            .keys()
+            .filter(|k| k.starts_with(&format!("{name}: ")))
+            .count();
+        assert!(
+            seen.contains_key(&format!("{name}: PASS")) && reached >= 3,
+            "{name} reached {reached} verdicts"
+        );
+    }
+}
+
+#[test]
+fn cli_core_marker_and_pairing() {
+    let bin = env!("CARGO_BIN_EXE_release-assemble");
+    let dir = tempfile::tempdir().expect("tempdir");
+    // A missing Core file and no front file: none on both sides, the pairing passes (no node needed).
+    let out = Command::new(bin)
+        .args(["core-marker", "lease"])
+        .arg(dir.path().join("missing.cjs"))
+        .output()
+        .expect("run");
+    assert!(out.status.success());
+    assert_eq!(out.stdout, b"none");
+    let out = Command::new(bin)
+        .args(["core-marker", "nope", "x"])
+        .output()
+        .expect("run");
+    assert_eq!(out.status.code(), Some(2));
+    let out = Command::new(bin)
+        .args(["pairing", "dav-listener"])
+        .arg(dir.path())
+        .output()
+        .expect("run");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    put(
+        dir.path(),
+        "rs/bins/noevia-server/src/lib.rs",
+        "pub const FEATURES: &[&str] = &[\"rust-index-outbox-v2\"];\n",
+    );
+    let out = Command::new(bin)
+        .args(["pairing", "index-outbox"])
+        .arg(dir.path())
+        .output()
+        .expect("run");
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&out.stderr).trim_end(),
+        "assemble-release: index outbox ownership pairing: Core and Rust capability versions must match"
+    );
+}

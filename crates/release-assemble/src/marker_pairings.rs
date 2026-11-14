@@ -161,13 +161,18 @@ fn dav_listener_moved(tree: &Path) -> Result<(), String> {
     ) {
         return Err(format!("{D}: Node listener remains"));
     }
-    if tree.join("core/server/dav.cjs").is_file() || tree.join("core/server/dav-ops.cjs").is_file() {
+    if tree.join("core/server/dav.cjs").is_file() || tree.join("core/server/dav-ops.cjs").is_file()
+    {
         return Err(format!("{D}: live Node handlers remain"));
     }
     if !lines_have(tree, "rs/bins/noevia-server/src/main.rs", &["dav::start("]) {
         return Err(format!("{D}: native startup hook absent"));
     }
-    if !lines_have(tree, "noevia/build/web-supervisor.sh", &["rust-dav-listener-v1"]) {
+    if !lines_have(
+        tree,
+        "noevia/build/web-supervisor.sh",
+        &["rust-dav-listener-v1"],
+    ) {
         return Err(format!("{D}: supervisor comparison absent"));
     }
     Ok(())
@@ -215,7 +220,10 @@ mod tests {
         );
         assert_eq!(
             decide(t.path(), &OUTBOX, "v2", "v3"),
-            Err("index outbox ownership pairing: Core and Rust capability versions must match".into())
+            Err(
+                "index outbox ownership pairing: Core and Rust capability versions must match"
+                    .into()
+            )
         );
     }
 
@@ -227,8 +235,9 @@ mod tests {
         put(t.path(), LIB_RS, &lib("\"rust-media-background-v1\""));
         assert_eq!(pairing_with(t.path(), &MEDIA, &v1), Ok(()));
         put(t.path(), LIB_RS, &lib("\"other\""));
-        assert!(pairing_with(t.path(), &MEDIA, &v1)
-            .is_err_and(|e| e.ends_with("(core=v1 rust=none)")));
+        assert!(
+            pairing_with(t.path(), &MEDIA, &v1).is_err_and(|e| e.ends_with("(core=v1 rust=none)"))
+        );
         // No Core file: none, whatever node would say.
         let _ = fs::remove_file(t.path().join(core_marker::MEDIA.file));
         assert_eq!(pairing_with(t.path(), &MEDIA, &v1), Ok(()));
@@ -240,11 +249,27 @@ mod tests {
         let v1 = |_: &Path, _: &str| Eval::Str("rust-dav-listener-v1".into());
         put(t.path(), core_marker::DAV_LISTENER.file, "x");
         put(t.path(), LIB_RS, &lib("\"rust-dav-listener-v1\""));
-        put(t.path(), "core/server/index.cjs", "// davServer\nconst a = 1;\n");
-        put(t.path(), "rs/bins/noevia-server/src/main.rs", "fn main() { dav::start(x); }\n");
-        put(t.path(), "noevia/build/web-supervisor.sh", "want=rust-dav-listener-v1\n");
+        put(
+            t.path(),
+            "core/server/index.cjs",
+            "// davServer\nconst a = 1;\n",
+        );
+        put(
+            t.path(),
+            "rs/bins/noevia-server/src/main.rs",
+            "fn main() { dav::start(x); }\n",
+        );
+        put(
+            t.path(),
+            "noevia/build/web-supervisor.sh",
+            "want=rust-dav-listener-v1\n",
+        );
         assert_eq!(pairing_with(t.path(), &DAV_LISTENER, &v1), Ok(()));
-        put(t.path(), "core/server/index.cjs", "const s = davConfig.available;\n");
+        put(
+            t.path(),
+            "core/server/index.cjs",
+            "const s = davConfig.available;\n",
+        );
         assert_eq!(
             pairing_with(t.path(), &DAV_LISTENER, &v1),
             Err("DAV listener ownership pairing: Node listener remains".into())
@@ -256,13 +281,25 @@ mod tests {
             Err("DAV listener ownership pairing: live Node handlers remain".into())
         );
         let _ = fs::remove_file(t.path().join("core/server/dav-ops.cjs"));
-        put(t.path(), "rs/bins/noevia-server/src/main.rs", "// dav::start(x)\n");
+        put(
+            t.path(),
+            "rs/bins/noevia-server/src/main.rs",
+            "// dav::start(x)\n",
+        );
         assert_eq!(
             pairing_with(t.path(), &DAV_LISTENER, &v1),
             Err("DAV listener ownership pairing: native startup hook absent".into())
         );
-        put(t.path(), "rs/bins/noevia-server/src/main.rs", "dav::start(x)\n");
-        put(t.path(), "noevia/build/web-supervisor.sh", "# rust-dav-listener-v1\n");
+        put(
+            t.path(),
+            "rs/bins/noevia-server/src/main.rs",
+            "dav::start(x)\n",
+        );
+        put(
+            t.path(),
+            "noevia/build/web-supervisor.sh",
+            "# rust-dav-listener-v1\n",
+        );
         assert_eq!(
             pairing_with(t.path(), &DAV_LISTENER, &v1),
             Err("DAV listener ownership pairing: supervisor comparison absent".into())

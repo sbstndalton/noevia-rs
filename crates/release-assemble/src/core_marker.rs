@@ -379,13 +379,28 @@ mod tests {
     #[test]
     fn table_values() {
         let s = |v: &str| Eval::Str(v.into());
-        assert_eq!(decide(&LEASE, "", &s("noevia-maintenance-lease-client/1")), "v1");
-        assert_eq!(decide(&LEASE, "", &s("noevia-maintenance-lease-client/2")), "v2");
-        assert_eq!(decide(&LEASE, "", &s("noevia-maintenance-lease-client/3")), "invalid");
-        assert_eq!(decide(&LEASE, "", &s("noevia-maintenance-lease-client/1 ")), "invalid");
+        assert_eq!(
+            decide(&LEASE, "", &s("noevia-maintenance-lease-client/1")),
+            "v1"
+        );
+        assert_eq!(
+            decide(&LEASE, "", &s("noevia-maintenance-lease-client/2")),
+            "v2"
+        );
+        assert_eq!(
+            decide(&LEASE, "", &s("noevia-maintenance-lease-client/3")),
+            "invalid"
+        );
+        assert_eq!(
+            decide(&LEASE, "", &s("noevia-maintenance-lease-client/1 ")),
+            "invalid"
+        );
         assert_eq!(decide(&OUTBOX, "", &s("rust-index-outbox-v3")), "v3");
         assert_eq!(decide(&RERANKER, "", &s("reranker-settings-v1")), "v1");
-        assert_eq!(decide(&MEDIA, "", &s("rust-media-background-v2")), "invalid");
+        assert_eq!(
+            decide(&MEDIA, "", &s("rust-media-background-v2")),
+            "invalid"
+        );
         for e in [Eval::Threw, Eval::NotString, Eval::Failed] {
             for spec in ALL {
                 assert_eq!(decide(spec, "", &e), "invalid", "{}", spec.name);
@@ -397,11 +412,21 @@ mod tests {
     fn absence_and_the_literal() {
         assert_eq!(decide(&LEASE, "const x = 1;", &Eval::Undefined), "none");
         assert_eq!(
-            decide(&LEASE, "// noevia-maintenance-lease-client/1", &Eval::Undefined),
+            decide(
+                &LEASE,
+                "// noevia-maintenance-lease-client/1",
+                &Eval::Undefined
+            ),
             "invalid"
         );
-        assert_eq!(decide(&DAV_LISTENER, "rust-dav-listener-", &Eval::Undefined), "none");
-        assert_eq!(decide(&DAV_LISTENER, "rust-dav-listener-v", &Eval::Undefined), "invalid");
+        assert_eq!(
+            decide(&DAV_LISTENER, "rust-dav-listener-", &Eval::Undefined),
+            "none"
+        );
+        assert_eq!(
+            decide(&DAV_LISTENER, "rust-dav-listener-v", &Eval::Undefined),
+            "invalid"
+        );
         assert_eq!(decide(&AUTO_ROLES_WRITE, "", &Eval::Undefined), "invalid");
     }
 
@@ -419,10 +444,17 @@ mod tests {
         assert_eq!(decide(&AUTO_ROLES_WRITE, "x", &v), "invalid");
         // A line break ends the class; the next quote may open a new match.
         assert_eq!(auto_roles_markers("'rust-auto-roles-write\n'"), 0);
-        assert_eq!(auto_roles_markers("\"rust-auto-roles-write\"rust-auto-roles-write'"), 2);
+        assert_eq!(
+            auto_roles_markers("\"rust-auto-roles-write\"rust-auto-roles-write'"),
+            2
+        );
         assert_eq!(auto_roles_markers("'rust-auto-roles-write"), 0);
         assert_eq!(
-            decide(&AUTO_ROLES_WRITE, ok, &Eval::Str("rust-auto-roles-write ".into())),
+            decide(
+                &AUTO_ROLES_WRITE,
+                ok,
+                &Eval::Str("rust-auto-roles-write ".into())
+            ),
             "invalid"
         );
     }
@@ -431,8 +463,14 @@ mod tests {
     fn missing_file_is_none_without_evaluating() {
         let never = |_: &Path, _: &str| -> Eval { Eval::Str("rust-dav-listener-v1".into()) };
         let dir = std::env::temp_dir().join("release-assemble-core-marker-missing-xyz");
-        assert_eq!(version_with(&DAV_LISTENER, &dir.join("nope.cjs"), &never), "none");
-        assert_eq!(version_with(&DAV_LISTENER, &std::env::temp_dir(), &never), "none");
+        assert_eq!(
+            version_with(&DAV_LISTENER, &dir.join("nope.cjs"), &never),
+            "none"
+        );
+        assert_eq!(
+            version_with(&DAV_LISTENER, &std::env::temp_dir(), &never),
+            "none"
+        );
     }
 
     #[test]
