@@ -56,6 +56,11 @@
 //!                                                 computes discovery with the MCP discovery pairing
 //!                                                 (council p15) instead; auto beside an explicit
 //!                                                 word is a usage error (noevia#2836)
+//! release-assemble pairings TREE [--trace]      every ported pairing in the script's order (order::ORDER,
+//!                                                 noevia#2836 item 2), verdicts handed forward; the first
+//!                                                 refusal is the answer; on success the verdicts later
+//!                                                 guards read, one `name=rust` or `name=` line each;
+//!                                                 --trace names each step on stderr before it runs
 //! ```
 //! Refusals print `assemble-release: <reason>` on stderr and exit 1; bad usage exits 2.
 
@@ -64,12 +69,12 @@ use release_assemble::lock::Lock;
 use release_assemble::plan::{self, Component, Resolution, Resolved};
 use release_assemble::{
     bridged, core_marker, core_requires, digest, facts, features_reader, marker_pairings,
-    model_pairings, route_pairings, tar, tree,
+    model_pairings, order, route_pairings, tar, tree,
 };
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: release-assemble lock-value LOCK KEY | plan LOCK SHA | check-sha256 FILE REPO REF SUM | extract TGZ DEST [STRIP] | finish TREE SHA OUT_DIR WEB CORE SERVICES [RS] | manifest TGZ | routes-toml FILE | move-capability FILE NAME VALUE KIND | project-routes-core FILE [NAME] | core-requires FILE MODULE | features-version READER FILE | core-marker NAME FILE | code-body FILE | pairing NAME TREE [VERDICTS]";
+const USAGE: &str = "usage: release-assemble lock-value LOCK KEY | plan LOCK SHA | check-sha256 FILE REPO REF SUM | extract TGZ DEST [STRIP] | finish TREE SHA OUT_DIR WEB CORE SERVICES [RS] | manifest TGZ | routes-toml FILE | move-capability FILE NAME VALUE KIND | project-routes-core FILE [NAME] | core-requires FILE MODULE | features-version READER FILE | core-marker NAME FILE | code-body FILE | pairing NAME TREE [VERDICTS] | pairings TREE [--trace]";
 
 fn write_out(bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
@@ -364,6 +369,29 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             if let Some(d) = discovery {
                 features_reader::discovery_deferred(d)?;
             }
+            Ok(ExitCode::SUCCESS)
+        }
+        // Every ported pairing in the script's order (council p21, noevia#2836 item 2).
+        ["pairings", tree_dir, rest @ ..] => {
+            let trace = match rest {
+                [] => false,
+                ["--trace"] => true,
+                _ => return Ok(usage()),
+            };
+            let v = order::run_with(Path::new(tree_dir), |name| {
+                if trace {
+                    eprintln!("pairing {name}");
+                }
+            })?;
+            let word = |b: bool| if b { "rust" } else { "" };
+            let lines = [
+                format!("project_lifecycle_rs_owner={}", word(v.lifecycle_rs_owner)),
+                format!("project_storage_rs_owner={}", word(v.storage_rs_owner)),
+                format!("md_rs_owner={}", word(v.discovery_rs_owner)),
+                format!("auto_roles_write_owner={}", word(v.auto_roles_write)),
+                format!("chat_mirror_paired={}", word(v.chat_mirror_paired)),
+            ];
+            write_lines(&lines.iter().map(|l| l.as_bytes().to_vec()).collect::<Vec<_>>())?;
             Ok(ExitCode::SUCCESS)
         }
         _ => Ok(usage()),

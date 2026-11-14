@@ -1,0 +1,95 @@
+# noevia main df816a8a deploy/tools/assemble-release.sh: first line of each die "<label>" whose label (text up to the first quote, colon or dollar, trailing spaces dropped) says pairing, and the two anchors that are not a die label (@...). Generated with awk; tests/assemble_order.rs::extract is the same rule.
+847	feature ownership pairing
+868	Diary ownership pairing
+889	chat edge ownership pairing
+910	Diary local exchange ownership pairing
+966	chat turn ownership pairing
+974	chat turn pairing
+993	Diary route ownership pairing
+1036	model read ownership pairing
+1061	project source read ownership pairing
+1086	project create/delete ownership pairing
+1115	project storage write ownership pairing
+1137	project file delete ownership pairing
+1165	project configuration ownership pairing
+1209	deep research ownership pairing
+1268	task read ownership pairing
+1316	model scan read ownership pairing
+1369	code egress issuer pairing
+1381	calibration cancellation ownership pairing
+1416	calibration start/read ownership pairing
+1590	MCP discovery ownership pairing
+1610	diary backup worker pairing
+1625	budget watch pairing
+1648	calibration worker pairing
+1662	auto-tune settings ownership pairing
+1698	tool approval ownership pairing
+1708	approval registry ownership pairing
+1760	framing suggestion ownership pairing
+1792	toolbox picker ownership pairing
+1830	auto-tune read ownership pairing
+1854	auto-tune runner ownership pairing
+1955	native chat executor pairing
+2004	Code executor pairing
+2045	model writes pairing
+2097	model manager proxy pairing
+2119	embedding admin pairing
+2144	idle unload read ownership pairing
+2178	model assignments read ownership pairing
+2248	model downloads read ownership pairing
+2279	preset read ownership pairing
+2313	autotune dismissal ownership pairing
+2348	auto-tune resume ownership pairing
+2394	retention PUT ownership pairing
+2409	auto-tune cancellation ownership pairing
+2444	untuned discovery ownership pairing
+2490	account deletion ownership pairing
+2520	project document page reader ownership pairing
+2544	conversation import ownership pairing
+2569	project document upload ownership pairing
+2594	public page ownership pairing
+2621	plugin directory ownership pairing
+2762	auto-roles write ownership pairing
+2803	@close-out
+2813	chat search ownership pairing
+2819	chat download ownership pairing
+2833	decision settings ownership pairing
+2855	storage integration ownership pairing
+2881	vault mirror preference ownership pairing
+2903	storage connection ownership pairing
+2927	provider registry ownership pairing
+2964	provider key reseal ownership pairing
+2986	provider test ownership pairing
+3013	ChatGPT sign-in ownership pairing
+3047	MCP credential ownership pairing
+3104	MCP directory ownership pairing
+3133	permitted tools ownership pairing
+3153	connectors ownership pairing
+3185	provider model list ownership pairing
+3206	Google Drive ownership pairing
+3237	off-site backup ownership pairing
+3265	model sizing ownership pairing
+3291	model state read ownership pairing
+3339	model maintenance ownership pairing
+3364	evidence recheck ownership pairing
+3400	web-address GET ownership pairing
+3413	large-document lock pairing
+3440	project source work ownership pairing
+3498	source job ownership pairing
+3521	source job store pairing
+3695	maintenance lease pairing
+3867	inference admission pairing
+3897	reranker settings ownership pairing
+4149	chat mirror ownership pairing
+4153	chat mirror schedule ownership pairing
+4189	web-address ownership pairing
+4194	web-address POST ownership pairing
+4315	chat move POST ownership pairing
+4317	chat move capability pairing
+4493	residual fallback pairing
+4643	source startup ownership pairing
+4792	DAV listener ownership pairing
+4807	@mcp-discovery-deferred
+4855	inference machines ownership pairing
+5040	index outbox ownership pairing
+5213	media worker pairing
