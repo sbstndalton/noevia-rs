@@ -239,10 +239,9 @@ pub struct ToolsGate {
     now: fn() -> f64,
 }
 
+#[allow(clippy::cast_precision_loss)]
 fn now_ms() -> f64 {
-    #[allow(clippy::cast_precision_loss)]
-    let ms = crate::identity::now_ms() as f64;
-    ms
+    crate::identity::now_ms() as f64
 }
 
 impl Default for ToolsGate {

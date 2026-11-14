@@ -245,10 +245,9 @@ fn the_error_texts_carry_connect_errors_cases() {
 /// The TTL test's own clock (tests run in parallel; the others use [`frozen`]).
 static CLOCK: AtomicU64 = AtomicU64::new(0);
 
+#[allow(clippy::cast_precision_loss)]
 fn clock() -> f64 {
-    #[allow(clippy::cast_precision_loss)]
-    let t = CLOCK.load(Ordering::SeqCst) as f64;
-    t
+    CLOCK.load(Ordering::SeqCst) as f64
 }
 
 /// A template the analysis says takes tools natively, and one it says must not get them.

@@ -59,7 +59,8 @@ fn machine_frame(v: &JValue) -> Result<Option<MachineFrame>, Unreadable> {
                     }
                     // Whole and in [2048, 2e6].
                     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                    Some(n as u32)
+                    let n = n as u32;
+                    Some(n)
                 }
             };
             let only_true = |k: &str| match v.get(k) {
