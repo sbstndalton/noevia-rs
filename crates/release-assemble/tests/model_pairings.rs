@@ -295,7 +295,10 @@ fn core_requires_matches_node() {
 
 #[test]
 fn core_requires_reads_bytes_like_the_file() {
-    assert_eq!(core_requires(b"require('./m.cjs')", "./m.cjs"), Requires::Yes);
+    assert_eq!(
+        core_requires(b"require('./m.cjs')", "./m.cjs"),
+        Requires::Yes
+    );
     assert_eq!(
         core_requires_file(Path::new("/nonexistent/x.cjs"), "./m.cjs"),
         Requires::No
@@ -642,7 +645,10 @@ fn old_trees_pass_and_a_named_switch_without_its_module_is_refused() {
         "// NOEVIA_RUST_MODEL_MANAGER moves later\n",
     )]);
     let err = model_pairings::model_manager_pairing(t.path()).expect_err("refused");
-    assert!(err.contains("names NOEVIA_RUST_MODEL_MANAGER but has no"), "{err}");
+    assert!(
+        err.contains("names NOEVIA_RUST_MODEL_MANAGER but has no"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -694,23 +700,40 @@ fn a_commented_require_is_not_a_load() {
             "core/server/index.cjs",
             "// require('./rust-model-manager-proxy.cjs')\n",
         ),
-        ("core/server/rust-model-manager-proxy.cjs", "'use strict';\n"),
+        (
+            "core/server/rust-model-manager-proxy.cjs",
+            "'use strict';\n",
+        ),
     ]);
     let err = model_pairings::model_manager_pairing(t.path()).expect_err("refused");
-    assert!(err.contains("Core does not load server/rust-model-manager-proxy.cjs"), "{err}");
+    assert!(
+        err.contains("Core does not load server/rust-model-manager-proxy.cjs"),
+        "{err}"
+    );
     fs::write(t.path().join("core/server/index.cjs"), "/* open\n").expect("rewrite");
     let err = model_pairings::model_manager_pairing(t.path()).expect_err("refused");
-    assert_eq!(err, "model manager proxy pairing: Core's index.cjs could not be read");
+    assert_eq!(
+        err,
+        "model manager proxy pairing: Core's index.cjs could not be read"
+    );
 }
 
 #[test]
 fn cli_core_requires_code_body_and_pairing_names() {
     let t = tree_with(&[
-        ("core/server/index.cjs", "const a = require('./a.cjs');\n// require('./b.cjs')\n"),
+        (
+            "core/server/index.cjs",
+            "const a = require('./a.cjs');\n// require('./b.cjs')\n",
+        ),
         ("x.rs", "a\n// b\nc\n#[cfg(test)]\nmod tests {}\n"),
     ]);
     let bin = env!("CARGO_BIN_EXE_release-assemble");
-    let run = |args: &[&str]| Command::new(bin).args(args).output().expect("the binary runs");
+    let run = |args: &[&str]| {
+        Command::new(bin)
+            .args(args)
+            .output()
+            .expect("the binary runs")
+    };
     let index = t.path().join("core/server/index.cjs");
     let index = index.to_str().expect("a UTF-8 path");
     for (module, want) in [("./a.cjs", "yes"), ("./b.cjs", "no")] {
