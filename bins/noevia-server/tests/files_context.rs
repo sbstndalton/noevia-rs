@@ -375,3 +375,99 @@ async fn small_files_only_never_embed() {
         json!([{ "file": "qa-small.md", "body": "a short note", "kind": "file" }])
     );
 }
+
+// Council p19: the same answers through `POST /v1/retrieval/files-context`'s handler
+// (native_files_context/route.rs), as core rust-retrieval.cjs `askFilesContext` sends the body.
+
+/// The route's body for [`large_files`], as core's `filesContextRequest` builds it.
+fn route_body(want: &[Value], query: &str, extra: Value) -> Vec<u8> {
+    let files: Vec<Value> = large_files(want)
+        .into_iter()
+        .map(|s| serde_json::from_str(&js_json::stringify(&s.file).unwrap()).unwrap())
+        .collect();
+    let mut body = json!({
+        "user": USER, "projectId": PROJECT, "query": query,
+        "external": vec![false; files.len()], "files": files,
+        "attached": false, "images": false, "versions": {},
+    });
+    for (k, v) in extra.as_object().unwrap() {
+        body[k] = v.clone();
+    }
+    serde_json::to_vec(&body).unwrap()
+}
+
+async fn route(app: &Arc<App>, body: &[u8]) -> (u16, Value) {
+    let (status, text) =
+        noevia_server::native_files_context::route::store_answer(Arc::clone(app), body).await;
+    (status, serde_json::from_str(&text).unwrap())
+}
+
+#[tokio::test]
+async fn the_route_answers_what_answer_answers_with_one_embed() {
+    let r = rig("on", Some(false)).await;
+    let project = JValue::Str(PROJECT.into());
+    let req = request(&project, large_files(&r.want), &r.query);
+    let (block, placed, injected) = answered(answer(Arc::clone(&r.app), &req).await);
+    assert_eq!(r.embeds.load(Ordering::SeqCst), 1);
+    let (status, got) = route(&r.app, &route_body(&r.want, &r.query, json!({}))).await;
+    assert_eq!(status, 200);
+    assert_eq!(r.embeds.load(Ordering::SeqCst), 2, "the route searched once");
+    assert_eq!(got, json!({ "text": block, "placed": placed, "injected": injected }));
+}
+
+#[tokio::test]
+async fn compose_only_over_nodes_hits_never_embeds_and_matches_the_search() {
+    let r = rig("shadow", Some(false)).await;
+    let project = JValue::Str(PROJECT.into());
+    let req = request(&project, large_files(&r.want), &r.query);
+    let (block, placed, injected) = answered(answer(Arc::clone(&r.app), &req).await);
+    let before = r.embeds.load(Ordering::SeqCst);
+    let hits: Vec<Value> = r
+        .want
+        .iter()
+        .map(|h| json!({ "file": h["file"], "body": h["body"], "score": h["score"] }))
+        .collect();
+    let (status, got) = route(&r.app, &route_body(&r.want, &r.query, json!({ "hits": hits }))).await;
+    assert_eq!(status, 200);
+    assert_eq!(r.embeds.load(Ordering::SeqCst), before, "compose only: no embed");
+    assert_eq!(got, json!({ "text": block, "placed": placed, "injected": injected }));
+}
+
+#[tokio::test]
+async fn nodes_wanted_versions_filter_the_routes_search() {
+    let r = rig("on", Some(false)).await;
+    let gone = r.want[0]["file"].as_str().unwrap().to_owned();
+    // A delete Node has not finished (`null`): none of that file's chunks is current.
+    let mut versions = serde_json::Map::new();
+    versions.insert(gone.clone(), Value::Null);
+    let (status, got) = route(
+        &r.app,
+        &route_body(&r.want, &r.query, json!({ "versions": versions })),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let excerpts: Vec<&Value> = got["injected"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] == "excerpt")
+        .collect();
+    assert!(excerpts.iter().all(|e| e["file"] != gone.as_str()), "{got}");
+    let kept = r.want.iter().filter(|h| h["file"] != gone.as_str()).count();
+    assert_eq!(excerpts.len(), kept);
+}
+
+#[tokio::test]
+async fn the_route_defers_off_and_refuses_a_malformed_body() {
+    let off = rig("off", Some(false)).await;
+    let (status, got) = route(&off.app, &route_body(&off.want, &off.query, json!({}))).await;
+    assert_eq!((status, got), (200, json!({ "defer": "off" })));
+    assert_eq!(off.embeds.load(Ordering::SeqCst), 0);
+    let (status, got) = route(&off.app, br#"{"user":null}"#).await;
+    assert_eq!((status, got), (400, json!({ "error": "projectId required" })));
+    let on = rig("on", Some(false)).await;
+    let (status, got) =
+        route(&on.app, &route_body(&on.want, &on.query, json!({ "user": null }))).await;
+    assert_eq!((status, got), (200, json!({ "defer": "shared index" })));
+    assert_eq!(on.embeds.load(Ordering::SeqCst), 0);
+}
