@@ -403,9 +403,13 @@ pub(crate) fn handoff_headers(token: HeaderValue) -> [(&'static str, HeaderValue
             chat_turn::handoff::HANDOFF_CAPS_HEADER,
             // chat_provider.rs: `providers` only with its switch on (off everywhere; no core reads it yet), and the
             // sign-in token beside it only with its own switch once the external-row rules are cleared (never yet).
-            HeaderValue::from_str(&crate::chat_provider::front_caps(
-                crate::chat_provider::offered(),
-                crate::chat_provider::signin_offered(),
+            // Council p18-3: `machines` after them only when chat_machine.rs offers it (locked off: CORE_HALF).
+            HeaderValue::from_str(&crate::chat_machine::with_caps(
+                crate::chat_provider::front_caps(
+                    crate::chat_provider::offered(),
+                    crate::chat_provider::signin_offered(),
+                ),
+                crate::chat_machine::offered(),
             ))
             .unwrap_or_else(|_| HeaderValue::from_static(chat_turn::handoff::HANDOFF_CAPS)),
         ),

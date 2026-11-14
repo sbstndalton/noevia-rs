@@ -286,9 +286,23 @@ fn the_switch_needs_the_hold_and_cores_half() {
         assert!(!offered_by(true, true, v), "{v:?}");
     }
     // Council p18-3 wired the hold; core's half is the lock left.
-    assert!(HOLD_WIRED);
-    assert!(!CORE_HALF);
+    const { assert!(HOLD_WIRED) };
+    const { assert!(!CORE_HALF) };
     assert!(!offered());
+}
+
+#[test]
+fn the_caps_header_names_machines_only_when_offered() {
+    let base = chat_turn::handoff::HANDOFF_CAPS.to_string();
+    assert_eq!(with_caps(base.clone(), false), base);
+    assert_eq!(with_caps(base.clone(), true), format!("{base},machines"));
+    // Beside the provider rows' tokens, last; core splits the header on commas (handoffCaps.has('machines')).
+    let rows = crate::chat_provider::front_caps(true, false);
+    let named = with_caps(rows.clone(), true);
+    assert!(named.starts_with(&rows));
+    assert_eq!(named.split(',').filter(|t| *t == CAPS_TOKEN).count(), 1);
+    // This build: never named (CORE_HALF), so the header is exactly the provider rows' as before.
+    assert_eq!(with_caps(rows.clone(), offered()), rows);
 }
 
 #[test]

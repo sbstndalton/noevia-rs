@@ -58,8 +58,8 @@ pub const CAPS_TOKEN: &str = "machines";
 /// The front's switch for naming [`CAPS_TOKEN`]: `1` names it (with [`HOLD_WIRED`] and [`CORE_HALF`]); unset or
 /// anything else does not.
 pub const SWITCH: &str = "NOEVIA_RUST_CHAT_MACHINES";
-/// Whether a native machine turn is counted on its machine while it runs (#1880). False: see the module docs. The
-/// change that wires the machine service's in-process count turns it true, with that count's tests.
+/// Whether a native machine turn is counted on its machine while it runs (#1880). True since council p18-3: the
+/// machine service's in-process count ([`TurnHold`], machine_service.rs `begin_native_turn`) is taken at [`setup`].
 pub const HOLD_WIRED: bool = true;
 /// Whether core's half is merged and paired (rust-chat-native.cjs lifts `t.machine` for a front naming
 /// [`CAPS_TOKEN`] and writes the frame's `machine` fact; release-assemble pairs [`MACHINES_FEATURE`] with it). False:
@@ -94,6 +94,15 @@ pub const OFF_NETWORK: &str = "machine request: the address is not on this netwo
 /// Whether this front names [`CAPS_TOKEN`].
 pub fn offered() -> bool {
     offered_by(HOLD_WIRED, CORE_HALF, std::env::var(SWITCH).ok().as_deref())
+}
+
+/// The hand-off caps header with [`CAPS_TOKEN`] appended when `offered` ([`offered`]); else `caps` unchanged.
+pub fn with_caps(caps: String, offered: bool) -> String {
+    if offered {
+        format!("{caps},{CAPS_TOKEN}")
+    } else {
+        caps
+    }
 }
 
 /// [`offered`] for given facts: the hold wired, core's half paired, the switch's value.
