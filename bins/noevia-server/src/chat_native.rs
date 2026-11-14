@@ -551,11 +551,16 @@ async fn drive(
     let ticks = tokio::spawn(ticks(Arc::clone(&host), chat.clone()));
     // Node's `close` handler gives the lease back the moment the client leaves, before the turn's
     // own end (the audit, the tool-use count and the save come after it).
+    // Council p18-3: a machine turn's count on its machine (#1880) is given back then too (`res.once('close')`).
+    let machine_hold = machine.as_ref().map(|turn| turn.hold());
     let watcher = {
         let host = Arc::clone(&host);
         tokio::spawn(async move {
             closed(&host.tx).await;
             host.release_lease();
+            if let Some(hold) = machine_hold {
+                hold.release();
+            }
         })
     };
     let process = process();

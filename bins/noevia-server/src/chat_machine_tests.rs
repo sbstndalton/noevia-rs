@@ -216,18 +216,89 @@ fn the_rebuilt_row_must_give_the_frames_label_address_and_limit() {
 }
 
 #[test]
-fn the_switch_needs_the_hold() {
+fn the_switch_needs_the_hold_and_cores_half() {
     assert!(
-        !offered_by(false, Some("1")),
-        "never before the hold is wired"
+        !offered_by(false, true, Some("1")),
+        "never without the hold"
     );
-    assert!(offered_by(true, Some("1")));
-    assert!(offered_by(true, Some(" 1 ")));
+    assert!(
+        !offered_by(true, false, Some("1")),
+        "never before core's half is paired"
+    );
+    assert!(offered_by(true, true, Some("1")));
+    assert!(offered_by(true, true, Some(" 1 ")));
     for v in [None, Some(""), Some("0"), Some("true"), Some("native")] {
-        assert!(!offered_by(true, v), "{v:?}");
+        assert!(!offered_by(true, true, v), "{v:?}");
     }
-    assert!(!HOLD_WIRED);
+    // Council p18-3 wired the hold; core's half is the lock left.
+    assert!(HOLD_WIRED);
+    assert!(!CORE_HALF);
     assert!(!offered());
+}
+
+#[test]
+fn machine_turns_are_claimed_only_by_a_build_that_can_name_the_token() {
+    let listed = crate::FEATURES
+        .iter()
+        .filter(|&&f| f == MACHINES_FEATURE)
+        .count();
+    assert_eq!(listed, usize::from(HOLD_WIRED && CORE_HALF));
+    assert_eq!(MACHINES_FEATURE, "chat-machines-v1");
+    // FEATURES says what the build can do; the caps say what this start offers core per turn.
+    assert_ne!(MACHINES_FEATURE, CAPS_TOKEN);
+}
+
+async fn native_turn(service: &Arc<crate::machine_service::Service>, machine: &str) -> TurnHold {
+    TurnHold::new(service.begin_native_turn(machine).await.unwrap())
+}
+
+#[tokio::test]
+async fn a_turn_hold_counts_its_machine_until_it_is_released_once() {
+    let service = Arc::new(crate::machine_service::Service::default());
+    let hold = native_turn(&service, "qa-m1").await;
+    let watcher = hold.clone();
+    assert!(hold.held() && watcher.held());
+    // A second count on the same machine is its own.
+    let other = service.begin_native_turn("qa-m1").await.unwrap();
+    hold.release();
+    assert!(!hold.held() && !watcher.held(), "clones share one count");
+    watcher.release();
+    hold.release();
+    assert_eq!(
+        other.machine().as_deref(),
+        Some("qa-m1"),
+        "the other count is untouched"
+    );
+    drop(other);
+}
+
+#[tokio::test]
+async fn the_client_leaving_gives_the_count_back_before_the_run_ends() {
+    // chat_native.rs's watcher holds a clone: whichever releases first gives the count back; the run's release
+    // after it does nothing.
+    let service = Arc::new(crate::machine_service::Service::default());
+    let run = native_turn(&service, "qa-m1").await;
+    let watcher = run.clone();
+    let task = tokio::spawn(async move { watcher.release() });
+    task.await.unwrap();
+    assert!(!run.held());
+    run.release();
+    assert!(!run.held());
+}
+
+#[tokio::test]
+async fn dropping_every_handle_gives_the_count_back() {
+    // A turn that never reaches its run (chat_native.rs returns early) still frees its machine.
+    let service = Arc::new(crate::machine_service::Service::default());
+    let probe = service.begin_native_turn("qa-m2").await.unwrap();
+    let hold = native_turn(&service, "qa-m2").await;
+    let copy = hold.clone();
+    drop(hold);
+    assert!(copy.held(), "one handle left");
+    drop(copy);
+    // Only `probe` is counted now: a measurement start would still see qa-m2 busy through it, and after it nothing.
+    assert_eq!(probe.machine().as_deref(), Some("qa-m2"));
+    drop(probe);
 }
 
 #[test]

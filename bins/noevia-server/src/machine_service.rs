@@ -145,6 +145,11 @@ impl Service {
         }
         Ok(hold)
     }
+    /// #1880 core `chatMachines.busy(machineId)`: whether a chat turn, core's or a native one, runs on `machine`
+    /// now. An unreadable state answers busy (a measurement is then refused, never started beside a turn).
+    pub fn busy(&self, machine: &str) -> bool {
+        self.inner.lock().map_or(true, |r| r.busy(machine))
+    }
     /// Waits up to [`TURN_WAIT`] until `id` is no longer the active measurement.
     async fn wait_run_gone(&self, id: &str) -> Result<(), registry::Refusal> {
         tokio::time::timeout(TURN_WAIT, async {

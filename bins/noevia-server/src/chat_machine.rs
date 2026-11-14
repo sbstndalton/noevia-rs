@@ -4,11 +4,14 @@
 //!
 //! Inert, twice locked: core hands a machine turn off only to a front whose hand-off caps name [`CAPS_TOKEN`] (core
 //! main refuses every machine row, rust-chat-native.cjs `provider`; its half writes the frame's `machine` fact), and
-//! this front names it only with [`SWITCH`] set to `1` **and** [`HOLD_WIRED`] true. It is false: a native turn is not
-//! yet counted on its machine (#1880 `holdMachine`: a measurement there must wait for it), and that count is the
-//! machine service's epoch/sequence protocol (machine_service.rs `turnBegin`/`turnEnd`), whose in-process half is
-//! the next step. A machine frame reaching a front that did not name the token is refused, never run as the local
-//! engine (fail closed).
+//! this front names it only with [`SWITCH`] set to `1`, [`HOLD_WIRED`] true **and** [`CORE_HALF`] true. The hold is
+//! wired (council p18-3): a native turn is counted on its machine for as long as it runs (#1880 `holdMachine`, a
+//! measurement there is stopped and refused meanwhile) through the machine service's in-process count
+//! (machine_service.rs `begin_native_turn`, beside core's `turnBegin`/`turnEnd`), taken at [`setup`] and given back
+//! when the run ends or the client leaves ([`TurnHold`]). [`CORE_HALF`] is false: core's half (the frame's machine
+//! fact) is not merged and the release assembly does not pair [`MACHINES_FEATURE`] yet, so this build neither claims
+//! the feature nor names the token. A machine frame reaching a front that did not name the token is refused, never
+//! run as the local engine (fail closed).
 //!
 //! What a machine turn gets here, as chat.cjs does once `provider = chatMachines.provider(machineTarget)`:
 //! - [`plan`] at the cut: the frame's machine fact against the machine settings as they are now (core
@@ -49,11 +52,19 @@ use crate::App;
 /// The hand-off capability that says this front runs machine turns (core's half: rust-chat-native.cjs lifts
 /// `t.machine` for a front naming it and writes the frame's `machine` fact).
 pub const CAPS_TOKEN: &str = "machines";
-/// The front's switch for naming [`CAPS_TOKEN`]: `1` names it (with [`HOLD_WIRED`]); unset or anything else does not.
+/// The front's switch for naming [`CAPS_TOKEN`]: `1` names it (with [`HOLD_WIRED`] and [`CORE_HALF`]); unset or
+/// anything else does not.
 pub const SWITCH: &str = "NOEVIA_RUST_CHAT_MACHINES";
 /// Whether a native machine turn is counted on its machine while it runs (#1880). False: see the module docs. The
 /// change that wires the machine service's in-process count turns it true, with that count's tests.
-pub const HOLD_WIRED: bool = false;
+pub const HOLD_WIRED: bool = true;
+/// Whether core's half is merged and paired (rust-chat-native.cjs lifts `t.machine` for a front naming
+/// [`CAPS_TOKEN`] and writes the frame's `machine` fact; release-assemble pairs [`MACHINES_FEATURE`] with it). False:
+/// until then the switch alone names nothing. The change that pairs them turns it true and lists the feature.
+pub const CORE_HALF: bool = false;
+/// The FEATURES entry of a build that runs machine turns. Listed only once [`offered_by`] can be true for some
+/// switch value (tests::features): a front that can never name the token does not claim it.
+pub const MACHINES_FEATURE: &str = "chat-machines-v1";
 /// How long a machine turn's binding holds after the cut (the provider rows' [`crate::chat_provider::BINDING_MS`]).
 pub const BINDING_MS: f64 = crate::chat_provider::BINDING_MS;
 /// The settings row core inference-machines.cjs keeps (`readState`).
@@ -79,12 +90,12 @@ pub const OFF_NETWORK: &str = "machine request: the address is not on this netwo
 
 /// Whether this front names [`CAPS_TOKEN`].
 pub fn offered() -> bool {
-    offered_by(HOLD_WIRED, std::env::var(SWITCH).ok().as_deref())
+    offered_by(HOLD_WIRED, CORE_HALF, std::env::var(SWITCH).ok().as_deref())
 }
 
-/// [`offered`] for given facts: the hold wired, the switch's value.
-pub fn offered_by(hold_wired: bool, value: Option<&str>) -> bool {
-    hold_wired && value.map(str::trim) == Some("1")
+/// [`offered`] for given facts: the hold wired, core's half paired, the switch's value.
+pub fn offered_by(hold_wired: bool, core_half: bool, value: Option<&str>) -> bool {
+    hold_wired && core_half && value.map(str::trim) == Some("1")
 }
 
 /// Whether `id` is a machine's provider row id (`machine:<id>`).
@@ -438,12 +449,49 @@ pub enum Setup {
     Machine(Box<MachineTurn>),
 }
 
-/// A machine turn bound at the cut, with its on-this-network client.
+/// Why a machine turn is not run when its machine cannot be held (machine_service `begin_native_turn` refused:
+/// that machine's measurement did not stop in time, or the machine state is unreadable). core's turn fails the
+/// same way when `turnBegin` refuses (`chatMachines.beginTurn` throws before the request is sent).
+pub const NOT_HELD: &str = "the turn could not be counted on its machine";
+
+/// #1880 `holdMachine` for one native turn: the machine service's count, given back once by whichever comes first,
+/// the run ending ([`MachineTurn::run`]) or the client leaving (chat.cjs `res.once('close', release)`;
+/// chat_native.rs's close watcher). Cloned handles share one count; [`TurnHold::release`] is idempotent.
+#[derive(Clone, Debug)]
+pub struct TurnHold(Arc<Mutex<Option<crate::machine_service::NativeTurn>>>);
+
+impl TurnHold {
+    /// A hold over the count `turn`.
+    pub fn new(turn: crate::machine_service::NativeTurn) -> Self {
+        TurnHold(Arc::new(Mutex::new(Some(turn))))
+    }
+
+    /// Gives the count back (the first call; later calls do nothing).
+    pub fn release(&self) {
+        let turn = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        drop(turn);
+    }
+
+    /// Whether the count is still held.
+    pub fn held(&self) -> bool {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_some()
+    }
+}
+
+/// A machine turn bound at the cut, with its on-this-network client and its machine's count.
 pub struct MachineTurn {
     app: Arc<App>,
     bound: Bound,
     fetch: NetFetch,
     client: reqwest::Client,
+    hold: TurnHold,
 }
 
 impl MachineTurn {
@@ -452,7 +500,14 @@ impl MachineTurn {
         self.client.clone()
     }
 
-    /// Runs the rest of the turn on `host` wrapped in the machine host.
+    /// The turn's machine count, for chat_native.rs's close watcher.
+    pub fn hold(&self) -> TurnHold {
+        self.hold.clone()
+    }
+
+    /// Runs the rest of the turn on `host` wrapped in the machine host. The machine's count is given back when it
+    /// returns (answer, failure or refusal alike), before the turn record is saved: the save sends nothing to the
+    /// machine.
     pub async fn run<H: Host>(
         self,
         host: &H,
@@ -461,7 +516,11 @@ impl MachineTurn {
         p: &Prepared,
     ) -> Result<Ended, NotBound> {
         let MachineTurn {
-            app, bound, fetch, ..
+            app,
+            bound,
+            fetch,
+            hold,
+            ..
         } = self;
         let machine = FrontMachine::new(
             move || read_machines_row(&app),
@@ -469,8 +528,12 @@ impl MachineTurn {
             fetch,
             ToolsGate::shared(),
         );
-        let wrapped = MachineHost::new(host, &machine, bound.binding)?;
-        Ok(chat_turn::native::run(&wrapped, process, helpers, p).await)
+        let ended = match MachineHost::new(host, &machine, bound.binding) {
+            Ok(wrapped) => Ok(chat_turn::native::run(&wrapped, process, helpers, p).await),
+            Err(e) => Err(e),
+        };
+        hold.release();
+        ended
     }
 }
 
@@ -503,11 +566,28 @@ pub async fn setup(app: &Arc<App>, p: &Prepared) -> Setup {
                 eprintln!("chat native: machine turn not run: {NO_CLIENT}");
                 return Setup::Refused;
             };
+            // #1880: counted on its machine before anything is sent there (chat.cjs holdMachine after `ready`). A
+            // measurement core's hand-off let start meanwhile is stopped here, as turnBegin stops it.
+            let turn = match app
+                .machines
+                .begin_native_turn(&bound.target.machine_id)
+                .await
+            {
+                Ok(turn) => turn,
+                Err(refused) => {
+                    eprintln!(
+                        "chat native: machine turn not run: {NOT_HELD} ({})",
+                        refused.1["code"].as_str().unwrap_or_default()
+                    );
+                    return Setup::Refused;
+                }
+            };
             Setup::Machine(Box::new(MachineTurn {
                 app: Arc::clone(app),
                 bound: *bound,
                 fetch,
                 client,
+                hold: TurnHold::new(turn),
             }))
         }
     }
