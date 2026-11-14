@@ -65,6 +65,61 @@ fn a_frame_on_the_machine_it_names_is_bound() {
     assert_eq!(b.target.port, 8080);
 }
 
+/// Council p18-3: the frame noevia-core's half writes (rust-chat-native.cjs machineFact + preparedTurn with
+/// `machineRow`, its test "a turn on an Inference machine hands off only to a front naming machines"): templateGate
+/// true, the title kept, the hosted limit of the row as built, and a Manual pick's fact (no measured context, the
+/// thinking switch, `manual`).
+#[test]
+fn the_frame_cores_machine_row_writes_is_bound() {
+    let hosted = |row: &str| chat_upstream::limit::hosted_limit(&js_json::parse(row).unwrap());
+    let (_, measured) = hosted(r#"{"contextTokens":32768}"#);
+    let (tokens, source) = hosted("{}");
+    let p = frame_with(|t| {
+        t.replace(
+            r#""model":"qa-model","role":"smart","auto":true"#,
+            r#""model":"qa-other","role":"smart","auto":false"#,
+        )
+        .replace(
+            r#""managerEnabled":false"#,
+            r#""templateGate":true,"managerEnabled":false"#,
+        )
+        .replace(
+            &format!(r#""runtimeLimit":{{"tokens":32768,"source":"{measured}"}}"#),
+            &format!(r#""runtimeLimit":{{"tokens":{tokens},"source":"{source}"}}"#),
+        )
+        .replace(
+            r#""contextTokens":32768}"#,
+            r#""thinkingSwitch":true,"manual":true}"#,
+        )
+        .replace(
+            r#""model":"qa-model","baseUrl""#,
+            r#""model":"qa-other","baseUrl""#,
+        )
+        .replace(r#""enabled":false"#, r#""enabled":true"#)
+    });
+    assert!(p.template_gate);
+    let m = p.machine.as_ref().unwrap();
+    assert!(m.manual && m.thinking_switch && m.context_tokens.is_none());
+    let b = bound(&p, Some(ROW));
+    assert_eq!(b.binding.model, "qa-other");
+    assert_eq!(
+        b.target.model, "qa-other",
+        "the Manual pick, not the role's assignment"
+    );
+    // The same fact without `manual` is a role whose assignment moved: refused.
+    let automatic = frame_with(|t| {
+        t.replace(
+            r#""model":"qa-model","role""#,
+            r#""model":"qa-other","role""#,
+        )
+        .replace(
+            r#""model":"qa-model","baseUrl""#,
+            r#""model":"qa-other","baseUrl""#,
+        )
+    });
+    assert_eq!(plan(&automatic, true, Some(ROW), NOW), Plan::Refuse(MOVED));
+}
+
 #[test]
 fn every_other_frame_is_not_a_machines() {
     // The QA provider row and the default one: the provider plan decides, nothing is read.
