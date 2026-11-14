@@ -3233,6 +3233,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "route-pins"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "roxmltree"
 version = "0.21.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4650,6 +4658,15 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+]
+
+[[package]]
+name = "web-supervisor"
+version = "0.1.0"
+dependencies = [
+ "nix",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
