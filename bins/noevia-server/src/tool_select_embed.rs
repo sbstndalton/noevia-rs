@@ -188,7 +188,8 @@ impl Embedder for TargetEmbedder {
                 let v = http.embed_query(&target, &text).await?;
                 out.push(v.into_iter().map(f64::from).collect());
             }
-            Ok(out)
+            // Named, so the `?`s above convert into a known error type.
+            Ok::<Vec<Vec<f64>>, String>(out)
         })
     }
 }
