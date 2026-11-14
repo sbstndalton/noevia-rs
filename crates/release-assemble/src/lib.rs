@@ -50,6 +50,7 @@ pub mod facts;
 pub mod features_reader;
 pub mod guard;
 pub mod lock;
+pub mod marker_pairings;
 pub mod model_pairings;
 pub mod plan;
 pub mod route_pairings;

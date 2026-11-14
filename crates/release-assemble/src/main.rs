@@ -19,6 +19,9 @@
 //! release-assemble features-version READER FILE none, invalid or the version a strict FEATURES reader gives
 //!                                                 for the front's lib.rs (features_reader::ALL by CLI or
 //!                                                 shell function name, e.g. discovery, lease_rs_version)
+//! release-assemble core-marker NAME FILE        none, invalid, a version or rust: Core's exported marker
+//!                                                 (core_marker::ALL by CLI or shell function name, e.g.
+//!                                                 lease, dav_listener_core_version); node evaluates it
 //! release-assemble code-body FILE                 the code lines a pairing reads, as "$(code_body FILE)"
 //!                                                 gives them (trailing blank lines dropped) plus one newline
 //! release-assemble pairing NAME TREE              one ownership pairing over an assembled tree; NAME is
@@ -28,8 +31,10 @@
 //!                                                 task-reads, model-scan, document-pages,
 //!                                                 conversation-import, project-documents,
 //!                                                 public-pages, plugin-directory, model-writes,
-//!                                                 model-manager, embedding-admin, mcp-discovery, or one
-//!                                                 of the facts
+//!                                                 model-manager, embedding-admin, mcp-discovery, a
+//!                                                 marker pairing (marker_pairings::ALL: lease,
+//!                                                 admission, residual, source-startup, dav-listener,
+//!                                                 index-outbox, media), or one of the facts
 //!                                                 pairings (facts::ALL: autotune-settings,
 //!                                                 idle-unload-read, model-assignments, preset-read,
 //!                                                 autotune-clear, autotune-resume, autotune-cancel,
@@ -55,13 +60,13 @@ use release_assemble::guard::{self, MoveKind};
 use release_assemble::lock::Lock;
 use release_assemble::plan::{self, Component, Resolution, Resolved};
 use release_assemble::{
-    bridged, core_requires, digest, facts, features_reader, model_pairings, route_pairings, tar,
-    tree,
+    bridged, core_marker, core_requires, digest, facts, features_reader, marker_pairings,
+    model_pairings, route_pairings, tar, tree,
 };
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: release-assemble lock-value LOCK KEY | plan LOCK SHA | check-sha256 FILE REPO REF SUM | extract TGZ DEST [STRIP] | finish TREE SHA OUT_DIR WEB CORE SERVICES [RS] | manifest TGZ | routes-toml FILE | move-capability FILE NAME VALUE KIND | project-routes-core FILE [NAME] | core-requires FILE MODULE | features-version READER FILE | code-body FILE | pairing NAME TREE [VERDICTS]";
+const USAGE: &str = "usage: release-assemble lock-value LOCK KEY | plan LOCK SHA | check-sha256 FILE REPO REF SUM | extract TGZ DEST [STRIP] | finish TREE SHA OUT_DIR WEB CORE SERVICES [RS] | manifest TGZ | routes-toml FILE | move-capability FILE NAME VALUE KIND | project-routes-core FILE [NAME] | core-requires FILE MODULE | features-version READER FILE | core-marker NAME FILE | code-body FILE | pairing NAME TREE [VERDICTS]";
 
 fn write_out(bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
@@ -227,6 +232,14 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             write_out(features_reader::read(reader, Path::new(file)).as_bytes())?;
             Ok(ExitCode::SUCCESS)
         }
+        // Core's half of a marker pairing (council p18): `none`, `invalid`, a version or `rust`.
+        ["core-marker", name, file] => {
+            let Some(spec) = core_marker::by_name(name) else {
+                return Ok(usage());
+            };
+            write_out(core_marker::version(&spec, Path::new(file)).as_bytes())?;
+            Ok(ExitCode::SUCCESS)
+        }
         ["code-body", file] => {
             let mut body = model_pairings::code_body(guard::read_file(Path::new(file)).as_deref());
             if !body.is_empty() {
@@ -278,6 +291,12 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 // The MCP discovery ownership pairing (council p15), with its deferred refusal at once.
                 "mcp-discovery" => {
                     features_reader::discovery_deferred(features_reader::discovery_pairing(t)?)?
+                }
+                // The marker pairings (council p18): Core's evaluated export against the FEATURES entry.
+                other if marker_pairings::by_name(other).is_some() => {
+                    if let Some(p) = marker_pairings::by_name(other) {
+                        marker_pairings::pairing(t, &p)?
+                    }
                 }
                 other => match facts::by_name(other) {
                     Some(p) => facts::facts_pairing(t, p)?,
