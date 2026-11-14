@@ -237,6 +237,7 @@ fn deps<'a>(
         bench,
         clock: &CLOCK,
         knobs,
+        shared_engine: false,
     }
 }
 
@@ -759,4 +760,189 @@ async fn the_reranker_matches_nodes_search_project() {
             .collect();
         assert_eq!(got, want, "{note}");
     }
+}
+
+/// The active target of `w` without an address of its own: it embeds on the shared engine.
+fn share(w: &World) {
+    let mut shared = w.target.clone();
+    shared["baseUrl"] = Value::Null;
+    std::fs::write(
+        w.dir.path().join("embedding-config.json"),
+        json!({"version": 1, "active": shared, "next": null, "previous": null}).to_string(),
+    )
+    .unwrap();
+}
+
+/// One search with `NOEVIA_RUST_RETRIEVAL_ENGINE` as `shared_engine` says, the embed answering
+/// `answer` (`None`: the recorded query vector). Counts the embeds and checks the target asked.
+async fn run_engine(
+    w: &World,
+    inputs: Inputs<'_>,
+    shared_engine: bool,
+    answer: Option<&'static str>,
+    calls: &AtomicUsize,
+) -> Outcome {
+    let query = w.query.clone();
+    let (bench, knobs, observed) = (
+        Mutex::new(Chain::default()),
+        HashMap::new(),
+        Mutex::new(None),
+    );
+    let deps = Deps {
+        shared_engine,
+        ..deps(&observed, &bench, &knobs)
+    };
+    retrieve_with(
+        &deps,
+        inputs,
+        None,
+        |target, _framed| {
+            calls.fetch_add(1, Ordering::SeqCst);
+            assert_eq!(target.model, "qa-embed-map");
+            async move {
+                match answer {
+                    Some(e) => Err(e.to_owned()),
+                    None => Ok(query),
+                }
+            }
+        },
+        no_reranker,
+    )
+    .await
+    .text()
+}
+
+/// `NOEVIA_RUST_RETRIEVAL_ENGINE=lease`: a shared-engine target is searched here, with Node's hits;
+/// off, it still defers before anything is read or embedded.
+#[tokio::test]
+async fn a_shared_engine_target_is_searched_under_the_engine_switch() {
+    let w = world();
+    share(&w);
+    let env = HashMap::new();
+    let calls = AtomicUsize::new(0);
+    assert_eq!(
+        run_engine(&w, inputs(&w, &env), false, None, &calls).await,
+        Outcome::Defer("shared engine target")
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(
+        pairs(run_engine(&w, inputs(&w, &env), true, None, &calls).await),
+        w.want[..RESEARCH_HITS]
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+}
+
+/// `embeddingOff(t)`: with the managed service off, a target on the shared engine is off too (`!t.baseUrl`),
+/// so nothing is embedded and there are no hits; with the service on it is searched.
+#[tokio::test]
+async fn a_shared_engine_target_is_off_while_the_service_is() {
+    let w = world();
+    share(&w);
+    let env = HashMap::new();
+    let calls = AtomicUsize::new(0);
+    status(
+        &w,
+        json!({"managed": true, "enabled": false}),
+        NOW - 1000.0,
+        NOW - 500.0,
+    );
+    assert_eq!(
+        run_engine(&w, inputs(&w, &env), true, None, &calls).await,
+        Outcome::Hits(Vec::new())
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 0, "nothing embedded");
+    status(
+        &w,
+        json!({"managed": true, "enabled": true}),
+        NOW - 1000.0,
+        NOW - 500.0,
+    );
+    assert_eq!(
+        pairs(run_engine(&w, inputs(&w, &env), true, None, &calls).await),
+        w.want[..RESEARCH_HITS]
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+}
+
+/// A refused embedding lease defers to Node (which meets its own gate); a lease lost during the
+/// embed, or any other embed failure, is no hits (the request already went out). The same for a
+/// target with its own address.
+#[tokio::test]
+async fn a_refused_lease_defers_and_a_lost_one_is_no_hits() {
+    let env = HashMap::new();
+    for shared in [true, false] {
+        let w = world();
+        if shared {
+            share(&w);
+        }
+        let calls = AtomicUsize::new(0);
+        assert_eq!(
+            run_engine(&w, inputs(&w, &env), true, Some(engine::REFUSED), &calls).await,
+            Outcome::Defer(engine::REFUSED),
+            "shared {shared}"
+        );
+        assert_eq!(
+            run_engine(&w, inputs(&w, &env), true, Some(engine::LOST), &calls).await,
+            Outcome::Hits(Vec::new()),
+            "shared {shared}"
+        );
+        assert_eq!(
+            run_engine(
+                &w,
+                inputs(&w, &env),
+                true,
+                Some("embedding HTTP unavailable"),
+                &calls
+            )
+            .await,
+            Outcome::Hits(Vec::new()),
+            "shared {shared}"
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+    }
+}
+
+/// The switch is read even while retrieval is off (a bad value refuses the start either way);
+/// `lease` without the front's pairing takes no lease, and off never pairs.
+#[test]
+fn the_engine_switch_and_its_pairing() {
+    let lookup = |pairs: &'static [(&'static str, &'static str)]| {
+        move |k: &str| {
+            pairs
+                .iter()
+                .find(|(key, _)| *key == k)
+                .map(|(_, v)| (*v).to_owned())
+        }
+    };
+    let off =
+        Retrieval::from_lookup(&lookup(&[("NOEVIA_RUST_RETRIEVAL_ENGINE", "lease")])).unwrap();
+    assert_eq!((off.mode, off.engine), (Mode::Off, Engine::Lease));
+    let off = off.paired("http://127.0.0.1:9", Some(&"q".repeat(40)));
+    assert!(off.admission.is_none(), "retrieval off: no lease");
+    assert_eq!(
+        Retrieval::from_lookup(&lookup(&[("NOEVIA_RUST_RETRIEVAL_ENGINE", "on")])).unwrap_err(),
+        "NOEVIA_RUST_RETRIEVAL_ENGINE must be off or lease"
+    );
+    let unset = Retrieval::from_lookup(&lookup(&[("NOEVIA_RUST_RETRIEVAL", "on")]))
+        .unwrap()
+        .paired("http://127.0.0.1:9", Some(&"q".repeat(40)));
+    assert_eq!(unset.engine, Engine::Off);
+    assert!(unset.admission.is_none(), "unset: no lease, as today");
+    let on = &[
+        ("NOEVIA_RUST_RETRIEVAL", "on"),
+        ("NOEVIA_RUST_RETRIEVAL_ENGINE", "Lease"),
+    ];
+    let unpaired = Retrieval::from_lookup(&lookup(on))
+        .unwrap()
+        .paired("http://127.0.0.1:9", None);
+    assert!(unpaired.admission.is_none(), "no secret: acts as off");
+    let paired = Retrieval::from_lookup(&lookup(on))
+        .unwrap()
+        .paired("http://127.0.0.1:9", Some(&"q".repeat(40)));
+    assert!(paired.admission.is_some());
+    assert!(format!("{paired:?}").contains("admission: true"));
+    assert!(
+        !format!("{paired:?}").contains(&"q".repeat(40)),
+        "no secret in Debug"
+    );
 }

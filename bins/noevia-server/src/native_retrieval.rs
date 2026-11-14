@@ -19,13 +19,16 @@
 //! for the kept hits within its deadline, falling back to the cosine order as `rerankPool` does.
 //!
 //! Defers to the bridge: the active target has no address of its own (it embeds on the shared
-//! inference engine, whose admission is Node's), or the embedding configuration or the reranker
-//! settings cannot be read.
+//! inference engine, whose admission is Node's) unless `NOEVIA_RUST_RETRIEVAL_ENGINE=lease`
+//! ([`engine`]: the embed then runs on the shared engine under the front's embedding admission
+//! lease, and a refused lease defers), or the embedding configuration or the reranker settings
+//! cannot be read.
 //!
 //! Named differences from Node:
 //! - Node's own gate can also refuse an embedding for a reason only it knows (a boot fence, a
 //!   barrier, a recovery). The maintenance lease is checked here before and after the embed, but
-//!   a lease taken while the embed is in flight does not wait for it as Node's gate does.
+//!   a lease taken while the embed is in flight does not wait for it as Node's gate does (with
+//!   `NOEVIA_RUST_RETRIEVAL_ENGINE=lease` the embed holds Node's count, so it does).
 //! - Node's own in-flight change of the embedding service (and the 6 s after it) is not visible
 //!   here; the service is what the native worker last reported, kept as Node keeps it.
 //! - A research job's search does not see Node's in-process wanted versions (a re-index Node runs
@@ -36,7 +39,7 @@
 use std::collections::HashMap;
 use std::future::Future;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use embedding_worker::{http::Http, runtime, Config as EmbeddingConfig, Target};
 use project_retrieval::hits::Hit;
@@ -47,6 +50,9 @@ use prompt_framing::embedding_input::{self, Kind, Profile};
 use prompt_framing::js::units;
 
 pub use project_retrieval::search::TOP_K;
+
+pub mod engine;
+use engine::Engine;
 
 /// The research bridge's cut (`index.cjs` `retrieve`: `.slice(0, 5)`).
 pub const RESEARCH_HITS: usize = 5;
@@ -114,6 +120,11 @@ pub struct Retrieval {
     knobs: HashMap<String, String>,
     /// The reranker's deadline bench, this process's (a fresh one when its configuration changes).
     bench: Mutex<Chain>,
+    /// `NOEVIA_RUST_RETRIEVAL_ENGINE`, as configured (see [`Retrieval::admission`] for the effect).
+    pub engine: Engine,
+    /// The embedding lease's issuer, set by [`Retrieval::paired`] only under [`Engine::Lease`]
+    /// with the front's pairing; `None` = no lease and shared-engine targets defer.
+    admission: Option<Arc<engine_admission::Admission>>,
 }
 
 /// What a search reads besides its question.
@@ -125,6 +136,9 @@ pub struct Deps<'a> {
     /// Milliseconds since the epoch, read when the bench is asked and when a miss is recorded.
     pub clock: &'a (dyn Fn() -> f64 + Sync),
     pub knobs: &'a HashMap<String, String>,
+    /// Whether a target without an address of its own is embedded here (on the shared engine,
+    /// under the embedding lease) instead of deferring: [`engine`].
+    pub shared_engine: bool,
 }
 
 const KNOBS: [&str; 4] = [
@@ -145,6 +159,8 @@ impl std::fmt::Debug for Retrieval {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Retrieval")
             .field("mode", &self.mode)
+            .field("engine", &self.engine)
+            .field("admission", &self.admission.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -152,15 +168,25 @@ impl std::fmt::Debug for Retrieval {
 impl Retrieval {
     pub fn from_lookup(get: &impl Fn(&str) -> Option<String>) -> Result<Retrieval, String> {
         let mode = Mode::parse(get("NOEVIA_RUST_RETRIEVAL").as_deref())?;
+        // Parsed even while retrieval is off, so a bad value refuses the start either way.
+        let engine = Engine::parse(get("NOEVIA_RUST_RETRIEVAL_ENGINE").as_deref())?;
         if mode == Mode::Off {
-            return Ok(Retrieval::off());
+            return Ok(Retrieval {
+                engine,
+                ..Retrieval::off()
+            });
         }
         let inference = get("INFERENCE_BASE_URL")
             .filter(|s| !s.is_empty())
             .or_else(|| get("LEMONADE_BASE_URL").filter(|s| !s.is_empty()))
             .unwrap_or_else(|| "http://host.docker.internal:11434".into());
-        // Only targets with their own address are searched natively, so no inference key.
-        let http = Http::new("", None, &inference, None).ok();
+        // Without the engine switch only targets with their own address are searched natively, so
+        // no inference key; with it the shared engine is asked as Node asks it (`inferenceHeaders()`).
+        let key = match engine {
+            Engine::Off => None,
+            Engine::Lease => engine::inference_key(get),
+        };
+        let http = Http::new("", None, &inference, key).ok();
         if http.is_none() {
             eprintln!("noevia-server: native retrieval has no embedding client (the inference address is unusable); every search defers to Node");
         }
@@ -179,7 +205,26 @@ impl Retrieval {
                 .filter_map(|k| get(k).map(|v| ((*k).to_owned(), v)))
                 .collect(),
             bench: Mutex::new(Chain::default()),
+            engine,
+            admission: None,
         })
+    }
+
+    /// The front's pairing for the embedding lease: Core's admission routes at `core` with the
+    /// per-start store secret. Only under [`Engine::Lease`] with retrieval not off; without a
+    /// secret, or when the client cannot be built, `lease` acts as `off` and one line says so.
+    pub fn paired(mut self, core: &str, token: Option<&str>) -> Retrieval {
+        if self.engine != Engine::Lease || self.mode == Mode::Off {
+            return self;
+        }
+        match token
+            .filter(|t| !t.is_empty())
+            .map(|t| engine_admission::Admission::new(core, Some(t)))
+        {
+            Some(Ok(admission)) => self.admission = Some(Arc::new(admission)),
+            _ => eprintln!("noevia-server: NOEVIA_RUST_RETRIEVAL_ENGINE=lease without the front's pairing; native searches take no lease and shared-engine targets defer to Node"),
+        }
+        self
     }
 
     pub fn off() -> Retrieval {
@@ -192,6 +237,8 @@ impl Retrieval {
             images: ImageSettings::from_env(None, None),
             knobs: HashMap::new(),
             bench: Mutex::new(Chain::default()),
+            engine: Engine::Off,
+            admission: None,
         }
     }
 
@@ -217,12 +264,22 @@ impl Retrieval {
             bench: &self.bench,
             clock: &|| crate::identity::now_ms() as f64,
             knobs: &self.knobs,
+            shared_engine: self.admission.is_some(),
         };
+        let admission = self.admission.as_ref();
         retrieve_with(
             &deps,
             inputs,
             images,
-            |target, framed| async move { http.embed_query(&target, &framed).await },
+            |target, framed| async move {
+                match admission {
+                    Some(gate) => {
+                        let model = target.model.clone();
+                        engine::admitted(gate, &model, http.embed_query(&target, &framed)).await
+                    }
+                    None => http.embed_query(&target, &framed).await,
+                }
+            },
             |request: rerank::Request, bearer: Option<String>| async move {
                 http.post_json(
                     &request.url,
@@ -332,9 +389,10 @@ where
         return Outcome::Defer("embedding configuration unavailable");
     };
     let target = config.active;
-    let Some(base) = target.base_url.clone().filter(|b| !b.is_empty()) else {
+    let base = target.base_url.clone().filter(|b| !b.is_empty());
+    if base.is_none() && !deps.shared_engine {
         return Outcome::Defer("shared engine target");
-    };
+    }
     // `observeNative()` on every search, as Node's `managed()` and `enabled()` do.
     let last = {
         let mut observed = match observed.lock() {
@@ -355,7 +413,8 @@ where
     if (inputs.maintenance_held)() {
         return none;
     }
-    if embedding_off(last.as_ref(), inputs.now_ms, service_url, Some(&base)) {
+    // `embeddingOff(t)`: a shared-engine target is off whenever the managed service is.
+    if embedding_off(last.as_ref(), inputs.now_ms, service_url, base.as_deref()) {
         return none;
     }
     let (profile, model) = (target.profile.clone(), target.model.clone());
@@ -381,8 +440,11 @@ where
     };
     let framed = embedding_input::frame(framing, Kind::Query, &units(inputs.question), None);
     let (profile, model) = (target.profile.clone(), target.model.clone());
-    let Ok(query) = embed(target, framed).await else {
-        return none;
+    let query = match embed(target, framed).await {
+        Ok(query) => query,
+        // The embedding lease was refused: Node searches, and meets its own gate.
+        Err(e) if e == engine::REFUSED => return Outcome::Defer(engine::REFUSED),
+        Err(_) => return none,
     };
     if query.len() != dim || (inputs.maintenance_held)() {
         return none;
