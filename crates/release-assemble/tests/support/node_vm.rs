@@ -74,10 +74,13 @@ pub fn evaluate_with(node: &str, file: &Path, export: &str, limit: Duration) -> 
         return Eval::Failed;
     };
     // The output is a few bytes; read it on a thread so a stuck child cannot block past the limit.
-    let reader = std::thread::spawn(move || {
+    // The reader sends its bytes on a channel so a descendant holding stdout open cannot block past the
+    // limit (noevia#2836 item 3).
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
         let mut buf = Vec::new();
         let _ = out.read_to_end(&mut buf);
-        buf
+        let _ = tx.send(buf);
     });
     let deadline = Instant::now() + limit;
     let status = loop {
@@ -96,7 +99,7 @@ pub fn evaluate_with(node: &str, file: &Path, export: &str, limit: Duration) -> 
             }
         }
     };
-    let stdout = reader.join().unwrap_or_default();
+    let stdout = rx.recv_timeout(Duration::from_secs(2)).unwrap_or_default();
     match status {
         Some(s) if s.success() => parse_eval(&stdout),
         _ => Eval::Failed,

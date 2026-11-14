@@ -214,3 +214,38 @@ fn never_looser_than_the_shell() {
     eprintln!("COUNTS static_marker oracle: agree {agree}, stricter {stricter}");
     assert!(agree > 1000, "agree {agree}");
 }
+
+#[test]
+fn cli_reads_without_node_and_auto_does_not_mix_with_words() {
+    let bin = env!("CARGO_BIN_EXE_release-assemble");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let f = dir.path().join("m.cjs");
+    std::fs::write(&f, "module.exports = make();").expect("write");
+    let out = std::process::Command::new(bin)
+        .args(["core-marker", "dav-listener"])
+        .arg(&f)
+        .env("PATH", "/nonexistent")
+        .output()
+        .expect("run");
+    assert!(out.status.success());
+    assert_eq!(out.stdout, b"invalid");
+    assert!(String::from_utf8_lossy(&out.stderr).contains("static reader cannot decide"));
+    let fixture = fixture(&core_marker::LEASE);
+    let out = std::process::Command::new(bin)
+        .args(["core-marker", "lease"])
+        .arg(&fixture)
+        .env("PATH", "/nonexistent")
+        .output()
+        .expect("run");
+    assert_eq!((out.stdout.as_slice(), out.stderr.as_slice()), (b"v2".as_slice(), b"".as_slice()));
+    // noevia#2836 item 1: `auto` beside an explicit verdict word is a usage error.
+    for v in ["auto,auto-roles-write", "auto-roles-write,auto", "auto,discovery"] {
+        let out = std::process::Command::new(bin)
+            .args(["pairing", "close-out"])
+            .arg(dir.path())
+            .arg(v)
+            .output()
+            .expect("run");
+        assert_eq!(out.status.code(), Some(2), "{v}");
+    }
+}

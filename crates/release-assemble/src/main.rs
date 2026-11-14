@@ -54,7 +54,8 @@
 //!                                                 of auto-roles-write (close-out) and discovery
 //!                                                 (toolbox-picker, mcp-views), or empty; auto
 //!                                                 computes discovery with the MCP discovery pairing
-//!                                                 (council p15) instead
+//!                                                 (council p15) instead; auto beside an explicit
+//!                                                 word is a usage error (noevia#2836)
 //! ```
 //! Refusals print `assemble-release: <reason>` on stderr and exit 1; bad usage exits 2.
 
@@ -336,6 +337,11 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 return Ok(usage());
             }
             let auto = verdicts.split(',').any(|v| v == "auto");
+            // noevia#2836 item 1: under `auto` both verdicts are computed, so an explicit word beside it
+            // would be silently overridden; the mix is a usage error instead.
+            if auto && verdicts.split(',').any(|v| v == "auto-roles-write" || v == "discovery") {
+                return Ok(usage());
+            }
             let discovery = if auto {
                 Some(features_reader::discovery_pairing(t)?)
             } else {
