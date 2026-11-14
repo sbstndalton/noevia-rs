@@ -1062,8 +1062,10 @@ async fn an_idle_kept_alive_connection_closes_after_the_keep_alive_time() {
     assert!(!old.contains("keep-alive: timeout"), "{old}");
 }
 
-/// A byte of a next request arrives inside the keep-alive time: the connection is the head
-/// timeout's from then on (Node clears the keep-alive timer on data), not closed as idle.
+/// A byte of a next request arrives inside the keep-alive time: the connection is not closed as
+/// idle (Node clears the keep-alive timer on data) but by the head timeout, whose window hyper
+/// counts from the previous answer's end (a named difference: Node counts from the first byte).
+/// `headers_timeout` (2 s) is above `keep_alive_timeout` (0.5 s), as in `SERVER_LIMITS`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_next_request_begun_in_time_is_left_to_the_head_timeout() {
     let limits = bind::Limits {

@@ -12,14 +12,21 @@
 //!   `ERR_HTTP_REQUEST_TIMEOUT` answer; it has no body, so no `Cache-Control` either);
 //! - a connection kept alive closes once it has been idle for `keep_alive_timeout` after its last
 //!   answer ended (Node's `keepAliveTimeout`): idle means no request in flight and no byte of a
-//!   next request read since. A byte of a next request hands the connection to the head timeout,
-//!   as in Node. Before its first request a connection has only the head timeout, as in Node;
+//!   next request read since. A byte of a next request leaves the connection to the head timeout,
+//!   as Node clears its keep-alive timer on data. Before its first request a connection has only
+//!   the head timeout, as in Node;
 //! - an answer on a connection that stays open says so as Node's does: `Connection: keep-alive`
 //!   and `Keep-Alive: timeout=<keep_alive_timeout in whole seconds>`.
 //!
-//! Named difference left: a head that does not arrive within `headers_timeout` is dropped without
-//! an answer (hyper's head timeout); Node writes the same 408 first. Either way the connection is
-//! closed at the head timeout and no request reaches the relay.
+//! Named differences left (hyper's head timer):
+//! - a head that does not arrive within `headers_timeout` is dropped without an answer; Node
+//!   writes the same 408 first. Either way the connection is closed and no request reaches the
+//!   relay;
+//! - on a kept-alive connection hyper starts the head timer when the connection goes idle (after
+//!   the previous answer), not at the next request's first byte as Node does: a follow-up's head
+//!   must arrive within `headers_timeout` of the previous answer's end. With `headers_timeout`
+//!   at or below `keep_alive_timeout` hyper would close an idle connection first (without the
+//!   graceful path); `SERVER_LIMITS` (10 s head, 5 s keep-alive) keep the keep-alive timer first.
 use crate::bind::Limits;
 use crate::{BodyFail, BodySource, Chunk, Machines, Relay, Reply, Request};
 use bytes::Bytes;
@@ -103,7 +110,7 @@ struct Idle {
     in_flight: usize,
     /// When the last answer ended; `None` before the first.
     done_at: Option<Instant>,
-    /// A byte was read since then (a next request is arriving: the head timeout's).
+    /// A byte was read since then (a next request is arriving: hyper's head timer decides).
     read_since: bool,
 }
 
