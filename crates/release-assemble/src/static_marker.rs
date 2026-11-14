@@ -20,8 +20,10 @@
 //! computed key or `__proto__` in the export object, `Object.assign(module.exports, …)`, a shadowed
 //! `module`/`exports`/`require`) is a refusal, so the shell's `T`/`N` answers can never come out as a version.
 //! Named difference: syntax the tokenizer accepts but node rejects (for example a stray keyword inside a
-//! function body the reader skips) is read by its tokens; Core's own CI loads every module, so such a module
-//! cannot reach a release. Legacy octal escapes in a strict-mode file are refused outright.
+//! function body the reader skips, a legacy octal number such as `010` in a strict file, a BigInt or Symbol
+//! conversion, two statements on one line without `;`, or `<!--` comments) is read by its tokens; Core's own
+//! CI loads every module, so such a module cannot reach a release. Legacy octal escapes in a strict-mode
+//! file, a `#!` line, and lone CR/U+2028/U+2029 line terminators are refused outright.
 
 use crate::core_marker::{decide, Eval, Spec};
 use crate::core_requires::{tokens, Tok};
@@ -81,13 +83,22 @@ pub fn read(src: &str, name: &str) -> Read {
     if s.first() == Some(&0xfeff) {
         s.remove(0);
     }
+    // The shell runs the source inside a function body: a `#!` line is a syntax error there. A lone CR, LS
+    // or PS ends a line comment in JavaScript but not in the tokenizer, so they are refused outright.
+    if s.first() == Some(&u16::from(b'#')) {
+        return Read::Refused("a #! line (a syntax error inside the shell's function wrapper)".into());
+    }
+    let lone_cr = s.windows(2).any(|p| p.first() == Some(&0x0d) && p.get(1) != Some(&0x0a)) || s.last() == Some(&0x0d);
+    if lone_cr || s.iter().any(|&c| c == 0x2028 || c == 0x2029) {
+        return Read::Refused("a lone CR, U+2028 or U+2029 line terminator".into());
+    }
     if src.contains("use strict") && legacy_octal(src) {
         return Read::Refused("a legacy octal escape in a strict-mode file".into());
     }
     let Ok(toks) = tokens(s) else {
         return Read::Refused("unterminated comment, string, template or regex".into());
     };
-    let mut p = Parser { t: &toks, i: 0, dead: 0, binds: HashMap::new(), exports: Exports::fresh(), aliased: true, depth: 0 };
+    let mut p = Parser { t: &toks, i: 0, dead: 0, binds: HashMap::new(), exports: Exports::fresh(), aliased: true, depth: 0, prologue: true };
     match p.program() {
         Err(why) => Read::Refused(why),
         Ok(()) => p.exports.value(name),
@@ -196,9 +207,9 @@ fn builtin_call(name: &str, args: &[K], is_new: bool) -> Option<K> {
     // Converted to a string or number by the call: the require stub's conversion throws.
     let primitive = |a: &K| !may_be_stub(a);
     match name {
-        "Object.freeze" if args.iter().all(plain) => Some(args.first().cloned().unwrap_or(K::Nullish)),
+        "Object.freeze" if !is_new && args.iter().all(plain) => Some(args.first().cloned().unwrap_or(K::Nullish)),
         // `Object.assign`, `values` and `entries` run the sources' getters, so only `keys` is listed.
-        "Object.keys" if args.len() == 1 && args.iter().all(plain) => Some(K::Array),
+        "Object.keys" if !is_new && args.len() == 1 && args.iter().all(plain) => Some(K::Array),
         "Error" | "TypeError" | "RangeError" if args.iter().all(primitive) => Some(K::Thing),
         "Symbol" if !is_new && args.iter().all(primitive) => Some(K::Thing),
         "String" if !is_new && args.iter().all(|a| matches!(a, K::Str(_) | K::SomeStr)) => Some(K::SomeStr),
@@ -226,6 +237,8 @@ struct Parser<'a> {
     aliased: bool,
     /// Expression nesting: past [`MAX_DEPTH`] the reader refuses rather than recurse further.
     depth: u32,
+    /// Still in the directive prologue (only `'use strict'`-style strings so far).
+    prologue: bool,
 }
 
 /// Deeper expression nesting than any Core module has; a refusal, not a stack overflow.
@@ -338,11 +351,13 @@ impl<'a> Parser<'a> {
             self.i += 1;
             return Ok(());
         }
-        if matches!(self.peek(0), Some(Tok::S(v)) if *v == w("use strict")) {
+        // A directive only in the prologue (elsewhere a string can be a tagged template's tail).
+        if self.prologue && matches!(self.peek(0), Some(Tok::S(v)) if *v == w("use strict")) {
             self.i += 1;
             self.end_statement();
             return Ok(());
         }
+        self.prologue = false;
         if self.is_id(0, "function") || (self.is_id(0, "async") && self.is_id(1, "function")) {
             let name = self.function()?;
             let Some(name) = name else {
@@ -360,8 +375,9 @@ impl<'a> Parser<'a> {
             return Ok(());
         }
         if self.is_id(0, "const") || self.is_id(0, "let") || self.is_id(0, "var") {
+            let is_const = self.is_id(0, "const");
             self.i += 1;
-            return self.declarations();
+            return self.declarations(is_const);
         }
         if self.is_id(0, "module") && self.is_p(1, b'.') && self.is_id(2, "exports") {
             return self.module_exports();
@@ -375,6 +391,11 @@ impl<'a> Parser<'a> {
     fn bind(&mut self, name: Vec<u16>, kind: K) -> R<()> {
         if name == w("module") || name == w("exports") || name == w("require") {
             return self.refuse("a top-level binding shadows module, exports or require");
+        }
+        let text = String::from_utf16_lossy(&name);
+        if text == "undefined" || GLOBALS.contains(&text.as_str()) {
+            // Earlier load-time code read it as the built-in (a hoisted function or a TDZ differs).
+            return self.refuse("a top-level binding shadows a built-in");
         }
         if self.binds.insert(name, Bind { kind }).is_some() {
             return self.refuse("a duplicate top-level binding");
@@ -392,7 +413,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn declarations(&mut self) -> R<()> {
+    fn declarations(&mut self, is_const: bool) -> R<()> {
         loop {
             if self.is_p(0, b'{') {
                 // `{ a, b: c } = <stub>`: names only, every value is the stub.
@@ -409,7 +430,13 @@ impl<'a> Parser<'a> {
                 }
             } else {
                 let name = self.ident()?;
-                let k = if self.eat_op("=") { self.assign()? } else { K::Nullish };
+                let k = if self.eat_op("=") {
+                    self.assign()?
+                } else if is_const {
+                    return self.refuse("a const without an initialiser");
+                } else {
+                    K::Nullish
+                };
                 self.bind(name, k)?;
             }
             if !self.eat_op(",") {
@@ -492,6 +519,10 @@ impl<'a> Parser<'a> {
             return self.refuse("a module.exports use other than a property assignment");
         }
         let k = self.assign()?;
+        // Writing over an accessor (or a setter the prototype may hold) runs or drops the write.
+        if self.exports.tainted || self.exports.props.get(&key) == Some(&Prop::Opaque) {
+            return self.refuse("an export written over an accessor, spread or __proto__");
+        }
         if key == w("__proto__") {
             self.exports.tainted = true;
         } else {
@@ -799,7 +830,10 @@ impl<'a> Parser<'a> {
 
     fn computed(&mut self, k: K) -> R<K> {
         self.expect_p(b'[')?;
-        self.assign()?;
+        let key = self.assign()?;
+        if self.dead == 0 && may_be_stub(&key) {
+            return self.refuse("a computed member key that may be the require stub");
+        }
         self.expect_p(b']')?;
         self.member(k, &w("[]"))
     }
@@ -898,7 +932,11 @@ impl<'a> Parser<'a> {
                 let (props, tainted) = self.object_literal()?;
                 // An object whose conversion may run its own code (`toString`, `valueOf`, or a computed key
                 // that may be `Symbol.toPrimitive`) is unknown, so no operator converts it.
-                let converts = tainted || props.contains_key(&w("toString")) || props.contains_key(&w("valueOf"));
+                // An accessor runs when the object is spread or copied.
+                let converts = tainted
+                    || props.contains_key(&w("toString"))
+                    || props.contains_key(&w("valueOf"))
+                    || props.values().any(|p| *p == Prop::Opaque);
                 Ok(if converts { K::Unknown } else { K::Thing })
             }
             Tok::P(_) => self.refuse("an unexpected punctuator"),
