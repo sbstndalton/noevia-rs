@@ -464,7 +464,9 @@ fn lex(src: &str) -> Result<(String, Vec<Lit>), &'static str> {
                 code.push(' ');
                 continue;
             }
-            if at(i + 2) == Some('\'') {
+            // JS indexes UTF-16 units: a character outside the BMP takes two, so `src[i + 2]` is its low
+            // surrogate and `'😀'` is no char literal there (the quote stays in the code).
+            if d.is_some_and(|x| x.len_utf16() == 1) && at(i + 2) == Some('\'') {
                 i += 3;
                 code.push(' ');
                 continue;
@@ -555,7 +557,7 @@ fn skip_ws(s: &str, k: usize) -> usize {
 
 /// `/pub\s+const\s+FEATURES\s*:\s*&\s*\[\s*&\s*str\s*\]\s*=\s*&\s*\[/g`: start and end of every match.
 fn heads(code: &str) -> Vec<(usize, usize)> {
-    let lit = |k: usize, t: &str| tail_of(code, k).starts_with(t).then(|| k + t.len());
+    let lit = |k: usize, t: &str| tail_of(code, k).starts_with(t).then_some(k + t.len());
     let ws1 = |k: usize| {
         let j = skip_ws(code, k);
         (j > k).then_some(j)
@@ -1303,5 +1305,20 @@ mod tests {
         assert!(!plain_path("a b"));
         assert_eq!(placeholders("\0\x001\0x\012\0"), vec!["1", "12"]);
         assert!(js_space('\u{FEFF}') && !js_space('\u{85}'));
+        // An astral character between quotes is no char literal for node: the last element is `'😀'`.
+        assert_eq!(
+            r(
+                Reader::Discovery,
+                &format!("{DECL}\"rust-mcp-discovery\", '😀'];")
+            ),
+            "invalid"
+        );
+        assert_eq!(
+            r(
+                Reader::Discovery,
+                &format!("{DECL}\"rust-mcp-discovery\", 'é'];")
+            ),
+            "v1"
+        );
     }
 }

@@ -106,12 +106,17 @@ const PREFIXES: &[&str] = &[
     "fn f() { let _ = 'x'; let _ = '\\''; let _ = \"}\"; }\n",
     "/* nested /* comment */ \"rust-mcp-discovery\" */\n",
     "/* open comment\n",
-    "const ALIAS: &str = \"MARK\";\n",
+    "const ALIAS: &str = \"@MARK@\";\n",
     "static FEATURES_NOTE: &str = \"FEATURES\";\n",
     "fn g<'a>(x: &'a str) -> &'a str { x }\n",
-    "let r = r#\"raw \"MARK\" text\"#;\n",
-    "let b = b\"MARK\";\n",
+    "let r = r#\"raw \"@MARK@\" text\"#;\n",
+    "let b = b\"@MARK@\";\n",
     "(\n",
+    "fn h() { let _ = ('😀', '\"'); }\n",
+    "\u{FEFF}\u{A0}\r\n",
+    "\u{85}#![forbid(unsafe_code)]\u{2028}\n",
+    "const Z: &str = \"\u{0}0\u{0}\";\n",
+    "\u{0}7\u{0}\n",
 ];
 
 const ATTRS: &[&str] = &[
@@ -186,7 +191,7 @@ fn generate(rng: &mut Rng) -> String {
         s.push_str(rng.pick(PREFIXES));
     }
     let alias = rng.pick(MARKS);
-    s.replace("MARK", alias)
+    s.replace("@MARK@", alias)
 }
 
 #[test]
@@ -222,6 +227,25 @@ fn features_readers_match_the_shell() {
         files.push(path);
     }
     // A missing file and a directory are none on both sides.
+    // One known-good file per reader, so every reader's version path is compared too.
+    let good: &[(&str, &str)] = &[
+        ("", "\"rust-mcp-discovery\""),
+        ("", "\"rust-auto-roles-write\""),
+        ("", "\"noevia-maintenance-lease-authority/2\""),
+        ("", "\"noevia-inference-admission-authority/1\""),
+        ("", "\"rust-chat-mirror-v1\""),
+        ("", "server_projects::source_jobs::SOURCE_JOBS_STORE_MARKER, \"rust-residual-fallbacks-v1\""),
+        ("/// list\n#[allow(dead_code)]\n", "\"rust-source-startup-v1\""),
+        ("#[doc = \"x\"]\n", "\"rust-dav-listener-v1\""),
+        ("", "\"rust-index-outbox-v3\""),
+        ("", "\"rust-media-background-v1\", crate::OTHER"),
+    ];
+    for (k, (attr, entry)) in good.iter().enumerate() {
+        let path = dir.path().join(format!("good{k}.rs"));
+        let text = format!("#![forbid(unsafe_code)]\nmod a;\n{attr}pub const FEATURES: &[&str] = &[\"rust-x\", {entry},];\n");
+        fs::write(&path, text).expect("write");
+        files.push(path);
+    }
     files.push(dir.path().join("missing.rs"));
     files.push(dir.path().to_path_buf());
     let mut body = String::from("set -u\nexport LC_ALL=C\n");
@@ -282,7 +306,7 @@ fn features_readers_match_the_shell() {
     for r in ALL {
         let got = &seen[r.name()];
         assert!(
-            got.contains("none") && got.contains("invalid"),
+            got.contains("none") && got.contains("invalid") && got.len() > 2,
             "{} reached {got:?}",
             r.name()
         );
