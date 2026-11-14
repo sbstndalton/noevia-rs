@@ -55,5 +55,6 @@ pub mod model_pairings;
 pub mod plan;
 pub mod route_pairings;
 pub mod source;
+pub mod static_marker;
 pub mod tar;
 pub mod tree;
