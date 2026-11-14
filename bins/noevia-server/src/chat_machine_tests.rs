@@ -258,6 +258,7 @@ async fn a_turn_hold_counts_its_machine_until_it_is_released_once() {
     let hold = native_turn(&service, "qa-m1").await;
     let watcher = hold.clone();
     assert!(hold.held() && watcher.held());
+    assert!(service.busy("qa-m1") && !service.busy("qa-m2"));
     // A second count on the same machine is its own.
     let other = service.begin_native_turn("qa-m1").await.unwrap();
     hold.release();
@@ -269,7 +270,9 @@ async fn a_turn_hold_counts_its_machine_until_it_is_released_once() {
         Some("qa-m1"),
         "the other count is untouched"
     );
+    assert!(service.busy("qa-m1"));
     drop(other);
+    assert!(!service.busy("qa-m1"));
 }
 
 #[tokio::test]
@@ -282,8 +285,10 @@ async fn the_client_leaving_gives_the_count_back_before_the_run_ends() {
     let task = tokio::spawn(async move { watcher.release() });
     task.await.unwrap();
     assert!(!run.held());
+    assert!(!service.busy("qa-m1"), "free the moment the client left");
     run.release();
     assert!(!run.held());
+    assert!(!service.busy("qa-m1"));
 }
 
 #[tokio::test]
@@ -296,9 +301,11 @@ async fn dropping_every_handle_gives_the_count_back() {
     drop(hold);
     assert!(copy.held(), "one handle left");
     drop(copy);
-    // Only `probe` is counted now: a measurement start would still see qa-m2 busy through it, and after it nothing.
+    // Only `probe` is counted now.
     assert_eq!(probe.machine().as_deref(), Some("qa-m2"));
+    assert!(service.busy("qa-m2"));
     drop(probe);
+    assert!(!service.busy("qa-m2"));
 }
 
 #[test]
