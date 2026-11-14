@@ -978,3 +978,189 @@ impl Run {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn profile() -> Result<Value, Fail> {
+        serde_json::from_str(include_str!("../tests/fixtures/qualify-profile.json"))
+            .map_err(|e| e.to_string())
+    }
+
+    fn paths() -> CasePaths {
+        CasePaths {
+            owned: PathBuf::from("/o"),
+            sources: PathBuf::from("/o/3/workspaces"),
+            tests: PathBuf::from("/c/code-sandbox/tests"),
+        }
+    }
+
+    #[test]
+    fn number_is_javascripts() {
+        let n = |v: Value| js_number(Some(&v));
+        assert_eq!(n(json!("2147483648")), Some(MEMORY));
+        assert_eq!(n(json!(" 2 ")), Some(2.0));
+        assert_eq!(n(json!("0x2")), Some(2.0));
+        assert_eq!(n(json!("")), Some(0.0));
+        assert_eq!(n(json!(true)), Some(1.0));
+        assert_eq!(n(Value::Null), Some(0.0));
+        assert_eq!(n(json!("2g")), None);
+        assert_eq!(n(json!("inf")), None);
+        assert_eq!(n(json!("Infinity")), Some(f64::INFINITY));
+        assert_eq!(n(json!([2])), None);
+        assert_eq!(js_number(None), None);
+    }
+
+    #[test]
+    fn caps_normalise_and_sort() -> Result<(), Fail> {
+        assert_eq!(caps(Some(&json!(["cap_setuid", "SETGID"])))?, strings(&["SETGID", "SETUID"]));
+        assert!(caps(Some(&json!("ALL"))).is_err());
+        assert!(caps(None).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn the_rendered_profile_passes_and_each_weakening_fails() -> Result<(), Fail> {
+        let good = profile()?;
+        let service = check_profile(&good)?;
+        assert_eq!(service.get("user"), Some(&json!("0:0")));
+        let edits: Vec<(&str, Value)> = vec![
+            ("/services/code-verify/command", json!(["/bin/sh"])),
+            ("/services/code-verify/user", json!("1000:1000")),
+            ("/services/code-verify/read_only", json!("true")),
+            ("/services/code-verify/init", json!(true)),
+            ("/services/code-verify/ports", json!(["8030:8030"])),
+            ("/services/code-verify/pid", json!("host")),
+            ("/services/code-verify/cap_drop", json!(["NET_RAW"])),
+            ("/services/code-verify/security_opt", json!(["seccomp:unconfined"])),
+            ("/services/code-verify/pids_limit", json!(512)),
+            ("/services/code-verify/cpus", json!("4")),
+            ("/services/code-verify/environment/VERIFY_SOCKET", json!("/tmp/s")),
+            ("/services/code-verify/environment/VERIFY_TEST_USER", json!("0:0")),
+            ("/services/code-verify/environment/VERIFY_GIT_USER", json!("1002:01")),
+            ("/services/code-verify/volumes/0/read_only", json!(false)),
+            ("/services/code-verify/volumes/1/read_only", json!(true)),
+            ("/services/code-verify/volumes/1/type", json!("bind")),
+        ];
+        for (pointer, value) in edits {
+            let mut bad = good.clone();
+            *bad.pointer_mut(pointer).ok_or(pointer)? = value;
+            assert!(check_profile(&bad).is_err(), "{pointer}");
+        }
+        // Accepted spellings the script also accepts.
+        let mut ok = good.clone();
+        *ok.pointer_mut("/services/code-verify/security_opt").ok_or("opt")? = json!(["label:disable", "no-new-privileges"]);
+        *ok.pointer_mut("/services/code-verify/cpus").ok_or("cpus")? = json!("2.0");
+        *ok.pointer_mut("/services/code-verify/ports").ok_or("ports")? = json!([]);
+        check_profile(&ok)?;
+        let mut three = good;
+        if let Some(Value::Array(v)) = three.pointer_mut("/services/code-verify/volumes") {
+            v.push(json!({"type": "tmpfs", "target": "/tmp"}));
+        }
+        assert!(check_profile(&three).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn case_files_follow_the_mode() -> Result<(), Fail> {
+        let service = check_profile(&profile()?)?;
+        let at = |v: &Value, p: &str| v.pointer(p).cloned().unwrap_or(Value::Null);
+        let pass = case_compose(&service, "pass", "img", "R-0", &paths())?;
+        let s = at(&pass, "/services/code-verify");
+        assert_eq!(at(&s, "/image"), json!("img"));
+        assert_eq!(at(&s, "/build"), Value::Null);
+        assert_eq!(at(&s, "/restart"), Value::Null);
+        assert_eq!(at(&s, "/environment/CODE_VERIFY"), json!("synthetic|node verify.cjs"));
+        assert_eq!(at(&s, "/environment/CODE_VERIFY_WALL_MS"), json!("15000"));
+        assert_eq!(at(&s, "/environment/VERIFY_GIT_USER"), json!("1002:1005"));
+        assert_eq!(
+            at(&s, "/volumes"),
+            json!([
+                {"type": "bind", "source": "/o/3/workspaces", "target": "/workspaces", "read_only": true},
+                {"type": "volume", "source": "socket", "target": "/run/noevia-verify"}
+            ])
+        );
+        assert_eq!(at(&pass, "/volumes"), json!({"socket": {"name": "R-0-socket"}}));
+        for (mode, wall) in [("timeout", "1500"), ("saturation", "1500"), ("copy-deadline", "1")] {
+            let c = case_compose(&service, mode, "img", "R-1", &paths())?;
+            assert_eq!(at(&c, "/services/code-verify/environment/CODE_VERIFY_WALL_MS"), json!(wall));
+        }
+        let early = case_compose(&service, "admission-early-control", "img", "R-2", &paths())?;
+        assert_eq!(at(&early, "/services/code-verify/environment/CODE_VERIFY"), json!("synthetic|/bin/false"));
+        assert_eq!(at(&early, "/volumes/proof"), json!({"name": "R-2-proof"}));
+        assert_eq!(at(&early, "/services/code-verify/volumes/2/target"), json!("/qualification-proof"));
+        let gid = case_compose(&service, "root-gid", "img", "R-3", &paths())?;
+        assert_eq!(at(&gid, "/services/code-verify/environment/VERIFY_TEST_USER"), json!("1003:0"));
+        let desc = case_compose(&service, "copy-descendant", "img", "R-4", &paths())?;
+        assert_eq!(
+            at(&desc, "/services/code-verify/volumes/3"),
+            json!({"type": "bind", "source": "/c/code-sandbox/tests/native-verifier-git-wrapper.cjs", "target": "/qualification/bin/git", "read_only": true})
+        );
+        assert_eq!(
+            at(&desc, "/services/code-verify/environment/PATH"),
+            json!("/qualification/bin:/usr/local/bin:/usr/bin:/bin")
+        );
+        let clone = case_compose(&service, "clone", "img", "R-5", &paths())?;
+        assert_eq!(at(&clone, "/services/code-verify/volumes/2/source"), json!("/o/clone-fixture"));
+        assert_eq!(at(&clone, "/volumes/proof"), Value::Null);
+        assert_eq!(CASES.iter().filter(|m| witnessed(m)).count(), 4);
+        Ok(())
+    }
+
+    #[test]
+    fn inspect_checks() -> Result<(), Fail> {
+        let good = json!({"Config": {"User": "0:0"}, "HostConfig": {"ReadonlyRootfs": true, "NetworkMode": "none",
+            "Privileged": false, "CapAdd": ["SETUID", "SETGID"], "CapDrop": ["ALL"], "PortBindings": null,
+            "PidsLimit": 256, "Memory": 2147483648_u64, "NanoCpus": 2000000000_u64},
+            "Mounts": [{"Destination": "/workspaces", "Type": "bind", "RW": false},
+                       {"Destination": "/run/noevia-verify", "Type": "volume", "RW": true}]});
+        check_inspect(&good, "pass")?;
+        assert_eq!(
+            check_inspect(&good, "clone"),
+            Err("trusted C fixture is readonly and scoped".to_owned())
+        );
+        for (pointer, value) in [
+            ("/HostConfig/Privileged", json!(null)),
+            ("/HostConfig/PortBindings", json!({"8030/tcp": []})),
+            ("/HostConfig/NanoCpus", json!(0)),
+            ("/Mounts/0/RW", json!(true)),
+            ("/Mounts/1/RW", json!(false)),
+            ("/Config/User", json!("1000")),
+        ] {
+            let mut bad = good.clone();
+            *bad.pointer_mut(pointer).ok_or(pointer)? = value;
+            assert!(check_inspect(&bad, "pass").is_err(), "{pointer}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn top_and_result_lines() -> Result<(), Fail> {
+        assert_eq!(read_top(""), (false, 0));
+        assert_eq!(read_top("PID PPID UID COMMAND\n1 0 0 code-verify-native\n"), (false, 1));
+        assert_eq!(read_top("H\n1 0 0 x\n9 1 1003 node verify.cjs\n"), (true, 2));
+        assert_eq!(
+            case_line("pass", &json!({"case": "pass", "status": "verified"}), true, 3),
+            r#"{"case":"pass","result":"verified","workerSeen":true,"maximumTasks":3}"#
+        );
+        assert_eq!(
+            case_line("partial", &json!({"case": "partial", "status": ""}), false, 0),
+            r#"{"case":"partial","result":"no-answer","workerSeen":false,"maximumTasks":0}"#
+        );
+        assert_eq!(last_result("noise\n{\"case\":\"x\"}\n\n")?, json!({"case": "x"}));
+        assert!(last_result("{\"case\":\"x\"}\nnoise").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn gate_comes_first() {
+        let args = vec!["p".to_owned(), "i".to_owned(), "/".to_owned(), "f".to_owned()];
+        for (gha, gate) in [(None, Some("1")), (Some("true"), None), (Some("1"), Some("1")), (Some("true"), Some("true"))] {
+            assert_eq!(
+                prepare(&args, gha, gate).err().as_deref(),
+                Some("owned isolated GitHub Linux qualification required")
+            );
+        }
+    }
+}
