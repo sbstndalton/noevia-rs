@@ -321,8 +321,8 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
         // auto-roles-write (auto_roles_write_owner = rust) and discovery (md_rs_owner = rust), or empty.
         // `auto` (council p15) instead computes the discovery verdict as the script does: the MCP discovery
         // pairing runs first (its refusal is the answer), and its deferred refusal comes after.
-        // Since council p18 `auto` computes auto-roles-write as well (the auto-roles write pairing, after
-        // discovery and before the route pairing, as in the script).
+        // Since council p18 `auto` also runs the auto-roles write pairing (and takes its verdict) before
+        // close-out and mcp-views, which follow it in the script.
         ["pairing", which, tree_dir, verdicts] => {
             let t = Path::new(tree_dir);
             if verdicts.split(',').any(|v| {
@@ -339,9 +339,12 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             let mut before = earlier(t, verdicts);
             if let Some(d) = discovery {
                 before.discovery_rs_owner = d.rs_owner;
-                // The auto-roles write pairing comes after discovery and before the route pairings
-                // (council p18): its verdict is computed from the tree too.
-                before.auto_roles_write = marker_pairings::auto_roles_write_pairing(t)?;
+                // The auto-roles write pairing (council p18) stands after discovery and the toolbox picker
+                // but before close-out (its one consumer) and the MCP views in the script, so only those
+                // two run it first. Other route pairings keep the VERDICTS word.
+                if *which == "close-out" || *which == "mcp-views" {
+                    before.auto_roles_write = marker_pairings::auto_roles_write_pairing(t)?;
+                }
             }
             match route_pairings::by_name(t, which, before) {
                 Some(verdict) => verdict?,

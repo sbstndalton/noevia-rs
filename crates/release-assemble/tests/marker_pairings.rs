@@ -628,6 +628,22 @@ fn auto_roles_write_pairing_matches_the_shell() {
             "core/server/workspace.cjs",
             &["saveAutoRoles (x);\n", "saveAutoRoles(x);\n"],
         );
+        // Round 0 is one fully moved tree, so `PASS rust` is reached whatever the seed gives.
+        if round == 0 {
+            put(&root, core_marker::AUTO_ROLES_WRITE.file, ok_bridge);
+            put(
+                &root,
+                "rs/bins/noevia-server/src/lib.rs",
+                "pub const FEATURES: &[&str] = &[\"rust-x\", \"rust-auto-roles-write\"];\n",
+            );
+            put(
+                &root,
+                "core/server/index.cjs",
+                "await PROJECT_STORE.autoRolesReady();\nif (autoRolesWriteBridge(req, res)) return;\n",
+            );
+            let _ = fs::remove_file(root.join("core/server/models.cjs"));
+            let _ = fs::remove_file(root.join("core/server/workspace.cjs"));
+        }
         let out = Command::new("bash")
             .env("LC_ALL", "C")
             .arg("-c")
@@ -864,6 +880,31 @@ fn chat_mirror_pairing_matches_the_shell() {
                 "#[cfg(test)]\nfn main() { ChatMirror::start(c); }\n",
             ],
         );
+        // Round 0 is one fully moved tree, so `PASS rust` is reached whatever the seed gives.
+        if round == 0 {
+            put(
+                &root,
+                "core/server/index.cjs",
+                "const m = require('./rust-chat-mirror.cjs');\n",
+            );
+            put(
+                &root,
+                core_marker::CHAT_MIRROR.file,
+                "module.exports.RUST_CHAT_MIRROR_OWNED = 'rust-chat-mirror-v1';\n",
+            );
+            put(&root, "rs/bins/noevia-server/src/lib.rs", lib_ok);
+            let _ = fs::remove_file(root.join("core/server/chat-change-journal.cjs"));
+            put(
+                &root,
+                "rs/crates/chat-mirror-sched/src/lib.rs",
+                "pub const MARKER: &str = \"noevia-chat-mirror-scheduler/1\";\n",
+            );
+            put(
+                &root,
+                "rs/bins/noevia-server/src/main.rs",
+                "fn main() { ChatMirror::start(c); }\n",
+            );
+        }
         let out = Command::new("bash")
             .env("LC_ALL", "C")
             .arg("-c")
@@ -895,5 +936,40 @@ fn chat_mirror_pairing_matches_the_shell() {
     assert!(
         seen.contains_key("PASS rust") && seen.contains_key("PASS none") && seen.len() >= 5,
         "verdicts reached: {seen:?}"
+    );
+}
+
+/// `auto` runs the auto-roles write pairing only before the pairings that follow it in the script.
+#[test]
+fn cli_auto_runs_auto_roles_only_where_the_script_does() {
+    let bin = env!("CARGO_BIN_EXE_release-assemble");
+    let dir = tempfile::tempdir().expect("tempdir");
+    // A bridge without its FEATURES entry: the auto-roles write pairing refuses (node or not).
+    put(
+        dir.path(),
+        core_marker::AUTO_ROLES_WRITE.file,
+        "const x = 1;\n",
+    );
+    let out = Command::new(bin)
+        .args(["pairing", "toolbox-picker"])
+        .arg(dir.path())
+        .arg("auto")
+        .output()
+        .expect("run");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let out = Command::new(bin)
+        .args(["pairing", "close-out"])
+        .arg(dir.path())
+        .arg("auto")
+        .output()
+        .expect("run");
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&out.stderr).trim_end(),
+        "assemble-release: auto-roles write ownership pairing: ambiguous or unknown capability marker"
     );
 }
