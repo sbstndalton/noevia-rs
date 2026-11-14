@@ -119,6 +119,12 @@ fn hostile_shapes_refuse() {
         "module.exports = { RUST_DAV_LISTENER_OWNED };\nconst RUST_DAV_LISTENER_OWNED = 'rust-dav-listener-v1';",
         "const module = {}; module.exports = { RUST_DAV_LISTENER_OWNED: 'rust-dav-listener-v1' };",
         "const x = new Set(5); module.exports = { RUST_DAV_LISTENER_OWNED: 'rust-dav-listener-v1' };",
+        "const x = new Map([1]); module.exports = { RUST_DAV_LISTENER_OWNED: 'rust-dav-listener-v1' };",
+        "const x = Object.nope.x; module.exports = { RUST_DAV_LISTENER_OWNED: 'rust-dav-listener-v1' };",
+        "function f() {} const o = { [f()]: 1 }; module.exports = { RUST_DAV_LISTENER_OWNED: 'rust-dav-listener-v1' };",
+        "function f() {} class C { [f()]() {} } module.exports = { RUST_DAV_LISTENER_OWNED: 'rust-dav-listener-v1' };",
+        "const s = 1; class C extends s {} module.exports = { RUST_DAV_LISTENER_OWNED: 'rust-dav-listener-v1' };",
+        "const RUST_DAV_LISTENER_OWNED = 'rust-dav-listener-v1'; module.exports = { 'RUST_DAV_LISTENER_OWNED' };",
         "module.exports = { RUST_DAV_LISTENER_OWNED: undefined };",
         // Tokenizer refusals and strict-mode octal.
         "module.exports = { RUST_DAV_LISTENER_OWNED: 'rust-dav-listener-v1 };",

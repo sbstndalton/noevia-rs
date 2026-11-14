@@ -127,8 +127,10 @@ enum K {
     Str(Vec<u16>),
     /// A string whose value is not known (a template with substitutions, `String(…)`, a `+` of strings).
     SomeStr,
-    /// Not a string and not nullish (number, boolean, object, array, function, regex, class).
+    /// Not a string and not nullish (number, boolean, object, function, regex, class).
     Thing,
+    /// An array literal (not a string, not nullish; the one iterable `new Set(…)` is given).
+    Array,
     /// `null` or `undefined`.
     Nullish,
     /// The shell's require stub (or anything reached from it): never throws.
@@ -174,7 +176,7 @@ impl Exports {
             Some(Prop::Value(k)) => match k {
                 K::Str(v) => Read::Decided(Eval::Str(String::from_utf16_lossy(v))),
                 K::Nullish => Read::Refused("a nullish value".into()),
-                K::Thing | K::Global(_) => Read::Decided(Eval::NotString),
+                K::Thing | K::Array | K::Global(_) => Read::Decided(Eval::NotString),
                 K::SomeStr => Read::Refused("a computed string".into()),
                 K::Stub | K::Unknown => Read::Refused("a value only known at run time".into()),
             },
@@ -201,10 +203,10 @@ fn builtin_call(name: &str, args: &[K], is_new: bool) -> Option<K> {
         "Error" | "TypeError" | "RangeError" if args.iter().all(plain) => Some(K::Thing),
         "Symbol" if !is_new && args.iter().all(plain) => Some(K::Thing),
         "String" if !is_new && args.iter().all(|a| matches!(a, K::Str(_) | K::SomeStr)) => Some(K::SomeStr),
-        // `new Set()` / `new Set([…])`: an array literal is the only iterable the reader admits.
-        "Set" | "Map" | "WeakMap" | "WeakSet" if is_new && args.len() <= 1 && args.iter().all(|a| *a == K::Thing) => {
-            Some(K::Thing)
-        }
+        // `new Set()` / `new Set([…])`: an array literal is the only iterable the reader admits (any values
+        // are set members). The maps and weak sets need entries or objects, so only the empty form.
+        "Set" if is_new && args.len() <= 1 && args.iter().all(|a| *a == K::Array) => Some(K::Thing),
+        "Map" | "WeakMap" | "WeakSet" if is_new && args.is_empty() => Some(K::Thing),
         "Math.min" | "Math.max" | "Math.floor" | "Math.ceil" | "Math.round" | "Math.abs" if !is_new => Some(K::Thing),
         _ => None,
     }
@@ -533,7 +535,7 @@ impl<'a> Parser<'a> {
         if self.is_id(0, "extends") {
             self.i += 1;
             let k = self.unary()?;
-            if !matches!(k, K::Stub | K::Thing | K::Global(_)) && self.dead == 0 {
+            if !matches!(k, K::Stub | K::Global(_)) && self.dead == 0 {
                 return self.refuse("a class extending a value not known to be a constructor");
             }
         }
@@ -543,8 +545,9 @@ impl<'a> Parser<'a> {
         let start = self.i;
         self.skip_group()?;
         let body = self.t.get(start..self.i).unwrap_or_default();
-        if self.dead == 0 && body.iter().any(|t| *t == Tok::Id(w("static"))) {
-            return self.refuse("a static class member");
+        // Static members and computed member keys run while the class is defined.
+        if self.dead == 0 && body.iter().any(|t| *t == Tok::Id(w("static")) || *t == Tok::P(u16::from(b'['))) {
+            return self.refuse("a static or computed class member");
         }
         Ok(name)
     }
@@ -775,8 +778,12 @@ impl<'a> Parser<'a> {
         }
         Ok(match k {
             K::Stub => K::Stub,
-            K::Global(g) => K::Global(format!("{g}.{}", String::from_utf16_lossy(m))),
-            K::Str(_) | K::SomeStr | K::Thing => K::Unknown,
+            // One level only (`Object.freeze`): a member of a member may read a property of `undefined`.
+            K::Global(g) if !g.contains('.') && m != w("[]").as_slice() => {
+                K::Global(format!("{g}.{}", String::from_utf16_lossy(m)))
+            }
+            K::Global(_) => return self.refuse("a nested or computed member of a built-in"),
+            K::Str(_) | K::SomeStr | K::Thing | K::Array => K::Unknown,
             K::Nullish | K::Unknown => return self.refuse("a property read of a value that may be nullish"),
         })
     }
@@ -850,7 +857,7 @@ impl<'a> Parser<'a> {
                     }
                 }
                 self.expect_p(b']')?;
-                Ok(K::Thing)
+                Ok(K::Array)
             }
             Tok::P(c) if *c == u16::from(b'{') => {
                 self.object_literal()?;
@@ -928,7 +935,13 @@ impl<'a> Parser<'a> {
                 tainted = true;
                 props.clear();
             } else if self.is_p(0, b'[') {
-                self.skip_group()?;
+                // The key expression runs at load.
+                self.i += 1;
+                let key = self.assign()?;
+                if self.dead == 0 && may_be_stub(&key) {
+                    return self.refuse("a computed key that may be the require stub");
+                }
+                self.expect_p(b']')?;
                 if self.eat_op(":") {
                     self.assign()?;
                 } else {
@@ -945,6 +958,7 @@ impl<'a> Parser<'a> {
                 if accessor || star {
                     self.i += 1;
                 }
+                let named = matches!(self.peek(0), Some(Tok::Id(_)));
                 let key = match self.peek(0) {
                     Some(Tok::Id(v)) | Some(Tok::S(v)) => {
                         let v = v.clone();
@@ -962,9 +976,11 @@ impl<'a> Parser<'a> {
                     if getter { Prop::Opaque } else { Prop::Value(K::Thing) }
                 } else if self.eat_op(":") {
                     Prop::Value(self.assign()?)
-                } else {
+                } else if named {
                     // Shorthand `NAME`: a reference to the binding.
                     Prop::Value(self.reference(&key)?)
+                } else {
+                    return self.refuse("a quoted or numeric key without a value");
                 };
                 if key == w("__proto__") {
                     tainted = true;
