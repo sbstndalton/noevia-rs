@@ -365,8 +365,7 @@ pub fn check_inspect(initial: &Value, mode: &str) -> Result<(), Fail> {
         // Object.keys of a string or array counts its elements; a number or boolean has none.
         Some(Value::String(s)) => !s.is_empty(),
         Some(Value::Array(a)) => !a.is_empty(),
-        Some(Value::Bool(b)) => *b,
-        Some(Value::Number(_)) => true,
+        Some(Value::Bool(_)) | Some(Value::Number(_)) => false,
     };
     ensure(!bound, "container publishes ports")?;
     ensure(host.get("PidsLimit").and_then(Value::as_f64) == Some(256.0), "PidsLimit is not 256")?;
@@ -454,6 +453,12 @@ fn wait_deadline(child: &mut Child, deadline: Duration) -> Result<std::process::
         }
         if Instant::now() >= end {
             terminate(child);
+            // Every wait has a deadline: a child that ignores TERM is killed after 5 s more.
+            let grace = Instant::now() + Duration::from_secs(5);
+            while matches!(child.try_wait(), Ok(None)) && Instant::now() < grace {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            let _ = child.kill();
             let _ = child.wait();
             return fail("command timed out");
         }
@@ -702,8 +707,9 @@ impl Run {
             docker(&["cp", &format!("{fixture}:/native-verifier-clone"), &dest])
         });
         let removed = docker(&["rm", "-f", &fixture]);
-        copied?;
+        // As in Node's `finally`, a failed removal replaces the create/copy error.
         removed?;
+        copied?;
         let mut completed = 0;
         for (index, mode) in CASES.iter().enumerate() {
             self.one(mode, index, out)?;
@@ -769,18 +775,23 @@ impl Run {
                 Err(e)
             }
         };
-        if let Some(mut c) = client.take() {
+        // Node: SIGTERM, then `rm -f` without waiting. `docker run` forwards TERM to a container
+        // whose PID 1 may ignore it, so the client is only reaped after its container is removed.
+        let mut reap = client.take();
+        if let Some(c) = reap.as_mut() {
             if matches!(c.child.try_wait(), Ok(None)) {
                 terminate(&mut c.child);
-            }
-            let _ = c.child.wait();
-            for r in c.readers.drain(..) {
-                let _ = r.join();
             }
         }
         if client_created {
             // --rm normally removed this owned client already.
             let _ = docker(&["rm", "-f", &format!("{name}-client")]);
+        }
+        if let Some(mut c) = reap {
+            let _ = wait_deadline(&mut c.child, Duration::from_secs(10));
+            for r in c.readers.drain(..) {
+                let _ = r.join();
+            }
         }
         // As in a JavaScript `finally`, a teardown failure replaces the case's own result.
         compose(&["down", "--volumes", "--timeout", "5"])?;

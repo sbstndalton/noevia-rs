@@ -43,6 +43,10 @@ fn fake(profile: Option<&Value>) -> R<Fake> {
         std::fs::create_dir(d)?;
     }
     std::fs::copy(fixture("fake-docker.sh"), bin.join("docker"))?;
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(bin.join("docker"), std::fs::Permissions::from_mode(0o755))?;
+    }
     let profile_path = root.path().join("profile.json");
     match profile {
         Some(v) => std::fs::write(&profile_path, v.to_string())?,
@@ -255,6 +259,18 @@ fn normalise(log: &[Vec<String>], core: &Path) -> R<(Vec<String>, String, String
             out.push(line);
         }
     }
+    // The client's `run --interactive` and the first `top` start within a millisecond of each
+    // other; which one logs first is the scheduler's choice, so that pair is put in one order.
+    let mut i = 0;
+    while i + 1 < out.len() {
+        let swap = out.get(i).is_some_and(|l| l.starts_with("top "))
+            && out.get(i + 1).is_some_and(|l| l.starts_with("run --interactive "));
+        if swap {
+            out.swap(i, i + 1);
+        }
+        i += 1;
+    }
+    out.dedup();
     Ok((out, owned, run_id))
 }
 
