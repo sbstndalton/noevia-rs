@@ -746,7 +746,11 @@ pub fn router_with_app(
                     body,
                 )
             }
-        }),
+        })
+        // Past the extractor's own 2 MiB default: the body carries the sources' text.
+        .layer(DefaultBodyLimit::max(
+            crate::native_files_context::route::BODY_LIMIT,
+        )),
     );
     // Port contract 2026-11-04 RS-1: the preset reload baseline's authority.
     router = router.merge(preset_baseline_routes(

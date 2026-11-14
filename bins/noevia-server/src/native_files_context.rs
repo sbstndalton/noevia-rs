@@ -273,6 +273,18 @@ pub fn searchable(data_dir: &Path, user: &str, project: &str) -> bool {
 /// [`answer_with`] in this process: the native search of `app` (its switch, embedding client,
 /// reranker and maintenance lease), within the store route's deadline.
 pub async fn answer(app: Arc<crate::App>, request: &Request<'_>) -> Native {
+    answer_versions(app, request, Versions::new()).await
+}
+
+/// [`answer`] with the caller's wanted versions of the project's files (`rag.cjs` `fileVersions`,
+/// as `searchProjectNow` sends them): a file Node is re-indexing is filtered as in Node's search.
+/// The chat preparation has none (the named difference); core's own `filesContext` sends its own
+/// (route.rs).
+pub async fn answer_versions(
+    app: Arc<crate::App>,
+    request: &Request<'_>,
+    versions: Versions,
+) -> Native {
     if app.config.retrieval.mode == Mode::Off {
         return Native::Defer("off");
     }
@@ -310,7 +322,7 @@ pub async fn answer(app: Arc<crate::App>, request: &Request<'_>) -> Native {
             now_ms: crate::identity::now_ms() as f64,
             maintenance_held: &held,
             rerank_env: rerank_env.as_ref(),
-            versions: Versions::new(),
+            versions,
             limit: usize::MAX,
             until: Some(
                 std::time::Instant::now() + STORE_DEADLINE - std::time::Duration::from_secs(1),

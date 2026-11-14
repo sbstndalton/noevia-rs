@@ -59,11 +59,26 @@ fn malformed_bodies_are_refused_with_the_reason() {
         (r#"{"user":null,"projectId":"p","query":"q","files":[],"attached":"yes"}"#, "attached must be a boolean"),
         (r#"{"user":null,"projectId":"p","query":"q","files":[],"images":1}"#, "images must be a boolean"),
         (r#"{"user":null,"projectId":"p","query":"q","files":[],"hits":{}}"#, "hits must be an array"),
+        (r#"{"user":null,"projectId":"p","query":"q","files":[],"versions":[]}"#, "versions must be an object"),
+        (r#"{"user":null,"projectId":"p","query":"q","files":[],"versions":{"a.md":1}}"#, "versions must be strings or null"),
         (r#"{"user":null,"projectId":"p","query":"q","files":[],"hits":[{"file":"a","body":"b"}]}"#, "hits must be {file, body, score} each"),
         (r#"{"user":null,"projectId":"p","query":"q","files":[],"hits":[{"file":"a","body":"b","score":"1"}]}"#, "hits must be {file, body, score} each"),
     ] {
         assert_eq!(parse(raw.as_bytes()), Err(want.to_owned()), "{raw}");
     }
+}
+
+#[test]
+fn versions_parse_as_the_search_route_takes_them() {
+    let b = body(
+        r#"{"user":null,"projectId":"p","query":"q","files":[],"versions":{"a.md":"v2","b.md":null}}"#,
+    );
+    assert_eq!(b.versions.len(), 2);
+    assert_eq!(b.versions.get("a.md"), Some(&Some("v2".to_owned())));
+    assert_eq!(b.versions.get("b.md"), Some(&None));
+    assert!(body(r#"{"user":null,"projectId":"p","query":"q","files":[]}"#)
+        .versions
+        .is_empty());
 }
 
 #[test]

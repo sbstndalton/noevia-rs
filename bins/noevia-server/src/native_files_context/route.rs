@@ -2,11 +2,13 @@
 //! `rag.cjs` `filesContext` asking the front through `rust-retrieval.cjs`, under the same
 //! `NOEVIA_RUST_RETRIEVAL` as the search (`/v1/retrieval/search`). Token `rust-files-context-v1`.
 //!
-//! Body: `{user, projectId, query, files, external, attached, images, hits?}`.
+//! Body: `{user, projectId, query, files, external, attached, images, versions?, hits?}`.
 //! - `files`: the readable sources as Node holds them, each with its `content` read (an external
 //!   source's getter resolved by the client) and every other field as stored;
 //! - `external`: per file, `source-text.cjs` `isExternal(f)` (its text is in its own file), so
 //!   `lengthOf` reads the saved `chars` as Node does;
+//! - `versions` (optional): Node's wanted versions of the project's files (`fileVersions`, a
+//!   string or `null` each), as `/v1/retrieval/search` takes them;
 //! - `hits` (optional): the excerpts Node's own search found. With it the front only composes
 //!   (Node's shadow compare: no second embed of the question); without it the front searches
 //!   natively when a file is large, as `filesContext` does.
@@ -26,9 +28,14 @@ use std::sync::Arc;
 use chat_prepare::retrieval::{Answer, Request, Source as ReadableFile};
 use js_json::JValue;
 use project_retrieval::hits::Hit;
+use project_retrieval::search::Versions;
 
-use super::{answer, answer_with, max_chars, Native};
+use super::{answer_versions, answer_with, max_chars, Native};
 use crate::native_retrieval::{Mode, Outcome, STORE_DEADLINE};
+
+/// The largest body the route reads: every readable source's text travels in it (a source is at
+/// most `store_api::TEXT_LIMIT`); the client sends nothing larger than its own, smaller cap.
+pub const BODY_LIMIT: usize = crate::project_store::BODY_LIMIT;
 
 /// The capability token the front names for this route.
 pub const FEATURE: &str = "rust-files-context-v1";
@@ -42,6 +49,8 @@ pub struct Body {
     pub files: Vec<ReadableFile>,
     pub attached: bool,
     pub images: bool,
+    /// Node's wanted versions (`versions`).
+    pub versions: Versions,
     /// Node's own excerpts: compose only.
     pub hits: Option<Vec<Hit>>,
 }
@@ -115,6 +124,21 @@ pub fn parse(raw: &[u8]) -> Result<Body, String> {
             external: flag(ext, "external")?,
         });
     }
+    let mut versions = Versions::new();
+    match body.get("versions") {
+        JValue::Undefined | JValue::Null => {}
+        JValue::Obj(pairs) => {
+            for (file, want) in pairs {
+                let want = match want {
+                    JValue::Str(v) => Some(v.clone()),
+                    JValue::Null => None,
+                    _ => return Err("versions must be strings or null".to_owned()),
+                };
+                versions.insert(file.clone(), want);
+            }
+        }
+        _ => return Err("versions must be an object".to_owned()),
+    }
     let hits = match body.get("hits") {
         JValue::Undefined | JValue::Null => None,
         JValue::Arr(list) => Some(
@@ -132,6 +156,7 @@ pub fn parse(raw: &[u8]) -> Result<Body, String> {
         files: sources,
         attached: flag(body.get("attached"), "attached")?,
         images: flag(body.get("images"), "images")?,
+        versions,
         hits,
     })
 }
@@ -183,7 +208,8 @@ pub async fn store_answer(app: Arc<crate::App>, raw: &[u8]) -> (u16, String) {
         Some(hits) => compose(&body, hits).await,
         None => {
             let request = body.request();
-            match tokio::time::timeout(STORE_DEADLINE, answer(app, &request)).await {
+            let run = answer_versions(app, &request, body.versions.clone());
+            match tokio::time::timeout(STORE_DEADLINE, run).await {
                 Ok(native) => native,
                 Err(_) => Native::Defer("deadline"),
             }
