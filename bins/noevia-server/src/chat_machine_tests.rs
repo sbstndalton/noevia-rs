@@ -373,6 +373,73 @@ fn the_error_texts_carry_connect_errors_cases() {
     assert!(!is_machine_row("qa-provider"));
 }
 
+// ---- the prefill sample (council p18-3) ----
+
+#[test]
+fn a_machine_sample_goes_to_cores_bridge_with_its_scope() {
+    // rust-chat-native.cjs PREFILL_PATH reads exactly these keys (its test "a machine turn's prefill sample is
+    // kept in that machine's scope").
+    let body = prefill_body("qa-user", "qa-model", 52.0, 310.0, "machine:qa-m1");
+    assert_eq!(
+        js_json::stringify(&body).unwrap(),
+        r#"{"user":"qa-user","model":"qa-model","promptTokens":52,"firstTokenMs":310,"measureScope":"machine:qa-m1"}"#
+    );
+}
+
+type Seen = Arc<Mutex<Vec<(String, f64, f64, String)>>>;
+
+fn recording() -> (PrefillSink, Seen) {
+    let seen: Seen = Arc::new(Mutex::new(Vec::new()));
+    let into = Arc::clone(&seen);
+    let sink: PrefillSink = Arc::new(move |model: &str, prompt: f64, ms: f64, scope: &str| {
+        into.lock()
+            .unwrap()
+            .push((model.to_string(), prompt, ms, scope.to_string()));
+    });
+    (sink, seen)
+}
+
+#[test]
+fn the_front_machine_records_its_samples_in_its_own_scope() {
+    let target = bound(&frame(), Some(ROW)).target;
+    let (sink, seen) = recording();
+    let m = FrontMachine::new(
+        || Some(ROW.to_string()),
+        target.clone(),
+        NetFetch::new().unwrap(),
+        ToolsGate::shared(),
+    )
+    .with_prefill(sink);
+    Machine::prefill_sample(&m, "qa-model", 52.0, 310.0);
+    Machine::prefill_sample(&m, "qa-other", 9000.0, 1200.5);
+    assert_eq!(
+        *seen.lock().unwrap(),
+        vec![
+            (
+                "qa-model".to_string(),
+                52.0,
+                310.0,
+                "machine:qa-m1".to_string()
+            ),
+            (
+                "qa-other".to_string(),
+                9000.0,
+                1200.5,
+                "machine:qa-m1".to_string()
+            ),
+        ]
+    );
+    // Without a sink nothing is recorded (and nothing unscoped either).
+    let bare = FrontMachine::new(
+        || Some(ROW.to_string()),
+        target,
+        NetFetch::new().unwrap(),
+        ToolsGate::shared(),
+    );
+    Machine::prefill_sample(&bare, "qa-model", 52.0, 310.0);
+    assert_eq!(seen.lock().unwrap().len(), 2);
+}
+
 // ---- the gate ----
 
 /// The TTL test's own clock (tests run in parallel; the others use [`frozen`]).

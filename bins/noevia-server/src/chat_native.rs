@@ -566,7 +566,10 @@ async fn drive(
     let process = process();
     let helpers = helpers();
     let ended = match (machine, provider, signin) {
-        (Some(turn), _, _) => match (*turn).run(&*host, process, &helpers, &p).await {
+        (Some(turn), _, _) => match (*turn)
+            .run(&*host, process, &helpers, &p, machine_prefill(&host))
+            .await
+        {
             Ok(ended) => ended,
             Err(e) => {
                 // plan() binds only what MachineHost takes; refused all the same if they ever differ.
@@ -1224,6 +1227,7 @@ impl Host for FrontHost {
     }
 
     fn prefill_sample(&self, model: &str, prompt: f64, first_token_ms: f64) {
+        // A machine turn's samples go through [`machine_prefill`] (MachineHost never calls this one).
         self.core_later(
             "/internal/chat/prefill",
             js::obj([
@@ -1755,6 +1759,20 @@ fn uuid_v4() -> String {
         &h[12..16],
         &h[16..20],
         &h[20..32]
+    )
+}
+
+/// Council p18-3: a machine turn's prefill samples, recorded by core in that machine's scope (chat_machine.rs
+/// prefill_body; core's bridge reads `measureScope`), after the reply as the inner host's usage is.
+fn machine_prefill(host: &Arc<FrontHost>) -> crate::chat_machine::PrefillSink {
+    let host = Arc::clone(host);
+    Arc::new(
+        move |model: &str, prompt: f64, first_token_ms: f64, scope: &str| {
+            host.core_later(
+                "/internal/chat/prefill",
+                crate::chat_machine::prefill_body(&host.user, model, prompt, first_token_ms, scope),
+            );
+        },
     )
 }
 

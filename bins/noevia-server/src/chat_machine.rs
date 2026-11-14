@@ -26,11 +26,14 @@
 //! - the turn's client: model-stream's on-this-network client (the address checked in the socket's own lookup, no
 //!   proxy, no redirect followed: a 3xx reaches [`MachineHost`] as an answer and is the redirect failure).
 //!
+//! A machine's prefill sample goes to core's prefill bridge with `measureScope: 'machine:<id>'` ([`prefill_body`],
+//! council p18-3), as chat.cjs records it (`recordSample(…, provider.id)`); never unscoped, which would budget this
+//! server's engine with another machine's speed. Core's bridge reads the scope in the same core change that hands a
+//! machine turn off (rust-chat-native.cjs machineRow), so a core that sends this front a machine turn reads it.
+//!
 //! Named differences (front-only, fail closed or local): the assignment is re-checked before every request (Node
-//! keeps the captured target); the prefill sample of a machine is not recorded (Node keeps it in the machine's
-//! scope, `recordSample(…, provider.id)`; core's prefill bridge takes no scope yet, and recording it unscoped would
-//! budget this server's engine with another machine's speed); the tools gate's cache is this process's, apart from
-//! core's (a cache: both read the same /props).
+//! keeps the captured target); the tools gate's cache is this process's, apart from core's (a cache: both read the
+//! same /props).
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -380,6 +383,30 @@ pub struct FrontMachine<R> {
     target: Target,
     fetch: NetFetch,
     gate: &'static ToolsGate,
+    prefill: Option<PrefillSink>,
+}
+
+/// Where a machine turn's prefill sample goes, with its scope: `(model, promptTokens, firstTokenMs, scope)`.
+/// chat_native.rs posts [`prefill_body`] to core's `/internal/chat/prefill`.
+pub type PrefillSink = Arc<dyn Fn(&str, f64, f64, &str) + Send + Sync>;
+
+/// core's prefill bridge body for a machine's sample (rust-chat-native.cjs PREFILL_PATH with `measureScope`):
+/// `{user, model, promptTokens, firstTokenMs, measureScope}`. `scope` is `machine:<id>` ([`FrontMachine`]).
+pub fn prefill_body(
+    user: &str,
+    model: &str,
+    prompt: f64,
+    first_token_ms: f64,
+    scope: &str,
+) -> js_json::JValue {
+    use chat_turn::js;
+    js::obj([
+        ("user", js::s(user)),
+        ("model", js::s(model)),
+        ("promptTokens", js::n(prompt)),
+        ("firstTokenMs", js::n(first_token_ms)),
+        ("measureScope", js::s(scope)),
+    ])
 }
 
 impl<R: Fn() -> Option<String> + Sync> FrontMachine<R> {
@@ -389,7 +416,15 @@ impl<R: Fn() -> Option<String> + Sync> FrontMachine<R> {
             target,
             fetch,
             gate,
+            prefill: None,
         }
+    }
+
+    /// The same, recording the machine's prefill samples through `sink` (without one they are not recorded).
+    #[must_use]
+    pub fn with_prefill(mut self, sink: PrefillSink) -> Self {
+        self.prefill = Some(sink);
+        self
     }
 
     fn scope(&self) -> String {
@@ -422,8 +457,12 @@ impl<R: Fn() -> Option<String> + Sync> Machine for FrontMachine<R> {
     fn mark_tools_unsupported(&self, model: &str) {
         self.gate.mark_unsupported(&self.scope(), model);
     }
-    /// Not recorded (module docs: core's prefill bridge takes no scope yet).
-    fn prefill_sample(&self, _model: &str, _prompt: f64, _first_token_ms: f64) {}
+    /// `prefill.recordSample(model, prompt, ms, 'machine:<id>')` through core's bridge (module docs).
+    fn prefill_sample(&self, model: &str, prompt: f64, first_token_ms: f64) {
+        if let Some(sink) = &self.prefill {
+            sink(model, prompt, first_token_ms, &self.scope());
+        }
+    }
 }
 
 /// The machine settings row now (`None`: no text row, or the store unreadable), read as research_routes.rs reads it.
@@ -514,6 +553,7 @@ impl MachineTurn {
         process: &Process,
         helpers: &Helpers<'_>,
         p: &Prepared,
+        prefill: PrefillSink,
     ) -> Result<Ended, NotBound> {
         let MachineTurn {
             app,
@@ -527,7 +567,8 @@ impl MachineTurn {
             bound.target,
             fetch,
             ToolsGate::shared(),
-        );
+        )
+        .with_prefill(prefill);
         let ended = match MachineHost::new(host, &machine, bound.binding) {
             Ok(wrapped) => Ok(chat_turn::native::run(&wrapped, process, helpers, p).await),
             Err(e) => Err(e),
