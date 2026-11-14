@@ -4,9 +4,14 @@
 //! reader's verdict is the shell's or `invalid`, never another. The oracle needs node and skips without it,
 //! unless STATIC_MARKER_ORACLE_REQUIRED=1 or RELEASE_ASSEMBLE_ORACLES_REQUIRED=1.
 
+#![allow(clippy::indexing_slicing, clippy::expect_used)]
+
 use release_assemble::core_marker::{self, Spec, ALL};
 use release_assemble::static_marker::{read, version, version_of, Read};
 use std::path::Path;
+
+#[path = "support/node_vm.rs"]
+mod node_vm;
 
 fn fixture(spec: &Spec) -> std::path::PathBuf {
     let name = Path::new(spec.file).file_name().unwrap_or_default();
@@ -142,7 +147,7 @@ fn oracle_required() -> bool {
 fn shell(spec: &Spec, dir: &Path, src: &str) -> &'static str {
     let f = dir.join("m.cjs");
     std::fs::write(&f, src).expect("write");
-    core_marker::version(spec, &f)
+    core_marker::version_with(spec, &f, &node_vm::evaluate)
 }
 
 #[test]

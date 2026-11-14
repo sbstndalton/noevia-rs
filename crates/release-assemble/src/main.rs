@@ -21,7 +21,8 @@
 //!                                                 shell function name, e.g. discovery, lease_rs_version)
 //! release-assemble core-marker NAME FILE        none, invalid, a version or rust: Core's exported marker
 //!                                                 (core_marker::ALL by CLI or shell function name, e.g.
-//!                                                 lease, dav_listener_core_version); node evaluates it
+//!                                                 lease, dav_listener_core_version), read without node;
+//!                                                 a refusal of the static reader adds its reason on stderr
 //! release-assemble code-body FILE                 the code lines a pairing reads, as "$(code_body FILE)"
 //!                                                 gives them (trailing blank lines dropped) plus one newline
 //! release-assemble pairing NAME TREE              one ownership pairing over an assembled tree; NAME is
@@ -238,7 +239,11 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             let Some(spec) = core_marker::by_name(name) else {
                 return Ok(usage());
             };
-            write_out(core_marker::version(&spec, Path::new(file)).as_bytes())?;
+            let v = release_assemble::static_marker::version(&spec, Path::new(file));
+            if let Some(why) = &v.reason {
+                eprintln!("assemble-release: {why}");
+            }
+            write_out(v.word.as_bytes())?;
             Ok(ExitCode::SUCCESS)
         }
         ["code-body", file] => {
@@ -293,12 +298,12 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 "mcp-discovery" => {
                     features_reader::discovery_deferred(features_reader::discovery_pairing(t)?)?
                 }
-                // The marker pairings (council p18): Core's evaluated export against the FEATURES entry.
+                // The marker pairings (council p18): Core's export (read without node, council p20) against the FEATURES entry.
                 // The chat mirror schedule pairing (council p18).
                 "chat-mirror" => {
                     marker_pairings::chat_mirror_pairing(t)?;
                 }
-                // The auto-roles write ownership pairing (council p18), Core's bridge evaluated by node.
+                // The auto-roles write ownership pairing (council p18), Core's bridge read without node (council p20).
                 "auto-roles-write" => {
                     marker_pairings::auto_roles_write_pairing(t)?;
                 }

@@ -1,21 +1,18 @@
 //! Core's halves of the marker pairings: the `*_core_version` and `auto_roles_core_owner` functions of
-//! assemble-release.sh. Each one evaluates a Core module in `node:vm` (every `require` stubbed, a 2 s
+//! assemble-release.sh. Each shell copy evaluates a Core module in `node:vm` (every `require` stubbed, a 2 s
 //! evaluation limit, the whole node run under `timeout -k 2 10`) and reads one exported string marker.
 //!
 //! The ten shell copies differ only in the export name, the literal test that turns an absent export into
-//! `invalid`, and the accepted values; they are one [`Spec`] each here. What the export evaluates to cannot
-//! be known without running the module, so node still evaluates it (one shared script, [`EVAL_JS`]), and
-//! everything around it — the file check, the literal test, the value rules, the verdict — is Rust.
-//! A strict static reader that needs no node is a later step (council p18 CONTINUE): it fails closed where
-//! node accepts a computed value, an owner-visible tightening.
+//! `invalid`, and the accepted values; they are one [`Spec`] each here. The Rust starts no node (planning
+//! decision 2026-11-14 22:18Z, noevia#2836): the export is read by [`crate::static_marker`], which is never
+//! looser than the shell and refuses (`invalid`) what it cannot decide, such as a computed value — the
+//! accepted, owner-visible tightening. The shell's node evaluation survives only as the tests' oracle
+//! (tests/support/node_vm.rs).
 //!
 //! Verdicts are the script's words: `none`, `invalid`, a version (`v1`, …) or, for the auto-roles write
-//! owner, `rust`. As in the script, no node, a timeout, a crash or unexpected output is `invalid`.
+//! owner, `rust`.
 
-use std::io::Read;
 use std::path::Path;
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
 
 /// What an absent export (`undefined`) means.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,33 +166,8 @@ pub fn by_name(name: &str) -> Option<Spec> {
         .find(|s| s.name == name || s.shell_name == name)
 }
 
-/// The evaluation the ten shell copies share, with the export name as `process.argv[2]`. It prints one line
-/// `KIND` (`T` the evaluation threw, `U` undefined, `N` not a string, `S` a string) and, for `S`, the value
-/// after it. The wrapper text inside `runInNewContext` is the script's, character for character, except the
-/// export name.
-pub const EVAL_JS: &str = r#"
-    const fs = require("node:fs"), vm = require("node:vm");
-    const src = fs.readFileSync(process.argv[1], "utf8");
-    const name = process.argv[2];
-    if (!/^[A-Z_][A-Z0-9_]*$/.test(name)) process.exit(3);
-    let value;
-    try {
-      // Invocation and export access both run inside the timed evaluation.
-      value = vm.runInNewContext(
-        "(function () {" +
-        "  const stub = new Proxy(function () {}, { get: () => stub, apply: () => stub, construct: () => stub });" +
-        "  const module = { exports: {} };" +
-        "  (function (require, module, exports) {" + src + "\n})(() => stub, module, module.exports);" +
-        "  const v = module.exports." + name + ";" +
-        "  return v === undefined ? undefined : typeof v === \"string\" ? v : null;" +
-        "})()", {}, { timeout: 2000 });
-    } catch { process.stdout.write("T\n"); process.exit(0); }
-    if (value === undefined) { process.stdout.write("U\n"); process.exit(0); }
-    if (typeof value !== "string") { process.stdout.write("N\n"); process.exit(0); }
-    process.stdout.write("S\n" + value);
-"#;
-
-/// What the evaluation of the export gave.
+/// What the evaluation of the export gives (as the shell's node:vm would; read statically by
+/// [`crate::static_marker`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Eval {
     Threw,
@@ -206,72 +178,14 @@ pub enum Eval {
     Failed,
 }
 
-/// Parses the stdout of [`EVAL_JS`] (exit status 0 only).
-pub fn parse_eval(stdout: &[u8]) -> Eval {
-    let text = String::from_utf8_lossy(stdout);
-    match text.split_once('\n') {
-        Some(("T", "")) => Eval::Threw,
-        Some(("U", "")) => Eval::Undefined,
-        Some(("N", "")) => Eval::NotString,
-        Some(("S", v)) => Eval::Str(v.to_string()),
-        _ => Eval::Failed,
-    }
-}
-
-/// The shell's whole-run limit: `timeout -k 2 10 node …`.
-pub const RUN_LIMIT: Duration = Duration::from_secs(10);
-
-/// Runs [`EVAL_JS`] with `node` on `file` for `export` under [`RUN_LIMIT`].
-pub fn evaluate(file: &Path, export: &str) -> Eval {
-    evaluate_with("node", file, export, RUN_LIMIT)
-}
-
-/// [`evaluate`] with a chosen node binary and limit (tests).
-pub fn evaluate_with(node: &str, file: &Path, export: &str, limit: Duration) -> Eval {
-    let child = Command::new(node)
-        .arg("-e")
-        .arg(EVAL_JS)
-        .arg(file)
-        .arg(export)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn();
-    let Ok(mut child) = child else {
+/// The export as the node-free reader reads it: what it cannot decide is `Failed` (`invalid`, a refusal).
+pub fn static_eval(file: &Path, export: &str) -> Eval {
+    let Ok(bytes) = std::fs::read(file) else {
         return Eval::Failed;
     };
-    let Some(mut out) = child.stdout.take() else {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Eval::Failed;
-    };
-    // The output is a few bytes; read it on a thread so a stuck child cannot block past the limit.
-    let reader = std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        let _ = out.read_to_end(&mut buf);
-        buf
-    });
-    let deadline = Instant::now() + limit;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
-            Ok(None) if Instant::now() >= deadline => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break None;
-            }
-            Ok(None) => std::thread::sleep(Duration::from_millis(5)),
-            Err(_) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break None;
-            }
-        }
-    };
-    let stdout = reader.join().unwrap_or_default();
-    match status {
-        Some(s) if s.success() => parse_eval(&stdout),
-        _ => Eval::Failed,
+    match crate::static_marker::read(&String::from_utf8_lossy(&bytes), export) {
+        crate::static_marker::Read::Decided(e) => e,
+        crate::static_marker::Read::Refused(_) => Eval::Failed,
     }
 }
 
@@ -338,7 +252,7 @@ pub fn auto_roles_markers(src: &str) -> usize {
 
 /// The shell function for one file: `[ -f "$1" ] || { echo none; return; }`, then the evaluation.
 pub fn version(spec: &Spec, file: &Path) -> &'static str {
-    version_with(spec, file, &evaluate)
+    version_with(spec, file, &static_eval)
 }
 
 /// [`version`] with a chosen evaluator.
@@ -361,20 +275,6 @@ pub fn tree_version(spec: &Spec, tree: &Path) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn eval_output_shapes() {
-        assert_eq!(parse_eval(b"T\n"), Eval::Threw);
-        assert_eq!(parse_eval(b"U\n"), Eval::Undefined);
-        assert_eq!(parse_eval(b"N\n"), Eval::NotString);
-        assert_eq!(parse_eval(b"S\nabc"), Eval::Str("abc".into()));
-        assert_eq!(parse_eval(b"S\na\nb"), Eval::Str("a\nb".into()));
-        assert_eq!(parse_eval(b"S\n"), Eval::Str(String::new()));
-        assert_eq!(parse_eval(b""), Eval::Failed);
-        assert_eq!(parse_eval(b"U"), Eval::Failed);
-        assert_eq!(parse_eval(b"invalid"), Eval::Failed);
-        assert_eq!(parse_eval(b"U\nx"), Eval::Failed);
-    }
 
     #[test]
     fn table_values() {
@@ -470,15 +370,6 @@ mod tests {
         assert_eq!(
             version_with(&DAV_LISTENER, &std::env::temp_dir(), &never),
             "none"
-        );
-    }
-
-    #[test]
-    fn missing_node_is_invalid() {
-        let f = std::env::temp_dir();
-        assert_eq!(
-            evaluate_with("/nonexistent/node-binary", &f, "X", RUN_LIMIT),
-            Eval::Failed
         );
     }
 

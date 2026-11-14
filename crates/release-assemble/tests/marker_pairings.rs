@@ -14,6 +14,9 @@
 mod common;
 
 use release_assemble::core_marker::{self, Spec};
+
+#[path = "support/node_vm.rs"]
+mod node_vm;
 use release_assemble::marker_pairings::{self, MarkerPairing};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -199,7 +202,9 @@ fn core_markers_match_the_shell() {
     let mut seen: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
     let mut diffs = Vec::new();
     for ((spec, f), want) in files.iter().zip(&shell) {
-        let got = core_marker::version(spec, f);
+        let got = core_marker::version_with(spec, f, &node_vm::evaluate);
+        let ours = core_marker::version(spec, f);
+        assert!(ours == *want || ours == "invalid", "static reader looser than the shell: {} on {}: shell {want}, static {ours}", spec.name, f.display());
         seen.entry(spec.name)
             .or_default()
             .insert((*want).to_string());
@@ -259,6 +264,7 @@ fn a_looping_getter_is_invalid() {
         .output()
         .expect("bash");
     assert_eq!(String::from_utf8_lossy(&out.stdout).trim_end(), "invalid");
+    assert_eq!(core_marker::version_with(&spec, &f, &node_vm::evaluate), "invalid");
     assert_eq!(core_marker::version(&spec, &f), "invalid");
 }
 
@@ -477,7 +483,7 @@ fn marker_pairings_match_the_shell() {
                     .unwrap_or_default()
                     .to_string()
             };
-            let rust = match marker_pairings::pairing(&root, p) {
+            let rust = match marker_pairings::pairing_with(&root, p, &node_vm::evaluate) {
                 Ok(()) => "PASS".to_string(),
                 Err(m) => format!("assemble-release: {m}"),
             };
@@ -661,7 +667,7 @@ fn auto_roles_write_pairing_matches_the_shell() {
                 .unwrap_or_default()
                 .to_string()
         };
-        let rust = match marker_pairings::auto_roles_write_pairing(&root) {
+        let rust = match marker_pairings::auto_roles_write_pairing_with(&root, &node_vm::evaluate) {
             Ok(true) => "PASS rust".to_string(),
             Ok(false) => "PASS none".to_string(),
             Err(m) => format!("assemble-release: {m}"),
@@ -922,7 +928,7 @@ fn chat_mirror_pairing_matches_the_shell() {
                 .unwrap_or_default()
                 .to_string()
         };
-        let rust = match marker_pairings::chat_mirror_pairing(&root) {
+        let rust = match marker_pairings::chat_mirror_pairing_with(&root, &node_vm::evaluate) {
             Ok(true) => "PASS rust".to_string(),
             Ok(false) => "PASS none".to_string(),
             Err(m) => format!("assemble-release: {m}"),

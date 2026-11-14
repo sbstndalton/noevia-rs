@@ -111,9 +111,9 @@ fn text(template: &str, core: &str, rust: &str) -> String {
     template.replace("{core}", core).replace("{rust}", rust)
 }
 
-/// The pairing on an assembled tree, Core's export evaluated by node.
+/// The pairing on an assembled tree, Core's export read without node ([`core_marker::static_eval`]).
 pub fn pairing(tree: &Path, p: &MarkerPairing) -> Result<(), String> {
-    pairing_with(tree, p, &core_marker::evaluate)
+    pairing_with(tree, p, &core_marker::static_eval)
 }
 
 /// [`pairing`] with a chosen evaluator for Core's export (tests).
@@ -184,7 +184,7 @@ const AUTO_ROLES: &str = "auto-roles write ownership pairing";
 /// `rust-auto-roles-write` FEATURES entry, then the boot proof, the bridge mount and no Core roles writer).
 /// `Ok(true)` is the script's `auto_roles_write_owner = rust`, the verdict the close-out pairings take.
 pub fn auto_roles_write_pairing(tree: &Path) -> Result<bool, String> {
-    auto_roles_write_pairing_with(tree, &core_marker::evaluate)
+    auto_roles_write_pairing_with(tree, &core_marker::static_eval)
 }
 
 /// [`auto_roles_write_pairing`] with a chosen evaluator for Core's export (tests).
@@ -230,7 +230,7 @@ pub fn auto_roles_write_pairing_with(
 /// reader, and the front carries and starts the schedule). `Ok(true)` is the script's
 /// `chat_mirror_paired = rust`, which the chat move reader pairing reads later.
 pub fn chat_mirror_pairing(tree: &Path) -> Result<bool, String> {
-    chat_mirror_pairing_with(tree, &core_marker::evaluate)
+    chat_mirror_pairing_with(tree, &core_marker::static_eval)
 }
 
 /// [`chat_mirror_pairing`] with a chosen evaluator for Core's export (tests).
