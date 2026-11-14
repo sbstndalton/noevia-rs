@@ -542,3 +542,109 @@ fn cli_core_marker_and_pairing() {
         "assemble-release: index outbox ownership pairing: Core and Rust capability versions must match"
     );
 }
+
+#[test]
+fn auto_roles_write_pairing_matches_the_shell() {
+    let Some((path, script)) = script() else {
+        return;
+    };
+    let start = script.find("\nauto_roles_write_owner=\"$(");
+    assert!(
+        start.is_some(),
+        "the auto-roles write block is not in {path}"
+    );
+    let start = start.unwrap_or_default() + 1;
+    let len = script[start..].find("\nfi\n").expect("block end") + 4;
+    let blk = &script[start..start + len];
+    let mut prims = String::new();
+    for name in ["code_has", "auto_roles_core_owner", "auto_roles_rs_owner"] {
+        let text = function_text(&script, name);
+        assert!(text.is_some(), "{name} not found in {path}");
+        prims.push_str(&text.unwrap_or_default());
+    }
+    let dir = tempfile::tempdir().expect("tempdir");
+    let prims_file = dir.path().join("auto-roles.sh");
+    fs::write(&prims_file, prims).expect("primitives");
+    let body = format!(
+        "set -euo pipefail\ndie() {{ echo \"assemble-release: $*\" >&2; exit 1; }}\n. \"$0\"\ntree=\"$1\"\n{blk}echo \"PASS $auto_roles_write_owner\"\n"
+    );
+    let mut rng = Rng(0xbb67_ae85_84ca_a73b);
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    let ok_bridge = "module.exports.RUST_AUTO_ROLES_WRITE_OWNED = 'rust-auto-roles-write';\n";
+    for round in 0..rounds() * 2 {
+        let root = dir.path().join(format!("ar-{round}"));
+        fs::create_dir_all(&root).expect("mkdir");
+        maybe(&mut rng, &root, core_marker::AUTO_ROLES_WRITE.file, &[
+            ok_bridge,
+            ok_bridge,
+            ok_bridge,
+            "module.exports.RUST_AUTO_ROLES_WRITE_OWNED = 'rust-auto-roles-write';\n// 'rust-auto-roles-write'\n",
+            "module.exports.other = 1;\n",
+            "module.exports.RUST_AUTO_ROLES_WRITE_OWNED = 'rust-auto-roles-write-v2';\n",
+        ]);
+        maybe(
+            &mut rng,
+            &root,
+            "rs/bins/noevia-server/src/lib.rs",
+            &[
+                "pub const FEATURES: &[&str] = &[\"rust-x\", \"rust-auto-roles-write\"];\n",
+                "pub const FEATURES: &[&str] = &[\"rust-x\", \"rust-auto-roles-write\"];\n",
+                "pub const FEATURES: &[&str] = &[\"rust-x\"];\n",
+                "pub const FEATURES: &[&str] = &[\"rust-x\"];\n// auto-roles\n",
+            ],
+        );
+        maybe(&mut rng, &root, "core/server/index.cjs", &[
+            "await PROJECT_STORE.autoRolesReady();\nif (autoRolesWriteBridge(req, res)) return;\n",
+            "await PROJECT_STORE.autoRolesReady();\nif (autoRolesWriteBridge(req, res)) return;\n",
+            "// await PROJECT_STORE.autoRolesReady();\nif (autoRolesWriteBridge(req, res)) return;\n",
+            "await PROJECT_STORE.autoRolesReady();\nif (autoRolesWriteBridge(req,res)) return;\n",
+        ]);
+        maybe(
+            &mut rng,
+            &root,
+            "core/server/models.cjs",
+            &[
+                "saveAutoRoles(x);\n",
+                "/* saveAutoRoles(x); */\n",
+                "const a = 1;\n",
+            ],
+        );
+        maybe(
+            &mut rng,
+            &root,
+            "core/server/workspace.cjs",
+            &["saveAutoRoles (x);\n", "saveAutoRoles(x);\n"],
+        );
+        let out = Command::new("bash")
+            .env("LC_ALL", "C")
+            .arg("-c")
+            .arg(&body)
+            .arg(&prims_file)
+            .arg(&root)
+            .output()
+            .expect("bash runs");
+        let shell = if out.status.success() {
+            String::from_utf8_lossy(&out.stdout).trim_end().to_string()
+        } else {
+            String::from_utf8_lossy(&out.stderr)
+                .lines()
+                .last()
+                .unwrap_or_default()
+                .to_string()
+        };
+        let rust = match marker_pairings::auto_roles_write_pairing(&root) {
+            Ok(true) => "PASS rust".to_string(),
+            Ok(false) => "PASS none".to_string(),
+            Err(m) => format!("assemble-release: {m}"),
+        };
+        assert_eq!(shell, rust, "tree {}", root.display());
+        *seen.entry(shell).or_default() += 1;
+    }
+    for (v, n) in &seen {
+        println!("COUNTS auto_roles_write_pairing {n} x {v}");
+    }
+    assert!(
+        seen.contains_key("PASS rust") && seen.contains_key("PASS none") && seen.len() >= 5,
+        "verdicts reached: {seen:?}"
+    );
+}
