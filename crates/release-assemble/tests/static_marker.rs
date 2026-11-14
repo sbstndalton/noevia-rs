@@ -124,6 +124,9 @@ fn hostile_shapes_refuse() {
         "function f() {} const o = { [f()]: 1 }; module.exports = { RUST_DAV_LISTENER_OWNED: 'rust-dav-listener-v1' };",
         "function f() {} class C { [f()]() {} } module.exports = { RUST_DAV_LISTENER_OWNED: 'rust-dav-listener-v1' };",
         "const s = 1; class C extends s {} module.exports = { RUST_DAV_LISTENER_OWNED: 'rust-dav-listener-v1' };",
+        "class C extends Math {} module.exports = { RUST_DAV_LISTENER_OWNED: 'rust-dav-listener-v1' };",
+        "const s = require('x'); const e = Error(s); module.exports = { RUST_DAV_LISTENER_OWNED: 'rust-dav-listener-v1' };",
+        "const s = require('x'); const m = Math.min(s, 1); module.exports = { RUST_DAV_LISTENER_OWNED: 'rust-dav-listener-v1' };",
         "const RUST_DAV_LISTENER_OWNED = 'rust-dav-listener-v1'; module.exports = { 'RUST_DAV_LISTENER_OWNED' };",
         "module.exports = { RUST_DAV_LISTENER_OWNED: undefined };",
         // Tokenizer refusals and strict-mode octal.

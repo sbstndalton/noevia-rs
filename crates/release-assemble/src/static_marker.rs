@@ -193,6 +193,8 @@ const GLOBALS: &[&str] = &[
 /// Built-in calls (or `new`) that cannot throw for the arguments the reader allows, and what they give.
 fn builtin_call(name: &str, args: &[K], is_new: bool) -> Option<K> {
     let plain = |a: &K| !matches!(a, K::Nullish | K::Unknown);
+    // Converted to a string or number by the call: the require stub's conversion throws.
+    let primitive = |a: &K| !may_be_stub(a);
     match name {
         "Object.freeze" if args.iter().all(plain) => Some(args.first().cloned().unwrap_or(K::Nullish)),
         "Object.assign" | "Object.keys" | "Object.values" | "Object.entries"
@@ -200,14 +202,18 @@ fn builtin_call(name: &str, args: &[K], is_new: bool) -> Option<K> {
         {
             Some(K::Thing)
         }
-        "Error" | "TypeError" | "RangeError" if args.iter().all(plain) => Some(K::Thing),
-        "Symbol" if !is_new && args.iter().all(plain) => Some(K::Thing),
+        "Error" | "TypeError" | "RangeError" if args.iter().all(primitive) => Some(K::Thing),
+        "Symbol" if !is_new && args.iter().all(primitive) => Some(K::Thing),
         "String" if !is_new && args.iter().all(|a| matches!(a, K::Str(_) | K::SomeStr)) => Some(K::SomeStr),
         // `new Set()` / `new Set([…])`: an array literal is the only iterable the reader admits (any values
         // are set members). The maps and weak sets need entries or objects, so only the empty form.
         "Set" if is_new && args.len() <= 1 && args.iter().all(|a| *a == K::Array) => Some(K::Thing),
         "Map" | "WeakMap" | "WeakSet" if is_new && args.is_empty() => Some(K::Thing),
-        "Math.min" | "Math.max" | "Math.floor" | "Math.ceil" | "Math.round" | "Math.abs" if !is_new => Some(K::Thing),
+        "Math.min" | "Math.max" | "Math.floor" | "Math.ceil" | "Math.round" | "Math.abs"
+            if !is_new && args.iter().all(primitive) =>
+        {
+            Some(K::Thing)
+        }
         _ => None,
     }
 }
@@ -535,7 +541,12 @@ impl<'a> Parser<'a> {
         if self.is_id(0, "extends") {
             self.i += 1;
             let k = self.unary()?;
-            if !matches!(k, K::Stub | K::Global(_)) && self.dead == 0 {
+            let constructor = match &k {
+                K::Stub => true,
+                K::Global(g) => ["Object", "Array", "Set", "Map", "Error", "TypeError", "RangeError"].contains(&g.as_str()),
+                _ => false,
+            };
+            if !constructor && self.dead == 0 {
                 return self.refuse("a class extending a value not known to be a constructor");
             }
         }
