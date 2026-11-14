@@ -229,7 +229,7 @@ async fn rig(env: &[(&str, &str)], refuse: bool) -> Rig {
     std::fs::write(
         dir.path().join("embedding-worker-status.json"),
         json!({"protocol": "rust-embedding-worker-v1", "start": START, "at": NOW - 500.0,
-               "service": {"managed": true, "enabled": true}, "serviceAt": NOW - 500.0})
+               "service": {"managed": true, "enabled": true}, "serviceAt": NOW - 500.0, "ownershipStatus": "confirmed"})
         .to_string(),
     )
     .unwrap();
@@ -410,6 +410,12 @@ async fn without_a_paired_worker_no_lease_is_asked() {
         serde_json::from_str(&std::fs::read_to_string(&status).unwrap()).unwrap();
     stale["at"] = json!(NOW - 20_000.0);
     std::fs::write(&status, stale.to_string()).unwrap();
+    assert_eq!(search(&r).await, Outcome::Defer("shared engine target"));
+    // Current, but Core's ownership proof unconfirmed: the worker still republishes its snapshot.
+    let mut unconfirmed = stale.clone();
+    unconfirmed["at"] = json!(NOW - 500.0);
+    unconfirmed["ownershipStatus"] = json!("ownership unconfirmed since 1799999990000");
+    std::fs::write(&status, unconfirmed.to_string()).unwrap();
     assert_eq!(search(&r).await, Outcome::Defer("shared engine target"));
     std::fs::remove_file(&status).unwrap();
     assert_eq!(search(&r).await, Outcome::Defer("shared engine target"));

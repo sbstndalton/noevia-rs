@@ -28,12 +28,13 @@
 //!
 //! PAIRING: [`Ask::Embedding`] must reach only a Core whose admission route knows
 //! `embedding: true`; an older Core treats it as a text-engine load (engine-admission's "PAIRED
-//! ONLY"). So the lease is asked only while this start's embedding worker publishes a current
-//! snapshot ([`paired`]): the worker runs only behind Core's boot-bound `embedding-background-v1`
-//! ownership proof, the same pairing its own leases rely on. Without one (the worker idle, another
-//! owner, a stale file) the search behaves as `off`: no lease, and a shared-engine target defers.
-//! The release assembler should still refuse `lease` without such a Core (see the council p16
-//! report).
+//! ONLY"). So the lease is asked only while `embedding-worker-status.json` is this start's
+//! current snapshot ([`paired`]) AND says `ownershipStatus: "confirmed"`: the worker writes that only
+//! after Core answered its boot-bound `embedding-background-v1` ownership proof, the same pairing
+//! its own leases rely on (it keeps republishing the snapshot while unconfirmed, so a current
+//! snapshot alone proves nothing). Without it (the worker idle or unconfirmed, another owner, a
+//! stale file) the search behaves as `off`: no lease, and a shared-engine target defers. The
+//! release assembler should still refuse `lease` without such a Core (see the council p16 report).
 
 use std::future::Future;
 use std::sync::Arc;
@@ -79,11 +80,13 @@ pub fn inference_key(get: &impl Fn(&str) -> Option<String>) -> Option<String> {
 }
 
 /// Whether `status` (the worker's `embedding-worker-status.json`) is this start's current snapshot
-/// (`project_retrieval::policy::current_snapshot`: this protocol, this start, at most 15 s old).
+/// (`project_retrieval::policy::current_snapshot`: this protocol, this start, at most 15 s old) with
+/// Core's ownership proof confirmed (`ownershipStatus: "confirmed"`, `runtime.rs`).
 pub fn paired(status: Option<&serde_json::Value>, start: &str, now_ms: f64) -> bool {
     !start.is_empty()
         && status.is_some_and(|s| {
             project_retrieval::policy::current_snapshot(s, start, now_ms).is_some()
+                && s.get("ownershipStatus").and_then(serde_json::Value::as_str) == Some("confirmed")
         })
 }
 
@@ -128,9 +131,9 @@ impl Held for Lease {
 impl Gate for Arc<Admission> {
     type Held = Lease;
     fn admit<'a>(&'a self, model: &'a str) -> impl Future<Output = Option<Lease>> + Send + 'a {
+        // Dropping this future (the search's caller left) gives an issued ticket back.
+        let cancel = Cancel::new();
         async move {
-            // Dropping this future (the search's caller left) gives an issued ticket back.
-            let cancel = Cancel::new();
             Admission::enter(self, Ask::Embedding { model }, &cancel)
                 .await
                 .ok()

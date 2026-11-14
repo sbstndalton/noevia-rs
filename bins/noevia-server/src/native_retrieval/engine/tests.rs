@@ -34,6 +34,7 @@ impl Held for Ticket {
 
 impl Gate for Script {
     type Held = Ticket;
+    #[allow(clippy::manual_async_fn)]
     fn admit<'a>(&'a self, model: &'a str) -> impl Future<Output = Option<Ticket>> + Send + 'a {
         async move {
             self.asked.lock().unwrap().push(model.to_owned());
@@ -205,7 +206,8 @@ fn paired_only_with_this_starts_current_snapshot() {
     let now = 1_800_000_000_000.0;
     let snap = |start: &str, at: f64| {
         json!({"protocol": "rust-embedding-worker-v1", "start": start, "at": at,
-               "service": {"managed": true, "enabled": true}, "serviceAt": at})
+               "service": {"managed": true, "enabled": true}, "serviceAt": at,
+               "ownershipStatus": "confirmed"})
     };
     assert!(paired(
         Some(&snap("qa-start", now - 500.0)),
@@ -234,6 +236,20 @@ fn paired_only_with_this_starts_current_snapshot() {
     old["protocol"] = json!("rust-embedding-worker-v0");
     assert!(!paired(Some(&old), "qa-start", now), "another protocol");
     assert!(!paired(None, "qa-start", now), "no file");
+    let mut unconfirmed = snap("qa-start", now);
+    unconfirmed["ownershipStatus"] = json!("ownership unconfirmed since 1799999990000");
+    assert!(
+        !paired(Some(&unconfirmed), "qa-start", now),
+        "ownership unconfirmed"
+    );
+    unconfirmed
+        .as_object_mut()
+        .unwrap()
+        .remove("ownershipStatus");
+    assert!(
+        !paired(Some(&unconfirmed), "qa-start", now),
+        "before the first proof"
+    );
 }
 
 #[tokio::test]
@@ -246,8 +262,9 @@ async fn paired_now_reads_the_workers_file() {
     assert!(!paired_now(dir.path(), "qa-start", now).await, "unreadable");
     std::fs::write(
         dir.path().join("embedding-worker-status.json"),
-        json!({"protocol": "rust-embedding-worker-v1", "start": "qa-start", "at": now - 1.0})
-            .to_string(),
+        json!({"protocol": "rust-embedding-worker-v1", "start": "qa-start", "at": now - 1.0,
+               "ownershipStatus": "confirmed"})
+        .to_string(),
     )
     .unwrap();
     assert!(paired_now(dir.path(), "qa-start", now).await);
