@@ -29,9 +29,16 @@
 //! - the boxes' tool descriptions are the catalogue's, which the chat process publishes cut at 240
 //!   characters (core `computePermittedTools`); Node's `allToolboxes()` hands the router the full
 //!   descriptions, so a box whose tool descriptions are longer can embed to a different text here;
+//! - the catalogue also cuts a box's label at 200, its description at 1000 and a tool name at 128
+//!   characters, and leaves out tools without a name (Node's `boxText` prints `undefined: ...` for one);
+//! - the operations take only an array of string ids and a string message (400 otherwise); Node's
+//!   `select` coerces (`[]`, `String(message || '')`), which core's client does before it asks;
+//! - a target without its own address reads `shared engine target` even when the service is off
+//!   (Node: `Embedding is turned off.`);
 //! - selections run one at a time in the process (the routers read the boxes and the switch through
 //!   their ports, which this host sets per call); Node's run concurrently. The routers' own
-//!   deadlines (5 s per embed call) bound the wait.
+//!   deadlines (5 s per embed call) bound each call, not the queue: with a hung embedder, queued
+//!   callers wait about 10 s each in turn.
 //! - an unready catalogue (no chat facts, discovery not answered) is a 503, so the caller picks as
 //!   before; Node's `allToolboxes()` always answers.
 use crate::App;

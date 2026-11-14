@@ -315,6 +315,27 @@ impl Http {
             _ => Err("embeddings returned no vector".into()),
         }
     }
+    /// Several framed texts, as core `rag.cjs` `embedFramed` sends them outside the passes: one batch, and
+    /// when its answer is not one vector per text, one request per text. A foreground read like
+    /// [`Http::embed_query`]: no admission lease, no ownership proof. `[]` for no texts.
+    pub async fn embed_framed(
+        &self,
+        target: &Target,
+        framed: &[Vec<u16>],
+    ) -> Result<Vec<Vec<f32>>, String> {
+        if framed.is_empty() {
+            return Ok(vec![]);
+        }
+        let vectors = self.once(target, framed).await?;
+        if vectors.len() == framed.len() && vectors.iter().all(|v| !v.is_empty()) {
+            return Ok(vectors);
+        }
+        let mut out = Vec::with_capacity(framed.len());
+        for text in framed {
+            out.push(self.embed_query(target, text).await?);
+        }
+        Ok(out)
+    }
     /// Notify the still-owned media scheduler without delegating any outbox work.
     pub async fn source_changed(
         &self,

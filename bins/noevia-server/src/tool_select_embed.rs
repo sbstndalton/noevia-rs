@@ -11,13 +11,15 @@
 //! - `embeddingOff(target)`: `Embedding is turned off.` (the router reads it back as
 //!   `embeddings unavailable: Embedding is turned off.`);
 //! - each text is framed for the target's profile and kind (`frame(profile, texts, { kind, titles:
-//!   null })`: a document has no title) and embedded on the target's own address.
+//!   null })`: a document has no title) and the texts are embedded on the target's own address in one
+//!   batch, falling back to one request per text when the batch answer is incomplete (`embedFramed`).
 //!
 //! Named differences:
 //! - a target without its own address embeds on the shared inference engine in Node, under Node's
 //!   admission; here the call fails (`shared engine target`) and the selection is kept whole;
-//! - one request per text (Node sends one batch and falls back to one request per text when the
-//!   batch answer is incomplete); the vectors are the same;
+//! - an empty vector counts as no vector (JS: `[]` is truthy, so Node would hand it to the router);
+//! - the batch's own request deadline is the worker client's 60 s; the router's 5 s deadline is the one
+//!   that counts, as in Node;
 //! - an unreadable configuration fails the call (`embedding configuration unavailable`); Node's
 //!   `embeddingConfig.active()` keeps its last good one;
 //! - the vectors come back as 32-bit floats widened to 64 (the client reads them as `f32`); Node
@@ -183,11 +185,14 @@ impl Embedder for TargetEmbedder {
             )
             .map_err(str::to_owned)?;
             let http = self.http.as_ref().ok_or_else(|| NO_CLIENT.to_owned())?;
-            let mut out = Vec::with_capacity(texts.len());
-            for text in framed(profile, kind, &texts) {
-                let v = http.embed_query(&target, &text).await?;
-                out.push(v.into_iter().map(f64::from).collect());
-            }
+            // One batch (one request inside the router's deadline), one request per text as Node's fallback.
+            let vectors = http
+                .embed_framed(&target, &framed(profile, kind, &texts))
+                .await?;
+            let out: Vec<Vec<f64>> = vectors
+                .into_iter()
+                .map(|v| v.into_iter().map(f64::from).collect())
+                .collect();
             // Named, so the `?`s above convert into a known error type.
             Ok::<Vec<Vec<f64>>, String>(out)
         })
