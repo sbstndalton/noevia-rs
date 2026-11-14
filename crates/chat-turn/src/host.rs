@@ -300,6 +300,19 @@ pub trait Host: Sync {
     /// The model's draft acceptance as evidence (model manager `recordEvidence`).
     fn mtp_evidence(&self, model: &str, drafted: f64, accepted: f64);
 
+    /// The event a round's request that failed before any answer ends the turn with (chat.cjs's transport-error
+    /// path, ~2196): `{type: 'error', text: `${provider.label} unreachable: ${err.message}`}` for every provider
+    /// row. An Inference machine's host answers with its own (`code: 'machineUnreachable'` and the machine's text).
+    fn unreachable(&self, label: &str, error: &str) -> JValue {
+        JValue::Obj(vec![
+            ("type".to_string(), JValue::from("error")),
+            (
+                "text".to_string(),
+                JValue::from(format!("{label} unreachable: {error}")),
+            ),
+        ])
+    }
+
     /// The tool gate's log (tool-gate.cjs `record`): `gate.retry` or `gate.miss` for the required tool, `prefetch.failed`
     /// for a prefetch that did not run or failed.
     fn gate_record(&self, event: &str, tool: &str);

@@ -541,15 +541,7 @@ impl<H: Host> Turn<'_, H> {
             // chat.cjs takes the round's start before its request (the prefill sample's clock).
             let started = host.now_ms();
             let offered = !s.final_pass && self.offers_tools(&s);
-            let unreachable = |e: &str| {
-                event(
-                    "error",
-                    vec![(
-                        "text",
-                        js::s(format!("{} unreachable: {e}", p.provider_label)),
-                    )],
-                )
-            };
+            let unreachable = |e: &str| host.unreachable(&p.provider_label, e);
             let mut answer = match self.request(&body, &p.effort, cap, true, None).await {
                 Ok(a) => a,
                 Err(e) => {

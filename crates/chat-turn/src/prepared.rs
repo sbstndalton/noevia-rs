@@ -11,6 +11,81 @@ use crate::host::Skill;
 
 pub const VERSION: f64 = 1.0;
 
+/// The frame's `machine` fact (core chat-machines.cjs `provider(t).machine` plus the target's address and the
+/// measured context the row was built with): which machine, role and model the turn was moved to, so the front
+/// can check it against the machine settings as they are now and rebuild the same row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MachineFrame {
+    pub id: String,
+    pub name: String,
+    pub role: String,
+    pub port: u32,
+    pub model: String,
+    /// `t.baseUrl`: `http(s)://host:port`, without `/v1`.
+    pub base_url: String,
+    /// The row's `contextTokens` (the machine's /props measurement, else the floor); absent: none stated.
+    pub context_tokens: Option<u32>,
+    /// The row's `machine.thinkingSwitch` (`true` only).
+    pub thinking_switch: bool,
+    /// #1849: a Manual pick of a model the machine serves (the role's assignment may name another model).
+    pub manual: bool,
+}
+
+/// `machine`: absent, or an object with text `id`, `name`, `role`, `model`, `baseUrl`, a whole `port` in
+/// 1..=65535, an optional whole `contextTokens` in [2048, 2e6] and optional `true` flags; anything else refuses
+/// the frame (a half-read machine fact must never run as the local engine).
+fn machine_frame(v: &JValue) -> Result<Option<MachineFrame>, Unreadable> {
+    let bad = |what: &str| Unreadable(format!("prepared.machine.{what} is not readable"));
+    match v {
+        JValue::Undefined => Ok(None),
+        JValue::Obj(_) => {
+            let word = |k: &str| {
+                v.get(k)
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .ok_or_else(|| bad(k))
+            };
+            let port = v.get("port").as_num().ok_or_else(|| bad("port"))?;
+            if !(port.fract() == 0.0 && (1.0..=65_535.0).contains(&port)) {
+                return Err(bad("port"));
+            }
+            let context_tokens = match v.get("contextTokens") {
+                JValue::Undefined => None,
+                n => {
+                    let n = n.as_num().ok_or_else(|| bad("contextTokens"))?;
+                    if !(n.fract() == 0.0 && (RUNTIME_LIMIT_MIN..=RUNTIME_LIMIT_MAX).contains(&n)) {
+                        return Err(bad("contextTokens"));
+                    }
+                    // Whole and in [2048, 2e6].
+                    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                    Some(n as u32)
+                }
+            };
+            let only_true = |k: &str| match v.get(k) {
+                JValue::Undefined => Ok(false),
+                JValue::Bool(true) => Ok(true),
+                _ => Err(bad(k)),
+            };
+            // Whole and in 1..=65535.
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let port = port as u32;
+            Ok(Some(MachineFrame {
+                id: word("id")?,
+                name: word("name")?,
+                role: word("role")?,
+                port,
+                model: word("model")?,
+                base_url: word("baseUrl")?,
+                context_tokens,
+                thinking_switch: only_true("thinkingSwitch")?,
+                manual: only_true("manual")?,
+            }))
+        }
+        _ => Err(Unreadable("prepared.machine is not an object".into())),
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Title {
     pub chat_id: String,
@@ -89,6 +164,10 @@ pub struct Prepared {
     /// local model manager (chat.cjs passes `manager: null` for every row but the default). Absent: the local
     /// fallback, as before. Core sends it only to a front naming the `providers` capability.
     pub runtime_limit: Option<(u64, String)>,
+    /// #1840: the Inference machine the turn runs on (`machine: {...}`, present only on a turn whose provider is
+    /// that machine's row, `machine:<id>`; a core that moved the turn there hands it off only to a front naming
+    /// the `machines` capability). Absent on every other turn.
+    pub machine: Option<MachineFrame>,
     pub chat_id: Option<String>,
     pub context_id: Option<String>,
     pub chat_key: Option<String>,
@@ -368,6 +447,7 @@ impl Prepared {
             manager_enabled: flag(frame, "managerEnabled"),
             model_lease: flag(frame, "modelLease"),
             runtime_limit: runtime_limit(frame.get("runtimeLimit"), flag(frame, "managerEnabled"))?,
+            machine: machine_frame(frame.get("machine"))?,
             chat_id: id_text(chat, "id")?,
             context_id: id_text(chat, "contextId")?,
             chat_key: id_text(chat, "key")?,
@@ -464,5 +544,53 @@ mod tests {
             Prepared::read(&frame("", true)).unwrap().runtime_limit,
             None
         );
+    }
+
+    #[test]
+    fn the_machine_fact_is_whole_or_refuses_the_frame() {
+        assert_eq!(Prepared::read(&frame("", false)).unwrap().machine, None);
+        let full = r#","machine":{"id":"qa-m1","name":"QA box","role":"smart","port":8080,"model":"qa-model","baseUrl":"http://10.0.0.7:8080","contextTokens":32768,"thinkingSwitch":true,"manual":true}"#;
+        assert_eq!(
+            Prepared::read(&frame(full, false)).unwrap().machine,
+            Some(MachineFrame {
+                id: "qa-m1".into(),
+                name: "QA box".into(),
+                role: "smart".into(),
+                port: 8080,
+                model: "qa-model".into(),
+                base_url: "http://10.0.0.7:8080".into(),
+                context_tokens: Some(32_768),
+                thinking_switch: true,
+                manual: true,
+            })
+        );
+        let bare = r#","machine":{"id":"qa-m1","name":"QA box","role":"fast","port":1,"model":"qa-model","baseUrl":"http://qa-box.lan:1"}"#;
+        let m = Prepared::read(&frame(bare, false))
+            .unwrap()
+            .machine
+            .unwrap();
+        assert_eq!(
+            (m.port, m.context_tokens, m.thinking_switch, m.manual),
+            (1, None, false, false)
+        );
+        for bad in [
+            r#"null"#,
+            r#"true"#,
+            r#"{"name":"QA box","role":"fast","port":1,"model":"qa-model","baseUrl":"http://x:1"}"#,
+            r#"{"id":"","name":"QA box","role":"fast","port":1,"model":"qa-model","baseUrl":"http://x:1"}"#,
+            r#"{"id":"m","name":"QA box","role":"fast","port":0,"model":"qa-model","baseUrl":"http://x:1"}"#,
+            r#"{"id":"m","name":"QA box","role":"fast","port":65536,"model":"qa-model","baseUrl":"http://x:1"}"#,
+            r#"{"id":"m","name":"QA box","role":"fast","port":80.5,"model":"qa-model","baseUrl":"http://x:1"}"#,
+            r#"{"id":"m","name":"QA box","role":"fast","port":"80","model":"qa-model","baseUrl":"http://x:1"}"#,
+            r#"{"id":"m","name":"QA box","role":"fast","port":80,"baseUrl":"http://x:1"}"#,
+            r#"{"id":"m","name":"QA box","role":"fast","port":80,"model":"qa-model"}"#,
+            r#"{"id":"m","name":"QA box","role":"fast","port":80,"model":"qa-model","baseUrl":"http://x:1","contextTokens":2047}"#,
+            r#"{"id":"m","name":"QA box","role":"fast","port":80,"model":"qa-model","baseUrl":"http://x:1","contextTokens":"8192"}"#,
+            r#"{"id":"m","name":"QA box","role":"fast","port":80,"model":"qa-model","baseUrl":"http://x:1","thinkingSwitch":false}"#,
+            r#"{"id":"m","name":"QA box","role":"fast","port":80,"model":"qa-model","baseUrl":"http://x:1","manual":1}"#,
+        ] {
+            let f = frame(&format!(r#","machine":{bad}"#), false);
+            assert!(Prepared::read(&f).is_err(), "{bad}");
+        }
     }
 }
