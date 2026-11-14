@@ -11,7 +11,8 @@
 //!
 //! Only canonical paths are answered here ([`canonical`]); a path whose URL parsing in Node could
 //! differ (dot segments, backslashes, characters WHATWG URL would percent-encode, `//`) is left
-//! to Node, which stays the authority on those.
+//! to Node, which stays the authority on those, unless NOEVIA_RUST_STATIC_RESIDUAL=1 serves it
+//! at Node's own pathname (static_residual.rs).
 
 use crate::reply;
 use axum::body::Body;
@@ -326,9 +327,12 @@ impl StaticFiles {
             (_, Some(_)) if gz_ok => Some(Encoding::Gzip),
             _ => None,
         };
+        // Fixed on purpose against Node: a pathname with a leading `//` (`/.//version.json`, only
+        // ever served with NOEVIA_RUST_STATIC_RESIDUAL=1) names the same file and is no-store too;
+        // static-files.cjs compared the raw string and made it no-cache.
         let cache_control = if hashed {
             IMMUTABLE
-        } else if entry.ext == ".html" || url_path == "/version.json" {
+        } else if entry.ext == ".html" || url_path.trim_start_matches('/') == "version.json" {
             NO_STORE
         } else {
             REVALIDATE

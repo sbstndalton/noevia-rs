@@ -1109,6 +1109,7 @@ async fn non_canonical_bundle_paths_are_served_at_nodes_pathname_when_switched_o
         "/settings/x/%2E%2e/models",
         "/x/..",
         "/x/../",
+        "/.//index.html",
     ] {
         let (res, _c) = call(on, "GET", p, &[], b"").await;
         assert!(res.headers().get("x-upstream").is_none(), "{p}");
@@ -1139,9 +1140,16 @@ async fn non_canonical_bundle_paths_are_served_at_nodes_pathname_when_switched_o
             .unwrap();
         assert_eq!(plain, "console.log(1);".repeat(200), "{p}");
     }
-    let (res, _c) = call(on, "GET", "/x/../version.json", &[], b"").await;
-    assert_eq!(res.headers()["cache-control"], "no-store");
-    assert_eq!(text(res).await, r#"{"version":"rel-1","web":"w"}"#);
+    for p in ["/x/../version.json", "/.//version.json"] {
+        // The second is fixed on purpose against Node (no-cache there): static_residual.rs.
+        let (res, _c) = call(on, "GET", p, &[], b"").await;
+        assert_eq!(res.headers()["cache-control"], "no-store", "{p}");
+        assert_eq!(text(res).await, r#"{"version":"rel-1","web":"w"}"#, "{p}");
+    }
+    // A `//assets/` pathname is not hashed by its URL path: no-cache, as in Node.
+    let (res, _c) = call(on, "GET", "/x/..//assets/app-abc123.js", &[], b"").await;
+    assert_eq!(res.status(), 200);
+    assert_eq!(res.headers()["cache-control"], "no-cache");
     let (res, _c) = call(on, "HEAD", "/x/../theme.js", &[], b"").await;
     assert_eq!(res.status(), 200);
     assert_eq!(res.headers()["cache-control"], "no-cache");
@@ -1166,7 +1174,13 @@ async fn non_canonical_bundle_paths_are_served_at_nodes_pathname_when_switched_o
     assert_eq!(res.status(), 304);
 
     // Not a file, not a place: Node's JSON 404, or the shell with a 404 for a navigation (#1469).
-    for p in ["/a//b", "/c//abc", "/x/../nope", "/x/../assets/missing.js"] {
+    for p in [
+        "/a//b",
+        "/c//abc",
+        "/x/../nope",
+        "/x/../assets/missing.js",
+        "/.//",
+    ] {
         let (res, _c) = call(on, "GET", p, &[], b"").await;
         assert!(res.headers().get("x-upstream").is_none(), "{p}");
         assert_eq!(res.status(), 404, "{p}");

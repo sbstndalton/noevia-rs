@@ -62,6 +62,8 @@ const targets = [
   '/a//b', '/c//abc', '/c/abc//', '/x/../nope', '/x/../assets/missing.js', '/x/../assets/',
   '/x/../index.html/', '/./assets', '/x/../settings/Models', '/x/../c/' + 'a'.repeat(121),
   '/x/%7Bq%7D/..', '/x/../%7B', '/x/../.synthetic',
+  // Pathnames with a leading `//` (path.join collapses them; isClientRoute refuses them).
+  '/.//index.html', '/x/..//assets/app-abc123.js', '/.//version.json', '/.//', '/.//c/abc',
 ];
 const cases = [];
 for (const target of targets) {

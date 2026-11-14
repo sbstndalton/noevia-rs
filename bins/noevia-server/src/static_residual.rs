@@ -27,6 +27,11 @@
 //! parser difference can never walk the build directory), an unparseable target (Node's 400), and
 //! any method other than GET and HEAD (the catch-all row's methods).
 //!
+//! **Fixed on purpose against Node** (static_files.rs): `/.//version.json` (pathname
+//! `//version.json`) is no-store like `/version.json`; static-files.cjs made it no-cache, so the
+//! stale-shell guard's poll could be cached. A `//assets/...` pathname stays no-cache, as in Node
+//! (not hashed by its URL path).
+//!
 //! **Named difference.** A request answered here does not run the front's session upkeep, the
 //! same as every canonical bundle request (lib.rs `served_bundle`): a page load carries no API
 //! call to keep alive.
@@ -103,6 +108,9 @@ mod tests {
             ("/c/.%2e/c/abc", "/c/abc"),
             ("/x/..", "/"),
             ("/a%20b", "/a%20b"),
+            ("/.//index.html", "//index.html"),
+            ("/x/..//assets/a.js", "//assets/a.js"),
+            ("/.//", "//"),
         ] {
             assert_eq!(whatwg(target).as_deref(), Some(pathname), "{target}");
         }
@@ -120,6 +128,10 @@ mod tests {
             ("/x/..", "/"),
             ("/settings/x/../models", "/settings/models"),
             ("/nope/../nothing", "/nothing"),
+            ("/.//index.html", "//index.html"),
+            ("/x/..//assets/app-abc123.js", "//assets/app-abc123.js"),
+            ("/.//version.json", "//version.json"),
+            ("/.//", "//"),
         ] {
             assert_eq!(at("GET", target).as_deref(), Some(pathname), "{target}");
             assert_eq!(at("HEAD", target).as_deref(), Some(pathname), "{target}");

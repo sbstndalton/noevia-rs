@@ -162,11 +162,16 @@ async fn front_answers_non_canonical_bundle_targets_as_core_does() {
             "content-encoding",
             "vary",
         ] {
-            assert_eq!(
-                head.get(name).map(String::as_str),
-                a["reply"][name].as_str(),
-                "{case}: {name}"
-            );
+            // Fixed on purpose against Node (static_residual.rs): `//version.json` is no-store.
+            let fixed = name == "cache-control"
+                && a["pathname"] == "//version.json"
+                && a["reply"][name] == "no-cache";
+            let want = if fixed {
+                Some("no-store")
+            } else {
+                a["reply"][name].as_str()
+            };
+            assert_eq!(head.get(name).map(String::as_str), want, "{case}: {name}");
         }
         if method != "HEAD" {
             let plain = decoded(head.get("content-encoding").map(String::as_str), body);
