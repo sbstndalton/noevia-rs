@@ -446,3 +446,141 @@ fn cli_mcp_discovery_and_auto_verdicts() {
         "the discovery refusal comes first"
     );
 }
+
+const GUARDS: &str = include_str!("../fixtures/assemble-release-guards-excerpt.sh");
+const DEFERRED_LINE: &str =
+    "[ \"$md_rs_deferred\" != invalid ] || die \"MCP discovery ownership pairing: invalid Rust capability\"\n";
+
+/// The script's discovery block: from its `# Row T` comment up to the Diary backup pair that follows it.
+fn discovery_block(script: &str) -> Option<String> {
+    let start = script.find("# Row T: MCP tool discovery is native")?;
+    let len = script
+        .get(start..)?
+        .find("# Diary backup must move as a pair")?;
+    script.get(start..start + len).map(str::to_string)
+}
+
+fn pick_file(rng: &mut Rng, root: &std::path::Path, rel: &str, variants: &[&str]) {
+    let k = rng.below(variants.len() + 1);
+    if let Some(text) = variants.get(k) {
+        let path = root.join(rel);
+        fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        fs::write(path, text).expect("write");
+    }
+}
+
+#[test]
+fn discovery_pairing_matches_the_shell() {
+    let Ok(script_path) = std::env::var("ASSEMBLE_RELEASE_SH") else {
+        return skip("discovery_pairing_matches_the_shell: ASSEMBLE_RELEASE_SH not set");
+    };
+    if !tool("bash") || !tool("node") {
+        return skip("discovery_pairing_matches_the_shell: bash or node missing");
+    }
+    let script = fs::read_to_string(&script_path).expect("read ASSEMBLE_RELEASE_SH");
+    let block = discovery_block(&script);
+    assert!(
+        block.is_some(),
+        "the discovery block is not in {script_path}"
+    );
+    assert!(
+        script.contains(DEFERRED_LINE),
+        "the deferred refusal is not in {script_path}"
+    );
+    let reader = function_text(&script, "discovery_rs_version");
+    assert!(
+        reader.is_some(),
+        "discovery_rs_version is not in {script_path}"
+    );
+    let dir = tempfile::tempdir().expect("tempdir");
+    let prims = dir.path().join("primitives.sh");
+    fs::write(&prims, format!("{GUARDS}{}", reader.unwrap_or_default())).expect("primitives");
+    let body = format!(
+        "set -euo pipefail\ndie() {{ echo \"assemble-release: $*\" >&2; exit 1; }}\n. \"$0\"\ntree=\"$1\"\n{}{DEFERRED_LINE}echo PASS\n",
+        block.unwrap_or_default()
+    );
+    let rounds: usize = std::env::var("FEATURES_READER_ROUNDS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(160);
+    let mut rng = Rng(0x2545_f491_4f6c_dd1d);
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    for round in 0..rounds {
+        let root = dir.path().join(format!("t{round}"));
+        fs::create_dir_all(&root).expect("mkdir");
+        pick_file(&mut rng, &root, INDEX, &[
+            "const d = require('./mcp-native-discovery.cjs');\ncreateChatFactsPublisher();\n",
+            "const d = require('./mcp-native-discovery.cjs');\n",
+            "// require('./mcp-native-discovery.cjs')\ncreateChatFactsPublisher();\n",
+            "const d = require('./mcp-native-discovery.cjs');\ncreateChatFactsPublisher();\ncreateMcpDiscoveryPublisher();\n",
+            "const d = require('./mcp-native-discovery.cjs');\ncreateChatFactsPublisher();\n// createMcpDiscoveryPublisher();\n",
+            "createChatFactsPublisher();\n",
+        ]);
+        pick_file(&mut rng, &root, LIB, &[
+            FRONT_V1,
+            FRONT_V1,
+            "pub const FEATURES: &[&str] = &[\"rust-x\"];\n",
+            "pub const FEATURES: &[&str] = &[#[cfg(x)] \"rust-mcp-discovery\"];\n",
+            "#![cfg(test)]\npub const FEATURES: &[&str] = &[\"rust-x\"];\n",
+            "// rust-mcp-discovery\n#![cfg(test)]\npub const FEATURES: &[&str] = &[\"rust-x\"];\n",
+            "pub const FEATURES: &[&str] = &[\"rust-mcp-discovery-v2\"];\n",
+            "fn main() {}\n",
+        ]);
+        pick_file(
+            &mut rng,
+            &root,
+            "core/server/mcp-native-discovery.cjs",
+            &["", ""],
+        );
+        pick_file(
+            &mut rng,
+            &root,
+            "core/server/mcp-wiring.cjs",
+            &[
+                "async function discoverOneServer() {}\n",
+                "function  discoverOneServer() {}\n",
+                "// function discoverOneServer() {}\n",
+                "function other() {}\n",
+            ],
+        );
+        pick_file(
+            &mut rng,
+            &root,
+            "core/server/rust-toolbox-picker-facts.cjs",
+            &[""],
+        );
+        let out = Command::new("bash")
+            .env("LC_ALL", "C")
+            .arg("-c")
+            .arg(&body)
+            .arg(&prims)
+            .arg(&root)
+            .output()
+            .expect("bash runs");
+        let shell = if out.status.success() {
+            String::from_utf8_lossy(&out.stdout).trim_end().to_string()
+        } else {
+            String::from_utf8_lossy(&out.stderr)
+                .lines()
+                .last()
+                .unwrap_or_default()
+                .to_string()
+        };
+        let rust = match features_reader::discovery_pairing(&root).and_then(|d| {
+            features_reader::discovery_deferred(d)?;
+            Ok(())
+        }) {
+            Ok(()) => "PASS".to_string(),
+            Err(m) => format!("assemble-release: {m}"),
+        };
+        assert_eq!(shell, rust, "tree {}", root.display());
+        *seen.entry(shell).or_default() += 1;
+    }
+    for (v, n) in &seen {
+        println!("COUNTS discovery_pairing {n} x {v}");
+    }
+    assert!(
+        seen.contains_key("PASS") && seen.len() >= 6,
+        "verdicts reached: {seen:?}"
+    );
+}
