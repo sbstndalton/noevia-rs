@@ -988,6 +988,22 @@ mod tests {
             .map_err(|e| e.to_string())
     }
 
+    /// Sets (or adds) the value at a JSON pointer whose parent exists.
+    fn set(v: &mut Value, pointer: &str, value: Value) -> Result<(), Fail> {
+        let (parent, key) = pointer.rsplit_once('/').ok_or("pointer")?;
+        match v.pointer_mut(parent).ok_or("parent")? {
+            Value::Object(m) => {
+                m.insert(key.to_owned(), value);
+            }
+            Value::Array(a) => {
+                let i: usize = key.parse().map_err(|_| "index")?;
+                *a.get_mut(i).ok_or("index")? = value;
+            }
+            _ => return fail("parent is not a container"),
+        }
+        Ok(())
+    }
+
     fn paths() -> CasePaths {
         CasePaths {
             owned: PathBuf::from("/o"),
@@ -1045,14 +1061,15 @@ mod tests {
         ];
         for (pointer, value) in edits {
             let mut bad = good.clone();
-            *bad.pointer_mut(pointer).ok_or(pointer)? = value;
+            set(&mut bad, pointer, value)?;
             assert!(check_profile(&bad).is_err(), "{pointer}");
         }
         // Accepted spellings the script also accepts.
         let mut ok = good.clone();
-        *ok.pointer_mut("/services/code-verify/security_opt").ok_or("opt")? = json!(["label:disable", "no-new-privileges"]);
-        *ok.pointer_mut("/services/code-verify/cpus").ok_or("cpus")? = json!("2.0");
-        *ok.pointer_mut("/services/code-verify/ports").ok_or("ports")? = json!([]);
+        set(&mut ok, "/services/code-verify/security_opt", json!(["label:disable", "no-new-privileges"]))?;
+        set(&mut ok, "/services/code-verify/cpus", json!("2.0"))?;
+        set(&mut ok, "/services/code-verify/ports", json!([]))?;
+        set(&mut ok, "/services/code-verify/privileged", json!(false))?;
         check_profile(&ok)?;
         let mut three = good;
         if let Some(Value::Array(v)) = three.pointer_mut("/services/code-verify/volumes") {
@@ -1129,7 +1146,7 @@ mod tests {
             ("/Config/User", json!("1000")),
         ] {
             let mut bad = good.clone();
-            *bad.pointer_mut(pointer).ok_or(pointer)? = value;
+            set(&mut bad, pointer, value)?;
             assert!(check_inspect(&bad, "pass").is_err(), "{pointer}");
         }
         Ok(())

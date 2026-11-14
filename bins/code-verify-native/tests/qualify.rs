@@ -163,7 +163,11 @@ fn a_bad_profile_starts_nothing() -> R<()> {
     ];
     for (pointer, value) in edits {
         let mut bad = good.clone();
-        *bad.pointer_mut(pointer).ok_or(pointer)? = value;
+        let (parent, key) = pointer.rsplit_once('/').ok_or(pointer)?;
+        bad.pointer_mut(parent)
+            .and_then(Value::as_object_mut)
+            .ok_or(pointer)?
+            .insert(key.to_owned(), value);
         let f = fake(Some(&bad))?;
         let core = fake_core(f._root.path())?;
         let out = run(&f, &[RUST], &core, None, true)?;
