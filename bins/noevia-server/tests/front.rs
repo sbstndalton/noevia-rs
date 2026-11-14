@@ -1083,3 +1083,142 @@ async fn connections_past_the_cap_wait_for_a_free_slot() {
     .unwrap();
     assert!(status_of(&third).starts_with("HTTP/1.1 200"));
 }
+
+/// Platform (council p17): with NOEVIA_RUST_STATIC_RESIDUAL=1 a bundle request whose raw path is
+/// not canonical is answered at Node's WHATWG pathname, as core index.cjs's last mount
+/// (spa-routes.cjs `serveStatic(req, res, p)`) answers it; unset or any other value, Node's.
+#[tokio::test]
+async fn non_canonical_bundle_paths_are_served_at_nodes_pathname_when_switched_on() {
+    let (up, up_addr) = start_upstream().await;
+    let dist = dist_dir("static-residual");
+    let on = start_front_with(
+        up_addr,
+        &dist,
+        &[("NOEVIA_RUST_STATIC_RESIDUAL", "1")],
+        Limits::default(),
+        "127.0.0.1",
+    )
+    .await;
+
+    // The shell, at its own name or a client place, never cached.
+    for p in [
+        "/assets/../index.html",
+        "/a/%2e%2E/index.html",
+        "/c/./abc",
+        "/c/x/../abc",
+        "/settings/x/%2E%2e/models",
+        "/x/..",
+        "/x/../",
+    ] {
+        let (res, _c) = call(on, "GET", p, &[], b"").await;
+        assert!(res.headers().get("x-upstream").is_none(), "{p}");
+        assert_eq!(res.status(), 200, "{p}");
+        assert_eq!(res.headers()["cache-control"], "no-store", "{p}");
+        assert_eq!(res.headers()["content-type"], "text/html; charset=utf-8");
+        assert_eq!(res.headers()["x-frame-options"], "DENY", "{p}");
+        assert!(res.headers().get("x-noevia-api").is_none(), "{p}");
+        assert!(text(res).await.starts_with("<!doctype html>"), "{p}");
+    }
+    // A hashed file by its URL path, repeated slashes collapsed as path.normalize does.
+    for p in [
+        "/x/../assets/app-abc123.js",
+        "/assets//app-abc123.js",
+        "/assets/./app-abc123.js",
+    ] {
+        let (res, _c) = call(on, "GET", p, &[("accept-encoding", "gzip")], b"").await;
+        assert_eq!(res.status(), 200, "{p}");
+        assert_eq!(
+            res.headers()["cache-control"],
+            "public, max-age=31536000, immutable",
+            "{p}"
+        );
+        assert_eq!(res.headers()["content-encoding"], "gzip", "{p}");
+        let gz = res.into_body().collect().await.unwrap().to_bytes();
+        let mut plain = String::new();
+        std::io::Read::read_to_string(&mut flate2::read::GzDecoder::new(&gz[..]), &mut plain)
+            .unwrap();
+        assert_eq!(plain, "console.log(1);".repeat(200), "{p}");
+    }
+    let (res, _c) = call(on, "GET", "/x/../version.json", &[], b"").await;
+    assert_eq!(res.headers()["cache-control"], "no-store");
+    assert_eq!(text(res).await, r#"{"version":"rel-1","web":"w"}"#);
+    let (res, _c) = call(on, "HEAD", "/x/../theme.js", &[], b"").await;
+    assert_eq!(res.status(), 200);
+    assert_eq!(res.headers()["cache-control"], "no-cache");
+    assert!(res
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .is_empty());
+    // The ETag is the canonical path's, so a revalidation is a 304 either way.
+    let (res, _c) = call(on, "GET", "/theme.js", &[], b"").await;
+    let etag = res.headers()["etag"].to_str().unwrap().to_string();
+    let (res, _c) = call(
+        on,
+        "GET",
+        "/y/../theme.js",
+        &[("if-none-match", etag.as_str())],
+        b"",
+    )
+    .await;
+    assert_eq!(res.status(), 304);
+
+    // Not a file, not a place: Node's JSON 404, or the shell with a 404 for a navigation (#1469).
+    for p in ["/a//b", "/c//abc", "/x/../nope", "/x/../assets/missing.js"] {
+        let (res, _c) = call(on, "GET", p, &[], b"").await;
+        assert!(res.headers().get("x-upstream").is_none(), "{p}");
+        assert_eq!(res.status(), 404, "{p}");
+        assert_eq!(text(res).await, r#"{"error":"not found"}"#, "{p}");
+    }
+    let (res, _c) = call(on, "GET", "/a//b", &[("sec-fetch-dest", "document")], b"").await;
+    assert_eq!(res.status(), 404);
+    assert!(text(res).await.starts_with("<!doctype html>"));
+    let (res, _c) = call(
+        on,
+        "GET",
+        "/x/../assets/missing.js",
+        &[("sec-fetch-dest", "document")],
+        b"",
+    )
+    .await;
+    assert_eq!(text(res).await, r#"{"error":"not found"}"#);
+    assert!(up.hits.lock().unwrap().is_empty());
+
+    // Every other owner keeps its requests: /api/ pathnames, the routes file's pages, other
+    // methods. These reach Node (the pages' own handlers are not this module's).
+    for (method, p) in [
+        ("GET", "/x/../api/nothing-here"),
+        ("GET", "/api/../api/nothing-here"),
+        ("GET", "/x/../api"),
+        ("POST", "/assets/../index.html"),
+        ("PUT", "/x/../c/abc"),
+        ("DELETE", "/a//b"),
+        ("HEAD", "/x/../.well-known/webauthn"),
+    ] {
+        let (res, _c) = call(on, method, p, &[], b"").await;
+        assert!(
+            res.headers().get("x-upstream").is_some(),
+            "{method} {p} stays Node's"
+        );
+    }
+
+    // Off (unset, or any value but `1`): every one of those paths is Node's, as before.
+    for extra in [&[][..], &[("NOEVIA_RUST_STATIC_RESIDUAL", "true")][..]] {
+        let off = start_front_with(up_addr, &dist, extra, Limits::default(), "127.0.0.1").await;
+        for p in [
+            "/assets/../index.html",
+            "/x/../assets/app-abc123.js",
+            "/assets//app-abc123.js",
+            "/c/./abc",
+            "/a//b",
+        ] {
+            let (res, _c) = call(off, "GET", p, &[], b"").await;
+            assert!(res.headers().get("x-upstream").is_some(), "{p} {extra:?}");
+        }
+        // The canonical bundle is the front's either way.
+        let (res, _c) = call(off, "GET", "/c/abc", &[], b"").await;
+        assert!(res.headers().get("x-upstream").is_none());
+    }
+}
