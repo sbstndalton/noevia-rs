@@ -180,7 +180,8 @@ fn compose_uses_nodes_hits_for_a_large_file_and_never_searches_itself() {
 
 #[test]
 fn compose_without_hits_for_a_large_file_places_its_head() {
-    let big = "quokka ".repeat(600);
+    // Past LARGE_FILE_HEAD (24,000 units), so the head is a cut.
+    let big = "quokka ".repeat(4000);
     let b = body(&format!(
         r#"{{"user":"{USER}","projectId":"p","query":"zebra","files":[{{"name":"big.txt","content":"{big}"}}],"hits":[]}}"#
     ));
