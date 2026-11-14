@@ -288,12 +288,39 @@ fn word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
+/// `s[a..]`, or empty past the end (every caller passes a char boundary).
+fn tail_of(s: &str, a: usize) -> &str {
+    s.get(a..).unwrap_or("")
+}
+
+/// `s[a..b]`, or empty when out of range.
+fn part(s: &str, a: usize, b: usize) -> &str {
+    s.get(a..b).unwrap_or("")
+}
+
+fn byte(s: &str, k: usize) -> Option<u8> {
+    s.as_bytes().get(k).copied()
+}
+
+/// A word boundary after position `k` (the next byte is no word character, or the end).
+fn bound(s: &str, k: usize) -> bool {
+    byte(s, k).is_none_or(|c| !word_byte(c))
+}
+
+fn chars(s: &[char], a: usize, b: usize) -> String {
+    s.get(a..b).unwrap_or(&[]).iter().collect()
+}
+
 fn find_from(s: &[char], pat: &[char], from: usize) -> Option<usize> {
-    if from > s.len() {
-        return None;
-    }
-    (from..=s.len().saturating_sub(pat.len()))
-        .find(|&k| k + pat.len() <= s.len() && s[k..k + pat.len()] == *pat)
+    let last = s.len().checked_sub(pat.len())?;
+    (from..=last).find(|&k| s.get(k..k + pat.len()) == Some(pat))
+}
+
+fn push_lit(code: &mut String, strs: &mut Vec<Lit>, lit: Lit) {
+    strs.push(lit);
+    code.push('\0');
+    code.push_str(&(strs.len() - 1).to_string());
+    code.push('\0');
 }
 
 /// The tokenizer: comments become one space, literals a `\0<index>\0` placeholder, char literals one space.
@@ -304,18 +331,11 @@ fn lex(src: &str) -> Result<(String, Vec<Lit>), &'static str> {
     let mut code = String::with_capacity(src.len());
     let mut strs: Vec<Lit> = Vec::new();
     let mut i = 0usize;
-    fn push(code: &mut String, strs: &mut Vec<Lit>, lit: Lit) {
-        strs.push(lit);
-        code.push('\0');
-        code.push_str(&(strs.len() - 1).to_string());
-        code.push('\0');
-    }
-    while i < n {
-        let c = s[i];
+    while let Some(c) = at(i) {
         let d = at(i + 1);
-        let prev = if i == 0 { None } else { at(i - 1) };
+        let prev = i.checked_sub(1).and_then(at);
         if c == '/' && d == Some('/') {
-            while i < n && s[i] != '\n' {
+            while at(i).is_some_and(|x| x != '\n') {
                 i += 1;
             }
             continue;
@@ -324,10 +344,10 @@ fn lex(src: &str) -> Result<(String, Vec<Lit>), &'static str> {
             let mut depth = 1;
             i += 2;
             while i < n && depth > 0 {
-                if s[i] == '/' && at(i + 1) == Some('*') {
+                if at(i) == Some('/') && at(i + 1) == Some('*') {
                     depth += 1;
                     i += 2;
-                } else if s[i] == '*' && at(i + 1) == Some('/') {
+                } else if at(i) == Some('*') && at(i + 1) == Some('/') {
                     depth -= 1;
                     i += 2;
                 } else {
@@ -342,26 +362,28 @@ fn lex(src: &str) -> Result<(String, Vec<Lit>), &'static str> {
         }
         // /^b?r(#*)"/ over the next 260 code units, not after an identifier character.
         if !ident(prev) {
-            let window = &s[i..n.min(i + 260)];
-            let mut k = 0;
-            if window.first() == Some(&'b') {
-                k = 1;
-            }
+            let window = s.get(i..n.min(i + 260)).unwrap_or(&[]);
+            let k = usize::from(window.first() == Some(&'b'));
             if window.get(k) == Some(&'r') {
                 let mut h = k + 1;
                 while window.get(h) == Some(&'#') {
                     h += 1;
                 }
                 if window.get(h) == Some(&'"') {
-                    let hashes = h - (k + 1);
                     let mut close = vec!['"'];
-                    close.extend(std::iter::repeat_n('#', hashes));
+                    close.extend(std::iter::repeat_n('#', h - (k + 1)));
                     let s0 = i + h + 1;
                     let Some(e) = find_from(&s, &close, s0) else {
                         return Err(INVALID);
                     };
-                    let v: String = s[s0..e].iter().collect();
-                    push(&mut code, &mut strs, Lit { plain: false, v });
+                    push_lit(
+                        &mut code,
+                        &mut strs,
+                        Lit {
+                            plain: false,
+                            v: chars(&s, s0, e),
+                        },
+                    );
                     i = e + close.len();
                     continue;
                 }
@@ -371,9 +393,9 @@ fn lex(src: &str) -> Result<(String, Vec<Lit>), &'static str> {
             let bytes = c == 'b';
             i += if bytes { 2 } else { 1 };
             let mut v = String::new();
-            while i < n && s[i] != '"' {
-                if s[i] != '\\' {
-                    v.push(s[i]);
+            while let Some(x) = at(i).filter(|&x| x != '"') {
+                if x != '\\' {
+                    v.push(x);
                     i += 1;
                     continue;
                 }
@@ -392,15 +414,18 @@ fn lex(src: &str) -> Result<(String, Vec<Lit>), &'static str> {
                     v.push(ch);
                     i += 2;
                 } else if e == Some('x') && hex_escape(&s, i + 2, bytes) {
-                    let hex: String = s[i + 2..i + 4].iter().collect();
-                    let code_unit = u32::from_str_radix(&hex, 16).map_err(|_| INVALID)?;
-                    v.push(char::from_u32(code_unit).ok_or(INVALID)?);
+                    let unit =
+                        u32::from_str_radix(&chars(&s, i + 2, i + 4), 16).map_err(|_| INVALID)?;
+                    v.push(char::from_u32(unit).ok_or(INVALID)?);
                     i += 4;
                 } else if !bytes && e == Some('u') && at(i + 2) == Some('{') {
                     let Some(close) = find_from(&s, &['}'], i + 3) else {
                         return Err(INVALID);
                     };
-                    let hex: String = s[i + 3..close].iter().filter(|&&c| c != '_').collect();
+                    let hex: String = chars(&s, i + 3, close)
+                        .chars()
+                        .filter(|&c| c != '_')
+                        .collect();
                     if hex.is_empty()
                         || hex.len() > 6
                         || !hex.chars().all(|c| c.is_ascii_hexdigit())
@@ -416,7 +441,7 @@ fn lex(src: &str) -> Result<(String, Vec<Lit>), &'static str> {
                     i = close + 1;
                 } else if e == Some('\n') || e == Some('\r') {
                     i += 2;
-                    while i < n && matches!(s[i], ' ' | '\t' | '\r' | '\n') {
+                    while at(i).is_some_and(|x| matches!(x, ' ' | '\t' | '\r' | '\n')) {
                         i += 1;
                     }
                 } else {
@@ -427,7 +452,7 @@ fn lex(src: &str) -> Result<(String, Vec<Lit>), &'static str> {
                 return Err(INVALID);
             }
             i += 1;
-            push(&mut code, &mut strs, Lit { plain: !bytes, v });
+            push_lit(&mut code, &mut strs, Lit { plain: !bytes, v });
             continue;
         }
         if c == '\'' {
@@ -466,17 +491,17 @@ fn hex_escape(s: &[char], k: usize, bytes: bool) -> bool {
 
 /// Every `\0<digits>\0` in `text`, left to right without overlap, as the digit runs.
 fn placeholders(text: &str) -> Vec<&str> {
-    let b = text.as_bytes();
     let mut out = Vec::new();
     let mut k = 0;
-    while k < b.len() {
-        if b[k] == 0 {
-            let mut j = k + 1;
-            while j < b.len() && b[j].is_ascii_digit() {
-                j += 1;
-            }
-            if j > k + 1 && j < b.len() && b[j] == 0 {
-                out.push(&text[k + 1..j]);
+    while k < text.len() {
+        if byte(text, k) == Some(0) {
+            let digits = tail_of(text, k + 1)
+                .bytes()
+                .take_while(u8::is_ascii_digit)
+                .count();
+            let j = k + 1 + digits;
+            if digits > 0 && byte(text, j) == Some(0) {
+                out.push(part(text, k + 1, j));
                 k = j + 1;
                 continue;
             }
@@ -500,14 +525,16 @@ fn sole_placeholder(text: &str) -> Option<&str> {
 /// `/^(::)?[A-Za-z_][A-Za-z0-9_]*(\s*::\s*[A-Za-z_][A-Za-z0-9_]*)*$/`
 fn plain_path(text: &str) -> bool {
     let rest = text.strip_prefix("::").unwrap_or(text);
-    let mut parts = rest.split("::");
-    let seg_ok = |seg: &str, lead: bool, trail: bool| {
-        let seg = if lead {
+    let segs: Vec<&str> = rest.split("::").collect();
+    let last = segs.len() - 1;
+    // Space is allowed only around a `::`: after it (segments past the first) and before it (all but the last).
+    segs.iter().enumerate().all(|(k, seg)| {
+        let seg = if k > 0 {
             seg.trim_start_matches(js_space)
         } else {
             seg
         };
-        let seg = if trail {
+        let seg = if k < last {
             seg.trim_end_matches(js_space)
         } else {
             seg
@@ -515,54 +542,40 @@ fn plain_path(text: &str) -> bool {
         let mut cs = seg.chars();
         matches!(cs.next(), Some(c) if c.is_ascii_alphabetic() || c == '_')
             && cs.all(|c| c.is_ascii_alphanumeric() || c == '_')
-    };
-    let Some(first) = parts.next() else {
-        return false;
-    };
-    let rest: Vec<&str> = parts.collect();
-    // The first segment may not carry space (it is anchored at ^ or right after a leading ::); the space
-    // allowed around each later :: belongs to the segments on either side of it.
-    if !seg_ok(first, false, !rest.is_empty()) {
-        return false;
-    }
-    let last = rest.len().saturating_sub(1);
-    rest.iter()
-        .enumerate()
-        .all(|(k, seg)| seg_ok(seg, true, k != last))
+    })
+}
+
+fn skip_ws(s: &str, k: usize) -> usize {
+    k + tail_of(s, k)
+        .chars()
+        .take_while(|&c| js_space(c))
+        .map(char::len_utf8)
+        .sum::<usize>()
 }
 
 /// `/pub\s+const\s+FEATURES\s*:\s*&\s*\[\s*&\s*str\s*\]\s*=\s*&\s*\[/g`: start and end of every match.
 fn heads(code: &str) -> Vec<(usize, usize)> {
-    let ws = |s: &str, k: usize, min: usize| -> Option<usize> {
-        let mut j = k;
-        let mut count = 0;
-        for c in s[k..].chars() {
-            if !js_space(c) {
-                break;
-            }
-            j += c.len_utf8();
-            count += 1;
-        }
-        (count >= min).then_some(j)
+    let lit = |k: usize, t: &str| tail_of(code, k).starts_with(t).then(|| k + t.len());
+    let ws1 = |k: usize| {
+        let j = skip_ws(code, k);
+        (j > k).then_some(j)
     };
-    let lit = |s: &str, k: usize, t: &str| s[k..].starts_with(t).then(|| k + t.len());
+    let one = |start: usize| -> Option<usize> {
+        let mut k = lit(start, "pub")?;
+        k = ws1(k)?;
+        k = lit(k, "const")?;
+        k = ws1(k)?;
+        k = lit(k, "FEATURES")?;
+        for t in [":", "&", "[", "&", "str", "]", "=", "&", "["] {
+            k = lit(skip_ws(code, k), t)?;
+        }
+        Some(k)
+    };
     let mut out = Vec::new();
     let mut from = 0;
-    while let Some(off) = code[from..].find("pub") {
+    while let Some(off) = tail_of(code, from).find("pub") {
         let start = from + off;
-        let m = (|| {
-            let mut k = start + 3;
-            k = ws(code, k, 1)?;
-            k = lit(code, k, "const")?;
-            k = ws(code, k, 1)?;
-            k = lit(code, k, "FEATURES")?;
-            for t in [":", "&", "[", "&", "str", "]", "=", "&", "["] {
-                k = ws(code, k, 0)?;
-                k = lit(code, k, t)?;
-            }
-            Some(k)
-        })();
-        match m {
+        match one(start) {
             Some(end) => {
                 out.push((start, end));
                 from = end;
@@ -573,99 +586,97 @@ fn heads(code: &str) -> Vec<(usize, usize)> {
     out
 }
 
-/// `/#!\s*\[\s*cfg/` (Root) or `/#!\s*\[\s*cfg(?:_attr)?\b/` (InertAttrs) anywhere in `code`.
+/// `/#!\s*\[\s*cfg/` (`bounded` false) or `/#!\s*\[\s*cfg(?:_attr)?\b/` anywhere in `code`.
 fn crate_cfg(code: &str, bounded: bool) -> bool {
-    let b = code.as_bytes();
-    let mut from = 0;
-    while let Some(off) = code[from..].find("#!") {
-        let start = from + off;
-        from = start + 2;
-        let mut k = skip_ws(code, start + 2);
-        if b.get(k) != Some(&b'[') {
-            continue;
+    code.match_indices("#!").any(|(start, _)| {
+        let k = skip_ws(code, start + 2);
+        if byte(code, k) != Some(b'[') {
+            return false;
         }
-        k = skip_ws(code, k + 1);
-        if !code[k..].starts_with("cfg") {
-            continue;
+        let k = skip_ws(code, k + 1);
+        if !tail_of(code, k).starts_with("cfg") {
+            return false;
         }
-        if !bounded {
-            return true;
-        }
-        let after = k + 3;
-        let bound = |at: usize| b.get(at).is_none_or(|&c| !word_byte(c));
-        if bound(after) || (code[after..].starts_with("_attr") && bound(after + 5)) {
-            return true;
-        }
-    }
-    false
-}
-
-fn skip_ws(s: &str, k: usize) -> usize {
-    k + s[k..]
-        .chars()
-        .take_while(|&c| js_space(c))
-        .map(char::len_utf8)
-        .sum::<usize>()
+        !bounded
+            || bound(code, k + 3)
+            || (tail_of(code, k + 3).starts_with("_attr") && bound(code, k + 8))
+    })
 }
 
 /// `/#\s*!\s*\[[^\]]*\bcfg(?:_attr)?\b/` (residual) anywhere in `text`.
 fn inner_cfg_anywhere(text: &str) -> bool {
-    let b = text.as_bytes();
-    let mut from = 0;
-    while let Some(off) = text[from..].find('#') {
-        let start = from + off;
-        from = start + 1;
-        let mut k = skip_ws(text, start + 1);
-        if b.get(k) != Some(&b'!') {
-            continue;
+    text.match_indices('#').any(|(start, _)| {
+        let k = skip_ws(text, start + 1);
+        if byte(text, k) != Some(b'!') {
+            return false;
         }
-        k = skip_ws(text, k + 1);
-        if b.get(k) != Some(&b'[') {
-            continue;
+        let k = skip_ws(text, k + 1);
+        if byte(text, k) != Some(b'[') {
+            return false;
         }
         let open = k + 1;
-        let close = text[open..].find(']').map_or(text.len(), |c| open + c);
-        // A `cfg` word-bounded on both sides at some position inside `[ … ` (before the first `]`); the
-        // match may run to the end of the text when no `]` follows.
-        let inside = &text[open..close];
-        let ib = inside.as_bytes();
-        let mut p = 0;
-        while let Some(o) = inside[p..].find("cfg") {
-            let at = p + o;
-            let before_ok = at == 0 || !word_byte(ib[at - 1]);
-            let bound = |q: usize| ib.get(q).is_none_or(|&c| !word_byte(c));
-            // At the end of `inside` the next character is `]` or the end of the text: both bound.
-            if before_ok
-                && (bound(at + 3) || (inside[at + 3..].starts_with("_attr") && bound(at + 8)))
-            {
-                return true;
-            }
-            p = at + 1;
-        }
-    }
-    false
+        // `[^\]]*` cannot pass the first `]`; the `cfg` word lies before it. Past `inside` comes that `]` or
+        // the end of the text: both end a word.
+        let inside = part(
+            text,
+            open,
+            tail_of(text, open)
+                .find(']')
+                .map_or(text.len(), |c| open + c),
+        );
+        inside.match_indices("cfg").any(|(at, _)| {
+            let before_ok = at
+                .checked_sub(1)
+                .and_then(|p| byte(inside, p))
+                .is_none_or(|c| !word_byte(c));
+            before_ok
+                && (bound(inside, at + 3)
+                    || (tail_of(inside, at + 3).starts_with("_attr") && bound(inside, at + 8)))
+        })
+    })
 }
 
 /// `/#\s*\[/`
 fn outer_attr(text: &str) -> bool {
-    let b = text.as_bytes();
     text.match_indices('#')
-        .any(|(k, _)| b.get(skip_ws(text, k + 1)) == Some(&b'['))
+        .any(|(k, _)| byte(text, skip_ws(text, k + 1)) == Some(b'['))
 }
 
 /// `/\bFEATURES\b/`
 fn features_word(code: &str) -> bool {
-    let b = code.as_bytes();
     code.match_indices("FEATURES").any(|(k, _)| {
-        (k == 0 || !word_byte(b[k - 1])) && b.get(k + 8).is_none_or(|&c| !word_byte(c))
+        k.checked_sub(1)
+            .and_then(|p| byte(code, p))
+            .is_none_or(|c| !word_byte(c))
+            && bound(code, k + 8)
     })
 }
 
-fn last_item_start(before: &str) -> usize {
-    match (before.rfind(';'), before.rfind('}')) {
+/// `before.slice(Math.max(before.lastIndexOf(";"), before.lastIndexOf("}")) + 1)`
+fn last_item(before: &str) -> &str {
+    let at = match (before.rfind(';'), before.rfind('}')) {
         (None, None) => 0,
         (a, b) => a.max(b).map_or(0, |k| k + 1),
+    };
+    tail_of(before, at)
+}
+
+/// The index of the bracket that brings `depth` (counting every `([{` up and `)]}` down) back to zero.
+fn balanced_end(s: &str) -> Option<usize> {
+    let mut d = 0i64;
+    for (j, c) in s.bytes().enumerate() {
+        match c {
+            b'[' | b'(' | b'{' => d += 1,
+            b']' | b')' | b'}' => {
+                d -= 1;
+                if d == 0 {
+                    return Some(j);
+                }
+            }
+            _ => {}
+        }
     }
+    None
 }
 
 /// Root scope: balanced `([{`, then only crate inner attributes before the declaration.
@@ -673,50 +684,34 @@ fn root_scope(code: &str, before: &str) -> Result<(), &'static str> {
     if crate_cfg(code, false) {
         return Err(INVALID);
     }
-    let mut scope = 0i64;
-    for c in before.bytes() {
-        match c {
-            b'(' | b'[' | b'{' => scope += 1,
-            b')' | b']' | b'}' => scope -= 1,
-            _ => {}
-        }
-    }
+    let scope: i64 = before
+        .bytes()
+        .map(|c| match c {
+            b'(' | b'[' | b'{' => 1,
+            b')' | b']' | b'}' => -1,
+            _ => 0,
+        })
+        .sum();
     if scope != 0 {
         return Err(INVALID);
     }
-    let mut lead = js_trim(&before[last_item_start(before)..]);
+    let mut lead = js_trim(last_item(before));
     while let Some(after_hash) = lead.strip_prefix('#') {
-        let bang = after_hash.trim_start_matches(js_space);
-        let Some(after_bang) = bang.strip_prefix('!') else {
+        let Some(after_bang) = after_hash.trim_start_matches(js_space).strip_prefix('!') else {
             return Err(INVALID);
         };
         let open = after_bang.trim_start_matches(js_space);
         if !open.starts_with('[') {
             return Err(INVALID);
         }
-        let mut d = 0i64;
-        let mut end = None;
-        for (j, c) in open.bytes().enumerate() {
-            match c {
-                b'[' | b'(' | b'{' => d += 1,
-                b']' | b')' | b'}' => {
-                    d -= 1;
-                    if d == 0 {
-                        end = Some(j);
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        let Some(end) = end else {
+        let Some(end) = balanced_end(open) else {
             return Err(INVALID);
         };
         // /^\[\s*cfg/
-        if open[skip_ws(open, 1)..].starts_with("cfg") {
+        if tail_of(open, skip_ws(open, 1)).starts_with("cfg") {
             return Err(INVALID);
         }
-        lead = js_trim(&open[end + 1..]);
+        lead = js_trim(tail_of(open, end + 1));
     }
     if lead.is_empty() {
         Ok(())
@@ -728,77 +723,75 @@ fn root_scope(code: &str, before: &str) -> Result<(), &'static str> {
 /// The source startup / DAV listener tail rule:
 /// `/^(?:#\s*\[\s*(?:doc\s*=\s*\u0000\d+\u0000|allow\s*\([^\[\]]*\))\s*\]\s*|#!\s*\[[^\[\]]*\]\s*)+$/`.
 fn inert_attrs_only(tail: &str) -> bool {
-    let b = tail.as_bytes();
     let mut k = 0;
     let mut any = false;
-    while k < b.len() {
-        if b[k] != b'#' {
-            return false;
-        }
-        // Alternative 2 first where it applies: `#!` cannot start alternative 1 (`#\s*\[`).
-        let j = skip_ws(tail, k + 1);
-        if b.get(k + 1) == Some(&b'!') {
-            let j = skip_ws(tail, k + 2);
-            if b.get(j) != Some(&b'[') {
-                return false;
-            }
-            let Some(close) = tail[j + 1..].find([']', '[']) else {
-                return false;
-            };
-            if b[j + 1 + close] != b']' {
-                return false;
-            }
-            k = skip_ws(tail, j + 1 + close + 1);
-            any = true;
-            continue;
-        }
-        if b.get(j) != Some(&b'[') {
-            return false;
-        }
-        let j = skip_ws(tail, j + 1);
-        let next = if tail[j..].starts_with("doc") {
-            let j = skip_ws(tail, j + 3);
-            if b.get(j) != Some(&b'=') {
-                return false;
-            }
-            let j = skip_ws(tail, j + 1);
-            if b.get(j) != Some(&0) {
-                return false;
-            }
-            let digits = tail[j + 1..].bytes().take_while(u8::is_ascii_digit).count();
-            if digits == 0 || b.get(j + 1 + digits) != Some(&0) {
-                return false;
-            }
-            j + 1 + digits + 1
-        } else if tail[j..].starts_with("allow") {
-            // `allow\s*\([^\[\]]*\)\s*\]`: the `[^\[\]]*` backtracks to the last `)` before the first
-            // bracket, which must be the `]` closing the attribute with only space between.
-            let j = skip_ws(tail, j + 5);
-            if b.get(j) != Some(&b'(') {
-                return false;
-            }
-            let Some(q) = tail[j + 1..].find(['[', ']']).map(|q| j + 1 + q) else {
-                return false;
-            };
-            if b[q] != b']' {
-                return false;
-            }
-            let content = tail[j + 1..q].trim_end_matches(js_space);
-            if !content.ends_with(')') {
-                return false;
-            }
-            j + 1 + content.len()
-        } else {
+    while k < tail.len() {
+        let Some(next) = inert_attr(tail, k) else {
             return false;
         };
-        let j = skip_ws(tail, next);
-        if b.get(j) != Some(&b']') {
-            return false;
-        }
-        k = skip_ws(tail, j + 1);
+        k = next;
         any = true;
     }
     any
+}
+
+/// One attribute of the tail rule starting at `k`, with the space after it: the end, or `None`.
+fn inert_attr(tail: &str, k: usize) -> Option<usize> {
+    if byte(tail, k) != Some(b'#') {
+        return None;
+    }
+    // `#!\s*\[[^\[\]]*\]\s*` (a `#!` cannot start the other alternative, `#\s*\[`).
+    if byte(tail, k + 1) == Some(b'!') {
+        let j = skip_ws(tail, k + 2);
+        if byte(tail, j) != Some(b'[') {
+            return None;
+        }
+        let close = j + 1 + tail_of(tail, j + 1).find([']', '['])?;
+        return (byte(tail, close) == Some(b']')).then(|| skip_ws(tail, close + 1));
+    }
+    let j = skip_ws(tail, k + 1);
+    if byte(tail, j) != Some(b'[') {
+        return None;
+    }
+    let j = skip_ws(tail, j + 1);
+    let after = if tail_of(tail, j).starts_with("doc") {
+        let j = skip_ws(tail, j + 3);
+        if byte(tail, j) != Some(b'=') {
+            return None;
+        }
+        let j = skip_ws(tail, j + 1);
+        if byte(tail, j) != Some(0) {
+            return None;
+        }
+        let digits = tail_of(tail, j + 1)
+            .bytes()
+            .take_while(u8::is_ascii_digit)
+            .count();
+        if digits == 0 || byte(tail, j + 1 + digits) != Some(0) {
+            return None;
+        }
+        j + digits + 2
+    } else if tail_of(tail, j).starts_with("allow") {
+        // `allow\s*\([^\[\]]*\)\s*\]`: `[^\[\]]*` backtracks to the last `)` before the first bracket, which
+        // must be the `]` closing the attribute with only space between.
+        let j = skip_ws(tail, j + 5);
+        if byte(tail, j) != Some(b'(') {
+            return None;
+        }
+        let q = j + 1 + tail_of(tail, j + 1).find(['[', ']'])?;
+        if byte(tail, q) != Some(b']') {
+            return None;
+        }
+        let content = part(tail, j + 1, q).trim_end_matches(js_space);
+        if !content.ends_with(')') {
+            return None;
+        }
+        j + 1 + content.len()
+    } else {
+        return None;
+    };
+    let j = skip_ws(tail, after);
+    (byte(tail, j) == Some(b']')).then(|| skip_ws(tail, j + 1))
 }
 
 fn verdict(spec: Spec, src: &str) -> Result<&'static str, &'static str> {
@@ -819,27 +812,23 @@ fn verdict(spec: Spec, src: &str) -> Result<&'static str, &'static str> {
             NONE
         });
     };
-    let before = &code[..start];
+    let before = part(&code, 0, start);
     match spec.scope {
         Scope::Any => {}
         Scope::Root => root_scope(&code, before)?,
         Scope::InertAttrs => {
             let braces: i64 = before
                 .bytes()
-                .map(|c| {
-                    if c == b'{' {
-                        1
-                    } else if c == b'}' {
-                        -1
-                    } else {
-                        0
-                    }
+                .map(|c| match c {
+                    b'{' => 1,
+                    b'}' => -1,
+                    _ => 0,
                 })
                 .sum();
             if braces != 0 || crate_cfg(&code, true) {
                 return Err(INVALID);
             }
-            let tail = js_trim(&before[last_item_start(before)..]);
+            let tail = js_trim(last_item(before));
             if !tail.is_empty() && !inert_attrs_only(tail) {
                 return Err(INVALID);
             }
@@ -856,16 +845,12 @@ fn verdict(spec: Spec, src: &str) -> Result<&'static str, &'static str> {
                     return Err(INVALID);
                 }
             }
-            if scope != 0 {
-                return Err(INVALID);
-            }
-            let item = &before[last_item_start(before)..];
-            if outer_attr(item) || inner_cfg_anywhere(before) {
+            if scope != 0 || outer_attr(last_item(before)) || inner_cfg_anywhere(before) {
                 return Err(INVALID);
             }
         }
     }
-    let elements = split_elements(&code[end..])?;
+    let elements = split_elements(tail_of(&code, end))?;
     let aliasable = matches!(spec.plain, Plain::PathUnlessAliasable) && {
         let listed: Vec<usize> = elements
             .iter()
@@ -881,24 +866,25 @@ fn verdict(spec: Spec, src: &str) -> Result<&'static str, &'static str> {
     for (k, element) in elements.iter().enumerate() {
         let mut rest = js_trim(element);
         let mut gated = false;
-        if rest.is_empty() && k == count - 1 {
+        if rest.is_empty() && k + 1 == count {
             continue;
         }
-        while rest.starts_with('#') {
-            let open = rest[1..].trim_start_matches(js_space);
+        // Leading attributes (`#[…]`, `[]` balanced) gate the entry but never name it.
+        while let Some(after_hash) = rest.strip_prefix('#') {
+            let open = after_hash.trim_start_matches(js_space);
             if !open.starts_with('[') {
                 return Err(INVALID);
             }
             let from = rest.len() - open.len();
             let mut dep = 0i64;
             let mut close = None;
-            for (j, c) in rest.bytes().enumerate().skip(from) {
+            for (j, c) in tail_of(rest, from).bytes().enumerate() {
                 if c == b'[' {
                     dep += 1;
                 } else if c == b']' {
                     dep -= 1;
                     if dep == 0 {
-                        close = Some(j);
+                        close = Some(from + j);
                         break;
                     }
                 }
@@ -907,15 +893,13 @@ fn verdict(spec: Spec, src: &str) -> Result<&'static str, &'static str> {
                 return Err(INVALID);
             };
             gated = true;
-            rest = js_trim(&rest[close + 1..]);
+            rest = js_trim(tail_of(rest, close + 1));
         }
         let lit = sole_placeholder(rest);
         // `.some(…)` stops at the first marked literal; an index past the table throws before that.
         let mut marked = false;
         for digits in placeholders(element) {
-            let Some(l) = lit_at(&strs, digits) else {
-                return Err(INVALID);
-            };
+            let l = lit_at(&strs, digits).ok_or(INVALID)?;
             if l.v.contains(spec.marker) {
                 marked = true;
                 break;
@@ -962,15 +946,14 @@ fn split_elements(body: &str) -> Result<Vec<String>, &'static str> {
     let mut elements = Vec::new();
     let mut depth = 0i64;
     let mut cur = String::new();
-    let mut closed = false;
     for ch in body.chars() {
         match ch {
             '(' | '[' | '{' => depth += 1,
             ')' | '}' => depth -= 1,
             ']' => {
                 if depth == 0 {
-                    closed = true;
-                    break;
+                    elements.push(cur);
+                    return Ok(elements);
                 }
                 depth -= 1;
             }
@@ -985,11 +968,7 @@ fn split_elements(body: &str) -> Result<Vec<String>, &'static str> {
             cur.push(ch);
         }
     }
-    if !closed {
-        return Err(INVALID);
-    }
-    elements.push(cur);
-    Ok(elements)
+    Err(INVALID)
 }
 
 #[cfg(test)]

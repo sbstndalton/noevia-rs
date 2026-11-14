@@ -200,8 +200,13 @@ fn features_readers_match_the_shell() {
     let script = fs::read_to_string(&script_path).expect("read ASSEMBLE_RELEASE_SH");
     let mut defs = String::new();
     for r in ALL {
-        let text = function_text(&script, r.shell_name())
-            .unwrap_or_else(|| panic!("{} not found in {script_path}", r.shell_name()));
+        let text = function_text(&script, r.shell_name());
+        assert!(
+            text.is_some(),
+            "{} not found in {script_path}",
+            r.shell_name()
+        );
+        let text = text.unwrap_or_default();
         defs.push_str(&text);
     }
     let rounds: usize = std::env::var("FEATURES_READER_ROUNDS")
