@@ -9,7 +9,8 @@
     clippy::indexing_slicing,
     clippy::unwrap_used,
     clippy::expect_used,
-    clippy::panic
+    clippy::panic,
+    clippy::type_complexity
 )]
 
 mod common;
@@ -42,7 +43,9 @@ fn run_bin(args: &[&str], stdin: &[u8], env: &[(&str, &str)]) -> Outcome {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(stdin).unwrap();
+    // A child that refuses before reading stdin may close it first: a broken pipe is not a test failure.
+    let written = child.stdin.take().unwrap().write_all(stdin);
+    assert!(written.is_ok() || written.as_ref().is_err_and(|e| e.kind() == std::io::ErrorKind::BrokenPipe));
     let output = child.wait_with_output().unwrap();
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     if output.status.success() {
@@ -632,7 +635,7 @@ fn capabilities_reads_a_file_and_refuses_bad_usage() {
     let file = dir.path().join("caps.json");
     std::fs::write(&file, SHIPPED).unwrap();
     assert!(run_bin(&["capabilities", file.to_str().unwrap()], b"", &[]).ok);
-    let missing = run_bin(&["capabilities", "/nonexistent/caps.json"], SHIPPED.as_bytes(), &[]);
+    let missing = run_bin(&["capabilities", "/nonexistent/caps.json"], b"", &[]);
     assert!(missing.stderr.contains("could not be read"), "{}", missing.stderr);
     for bad in [&[][..], &["capabilities", "a", "b"], &["nope"]] {
         let out = run_bin(bad, b"", &[]);
