@@ -61,6 +61,9 @@ context-fit = { path = "../../crates/context-fit" }
 chat-turn = { path = "../../crates/chat-turn" }
 # The provider call path of a native turn (chat_provider.rs; offered only behind NOEVIA_RUST_CHAT_PROVIDERS).
 chat-upstream = { path = "../../crates/chat-upstream" }
+# The machine-scoped template tools gate of a native turn on an Inference machine (chat_machine.rs; offered only
+# behind NOEVIA_RUST_CHAT_MACHINES once its hold is wired). Workspace crate.
+chat-template-caps = { path = "../../crates/chat-template-caps" }
 # Track R8 P7a: the native preparation in shadow (chat_prepare_shadow.rs; workspace crate).
 chat-prepare = { path = "../../crates/chat-prepare" }
 edit-target-lookup = { path = "../../crates/edit-target-lookup" }

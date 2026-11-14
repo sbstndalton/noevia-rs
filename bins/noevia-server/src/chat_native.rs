@@ -497,15 +497,35 @@ async fn drive(
     }
     // Council p6-1/p8-3: a provider row's turn (chat_provider.rs), only from a front that offered `providers`;
     // council p10-1: the sign-in row's, only from a front that also named the sign-in token.
-    let (provider, signin) = match crate::chat_provider::setup(&app, &data_dir, &user, &p).await {
-        crate::chat_provider::Setup::Plain => (None, None),
-        crate::chat_provider::Setup::Refused => return failed(&tx),
-        crate::chat_provider::Setup::Provider(turn) => (Some(turn), None),
-        crate::chat_provider::Setup::Signin(turn) => (None, Some(turn)),
+    // Council p16-1: a turn on an Inference machine (chat_machine.rs), only from a front that named `machines`; a
+    // machine frame is never a provider row's.
+    let machine = match crate::chat_machine::setup(&app, &p).await {
+        crate::chat_machine::Setup::NotMachine => None,
+        crate::chat_machine::Setup::Refused => return failed(&tx),
+        crate::chat_machine::Setup::Machine(turn) => Some(turn),
     };
-    let client = provider
-        .as_ref()
-        .map_or_else(engine_client, |turn| turn.client());
+    let (provider, signin) = if machine.is_some() {
+        (None, None)
+    } else {
+        match crate::chat_provider::setup(&app, &data_dir, &user, &p).await {
+            crate::chat_provider::Setup::Plain => (None, None),
+            crate::chat_provider::Setup::Refused => return failed(&tx),
+            crate::chat_provider::Setup::Provider(turn) => (Some(turn), None),
+            crate::chat_provider::Setup::Signin(turn) => (None, Some(turn)),
+        }
+    };
+    let client = match (&machine, &provider) {
+        (Some(turn), _) => turn.client(),
+        (None, Some(turn)) => turn.client(),
+        (None, None) => engine_client(),
+    };
+    // The machine client's errors carry connectError's cases (chat_machine::describe); every other turn's are
+    // reqwest's text without the address, as before.
+    let describe: fn(reqwest::Error) -> String = if machine.is_some() {
+        |e| crate::chat_machine::describe(&e)
+    } else {
+        |e| e.without_url().to_string()
+    };
     let host = Arc::new(FrontHost {
         app: Arc::clone(&app),
         user,
@@ -519,6 +539,7 @@ async fn drive(
         lease_token: Mutex::new(None),
         approvals,
         client,
+        describe,
     });
     for v in &forwarded {
         host.observe(v, false);
@@ -539,8 +560,20 @@ async fn drive(
     };
     let process = process();
     let helpers = helpers();
-    let ended = match (provider, signin) {
-        (None, Some(turn)) => match (*turn).run(&*host, process, &helpers, &p).await {
+    let ended = match (machine, provider, signin) {
+        (Some(turn), _, _) => match (*turn).run(&*host, process, &helpers, &p).await {
+            Ok(ended) => ended,
+            Err(e) => {
+                // plan() binds only what MachineHost takes; refused all the same if they ever differ.
+                eprintln!("chat native: machine turn not run: {e:?}");
+                host.emit(&js::obj([
+                    ("type", js::s("error")),
+                    ("text", js::s(native::FAILED_TEXT)),
+                ]));
+                native::Ended::Error
+            }
+        },
+        (None, None, Some(turn)) => match (*turn).run(&*host, process, &helpers, &p).await {
             Ok(ended) => ended,
             Err(why) => {
                 // setup() builds the engine for the plan's account; refused all the same if they ever differ.
@@ -552,8 +585,8 @@ async fn drive(
                 native::Ended::Error
             }
         },
-        (None, None) => native::run(&*host, process, &helpers, &p).await,
-        (Some(turn), _) => match (*turn).run(&*host, process, &helpers, &p).await {
+        (None, None, None) => native::run(&*host, process, &helpers, &p).await,
+        (None, Some(turn), _) => match (*turn).run(&*host, process, &helpers, &p).await {
             Ok(ended) => ended,
             Err(e) => {
                 // plan() only cuts what ProviderHost takes; refused all the same if they ever differ.
@@ -720,6 +753,8 @@ pub(crate) struct FrontHost {
     lease_token: Mutex<Option<String>>,
     approvals: Arc<dyn Approvals>,
     client: reqwest::Client,
+    /// The text a failed engine request ends with (a machine turn's names connectError's cases).
+    describe: fn(reqwest::Error) -> String,
 }
 
 /// An engine answer being read.
@@ -931,7 +966,7 @@ impl Host for FrontHost {
         }
         let send = r.send();
         let answer = tokio::select! {
-            a = send => a.map_err(|e| e.without_url().to_string())?,
+            a = send => a.map_err(self.describe)?,
             () = closed(&self.tx) => return Err("This operation was aborted".into()),
         };
         let headers = answer

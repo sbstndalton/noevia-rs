@@ -1,0 +1,449 @@
+//! chat_machine.rs: the plan's checks in order, the switch's locks, the error texts' cases and the machine-scoped
+//! template tools gate (chat-template-caps.cjs `createToolsGate`'s machine map: TTLs, bound, single flight, marks).
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
+
+use super::*;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+
+const NOW: f64 = 1_794_571_200_000.0;
+const ROW: &str = r#"{"version":1,"machines":[{"id":"qa-m1","name":"QA box","address":"http://10.0.0.7"},{"id":"qa-m2","name":"QA other","address":"http://10.0.0.8"}],"assignments":{"chatSmart":{"machine":"qa-m1","port":8080,"model":"qa-model"},"chatFast":{"machine":"qa-m2","port":9090,"model":"qa-fast"}}}"#;
+const QA_LABEL: &str = "Smart model\u{2019}s machine (QA box)";
+const URL: &str = "http://10.0.0.7:8080/v1/chat/completions";
+
+/// A machine frame as a core naming `machines` writes it; `edit` changes the JSON text before it is read.
+fn frame_with(edit: impl Fn(String) -> String) -> Prepared {
+    let text = format!(
+        r#"{{"type":"prepared","v":1,"startedAt":{NOW},"model":"qa-model","role":"smart","auto":true,"effort":"default",
+"provider":{{"id":"machine:qa-m1","label":"{QA_LABEL}","localEngine":false,"capabilities":null}},
+"upstreamUrl":"{URL}","limitScope":"qa","messages":[],"tools":[],"routes":[],
+"writes":[],"public":[],"automaticOnlyWrites":[],"managerEnabled":false,"modelLease":false,
+"runtimeLimit":{{"tokens":32768,"source":"{source}"}},
+"machine":{{"id":"qa-m1","name":"QA box","role":"smart","port":8080,"model":"qa-model","baseUrl":"http://10.0.0.7:8080","contextTokens":32768}},
+"chat":{{"id":"qa-chat","grantScope":"chat","grantHolder":null,"recentWrites":[],
+"title":{{"chatId":"qa-chat","firstMessage":"QA","enabled":false}}}},
+"turn":{{"message":"QA","streamIdleMs":0}}}}"#,
+        source = chat_upstream::limit::hosted_limit(
+            &js_json::parse(r#"{"contextTokens":32768}"#).unwrap()
+        )
+        .1
+    );
+    let edited = edit(text);
+    Prepared::read(&js_json::parse(&edited).unwrap()).unwrap_or_else(|e| panic!("{e:?}: {edited}"))
+}
+
+fn frame() -> Prepared {
+    frame_with(|t| t)
+}
+
+fn bound(p: &Prepared, row: Option<&str>) -> Bound {
+    match plan(p, true, row, NOW) {
+        Plan::Machine(b) => *b,
+        other => panic!("not bound: {other:?}"),
+    }
+}
+
+#[test]
+fn a_frame_on_the_machine_it_names_is_bound() {
+    let b = bound(&frame(), Some(ROW));
+    assert_eq!(
+        b.binding,
+        MachineBinding {
+            machine_id: "qa-m1".into(),
+            role: "smart".into(),
+            base_url: "http://10.0.0.7:8080".into(),
+            url: URL.into(),
+            model: "qa-model".into(),
+            expires_ms: NOW + BINDING_MS,
+        }
+    );
+    assert_eq!(b.target.model, "qa-model");
+    assert_eq!(b.target.port, 8080);
+}
+
+#[test]
+fn every_other_frame_is_not_a_machines() {
+    // The QA provider row and the default one: the provider plan decides, nothing is read.
+    let p = frame_with(|t| {
+        t.replace("machine:qa-m1", "qa-provider")
+            .replace(r#""machine":{"id":"qa-m1","name":"QA box","role":"smart","port":8080,"model":"qa-model","baseUrl":"http://10.0.0.7:8080","contextTokens":32768},"#, "")
+    });
+    assert_eq!(plan(&p, true, Some(ROW), NOW), Plan::NotMachine);
+    assert_eq!(plan(&p, false, None, NOW), Plan::NotMachine);
+}
+
+#[test]
+fn a_machine_frame_for_a_front_that_did_not_offer_is_refused() {
+    assert_eq!(
+        plan(&frame(), false, Some(ROW), NOW),
+        Plan::Refuse(NOT_OFFERED)
+    );
+    // A machine row without the fact, or the fact on another row, is a machine frame too.
+    let no_fact = frame_with(|t| {
+        t.replace(r#""machine":{"id":"qa-m1","name":"QA box","role":"smart","port":8080,"model":"qa-model","baseUrl":"http://10.0.0.7:8080","contextTokens":32768},"#, "")
+    });
+    assert_eq!(
+        plan(&no_fact, false, Some(ROW), NOW),
+        Plan::Refuse(NOT_OFFERED)
+    );
+    assert_eq!(
+        plan(&no_fact, true, Some(ROW), NOW),
+        Plan::Refuse(NO_MACHINE_FACT)
+    );
+    let other_row = frame_with(|t| t.replace(r#""id":"machine:qa-m1""#, r#""id":"qa-provider""#));
+    assert_eq!(
+        plan(&other_row, true, Some(ROW), NOW),
+        Plan::Refuse(NOT_MACHINE_ROW)
+    );
+    let other_machine =
+        frame_with(|t| t.replace(r#""id":"machine:qa-m1""#, r#""id":"machine:qa-m2""#));
+    assert_eq!(
+        plan(&other_machine, true, Some(ROW), NOW),
+        Plan::Refuse(NOT_MACHINE_ROW)
+    );
+}
+
+#[test]
+fn the_local_engine_is_never_asked_for_on_a_machine() {
+    let lease = frame_with(|t| t.replace(r#""modelLease":false"#, r#""modelLease":true"#));
+    assert_eq!(
+        plan(&lease, true, Some(ROW), NOW),
+        Plan::Refuse(LOCAL_ENGINE)
+    );
+    // managerEnabled with a runtimeLimit is not even a readable frame; without one it is the local engine.
+    let manager = frame_with(|t| {
+        t.replace(r#""managerEnabled":false"#, r#""managerEnabled":true"#)
+            .replace(
+                &format!(
+                    r#""runtimeLimit":{{"tokens":32768,"source":"{}"}},"#,
+                    chat_upstream::limit::PROVIDER_SETTING
+                ),
+                "",
+            )
+    });
+    assert_eq!(
+        plan(&manager, true, Some(ROW), NOW),
+        Plan::Refuse(LOCAL_ENGINE)
+    );
+}
+
+#[test]
+fn the_model_and_the_assignment_must_agree_now() {
+    let model = frame_with(|t| {
+        t.replacen(
+            r#""model":"qa-model","role""#,
+            r#""model":"qa-other","role""#,
+            1,
+        )
+    });
+    assert_eq!(plan(&model, true, Some(ROW), NOW), Plan::Refuse(MODEL));
+    for (name, row) in [
+        ("no row", None),
+        ("damaged", Some("{")),
+        (
+            "moved back",
+            Some(r#"{"version":1,"machines":[],"assignments":{}}"#),
+        ),
+        ("renamed", Some(&*ROW.replace("QA box", "QA renamed"))),
+        (
+            "readdressed",
+            Some(&*ROW.replace("http://10.0.0.7", "http://10.0.0.9")),
+        ),
+        (
+            "new port",
+            Some(&*ROW.replace(r#""port":8080"#, r#""port":8081"#)),
+        ),
+        (
+            "another model",
+            Some(&*ROW.replace(r#""model":"qa-model""#, r#""model":"qa-next""#)),
+        ),
+        (
+            "another machine",
+            Some(&*ROW.replace(
+                r#""chatSmart":{"machine":"qa-m1""#,
+                r#""chatSmart":{"machine":"qa-m2""#,
+            )),
+        ),
+    ] {
+        assert_eq!(
+            plan(&frame(), true, row, NOW),
+            Plan::Refuse(MOVED),
+            "{name}"
+        );
+    }
+    // #1849: a Manual pick may name a model the machine serves that is not the role's assignment.
+    let manual = frame_with(|t| {
+        t.replace(
+            r#""contextTokens":32768}"#,
+            r#""contextTokens":32768,"manual":true}"#,
+        )
+    });
+    let next = ROW.replace(r#""model":"qa-model""#, r#""model":"qa-next""#);
+    assert_eq!(bound(&manual, Some(&next)).binding.model, "qa-model");
+}
+
+#[test]
+fn the_rebuilt_row_must_give_the_frames_label_address_and_limit() {
+    let label = frame_with(|t| t.replace(QA_LABEL, "QA box"));
+    assert_eq!(plan(&label, true, Some(ROW), NOW), Plan::Refuse(LABEL));
+    let address = frame_with(|t| t.replace(URL, "http://10.0.0.7:8080/v1/completions"));
+    assert_eq!(plan(&address, true, Some(ROW), NOW), Plan::Refuse(ADDRESS));
+    let limit = frame_with(|t| t.replace(r#""tokens":32768"#, r#""tokens":8192"#));
+    assert_eq!(plan(&limit, true, Some(ROW), NOW), Plan::Refuse(LIMIT));
+    let none = frame_with(|t| {
+        t.replace(
+            &format!(
+                r#""runtimeLimit":{{"tokens":32768,"source":"{}"}},"#,
+                chat_upstream::limit::PROVIDER_SETTING
+            ),
+            "",
+        )
+    });
+    assert_eq!(plan(&none, true, Some(ROW), NOW), Plan::Refuse(LIMIT));
+    // The limit follows the measured context the row was built with.
+    let measured = frame_with(|t| {
+        t.replace(r#""tokens":32768"#, r#""tokens":65536"#)
+            .replace(r#""contextTokens":32768"#, r#""contextTokens":65536"#)
+    });
+    assert!(matches!(
+        plan(&measured, true, Some(ROW), NOW),
+        Plan::Machine(_)
+    ));
+}
+
+#[test]
+fn the_switch_needs_the_hold() {
+    assert!(
+        !offered_by(false, Some("1")),
+        "never before the hold is wired"
+    );
+    assert!(offered_by(true, Some("1")));
+    assert!(offered_by(true, Some(" 1 ")));
+    for v in [None, Some(""), Some("0"), Some("true"), Some("native")] {
+        assert!(!offered_by(true, v), "{v:?}");
+    }
+    assert!(!HOLD_WIRED);
+    assert!(!offered());
+}
+
+#[test]
+fn the_error_texts_carry_connect_errors_cases() {
+    assert_eq!(why_of(TIMED_OUT), Why::Timeout);
+    assert_eq!(why_of(OFF_NETWORK), Why::NotOnThisNetwork);
+    assert_eq!(why_of("error sending request"), Why::Other);
+    assert_eq!(why_of(""), Why::Other);
+    assert!(is_machine_row("machine:qa-m1"));
+    assert!(!is_machine_row("qa-provider"));
+}
+
+// ---- the gate ----
+
+/// The TTL test's own clock (tests run in parallel; the others use [`frozen`]).
+static CLOCK: AtomicU64 = AtomicU64::new(0);
+
+fn clock() -> f64 {
+    #[allow(clippy::cast_precision_loss)]
+    let t = CLOCK.load(Ordering::SeqCst) as f64;
+    t
+}
+
+/// A template the analysis says takes tools natively, and one it says must not get them.
+const TAKES_TOOLS: &str = "{% for m in messages %}{{ m.content }}{% endfor %}{% if tools %}{{ tools | tojson }}{% endif %}";
+const RAISES: &str = "{% for m in messages %}{% if m.role == 'tool' %}{{ raise_exception('no tools') }}{% endif %}{{ m.content }}{% endfor %}";
+
+fn verdict_of(template: &str) -> bool {
+    match chat_template_caps::analyze(template) {
+        Ok(c) => c.send_tools,
+        Err(_) => true,
+    }
+}
+
+/// A clock that never moves (the TTL test has its own).
+fn frozen() -> f64 {
+    0.0
+}
+
+#[tokio::test]
+async fn verdicts_are_cached_per_scope_and_model() {
+    let gate = ToolsGate::with(GATE_TTL_MS, GATE_UNKNOWN_TTL_MS, GATE_MAX, frozen);
+    let asked = AtomicUsize::new(0);
+    let ask = |t: &'static str| {
+        asked.fetch_add(1, Ordering::SeqCst);
+        async move { Some(t.to_string()) }
+    };
+    let raises = verdict_of(RAISES);
+    assert_eq!(
+        gate.allows("machine:qa-m1", "qa-model", || ask(RAISES))
+            .await,
+        raises
+    );
+    assert_eq!(
+        gate.allows("machine:qa-m1", "qa-model", || ask(TAKES_TOOLS))
+            .await,
+        raises,
+        "cached"
+    );
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    // Another machine, another model: their own keys.
+    assert_eq!(
+        gate.allows("machine:qa-m2", "qa-model", || ask(TAKES_TOOLS))
+            .await,
+        verdict_of(TAKES_TOOLS)
+    );
+    assert_eq!(
+        gate.allows("machine:qa-m1", "qa-other", || ask(TAKES_TOOLS))
+            .await,
+        verdict_of(TAKES_TOOLS)
+    );
+    assert_eq!(asked.load(Ordering::SeqCst), 3);
+    assert_eq!(gate.len(), 3);
+}
+
+#[tokio::test]
+async fn unknown_is_yes_for_the_short_ttl_and_a_verdict_for_the_long_one() {
+    CLOCK.store(1_000_000, Ordering::SeqCst);
+    let gate = ToolsGate::with(GATE_TTL_MS, GATE_UNKNOWN_TTL_MS, GATE_MAX, clock);
+    assert!(
+        gate.allows("machine:qa-m1", "qa-model", || async { None })
+            .await
+    );
+    // Within 30 s the unknown verdict holds, even if the machine would now answer.
+    CLOCK.fetch_add(29_999, Ordering::SeqCst);
+    assert!(
+        gate.allows("machine:qa-m1", "qa-model", || async {
+            Some(RAISES.to_string())
+        })
+        .await
+    );
+    CLOCK.fetch_add(1, Ordering::SeqCst);
+    let raises = verdict_of(RAISES);
+    assert_eq!(
+        gate.allows("machine:qa-m1", "qa-model", || async {
+            Some(RAISES.to_string())
+        })
+        .await,
+        raises
+    );
+    // The verdict holds 10 min, then is looked up again.
+    CLOCK.fetch_add(599_999, Ordering::SeqCst);
+    assert_eq!(
+        gate.allows("machine:qa-m1", "qa-model", || async { None })
+            .await,
+        raises
+    );
+    CLOCK.fetch_add(1, Ordering::SeqCst);
+    assert!(
+        gate.allows("machine:qa-m1", "qa-model", || async { None })
+            .await
+    );
+    // A blank template is known-nothing: tools allowed (and not an analysis failure).
+    assert!(
+        gate.allows("machine:qa-m1", "qa-blank", || async {
+            Some(String::new())
+        })
+        .await
+    );
+}
+
+#[tokio::test]
+async fn the_oldest_written_key_leaves_first() {
+    let gate = ToolsGate::with(GATE_TTL_MS, GATE_UNKNOWN_TTL_MS, 3, frozen);
+    for m in ["a", "b", "c"] {
+        gate.allows("machine:qa-m1", m, || async { Some(RAISES.to_string()) })
+            .await;
+    }
+    // Re-writing "a" (a #1015 mark) moves it last, so "b" is the oldest now.
+    gate.mark_unsupported("machine:qa-m1", "a");
+    gate.allows("machine:qa-m1", "d", || async { Some(RAISES.to_string()) })
+        .await;
+    assert_eq!(gate.len(), 3);
+    let asked = AtomicUsize::new(0);
+    let ask = || {
+        asked.fetch_add(1, Ordering::SeqCst);
+        async { Some(TAKES_TOOLS.to_string()) }
+    };
+    assert!(
+        !gate.allows("machine:qa-m1", "a", ask).await,
+        "the mark holds"
+    );
+    assert_eq!(asked.load(Ordering::SeqCst), 0);
+    gate.allows("machine:qa-m1", "b", ask).await;
+    assert_eq!(asked.load(Ordering::SeqCst), 1, "b was evicted");
+}
+
+#[tokio::test]
+async fn a_mark_makes_the_model_toolless_on_that_machine_only() {
+    let gate = ToolsGate::with(GATE_TTL_MS, GATE_UNKNOWN_TTL_MS, GATE_MAX, frozen);
+    gate.mark_unsupported("machine:qa-m1", "qa-model");
+    assert!(
+        !gate
+            .allows("machine:qa-m1", "qa-model", || async {
+                Some(TAKES_TOOLS.to_string())
+            })
+            .await
+    );
+    assert_eq!(
+        gate.allows("machine:qa-m2", "qa-model", || async {
+            Some(TAKES_TOOLS.to_string())
+        })
+        .await,
+        verdict_of(TAKES_TOOLS)
+    );
+}
+
+#[tokio::test]
+async fn concurrent_misses_share_one_lookup() {
+    let gate = ToolsGate::with(GATE_TTL_MS, GATE_UNKNOWN_TTL_MS, GATE_MAX, frozen);
+    let asked = AtomicUsize::new(0);
+    let (tx, rx) = tokio::sync::watch::channel(false);
+    let slow = || {
+        asked.fetch_add(1, Ordering::SeqCst);
+        let mut rx = rx.clone();
+        async move {
+            let _ = rx.wait_for(|go| *go).await;
+            Some(RAISES.to_string())
+        }
+    };
+    let first = gate.allows("machine:qa-m1", "qa-model", slow);
+    let second = gate.allows("machine:qa-m1", "qa-model", slow);
+    let release = async {
+        tokio::task::yield_now().await;
+        let _ = tx.send(true);
+    };
+    let (a, b, ()) = tokio::join!(first, second, release);
+    assert_eq!((a, b), (verdict_of(RAISES), verdict_of(RAISES)));
+    assert_eq!(asked.load(Ordering::SeqCst), 1, "one lookup for both");
+    assert!(
+        gate.inflight.lock().unwrap().is_empty(),
+        "the shared lookup is forgotten when done"
+    );
+}
+
+#[test]
+fn the_props_answer_gives_the_template_only_when_ok_and_text() {
+    let ok = |body: &str| {
+        Ok(Props::Ok {
+            status: 200,
+            body: js_json::parse(body).unwrap(),
+        })
+    };
+    assert_eq!(
+        template_of(ok(r#"{"chat_template":"T"}"#)),
+        Some("T".into())
+    );
+    assert_eq!(
+        template_of(ok(r#"{"chat_template":""}"#)),
+        Some(String::new())
+    );
+    assert_eq!(template_of(ok(r#"{"chat_template":1}"#)), None);
+    assert_eq!(template_of(ok(r#"{}"#)), None);
+    assert_eq!(template_of(Ok(Props::NotOk { status: 404 })), None);
+    assert_eq!(
+        template_of(Err(machine_calls::PropsFailure::Unparsable)),
+        None
+    );
+}

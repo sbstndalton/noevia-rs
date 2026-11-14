@@ -2417,6 +2417,7 @@ dependencies = [
  "bytes",
  "chat-mirror-sched",
  "chat-prepare",
+ "chat-template-caps",
  "chat-turn",
  "chat-upstream",
  "code-acp",

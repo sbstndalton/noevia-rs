@@ -50,7 +50,7 @@ pub const UNREACHABLE_CODE: &str = "machineUnreachable";
 const REDIRECTS: [u16; 5] = [301, 302, 303, 307, 308];
 
 /// What a machine turn is bound to at the cut.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MachineBinding {
     /// The machine's id (`t.machine.id`; the row is `machine:<id>`).
     pub machine_id: String,
