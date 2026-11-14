@@ -2495,6 +2495,7 @@ dependencies = [
  "tokio-rustls",
  "toml",
  "tool-rate-limit",
+ "tool-router",
  "toolboxes-permitted",
  "tower",
  "url",

@@ -415,6 +415,20 @@ pub async fn internal_op(app: Option<Arc<App>>, op: &str, raw: &[u8]) -> Respons
     if op == "call" && !app.config.mcp.calls {
         return internal_error(404, "not found");
     }
+    // council p18-4: the tool and skill pickers (tool_select.rs), behind NOEVIA_RUST_TOOL_SELECT; they
+    // need no MCP broker.
+    if op == "tool-select" || op == "skill-select" {
+        if !crate::tool_select::enabled() {
+            return internal_error(404, "not found");
+        }
+        let body = match js_json::parse(&String::from_utf8_lossy(raw)) {
+            Ok(b @ JValue::Obj(_)) => b,
+            _ => return internal_error(400, "invalid JSON"),
+        };
+        if let Some(res) = crate::tool_select::op(&app, op, &body).await {
+            return res;
+        }
+    }
     let Some(mcp) = app.mcp.as_ref().map(Arc::clone) else {
         return internal_error(503, "unavailable");
     };
