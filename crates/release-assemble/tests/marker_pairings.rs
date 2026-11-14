@@ -648,3 +648,239 @@ fn auto_roles_write_pairing_matches_the_shell() {
         "verdicts reached: {seen:?}"
     );
 }
+
+/// One generated lib.rs/main.rs for `chat_mirror_start_enabled`.
+fn start_source(rng: &mut Rng) -> String {
+    let heads = [
+        "",
+        "#![forbid(unsafe_code)]\n",
+        "#![cfg(test)]\n",
+        "#[cfg(test)]\nmod t;\n",
+        "#[cfg(x)]\nfn a() {}\n",
+        "/* c */ // d\n",
+        "/* open\n",
+        "fn f() { let _ = '{'; let _ = \"}\"; }\n",
+        "fn g<'a>(x: &'a str) {}\n",
+        "const S: &str = r#\"pub mod chat_mirror;\"#;\n",
+        "fn h() { let _ = '\\''; }\n",
+    ];
+    let items = [
+        "pub mod chat_mirror;\n",
+        "pub  mod\tchat_mirror ;\n",
+        "pub\u{a0}mod chat_mirror;\n",
+        "pub mod chat_mirror_x;\n",
+        "#[cfg(test)]\npub mod chat_mirror;\n",
+        "# [ cfg(x) ] pub mod chat_mirror;\n",
+        "// pub mod chat_mirror;\n",
+        "fn main() { let h = ChatMirror::start(c); }\n",
+        "fn main() { ChatMirror :: start (c); }\n",
+        "fn main() {\n #[cfg(x)]\n { ChatMirror::start(c); } }\n",
+        "fn main() { if x { #[cfg(x)] f(); } ChatMirror::start(c); }\n",
+        "mod m { #![cfg(x)] }\nfn main() { ChatMirror::start(c); }\n",
+        "fn main() { ChatMirror::start; }\n",
+        "fn main() { let s = \"ChatMirror::start(\"; }\n",
+    ];
+    let mut out = heads[rng.below(heads.len())].to_string();
+    for _ in 0..1 + rng.below(2) {
+        out.push_str(items[rng.below(items.len())]);
+    }
+    out
+}
+
+#[test]
+fn chat_mirror_start_enabled_matches_the_shell() {
+    use release_assemble::features_reader::{start_enabled, StartTarget};
+    let Some((path, script)) = script() else {
+        return;
+    };
+    let def = function_text(&script, "chat_mirror_start_enabled");
+    assert!(
+        def.is_some(),
+        "chat_mirror_start_enabled not found in {path}"
+    );
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut rng = Rng(0x3c6e_f372_fe94_f82b);
+    let targets = [
+        (r"pub\s+mod\s+chat_mirror\s*;", StartTarget::ModChatMirror),
+        (
+            r"ChatMirror\s*::\s*start\s*\(",
+            StartTarget::ChatMirrorStart,
+        ),
+    ];
+    let mut files = Vec::new();
+    for k in 0..rounds() * 3 {
+        let f = dir.path().join(format!("s{k}.rs"));
+        fs::write(&f, start_source(&mut rng)).expect("write");
+        files.push(f);
+    }
+    files.push(dir.path().join("missing.rs"));
+    let sh = dir.path().join("start.sh");
+    fs::write(
+        &sh,
+        format!(
+            "set -u\nexport LC_ALL=C\n{}while [ $# -gt 0 ]; do printf '%s\\n' \"$(chat_mirror_start_enabled \"$1\" \"$2\")\"; shift 2; done\n",
+            def.unwrap_or_default()
+        ),
+    )
+    .expect("script");
+    let mut cmd = Command::new("bash");
+    cmd.arg(&sh);
+    let mut want_rows = Vec::new();
+    for f in &files {
+        for (pat, t) in &targets {
+            cmd.arg(f).arg(pat);
+            want_rows.push((f.clone(), *t));
+        }
+    }
+    let out = cmd.output().expect("bash");
+    assert!(
+        out.status.success(),
+        "bash: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8(out.stdout).expect("utf8");
+    let shell: Vec<&str> = text.lines().collect();
+    assert_eq!(shell.len(), want_rows.len());
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    for ((f, t), want) in want_rows.iter().zip(&shell) {
+        let got = start_enabled(f, *t);
+        assert_eq!(
+            *want,
+            got,
+            "{t:?} on {}:\n{}",
+            f.display(),
+            fs::read_to_string(f).unwrap_or_default()
+        );
+        *seen.entry(format!("{t:?} {want}")).or_default() += 1;
+    }
+    for (v, n) in &seen {
+        println!("COUNTS chat_mirror_start_enabled {n} x {v}");
+    }
+    assert!(seen.len() >= 5, "verdicts reached: {seen:?}");
+}
+
+#[test]
+fn chat_mirror_pairing_matches_the_shell() {
+    let Some((path, script)) = script() else {
+        return;
+    };
+    let start = script.find("\nchat_mirror_core_owner=\"\"\n");
+    assert!(start.is_some(), "the chat mirror block is not in {path}");
+    let start = start.unwrap_or_default() + 1;
+    let end_mark = "# End of chat mirror pairing.\n";
+    let len = script[start..].find(end_mark).expect("block end") + end_mark.len();
+    let blk = &script[start..start + len];
+    let mut prims = String::new();
+    for name in [
+        "move_capability",
+        "chat_mirror_core_version",
+        "chat_mirror_rs_version",
+        "chat_mirror_start_enabled",
+    ] {
+        let text = function_text(&script, name);
+        assert!(text.is_some(), "{name} not found in {path}");
+        prims.push_str(&text.unwrap_or_default());
+    }
+    let dir = tempfile::tempdir().expect("tempdir");
+    let prims_file = dir.path().join("chat-mirror.sh");
+    fs::write(&prims_file, prims).expect("primitives");
+    let body = format!(
+        "set -euo pipefail\ndie() {{ echo \"assemble-release: $*\" >&2; exit 1; }}\n. \"$0\"\ntree=\"$1\"\nchat_mirror_paired=\"\"\n{blk}echo \"PASS ${{chat_mirror_paired:-none}}\"\n"
+    );
+    let lib_ok = "pub mod chat_mirror;\npub const FEATURES: &[&str] = &[\"rust-x\", \"rust-chat-mirror-v1\"];\n";
+    let mut rng = Rng(0xa54f_f53a_5f1d_36f1);
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    for round in 0..rounds() * 2 {
+        let root = dir.path().join(format!("cm-{round}"));
+        fs::create_dir_all(&root).expect("mkdir");
+        maybe(
+            &mut rng,
+            &root,
+            "core/server/index.cjs",
+            &[
+                "const m = require('./rust-chat-mirror.cjs');\n",
+                "const m = require('./rust-chat-mirror.cjs');\n",
+                "const m = require(\"./rust-chat-mirror.cjs\");\n",
+            ],
+        );
+        maybe(
+            &mut rng,
+            &root,
+            core_marker::CHAT_MIRROR.file,
+            &[
+                "module.exports.RUST_CHAT_MIRROR_OWNED = 'rust-chat-mirror-v1';\n",
+                "module.exports.RUST_CHAT_MIRROR_OWNED = 'rust-chat-mirror-v1';\n",
+                "module.exports.RUST_CHAT_MIRROR_OWNED = 'rust-chat-mirror-v2';\n",
+            ],
+        );
+        maybe(&mut rng, &root, "rs/bins/noevia-server/src/lib.rs", &[
+            lib_ok,
+            lib_ok,
+            lib_ok,
+            "pub const FEATURES: &[&str] = &[\"rust-chat-mirror-v1\"];\n",
+            "#[cfg(test)]\npub mod chat_mirror;\npub const FEATURES: &[&str] = &[\"rust-chat-mirror-v1\"];\n",
+            "pub const FEATURES: &[&str] = &[\"rust-x\"];\n",
+            "pub const FEATURES: &[&str] = &[\"rust-chat-mirror-v2\"];\n",
+        ]);
+        maybe(
+            &mut rng,
+            &root,
+            "core/server/chat-change-journal.cjs",
+            &[""],
+        );
+        if rng.below(4) == 0 {
+            let _ = fs::remove_file(root.join("core/server/chat-change-journal.cjs"));
+        }
+        maybe(
+            &mut rng,
+            &root,
+            "rs/crates/chat-mirror-sched/src/lib.rs",
+            &[
+                "pub const MARKER: &str = \"noevia-chat-mirror-scheduler/1\";\n",
+                "pub const MARKER: &str = \"noevia-chat-mirror-scheduler/1\";\n",
+                "pub const MARKER: &str = \"noevia-chat-mirror-scheduler/2\";\n",
+            ],
+        );
+        maybe(
+            &mut rng,
+            &root,
+            "rs/bins/noevia-server/src/main.rs",
+            &[
+                "fn main() { ChatMirror::start(c); }\n",
+                "fn main() { ChatMirror::start(c); }\n",
+                "#[cfg(test)]\nfn main() { ChatMirror::start(c); }\n",
+            ],
+        );
+        let out = Command::new("bash")
+            .env("LC_ALL", "C")
+            .arg("-c")
+            .arg(&body)
+            .arg(&prims_file)
+            .arg(&root)
+            .output()
+            .expect("bash runs");
+        let shell = if out.status.success() {
+            String::from_utf8_lossy(&out.stdout).trim_end().to_string()
+        } else {
+            String::from_utf8_lossy(&out.stderr)
+                .lines()
+                .last()
+                .unwrap_or_default()
+                .to_string()
+        };
+        let rust = match marker_pairings::chat_mirror_pairing(&root) {
+            Ok(true) => "PASS rust".to_string(),
+            Ok(false) => "PASS none".to_string(),
+            Err(m) => format!("assemble-release: {m}"),
+        };
+        assert_eq!(shell, rust, "tree {}", root.display());
+        *seen.entry(shell).or_default() += 1;
+    }
+    for (v, n) in &seen {
+        println!("COUNTS chat_mirror_pairing {n} x {v}");
+    }
+    assert!(
+        seen.contains_key("PASS rust") && seen.contains_key("PASS none") && seen.len() >= 5,
+        "verdicts reached: {seen:?}"
+    );
+}
