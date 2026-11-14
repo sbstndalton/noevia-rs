@@ -31,7 +31,8 @@
 //!                                                 task-reads, model-scan, document-pages,
 //!                                                 conversation-import, project-documents,
 //!                                                 public-pages, plugin-directory, model-writes,
-//!                                                 model-manager, embedding-admin, mcp-discovery, a
+//!                                                 model-manager, embedding-admin, mcp-discovery,
+//!                                                 auto-roles-write, a
 //!                                                 marker pairing (marker_pairings::ALL: lease,
 //!                                                 admission, residual, source-startup, dav-listener,
 //!                                                 index-outbox, media), or one of the facts
@@ -293,6 +294,10 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                     features_reader::discovery_deferred(features_reader::discovery_pairing(t)?)?
                 }
                 // The marker pairings (council p18): Core's evaluated export against the FEATURES entry.
+                // The auto-roles write ownership pairing (council p18), Core's bridge evaluated by node.
+                "auto-roles-write" => {
+                    marker_pairings::auto_roles_write_pairing(t)?;
+                }
                 other if marker_pairings::by_name(other).is_some() => {
                     if let Some(p) = marker_pairings::by_name(other) {
                         marker_pairings::pairing(t, &p)?
@@ -312,6 +317,8 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
         // auto-roles-write (auto_roles_write_owner = rust) and discovery (md_rs_owner = rust), or empty.
         // `auto` (council p15) instead computes the discovery verdict as the script does: the MCP discovery
         // pairing runs first (its refusal is the answer), and its deferred refusal comes after.
+        // Since council p18 `auto` computes auto-roles-write as well (the auto-roles write pairing, after
+        // discovery and before the route pairing, as in the script).
         ["pairing", which, tree_dir, verdicts] => {
             let t = Path::new(tree_dir);
             if verdicts.split(',').any(|v| {
@@ -328,6 +335,9 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             let mut before = earlier(t, verdicts);
             if let Some(d) = discovery {
                 before.discovery_rs_owner = d.rs_owner;
+                // The auto-roles write pairing comes after discovery and before the route pairings
+                // (council p18): its verdict is computed from the tree too.
+                before.auto_roles_write = marker_pairings::auto_roles_write_pairing(t)?;
             }
             match route_pairings::by_name(t, which, before) {
                 Some(verdict) => verdict?,

@@ -178,6 +178,53 @@ fn dav_listener_moved(tree: &Path) -> Result<(), String> {
     Ok(())
 }
 
+const AUTO_ROLES: &str = "auto-roles write ownership pairing";
+
+/// The auto-roles write ownership pairing (Core's `RUST_AUTO_ROLES_WRITE_OWNED` bridge beside the front's
+/// `rust-auto-roles-write` FEATURES entry, then the boot proof, the bridge mount and no Core roles writer).
+/// `Ok(true)` is the script's `auto_roles_write_owner = rust`, the verdict the close-out pairings take.
+pub fn auto_roles_write_pairing(tree: &Path) -> Result<bool, String> {
+    auto_roles_write_pairing_with(tree, &core_marker::evaluate)
+}
+
+/// [`auto_roles_write_pairing`] with a chosen evaluator for Core's export (tests).
+pub fn auto_roles_write_pairing_with(
+    tree: &Path,
+    eval: &dyn Fn(&Path, &str) -> Eval,
+) -> Result<bool, String> {
+    use crate::bridged::code_has;
+    let spec = core_marker::AUTO_ROLES_WRITE;
+    let bridge = tree.join(spec.file);
+    let core = core_marker::version_with(&spec, &bridge, eval);
+    let front = features_reader::read(Reader::AutoRolesWrite, &tree.join(LIB_RS));
+    if core == "invalid" || front == "invalid" {
+        return Err(format!(
+            "{AUTO_ROLES}: ambiguous or unknown capability marker"
+        ));
+    }
+    if core != front {
+        return Err(format!("{AUTO_ROLES}: Core and Rust must move together"));
+    }
+    if core != "rust" {
+        return Ok(false);
+    }
+    if !bridge.is_file() {
+        return Err(format!("{AUTO_ROLES}: missing Core bridge"));
+    }
+    let index = read_file(&tree.join("core/server/index.cjs"));
+    if !code_has(index.as_deref(), "PROJECT_STORE\\.autoRolesReady\\(\\)") {
+        return Err(format!("{AUTO_ROLES}: missing boot proof"));
+    }
+    if !code_has(index.as_deref(), "autoRolesWriteBridge\\(req, res\\)") {
+        return Err(format!("{AUTO_ROLES}: missing bridge mount"));
+    }
+    let writer = |rel: &str| code_has(read_file(&tree.join(rel)).as_deref(), "saveAutoRoles[(]");
+    if writer("core/server/models.cjs") || writer("core/server/workspace.cjs") {
+        return Err(format!("{AUTO_ROLES}: Core still carries a roles writer"));
+    }
+    Ok(true)
+}
+
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 mod tests {
@@ -308,6 +355,50 @@ mod tests {
         let none = |_: &Path, _: &str| Eval::Undefined;
         put(t.path(), LIB_RS, &lib(""));
         assert_eq!(pairing_with(t.path(), &DAV_LISTENER, &none), Ok(()));
+    }
+
+    #[test]
+    fn auto_roles_write_from_the_tree() {
+        let t = tree();
+        let rust = |_: &Path, _: &str| Eval::Str("rust-auto-roles-write".into());
+        let none = |_: &Path, _: &str| Eval::Undefined;
+        // Legacy: no bridge, no entry.
+        assert_eq!(auto_roles_write_pairing_with(t.path(), &none), Ok(false));
+        let bridge = "module.exports.RUST_AUTO_ROLES_WRITE_OWNED = 'rust-auto-roles-write';\n";
+        put(t.path(), core_marker::AUTO_ROLES_WRITE.file, bridge);
+        assert_eq!(
+            auto_roles_write_pairing_with(t.path(), &rust),
+            Err("auto-roles write ownership pairing: Core and Rust must move together".into())
+        );
+        put(t.path(), LIB_RS, &lib("\"rust-auto-roles-write\""));
+        assert_eq!(
+            auto_roles_write_pairing_with(t.path(), &rust),
+            Err("auto-roles write ownership pairing: missing boot proof".into())
+        );
+        put(
+            t.path(),
+            "core/server/index.cjs",
+            "await PROJECT_STORE.autoRolesReady();\nif (autoRolesWriteBridge(req, res)) return;\n",
+        );
+        assert_eq!(auto_roles_write_pairing_with(t.path(), &rust), Ok(true));
+        put(t.path(), "core/server/workspace.cjs", "saveAutoRoles(x);\n");
+        assert_eq!(
+            auto_roles_write_pairing_with(t.path(), &rust),
+            Err("auto-roles write ownership pairing: Core still carries a roles writer".into())
+        );
+        put(
+            t.path(),
+            "core/server/workspace.cjs",
+            "// saveAutoRoles(x);\n",
+        );
+        assert_eq!(auto_roles_write_pairing_with(t.path(), &rust), Ok(true));
+        // The bridge exists but node says undefined: invalid (no absence for this reader).
+        assert_eq!(
+            auto_roles_write_pairing_with(t.path(), &none),
+            Err(
+                "auto-roles write ownership pairing: ambiguous or unknown capability marker".into()
+            )
+        );
     }
 
     #[test]
