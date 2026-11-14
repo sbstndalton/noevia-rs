@@ -41,7 +41,8 @@
 //! release-assemble pairing NAME TREE VERDICTS     a route pairing with earlier verdicts the script has by
 //!                                                 then and this crate does not port yet: a comma list
 //!                                                 of auto-roles-write (close-out) and discovery
-//!                                                 (toolbox-picker, mcp-views), or empty
+//!                                                 (toolbox-picker, mcp-views), or empty; those three
+//!                                                 names take only this form (bad usage without it)
 //! ```
 //! Refusals print `assemble-release: <reason>` on stderr and exit 1; bad usage exits 2.
 
@@ -263,6 +264,8 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 "embedding-admin" => model_pairings::embedding_admin_pairing(t)?,
                 other => match facts::by_name(other) {
                     Some(p) => facts::facts_pairing(t, p)?,
+                    // These take earlier verdicts this crate does not port yet: the VERDICTS form only.
+                    None if route_pairings::NEEDS_VERDICTS.contains(&other) => return Ok(usage()),
                     None => match route_pairings::by_name(t, other, earlier(t, "")) {
                         Some(verdict) => verdict?,
                         None => return Ok(usage()),

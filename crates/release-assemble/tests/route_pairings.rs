@@ -1372,24 +1372,31 @@ fn cli_route_pairing_names_and_verdicts() {
     let bin = env!("CARGO_BIN_EXE_release-assemble");
     let tmp = tempfile::tempdir().expect("a temp dir");
     let dir = tmp.path().to_str().expect("a utf-8 path");
-    for name in route_pairings::NAMES {
+    for &name in route_pairings::NAMES {
         let out = Command::new(bin)
             .args(["pairing", name, dir])
             .output()
             .expect("the binary runs");
-        assert!(out.status.success(), "{name}: {out:?}");
+        if route_pairings::NEEDS_VERDICTS.contains(&name) {
+            // Without VERDICTS the CLI would have to assume the earlier verdicts are false (noevia#2787).
+            assert_eq!(out.status.code(), Some(2), "{name}: {out:?}");
+        } else {
+            assert!(out.status.success(), "{name}: {out:?}");
+        }
     }
-    for verdicts in [
-        "",
-        "auto-roles-write",
-        "discovery",
-        "auto-roles-write,discovery",
-    ] {
-        let out = Command::new(bin)
-            .args(["pairing", "close-out", dir, verdicts])
-            .output()
-            .expect("the binary runs");
-        assert!(out.status.success(), "{verdicts:?}: {out:?}");
+    for &name in route_pairings::NEEDS_VERDICTS {
+        for verdicts in [
+            "",
+            "auto-roles-write",
+            "discovery",
+            "auto-roles-write,discovery",
+        ] {
+            let out = Command::new(bin)
+                .args(["pairing", name, dir, verdicts])
+                .output()
+                .expect("the binary runs");
+            assert!(out.status.success(), "{name} {verdicts:?}: {out:?}");
+        }
     }
     let out = Command::new(bin)
         .args(["pairing", "close-out", dir, "bogus"])

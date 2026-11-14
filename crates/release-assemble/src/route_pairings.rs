@@ -1191,6 +1191,10 @@ pub const NAMES: &[&str] = &[
     "model-evidence",
 ];
 
+/// The pairings that take an earlier verdict of a pairing this crate does not port yet (auto-roles write,
+/// MCP discovery): the CLI runs them only with VERDICTS spelled out, so it never assumes those are false.
+pub const NEEDS_VERDICTS: &[&str] = &["toolbox-picker", "close-out", "mcp-views"];
+
 /// The verdicts of earlier pairings some of these take: the project create/delete pair's front half, the
 /// auto-roles write pair (`auto_roles_write_owner = rust`) and the MCP discovery pair's front half.
 #[derive(Clone, Copy, Debug, Default)]
