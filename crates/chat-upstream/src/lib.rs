@@ -27,6 +27,10 @@
 //! - [`limit`]: the runtime limit of a provider-row turn (`hostedLimit`: the row's stated context, else the
 //!   hosted default), which a provider-row frame must carry.
 //!
+//! - [`machine`]: the native turn's host for a turn on an Inference machine (#1840): the machine's address with
+//!   the keyless row's headers, its own unreachable event, its tools gate and prefill scope, the local idle limit,
+//!   no lease, no manager, no wait for the local engine before the title; re-checked against the machine settings.
+//!
 //! Nothing calls this crate yet: production behaviour is unchanged until a front wires it behind
 //! a caps token core also understands.
 
@@ -35,6 +39,7 @@ pub mod cut;
 pub mod envelope;
 pub mod host;
 pub mod limit;
+pub mod machine;
 pub mod plan;
 pub mod refusal;
 pub mod relay;
