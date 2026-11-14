@@ -43,6 +43,7 @@
 //! Nothing in the release path calls this crate yet.
 
 pub mod bridged;
+pub mod core_marker;
 pub mod core_requires;
 pub mod digest;
 pub mod facts;
