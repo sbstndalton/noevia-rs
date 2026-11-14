@@ -87,7 +87,7 @@ pub fn read(src: &str, name: &str) -> Read {
     let Ok(toks) = tokens(s) else {
         return Read::Refused("unterminated comment, string, template or regex".into());
     };
-    let mut p = Parser { t: &toks, i: 0, dead: 0, binds: HashMap::new(), exports: Exports::fresh(), aliased: true };
+    let mut p = Parser { t: &toks, i: 0, dead: 0, binds: HashMap::new(), exports: Exports::fresh(), aliased: true, depth: 0 };
     match p.program() {
         Err(why) => Read::Refused(why),
         Ok(()) => p.exports.value(name),
@@ -227,7 +227,12 @@ struct Parser<'a> {
     exports: Exports,
     /// `exports` is still the object `module.exports` points at.
     aliased: bool,
+    /// Expression nesting: past [`MAX_DEPTH`] the reader refuses rather than recurse further.
+    depth: u32,
 }
+
+/// Deeper expression nesting than any Core module has; a refusal, not a stack overflow.
+const MAX_DEPTH: u32 = 200;
 
 type R<T> = Result<T, String>;
 
@@ -602,6 +607,21 @@ impl<'a> Parser<'a> {
     // ---- expressions ----
 
     fn assign(&mut self) -> R<K> {
+        self.nested(Self::assign_inner)
+    }
+
+    /// Runs one nesting level of the expression reader under [`MAX_DEPTH`].
+    fn nested(&mut self, f: fn(&mut Self) -> R<K>) -> R<K> {
+        if self.depth >= MAX_DEPTH {
+            return self.refuse("expressions nested too deeply");
+        }
+        self.depth += 1;
+        let r = f(self);
+        self.depth -= 1;
+        r
+    }
+
+    fn assign_inner(&mut self) -> R<K> {
         if self.try_arrow()? {
             return Ok(K::Thing);
         }
@@ -671,6 +691,10 @@ impl<'a> Parser<'a> {
     }
 
     fn unary(&mut self) -> R<K> {
+        self.nested(Self::unary_inner)
+    }
+
+    fn unary_inner(&mut self) -> R<K> {
         if let Some(o) = self.op().filter(|o| ["!", "~", "+", "-"].contains(o)) {
             self.i += o.len();
             let k = self.unary()?;

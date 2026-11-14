@@ -139,6 +139,16 @@ fn hostile_shapes_refuse() {
 }
 
 #[test]
+fn deep_nesting_refuses_without_overflow() {
+    let deep = format!("const x = {}1{};\nmodule.exports = {{ {DAV}: 'rust-dav-listener-v1' }};", "(".repeat(50_000), ")".repeat(50_000));
+    assert!(refused(&deep));
+    let bangs = format!("const x = {}1;\nmodule.exports = {{ {DAV}: 'rust-dav-listener-v1' }};", "!".repeat(50_000));
+    assert!(refused(&bangs));
+    let ok = format!("const x = {}1{};\nmodule.exports = {{ {DAV}: 'rust-dav-listener-v1' }};", "(".repeat(20), ")".repeat(20));
+    assert_eq!(str_of(&ok).as_deref(), Some("rust-dav-listener-v1"));
+}
+
+#[test]
 fn refusal_carries_a_reason_and_is_invalid() {
     let v = version_of(&core_marker::DAV_LISTENER, b"module.exports = make();");
     assert_eq!(v.word, "invalid");
