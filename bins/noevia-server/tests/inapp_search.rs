@@ -184,6 +184,8 @@ async fn rig(mode: &str, files: &[&str], disabled: bool) -> Rig {
         ("NOEVIA_LEGACY_UPSTREAM", "http://127.0.0.1:9"),
         ("UI_DATA_DIR", data.to_str().unwrap()),
         ("PUBLIC_ORIGIN", "http://127.0.0.1:1"),
+        ("NOEVIA_PROJECT_STORE_PORT", "19022"),
+        ("NOEVIA_PROJECT_STORE_TOKEN", "synthetic-inapp-search-secret-000000"),
         ("NOEVIA_START_ID", START),
         ("NOEVIA_RUST_RETRIEVAL", mode),
     ]
