@@ -68,8 +68,7 @@ pub fn switch_on(value: Option<&str>) -> bool {
 }
 
 /// One embed call's future.
-pub type EmbedFuture<'a> =
-    Pin<Box<dyn Future<Output = Result<Vec<Vec<f64>>, String>> + Send + 'a>>;
+pub type EmbedFuture<'a> = Pin<Box<dyn Future<Output = Result<Vec<Vec<f64>>, String>> + Send + 'a>>;
 
 /// `rag.embed(texts, { kind })` and `rag.embeddingIdentity()`, as the host needs them.
 pub trait Embedder: Send + Sync {
@@ -440,7 +439,14 @@ mod tests {
     #[test]
     fn only_the_exact_value_one_turns_the_switch_on() {
         assert!(switch_on(Some("1")));
-        for v in [None, Some(""), Some("0"), Some("true"), Some(" 1"), Some("1 ")] {
+        for v in [
+            None,
+            Some(""),
+            Some("0"),
+            Some("true"),
+            Some(" 1"),
+            Some("1 "),
+        ] {
             assert!(!switch_on(v), "{v:?}");
         }
     }
@@ -532,17 +538,18 @@ mod tests {
     async fn the_boxes_of_one_call_never_leak_into_the_next() {
         let host = Arc::new(ToolSelect::new(Arc::new(Keywords::default())));
         let only_files = vec![catalogue().remove(0)];
+        let selected = ids(&["files", "reference"]);
         let (a, b) = tokio::join!(
             host.select_tools(
                 true,
                 boxes_from_catalogue(&catalogue()),
-                &ids(&["files", "reference"]),
+                &selected,
                 "search the wiki",
             ),
             host.select_tools(
                 true,
                 boxes_from_catalogue(&only_files),
-                &ids(&["files", "reference"]),
+                &selected,
                 "search the wiki",
             ),
         );
@@ -628,7 +635,11 @@ mod tests {
             (r#"{"skills":[]}"#, "invalid message"),
         ] {
             let v = js_json::parse(body).unwrap();
-            assert_eq!(parse_skill_select(&v).err(), Some(Refused(400, text)), "{body}");
+            assert_eq!(
+                parse_skill_select(&v).err(),
+                Some(Refused(400, text)),
+                "{body}"
+            );
         }
     }
 }

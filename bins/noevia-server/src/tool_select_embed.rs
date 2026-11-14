@@ -209,10 +209,7 @@ mod tests {
     #[test]
     fn identity_is_profile_nul_model() {
         assert_eq!(identity(None), "");
-        assert_eq!(
-            identity(Some(&target("p", Some("http://e")))),
-            "p\u{0}m"
-        );
+        assert_eq!(identity(Some(&target("p", Some("http://e")))), "p\u{0}m");
     }
 
     #[test]
@@ -228,7 +225,13 @@ mod tests {
         );
         // An address but a profile the framing does not know: refused, never sent unframed.
         assert_eq!(
-            plan(Some(&target("no-such-profile", Some("http://e"))), None, 0.0, None).err(),
+            plan(
+                Some(&target("no-such-profile", Some("http://e"))),
+                None,
+                0.0,
+                None
+            )
+            .err(),
             Some(BAD_PROFILE)
         );
     }
