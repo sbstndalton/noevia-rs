@@ -469,7 +469,7 @@ fn bridge_module_cases_match_the_loader() {
     let core = oracle_core();
     let mut checked = 0;
     for (name, module, ours, theirs) in wasm_cases() {
-        let dir = bridge_dir(Some(&lock_for(&module)), Some(&module), core.as_deref());
+        let dir = bridge_dir(Some(lock_for(&module).as_slice()), Some(module.as_slice()), core.as_deref());
         assert_eq!(rust_reason(dir.path()), ours, "{name}");
         if core.is_some() {
             let node = node_reason(dir.path());
@@ -488,32 +488,33 @@ fn bridge_module_cases_match_the_loader() {
 #[test]
 fn lock_and_file_cases_match_the_loader() {
     let core = oracle_core();
-    let module = abi_module().build();
-    let pin = sha_hex(&module);
+    let built = abi_module().build();
+    let module: &[u8] = &built;
+    let pin = sha_hex(module);
     let other = "c".repeat(64);
     let lock_cases: Vec<(&str, Option<Vec<u8>>, Option<&[u8]>, &str)> = vec![
-        ("the pinned module", Some(lock_for(&module)), Some(&module), "ok"),
-        ("no lock file", None, Some(&module), "lock"),
-        ("no module file", Some(lock_for(&module)), None, "missing"),
-        ("a different module", Some(lock_for(b"other")), Some(&module), "checksum"),
-        ("an empty lock", Some(Vec::new()), Some(&module), "lock"),
-        ("no pin line", Some(b"NOEVIA_RS_REF=abc\n".to_vec()), Some(&module), "lock"),
-        ("an uppercase pin", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={}\n", pin.to_uppercase()).into_bytes()), Some(&module), "lock"),
-        ("a short pin", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={}\n", &pin[..63]).into_bytes()), Some(&module), "lock"),
-        ("CRLF and trailing blanks", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin} \t\r\n").into_bytes()), Some(&module), "ok"),
-        ("no final newline", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}").into_bytes()), Some(&module), "ok"),
-        ("a trailing no-break space (JS \\s)", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\u{a0}\n").into_bytes()), Some(&module), "ok"),
-        ("a trailing BOM character (JS \\s)", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\u{feff}\n").into_bytes()), Some(&module), "ok"),
-        ("a trailing NEL (not JS \\s)", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\u{85}\n").into_bytes()), Some(&module), "lock"),
-        ("a leading space", Some(format!(" SANDBOX_BRIDGE_WASM_SHA256={pin}\n").into_bytes()), Some(&module), "lock"),
-        ("a BOM before the only line", Some(format!("\u{feff}SANDBOX_BRIDGE_WASM_SHA256={pin}\n").into_bytes()), Some(&module), "lock"),
-        ("a space before =", Some(format!("SANDBOX_BRIDGE_WASM_SHA256 ={pin}\n").into_bytes()), Some(&module), "lock"),
-        ("text after the value", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin} # pinned\n").into_bytes()), Some(&module), "lock"),
-        ("a later line wins (bad)", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\nSANDBOX_BRIDGE_WASM_SHA256={other}\n").into_bytes()), Some(&module), "checksum"),
-        ("a later line wins (good)", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={other}\nSANDBOX_BRIDGE_WASM_SHA256={pin}\n").into_bytes()), Some(&module), "ok"),
-        ("a later malformed line is skipped", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\nSANDBOX_BRIDGE_WASM_SHA256=\n").into_bytes()), Some(&module), "ok"),
-        ("invalid UTF-8 elsewhere", Some([b"X=\xff\xfe\n".to_vec(), format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\n").into_bytes()].concat()), Some(&module), "ok"),
-        ("a pin with an embedded = sign", Some(format!("SANDBOX_BRIDGE_WASM_SHA256=={pin}\n").into_bytes()), Some(&module), "lock"),
+        ("the pinned module", Some(lock_for(module)), Some(module), "ok"),
+        ("no lock file", None, Some(module), "lock"),
+        ("no module file", Some(lock_for(module)), None, "missing"),
+        ("a different module", Some(lock_for(b"other")), Some(module), "checksum"),
+        ("an empty lock", Some(Vec::new()), Some(module), "lock"),
+        ("no pin line", Some(b"NOEVIA_RS_REF=abc\n".to_vec()), Some(module), "lock"),
+        ("an uppercase pin", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={}\n", pin.to_uppercase()).into_bytes()), Some(module), "lock"),
+        ("a short pin", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={}\n", &pin[..63]).into_bytes()), Some(module), "lock"),
+        ("CRLF and trailing blanks", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin} \t\r\n").into_bytes()), Some(module), "ok"),
+        ("no final newline", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}").into_bytes()), Some(module), "ok"),
+        ("a trailing no-break space (JS \\s)", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\u{a0}\n").into_bytes()), Some(module), "ok"),
+        ("a trailing BOM character (JS \\s)", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\u{feff}\n").into_bytes()), Some(module), "ok"),
+        ("a trailing NEL (not JS \\s)", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\u{85}\n").into_bytes()), Some(module), "lock"),
+        ("a leading space", Some(format!(" SANDBOX_BRIDGE_WASM_SHA256={pin}\n").into_bytes()), Some(module), "lock"),
+        ("a BOM before the only line", Some(format!("\u{feff}SANDBOX_BRIDGE_WASM_SHA256={pin}\n").into_bytes()), Some(module), "lock"),
+        ("a space before =", Some(format!("SANDBOX_BRIDGE_WASM_SHA256 ={pin}\n").into_bytes()), Some(module), "lock"),
+        ("text after the value", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin} # pinned\n").into_bytes()), Some(module), "lock"),
+        ("a later line wins (bad)", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\nSANDBOX_BRIDGE_WASM_SHA256={other}\n").into_bytes()), Some(module), "checksum"),
+        ("a later line wins (good)", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={other}\nSANDBOX_BRIDGE_WASM_SHA256={pin}\n").into_bytes()), Some(module), "ok"),
+        ("a later malformed line is skipped", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\nSANDBOX_BRIDGE_WASM_SHA256=\n").into_bytes()), Some(module), "ok"),
+        ("invalid UTF-8 elsewhere", Some([b"X=\xff\xfe\n".to_vec(), format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\n").into_bytes()].concat()), Some(module), "ok"),
+        ("a pin with an embedded = sign", Some(format!("SANDBOX_BRIDGE_WASM_SHA256=={pin}\n").into_bytes()), Some(module), "lock"),
     ];
     for (name, lock, module, expected) in lock_cases {
         let dir = bridge_dir(lock.as_deref(), module, core.as_deref());
@@ -527,7 +528,7 @@ fn lock_and_file_cases_match_the_loader() {
 #[test]
 fn bridge_module_path_follows_the_loader() {
     let module = abi_module().build();
-    let dir = bridge_dir(Some(&lock_for(&module)), Some(&module), None);
+    let dir = bridge_dir(Some(lock_for(&module).as_slice()), Some(module.as_slice()), None);
     let lock = dir.path().join("sandbox-bridge.lock");
     let lock = lock.to_str().unwrap();
     let module_path = dir.path().join("wasm/sandbox-bridge.wasm");

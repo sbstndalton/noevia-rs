@@ -29,3 +29,18 @@ Parity: `tests/oracle.rs` runs 78 archive cases. Their reference verdicts are co
 `REVIEWED_SOURCE_EXPORT`, `REVIEWED_SOURCE_EXPORT_ROOT` and `REVIEWED_SOURCE_EXPORT_DIGEST` check a real
 codeload export against its pin. `REVIEWED_SOURCE_DOCKERFILE=<core>/code-sandbox/Dockerfile` checks the
 image recipe stage (`tests/recipe.rs`).
+
+## code-sandbox-image-check (second binary, inert)
+
+Native replacements for the Node one-liners left in noevia-core's code-sandbox image. Nothing selects it yet.
+
+    code-sandbox-image-check capabilities [FILE]            the recipe's check of code-verify-native --capabilities
+    code-sandbox-image-check bridge-wasm [--lock F] [--wasm F]  the selector's sandbox-bridge-wasm.cjs ensure()
+    code-sandbox-image-check archive ARCHIVE REF SHA256 DEST    the node-fetch source stages: archive pin, then extract
+
+Each failure prints one line and exits 1. Named differences are listed in `src/image/*.rs`: the capabilities
+check requires a list (the recipe's `includes` also substring-matches a string, noevia#2846); the wasm check
+is a structural decode, not an engine (bodies are framed, not type-checked; a start function is refused);
+the archive stage requires the codeload root and validated members, with whole-repository limits
+(noevia#2847). Parity: `tests/image_check.rs` against the Node references with
+`CODE_SANDBOX_IMAGE_CHECK_ORACLE=<noevia-core checkout>` (`_REQUIRED=1` in CI) and against GNU tar.

@@ -344,7 +344,9 @@ fn const_expr(cursor: &mut Cursor, globals: usize, functions: usize) -> Result<C
             _ => return Err(Malformed),
         };
         ops += 1;
-        first.get_or_insert(value);
+        if first.is_none() {
+            first = Some(value);
+        }
     }
     match (ops, first) {
         (0, _) | (_, None) => Err(Malformed),
