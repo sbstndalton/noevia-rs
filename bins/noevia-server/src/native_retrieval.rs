@@ -257,6 +257,15 @@ impl Retrieval {
         let Some(http) = &self.http else {
             return Outcome::Defer("embedding client unavailable");
         };
+        // The embedding lease only while this start's worker is paired with Core ([`engine::paired`]).
+        let admission = match &self.admission {
+            Some(gate)
+                if engine::paired_now(inputs.data_dir, inputs.start, inputs.now_ms).await =>
+            {
+                Some(gate)
+            }
+            _ => None,
+        };
         let deps = Deps {
             seed: self.seed.as_ref(),
             service_url: self.service_url.as_deref(),
@@ -264,9 +273,8 @@ impl Retrieval {
             bench: &self.bench,
             clock: &|| crate::identity::now_ms() as f64,
             knobs: &self.knobs,
-            shared_engine: self.admission.is_some(),
+            shared_engine: admission.is_some(),
         };
-        let admission = self.admission.as_ref();
         retrieve_with(
             &deps,
             inputs,

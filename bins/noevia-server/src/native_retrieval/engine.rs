@@ -27,8 +27,13 @@
 //! the embed already went out, so asking Node to embed again would send a second request.
 //!
 //! PAIRING: [`Ask::Embedding`] must reach only a Core whose admission route knows
-//! `embedding: true`; an older Core treats it as a text-engine load. The release assembler has to
-//! refuse `lease` without such a Core before the switch is set anywhere (see the council p16 report).
+//! `embedding: true`; an older Core treats it as a text-engine load (engine-admission's "PAIRED
+//! ONLY"). So the lease is asked only while this start's embedding worker publishes a current
+//! snapshot ([`paired`]): the worker runs only behind Core's boot-bound `embedding-background-v1`
+//! ownership proof, the same pairing its own leases rely on. Without one (the worker idle, another
+//! owner, a stale file) the search behaves as `off`: no lease, and a shared-engine target defers.
+//! The release assembler should still refuse `lease` without such a Core (see the council p16
+//! report).
 
 use std::future::Future;
 use std::sync::Arc;
@@ -71,6 +76,29 @@ pub fn inference_key(get: &impl Fn(&str) -> Option<String>) -> Option<String> {
         .iter()
         .find_map(|key| get(key).filter(|s| !s.is_empty()))
         .filter(|s| s != "local")
+}
+
+/// Whether `status` (the worker's `embedding-worker-status.json`) is this start's current snapshot
+/// (`project_retrieval::policy::current_snapshot`: this protocol, this start, at most 15 s old).
+pub fn paired(status: Option<&serde_json::Value>, start: &str, now_ms: f64) -> bool {
+    !start.is_empty()
+        && status.is_some_and(|s| {
+            project_retrieval::policy::current_snapshot(s, start, now_ms).is_some()
+        })
+}
+
+/// [`paired`] over the file in `data_dir`, read on the blocking pool; unreadable = not paired.
+pub async fn paired_now(data_dir: &std::path::Path, start: &str, now_ms: f64) -> bool {
+    let file = data_dir.join("embedding-worker-status.json");
+    let status = tokio::task::spawn_blocking(move || {
+        std::fs::read(file)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+    })
+    .await
+    .ok()
+    .flatten();
+    paired(status.as_ref(), start, now_ms)
 }
 
 /// One held lease as [`admitted`] uses it: the front's [`Lease`], or a test's.

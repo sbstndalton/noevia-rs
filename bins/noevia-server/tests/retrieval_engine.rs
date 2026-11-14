@@ -29,6 +29,7 @@ const START: &str = "0123456789abcdef0123456789abcdef";
 const USER: &str = "0123abcd-0000-4000-8000-0000000000a3";
 const KEY: &str = "qa-inference-key-0001";
 const LEASE_PATH: &str = "/internal/inference-admission/lease/";
+const NOW: f64 = 1_800_000_000_000.0;
 
 type Responder = Arc<dyn Fn(&str, &str, &str) -> (u16, String) + Send + Sync>;
 
@@ -224,6 +225,14 @@ async fn rig(env: &[(&str, &str)], refuse: bool) -> Rig {
         json!({"version": 1, "active": target, "next": null, "previous": null}).to_string(),
     )
     .unwrap();
+    // This start's embedding worker is running (paired with Core): its current snapshot.
+    std::fs::write(
+        dir.path().join("embedding-worker-status.json"),
+        json!({"protocol": "rust-embedding-worker-v1", "start": START, "at": NOW - 500.0,
+               "service": {"managed": true, "enabled": true}, "serviceAt": NOW - 500.0})
+        .to_string(),
+    )
+    .unwrap();
     let core = Stub::start(core(refuse)).await;
     let engine = Stub::start(engine_answering(q["query_vector"].clone())).await;
     let mut vars: HashMap<String, String> = [
@@ -277,7 +286,7 @@ async fn search(r: &Rig) -> Outcome {
             project: "qa-proj-1",
             question: "alpha bravo",
             start: START,
-            now_ms: 1_800_000_000_000.0,
+            now_ms: NOW,
             maintenance_held: &never,
             rerank_env: Some(&env),
             versions: Default::default(),
@@ -388,4 +397,36 @@ async fn a_target_with_its_own_address_also_takes_the_lease() {
     assert_eq!(engine.len(), 1);
     // An explicit address never receives the inference key (as Node's embedOnce).
     assert!(!engine[0].contains("authorization:"), "{}", engine[0]);
+}
+
+/// Without this start's current worker snapshot Core is not known to speak `embedding: true`: no
+/// lease is asked, a shared-engine target defers, and a target with its own address is searched
+/// as today (no lease, no key).
+#[tokio::test]
+async fn without_a_paired_worker_no_lease_is_asked() {
+    let r = rig(&ON, false).await;
+    let status = r.dir.path().join("embedding-worker-status.json");
+    let mut stale: Value =
+        serde_json::from_str(&std::fs::read_to_string(&status).unwrap()).unwrap();
+    stale["at"] = json!(NOW - 20_000.0);
+    std::fs::write(&status, stale.to_string()).unwrap();
+    assert_eq!(search(&r).await, Outcome::Defer("shared engine target"));
+    std::fs::remove_file(&status).unwrap();
+    assert_eq!(search(&r).await, Outcome::Defer("shared engine target"));
+    assert!(r.core.seen().is_empty(), "no lease asked");
+    assert!(r.engine.seen().is_empty(), "nothing embedded");
+    let f: Value = serde_json::from_str(
+        &std::fs::read_to_string(r.dir.path().join("embedding-config.json")).unwrap(),
+    )
+    .unwrap();
+    let mut target = f["active"].clone();
+    target["baseUrl"] = json!(format!("http://{}", r.engine.addr));
+    std::fs::write(
+        r.dir.path().join("embedding-config.json"),
+        json!({"version": 1, "active": target, "next": null, "previous": null}).to_string(),
+    )
+    .unwrap();
+    assert_eq!(pairs(search(&r).await), r.want);
+    assert!(r.core.seen().is_empty(), "still no lease");
+    assert_eq!(r.engine.seen().len(), 1);
 }

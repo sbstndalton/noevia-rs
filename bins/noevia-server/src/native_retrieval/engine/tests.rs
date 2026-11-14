@@ -198,3 +198,57 @@ async fn a_lease_lost_before_the_embed_answers_wins() {
     assert_eq!(got, Err(LOST.to_owned()));
     assert_eq!(gate.given_back.load(Ordering::SeqCst), 1);
 }
+
+#[test]
+fn paired_only_with_this_starts_current_snapshot() {
+    use serde_json::json;
+    let now = 1_800_000_000_000.0;
+    let snap = |start: &str, at: f64| {
+        json!({"protocol": "rust-embedding-worker-v1", "start": start, "at": at,
+               "service": {"managed": true, "enabled": true}, "serviceAt": at})
+    };
+    assert!(paired(
+        Some(&snap("qa-start", now - 500.0)),
+        "qa-start",
+        now
+    ));
+    assert!(paired(
+        Some(&snap("qa-start", now - 15_000.0)),
+        "qa-start",
+        now
+    ));
+    assert!(
+        !paired(Some(&snap("qa-start", now - 15_001.0)), "qa-start", now),
+        "stale"
+    );
+    assert!(
+        !paired(Some(&snap("qa-start", now + 1.0)), "qa-start", now),
+        "from the future"
+    );
+    assert!(
+        !paired(Some(&snap("qa-other", now)), "qa-start", now),
+        "another start"
+    );
+    assert!(!paired(Some(&snap("", now)), "", now), "no start id");
+    let mut old = snap("qa-start", now);
+    old["protocol"] = json!("rust-embedding-worker-v0");
+    assert!(!paired(Some(&old), "qa-start", now), "another protocol");
+    assert!(!paired(None, "qa-start", now), "no file");
+}
+
+#[tokio::test]
+async fn paired_now_reads_the_workers_file() {
+    use serde_json::json;
+    let dir = tempfile::tempdir().unwrap();
+    let now = 1_800_000_000_000.0;
+    assert!(!paired_now(dir.path(), "qa-start", now).await, "no file");
+    std::fs::write(dir.path().join("embedding-worker-status.json"), "{damaged").unwrap();
+    assert!(!paired_now(dir.path(), "qa-start", now).await, "unreadable");
+    std::fs::write(
+        dir.path().join("embedding-worker-status.json"),
+        json!({"protocol": "rust-embedding-worker-v1", "start": "qa-start", "at": now - 1.0})
+            .to_string(),
+    )
+    .unwrap();
+    assert!(paired_now(dir.path(), "qa-start", now).await);
+}
