@@ -469,6 +469,20 @@ fn cli_mcp_discovery_and_auto_verdicts() {
         Some(1),
         "the discovery refusal comes first"
     );
+    assert_eq!(
+        String::from_utf8_lossy(&out.stderr).trim_end(),
+        "assemble-release: MCP discovery ownership pairing: Core and Rust must move together"
+    );
+    // An unknown or non-route name with auto is bad usage, not the discovery refusal.
+    for name in ["bogus", "mcp-discovery"] {
+        let out = Command::new(bin)
+            .args(["pairing", name])
+            .arg(core_only.path())
+            .arg("auto")
+            .output()
+            .expect("run");
+        assert_eq!(out.status.code(), Some(2), "{name}");
+    }
 }
 
 const GUARDS: &str = include_str!("../fixtures/assemble-release-guards-excerpt.sh");

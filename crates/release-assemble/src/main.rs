@@ -304,6 +304,10 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 return Ok(usage());
             }
             let auto = verdicts.split(',').any(|v| v == "auto");
+            // An unknown name is bad usage before any pairing runs (else auto's refusal would hide it).
+            if !route_pairings::NAMES.contains(which) {
+                return Ok(usage());
+            }
             let discovery = if auto {
                 Some(features_reader::discovery_pairing(t)?)
             } else {
