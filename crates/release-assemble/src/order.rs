@@ -414,7 +414,7 @@ mod tests {
     fn names_are_unique_and_every_cli_pairing_is_a_step() {
         for (i, a) in ORDER.iter().enumerate() {
             assert!(
-                ORDER[i + 1..].iter().all(|b| b.name != a.name),
+                ORDER.iter().skip(i + 1).all(|b| b.name != a.name),
                 "{} twice",
                 a.name
             );
@@ -434,7 +434,7 @@ mod tests {
 
     #[test]
     fn verdict_producers_run_before_their_consumers() {
-        let at = |n: &str| ORDER.iter().position(|s| s.name == n).unwrap();
+        let at = |n: &str| ORDER.iter().position(|s| s.name == n).unwrap_or(usize::MAX);
         assert!(at("project-lifecycle") < at("project-storage"));
         assert!(at("project-storage") < at("project-files"));
         assert!(at("project-lifecycle") < at("conversation-import"));
@@ -442,7 +442,7 @@ mod tests {
         assert!(at("mcp-discovery") < at("mcp-views"));
         assert!(at("auto-roles-write") < at("close-out"));
         assert!(at("dav-listener") < at("mcp-discovery-deferred"));
-        assert_eq!(at("mcp-discovery-deferred") + 1, at("index-outbox"));
+        assert_eq!(at("mcp-discovery-deferred").checked_add(1), Some(at("index-outbox")));
     }
 
     #[test]
