@@ -10,10 +10,10 @@
 //! - `boxes`: core `allToolboxes()`, which is this front's MCP catalogue
 //!   ([`crate::mcp_discovery::read`]: the chat process's built-in boxes, then the discovered boxes
 //!   this deployment offers), mapped by [`boxes_from_catalogue`];
-//! - `embed` and the embedding identity: an [`Embedder`]. The front has no native `rag.embed` yet
-//!   (the retrieval owner's), so the process host is built with [`NoEmbedder`]: every call that
-//!   would embed fails open with `embeddings unavailable: <`[`NO_EMBEDDER`]`>`, the answer Node gives
-//!   when its embedder is down. A caller that has an embedder builds its own [`ToolSelect`].
+//! - `embed` and the embedding identity: an [`Embedder`]; the process host's is
+//!   [`crate::tool_select_embed::TargetEmbedder`] (the active embedding target with its own address,
+//!   refreshed before each selection; a call it cannot make fails open with Node's
+//!   `embeddings unavailable: <message>`). [`NoEmbedder`] is the one for a host without a target.
 //!
 //! Internal operations (the store listener, after the store secret; see `mcp_routes::internal_op`):
 //! - `POST /v1/mcp/tool-select { selected: [id], message }` -> `select`'s object
@@ -209,10 +209,26 @@ impl ToolSelect {
     }
 }
 
-/// The process's host (built on first use, with [`NoEmbedder`]).
-pub fn process() -> &'static ToolSelect {
-    static HOST: OnceLock<ToolSelect> = OnceLock::new();
-    HOST.get_or_init(|| ToolSelect::new(Arc::new(NoEmbedder)))
+/// The process's host and its embedder.
+pub struct Process {
+    pub host: ToolSelect,
+    pub embedder: Arc<crate::tool_select_embed::TargetEmbedder>,
+}
+
+/// The process's host (built on first use from this process's environment and configuration).
+pub fn process(app: &App) -> &'static Process {
+    static HOST: OnceLock<Process> = OnceLock::new();
+    HOST.get_or_init(|| {
+        let embedder = Arc::new(crate::tool_select_embed::TargetEmbedder::from_lookup(
+            &|k| std::env::var(k).ok(),
+            app.config.data_dir.clone(),
+            app.config.start_id.clone(),
+        ));
+        Process {
+            host: ToolSelect::new(Arc::clone(&embedder) as Arc<dyn Embedder>),
+            embedder,
+        }
+    })
 }
 
 /// core `allToolboxes()` as the router reads it: `{ id, label, description, tools: [{ function:
@@ -300,7 +316,14 @@ pub async fn op(app: &Arc<App>, op: &str, body: &JValue) -> Option<Response<Body
         return Some(internal_error(404, "not found"));
     }
     let on = crate::code_routes::feature(app, server_features::Feature::ToolRouter);
-    let host = process();
+    let process = process(app);
+    let host = &process.host;
+    if on {
+        process
+            .embedder
+            .refresh(crate::identity::now_ms() as f64)
+            .await;
+    }
     Some(if op == "tool-select" {
         let (selected, message) = match parse_tool_select(body) {
             Ok(p) => p,
