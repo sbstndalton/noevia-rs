@@ -29,7 +29,7 @@ const SECRET = 'qa-front-secret-'.padEnd(48, 'x');
 
 const ENVS = [null, 'true', 'off', ' YES ', ''];
 const STORED = [null, 'true', 'false', 'TRUE', 1, ' true'];
-const ENGINES = [null, '', ' \t', '﻿', '\u0085', 'ws://qa-chromium.invalid:9222'];
+const ENGINES = [null, '', ' \t', '\uFEFF', '\u0085', 'ws://qa-chromium.invalid:9222'];
 const DYNAMIC = ['stepSupervision', 'toolGate', 'systemOneRouting', 'chatFraming', 'framingReasoner'];
 
 async function bridgeFor({ env, engine, broken, db, opened }) {

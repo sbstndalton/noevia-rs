@@ -28,6 +28,12 @@
 //! when the env sets the flag (features.cjs `enabled` needs its store context in every case).
 //! (The start path's code_routes.rs `feature` reads an unreadable setting as off; the facts do not.)
 //!
+//! **Both processes must agree on who runs the surface.** `rust` trusts the front's own executor
+//! switches (`NOEVIA_CODE_EXECUTOR`, `NOEVIA_RUST_BROWSER`); core's answer used to confirm them
+//! (`owner: 'front'`). The web supervisor hands both processes the same environment; a front that
+//! claims a surface core still runs would open journals beside a live core writer, so set `rust`
+//! only on such a pairing (`shadow` shows a disagreement first: core then answers with its facts).
+//!
 //! **Modes.** `shadow` asks core as before, also works out the front's answer, and logs one
 //! `tasks.facts_shadow` line when they differ (core's answer is used); `rust` answers from the front
 //! and does not call core at all for an owned surface.

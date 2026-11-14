@@ -1,4 +1,4 @@
-//! src/task_facts.rs against core's own answers: tests/fixtures/task-facts-node.v1.json, recorded by
+//! src/task_facts.rs against core's own answers: tests/fixtures/task-facts-node.v1.json, to be recorded by
 //! tests/task-facts-oracle.cjs from noevia-core's rust-task-facts.cjs over its read-only feature adapter
 //! (features.cjs) with both executors the front's. Every recorded case is decided again here from the
 //! same inputs and must reduce to core's answer.
