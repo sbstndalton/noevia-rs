@@ -197,11 +197,8 @@ fn builtin_call(name: &str, args: &[K], is_new: bool) -> Option<K> {
     let primitive = |a: &K| !may_be_stub(a);
     match name {
         "Object.freeze" if args.iter().all(plain) => Some(args.first().cloned().unwrap_or(K::Nullish)),
-        "Object.assign" | "Object.keys" | "Object.values" | "Object.entries"
-            if !args.is_empty() && args.iter().all(plain) =>
-        {
-            Some(K::Thing)
-        }
+        // `Object.assign`, `values` and `entries` run the sources' getters, so only `keys` is listed.
+        "Object.keys" if args.len() == 1 && args.iter().all(plain) => Some(K::Array),
         "Error" | "TypeError" | "RangeError" if args.iter().all(primitive) => Some(K::Thing),
         "Symbol" if !is_new && args.iter().all(primitive) => Some(K::Thing),
         "String" if !is_new && args.iter().all(|a| matches!(a, K::Str(_) | K::SomeStr)) => Some(K::SomeStr),
@@ -875,6 +872,8 @@ impl<'a> Parser<'a> {
             }
             Tok::P(c) if *c == u16::from(b'[') => {
                 self.i += 1;
+                // Converting an array converts its elements: one that may run code makes the array unknown.
+                let mut unsafe_elem = false;
                 while !self.is_p(0, b']') {
                     if self.op() == Some("...") {
                         if self.dead == 0 {
@@ -886,17 +885,21 @@ impl<'a> Parser<'a> {
                         self.i += 1;
                         continue;
                     }
-                    self.assign()?;
+                    let e = self.assign()?;
+                    unsafe_elem |= may_be_stub(&e);
                     if !self.eat_op(",") {
                         break;
                     }
                 }
                 self.expect_p(b']')?;
-                Ok(K::Array)
+                Ok(if unsafe_elem { K::Unknown } else { K::Array })
             }
             Tok::P(c) if *c == u16::from(b'{') => {
-                self.object_literal()?;
-                Ok(K::Thing)
+                let (props, tainted) = self.object_literal()?;
+                // An object whose conversion may run its own code (`toString`, `valueOf`, or a computed key
+                // that may be `Symbol.toPrimitive`) is unknown, so no operator converts it.
+                let converts = tainted || props.contains_key(&w("toString")) || props.contains_key(&w("valueOf"));
+                Ok(if converts { K::Unknown } else { K::Thing })
             }
             Tok::P(_) => self.refuse("an unexpected punctuator"),
             Tok::Id(v) => {
