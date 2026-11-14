@@ -56,11 +56,13 @@
 //!                                                 computes discovery with the MCP discovery pairing
 //!                                                 (council p15) instead; auto beside an explicit
 //!                                                 word is a usage error (noevia#2836)
-//! release-assemble pairings TREE [--trace]      every ported pairing in the script's order (order::ORDER,
+//! release-assemble pairings TREE [--trace] [--through STEP]
+//!                                                 every ported pairing in the script's order (order::ORDER,
 //!                                                 noevia#2836 item 2), verdicts handed forward; the first
 //!                                                 refusal is the answer; on success the verdicts later
 //!                                                 guards read, one `name=rust` or `name=` line each;
-//!                                                 --trace names each step on stderr before it runs
+//!                                                 --trace names each step on stderr before it runs;
+//!                                                 --through stops after that step (an unknown one is usage)
 //! ```
 //! Refusals print `assemble-release: <reason>` on stderr and exit 1; bad usage exits 2.
 
@@ -74,7 +76,7 @@ use release_assemble::{
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: release-assemble lock-value LOCK KEY | plan LOCK SHA | check-sha256 FILE REPO REF SUM | extract TGZ DEST [STRIP] | finish TREE SHA OUT_DIR WEB CORE SERVICES [RS] | manifest TGZ | routes-toml FILE | move-capability FILE NAME VALUE KIND | project-routes-core FILE [NAME] | core-requires FILE MODULE | features-version READER FILE | core-marker NAME FILE | code-body FILE | pairing NAME TREE [VERDICTS] | pairings TREE [--trace]";
+const USAGE: &str = "usage: release-assemble lock-value LOCK KEY | plan LOCK SHA | check-sha256 FILE REPO REF SUM | extract TGZ DEST [STRIP] | finish TREE SHA OUT_DIR WEB CORE SERVICES [RS] | manifest TGZ | routes-toml FILE | move-capability FILE NAME VALUE KIND | project-routes-core FILE [NAME] | core-requires FILE MODULE | features-version READER FILE | core-marker NAME FILE | code-body FILE | pairing NAME TREE [VERDICTS] | pairings TREE [--trace] [--through STEP]";
 
 fn write_out(bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
@@ -373,12 +375,19 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
         }
         // Every ported pairing in the script's order (council p21, noevia#2836 item 2).
         ["pairings", tree_dir, rest @ ..] => {
-            let trace = match rest {
-                [] => false,
-                ["--trace"] => true,
-                _ => return Ok(usage()),
-            };
-            let v = order::run_with(Path::new(tree_dir), |name| {
+            let (mut trace, mut through) = (false, None);
+            let mut it = rest.iter();
+            while let Some(arg) = it.next() {
+                match *arg {
+                    "--trace" if !trace => trace = true,
+                    "--through" if through.is_none() => match it.next() {
+                        Some(n) if order::by_name(n).is_some() => through = Some(*n),
+                        _ => return Ok(usage()),
+                    },
+                    _ => return Ok(usage()),
+                }
+            }
+            let v = order::run_through_with(Path::new(tree_dir), through, |name| {
                 if trace {
                     eprintln!("pairing {name}");
                 }

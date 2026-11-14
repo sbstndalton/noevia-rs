@@ -314,12 +314,30 @@ pub fn run(tree: &Path) -> Result<Verdicts, String> {
 }
 
 /// [`run`], telling `on_step` each step's name before it runs (the CLI's `--trace`, and the tests).
-pub fn run_with(tree: &Path, mut on_step: impl FnMut(&str)) -> Result<Verdicts, String> {
+pub fn run_with(tree: &Path, on_step: impl FnMut(&str)) -> Result<Verdicts, String> {
+    run_through_with(tree, None, on_step)
+}
+
+/// The steps of [`ORDER`] up to and including `through` (where the script stands once that pairing has
+/// passed), or all of them for `None`; a name that is not a step is refused before anything runs.
+pub fn run_through_with(
+    tree: &Path,
+    through: Option<&str>,
+    mut on_step: impl FnMut(&str),
+) -> Result<Verdicts, String> {
+    if let Some(n) = through {
+        if by_name(n).is_none() {
+            return Err(format!("ordered pairings: no step named {n}"));
+        }
+    }
     let mut v = Verdicts::default();
     let mut discovery: Option<features_reader::Discovery> = None;
     for s in ORDER {
         on_step(s.name);
         run_step(tree, s.name, &mut v, &mut discovery)?;
+        if through == Some(s.name) {
+            break;
+        }
     }
     Ok(v)
 }

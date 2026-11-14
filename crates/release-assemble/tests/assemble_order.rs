@@ -297,3 +297,39 @@ fn cli_pairings_prints_the_verdicts_on_a_pass() {
         other => assert_eq!(other, Some(0), "{}", text(&out.stderr)),
     }
 }
+
+#[test]
+fn through_stops_after_the_named_step() {
+    let Ok(d) = tempfile::tempdir() else { return };
+    // An empty tree: Core and the front both lack the feature marker, so the feature pair passes (old/old).
+    let mut steps = Vec::new();
+    let r = order::run_through_with(d.path(), Some("feature"), |n| steps.push(n.to_string()));
+    assert_eq!(steps, vec!["feature".to_string()]);
+    assert_eq!(r, Ok(order::Verdicts::default()));
+    // An unknown step is refused before anything runs.
+    let mut none = Vec::new();
+    let r = order::run_through_with(d.path(), Some("no-such-step"), |n| none.push(n.to_string()));
+    assert!(none.is_empty());
+    assert_eq!(r, Err("ordered pairings: no step named no-such-step".to_string()));
+    // A refusal before the named step is still the answer.
+    write(&d.path().join("core/server/index.cjs"), "const f = x.createReadOnlyFeatures({});\n");
+    let r = order::run_through_with(d.path(), Some("media"), |_| {});
+    assert!(r.err().unwrap_or_default().starts_with("feature ownership pairing"));
+}
+
+#[test]
+fn cli_pairings_through() {
+    let Ok(d) = tempfile::tempdir() else { return };
+    let t = d.path().to_string_lossy().into_owned();
+    assert_eq!(bin(&["pairings", &t, "--through"]).status.code(), Some(2));
+    assert_eq!(bin(&["pairings", &t, "--through", "no-such-step"]).status.code(), Some(2));
+    assert_eq!(bin(&["pairings", &t, "--through", "feature", "--through", "feature"]).status.code(), Some(2));
+    assert_eq!(bin(&["pairings", &t, "--trace", "--trace"]).status.code(), Some(2));
+    let out = bin(&["pairings", &t, "--through", "feature", "--trace"]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert_eq!(text(&out.stderr), "pairing feature\n");
+    assert_eq!(
+        text(&out.stdout),
+        "project_lifecycle_rs_owner=\nproject_storage_rs_owner=\nmd_rs_owner=\nauto_roles_write_owner=\nchat_mirror_paired=\n"
+    );
+}
