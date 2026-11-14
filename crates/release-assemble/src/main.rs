@@ -32,7 +32,7 @@
 //!                                                 conversation-import, project-documents,
 //!                                                 public-pages, plugin-directory, model-writes,
 //!                                                 model-manager, embedding-admin, mcp-discovery,
-//!                                                 auto-roles-write, a
+//!                                                 auto-roles-write, chat-mirror, a
 //!                                                 marker pairing (marker_pairings::ALL: lease,
 //!                                                 admission, residual, source-startup, dav-listener,
 //!                                                 index-outbox, media), or one of the facts
@@ -294,6 +294,10 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                     features_reader::discovery_deferred(features_reader::discovery_pairing(t)?)?
                 }
                 // The marker pairings (council p18): Core's evaluated export against the FEATURES entry.
+                // The chat mirror schedule pairing (council p18).
+                "chat-mirror" => {
+                    marker_pairings::chat_mirror_pairing(t)?;
+                }
                 // The auto-roles write ownership pairing (council p18), Core's bridge evaluated by node.
                 "auto-roles-write" => {
                     marker_pairings::auto_roles_write_pairing(t)?;

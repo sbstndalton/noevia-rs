@@ -1049,6 +1049,160 @@ pub fn discovery_deferred(d: Discovery) -> Result<(), String> {
     }
 }
 
+/// The two targets `chat_mirror_start_enabled FILE TARGET` is called with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StartTarget {
+    /// `pub\s+mod\s+chat_mirror\s*;` in the front's lib.rs.
+    ModChatMirror,
+    /// `ChatMirror\s*::\s*start\s*\(` in the front's main.rs.
+    ChatMirrorStart,
+}
+
+#[derive(Clone, Copy)]
+enum Tok {
+    Lit(&'static str),
+    /// `\s+`
+    Ws1,
+    /// `\s*`
+    Ws0,
+}
+
+impl StartTarget {
+    /// The target by the pattern text the script passes.
+    pub fn by_pattern(p: &str) -> Option<StartTarget> {
+        match p {
+            r"pub\s+mod\s+chat_mirror\s*;" => Some(StartTarget::ModChatMirror),
+            r"ChatMirror\s*::\s*start\s*\(" => Some(StartTarget::ChatMirrorStart),
+            _ => None,
+        }
+    }
+
+    fn toks(self) -> &'static [Tok] {
+        match self {
+            StartTarget::ModChatMirror => &[
+                Tok::Lit("pub"),
+                Tok::Ws1,
+                Tok::Lit("mod"),
+                Tok::Ws1,
+                Tok::Lit("chat_mirror"),
+                Tok::Ws0,
+                Tok::Lit(";"),
+            ],
+            StartTarget::ChatMirrorStart => &[
+                Tok::Lit("ChatMirror"),
+                Tok::Ws0,
+                Tok::Lit("::"),
+                Tok::Ws0,
+                Tok::Lit("start"),
+                Tok::Ws0,
+                Tok::Lit("("),
+            ],
+        }
+    }
+}
+
+/// The end of a match of `toks` at byte `k` of `code` (JS `\s` is [`js_space`]; the literals hold no space,
+/// so the greedy runs never give back).
+fn match_at(code: &str, k: usize, toks: &[Tok]) -> Option<usize> {
+    let mut k = k;
+    for t in toks {
+        match t {
+            Tok::Lit(lit) => {
+                if !tail_of(code, k).starts_with(lit) {
+                    return None;
+                }
+                k += lit.len();
+            }
+            Tok::Ws1 => {
+                let e = skip_ws(code, k);
+                if e == k {
+                    return None;
+                }
+                k = e;
+            }
+            Tok::Ws0 => k = skip_ws(code, k),
+        }
+    }
+    Some(k)
+}
+
+/// `/#\s*!?\s*\[\s*cfg/` anywhere in `text`.
+fn gated(text: &str) -> bool {
+    text.match_indices('#').any(|(start, _)| {
+        let mut k = skip_ws(text, start + 1);
+        if byte(text, k) == Some(b'!') {
+            k = skip_ws(text, k + 1);
+        }
+        if byte(text, k) != Some(b'[') {
+            return false;
+        }
+        tail_of(text, skip_ws(text, k + 1)).starts_with("cfg")
+    })
+}
+
+/// `chat_mirror_start_enabled FILE TARGET` of the script: `v1` when the tokenized file (the FEATURES readers'
+/// lexer; the script's copy is the same text) holds exactly one match of the target, no crate `cfg`, and no
+/// enclosing item or statement before the match carries a `cfg` attribute; `none` without the file; else
+/// `invalid`. As for the readers, no node or a timeout is the shell's `invalid` and answers here.
+pub fn start_enabled(file: &Path, target: StartTarget) -> &'static str {
+    if !file.is_file() {
+        return NONE;
+    }
+    match std::fs::read(file) {
+        Ok(bytes) => start_enabled_source(&String::from_utf8_lossy(&bytes), target),
+        Err(_) => INVALID,
+    }
+}
+
+/// [`start_enabled`] for a source text.
+pub fn start_enabled_source(src: &str, target: StartTarget) -> &'static str {
+    let Ok((code, _)) = lex(src) else {
+        return INVALID;
+    };
+    let toks = target.toks();
+    // `[...code.matchAll(new RegExp(target, "g"))]`: non-overlapping, left to right (no empty match).
+    let mut matches = Vec::new();
+    let mut from = 0;
+    for (k, _) in code.char_indices() {
+        if k < from {
+            continue;
+        }
+        if let Some(e) = match_at(&code, k, toks) {
+            matches.push(k);
+            from = e;
+        }
+    }
+    let (Some(&at), 1) = (matches.first(), matches.len()) else {
+        return INVALID;
+    };
+    if crate_cfg(&code, false) {
+        return INVALID;
+    }
+    let before = part(&code, 0, at);
+    // Each lexical block inherits the attributes of the item/statement that opens it.
+    let mut frames: Vec<&str> = Vec::new();
+    let mut start = 0;
+    for (k, c) in before.char_indices() {
+        match c {
+            '{' => {
+                frames.push(part(before, start, k));
+                start = k + 1;
+            }
+            '}' => {
+                frames.pop();
+                start = k + 1;
+            }
+            ';' => start = k + 1,
+            _ => {}
+        }
+    }
+    frames.push(tail_of(before, start));
+    if frames.iter().any(|h| gated(h)) {
+        return INVALID;
+    }
+    "v1"
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1058,6 +1212,88 @@ mod tests {
     }
 
     const DECL: &str = "pub const FEATURES: &[&str] = &[";
+
+    #[test]
+    fn chat_mirror_start_enabled() {
+        let m = StartTarget::ModChatMirror;
+        let st = StartTarget::ChatMirrorStart;
+        assert_eq!(start_enabled_source("pub mod chat_mirror;\n", m), "v1");
+        assert_eq!(start_enabled_source("pub  mod\tchat_mirror ;\n", m), "v1");
+        assert_eq!(
+            start_enabled_source("pub\u{FEFF}mod chat_mirror;\n", m),
+            "v1"
+        );
+        assert_eq!(start_enabled_source("pubmod chat_mirror;\n", m), "invalid");
+        assert_eq!(
+            start_enabled_source("// pub mod chat_mirror;\n", m),
+            "invalid"
+        );
+        assert_eq!(
+            start_enabled_source("\"pub mod chat_mirror;\"\n", m),
+            "invalid"
+        );
+        assert_eq!(
+            start_enabled_source("pub mod chat_mirror;\npub mod chat_mirror;\n", m),
+            "invalid"
+        );
+        assert_eq!(
+            start_enabled_source("#[cfg(test)]\npub mod chat_mirror;\n", m),
+            "invalid"
+        );
+        assert_eq!(
+            start_enabled_source("#![cfg(x)]\npub mod chat_mirror;\n", m),
+            "invalid"
+        );
+        assert_eq!(
+            start_enabled_source("#[cfg(x)]\nfn a() {}\npub mod chat_mirror;\n", m),
+            "v1"
+        );
+        assert_eq!(
+            start_enabled_source("#[cfg(x)]\nmod a;\npub mod chat_mirror;\n", m),
+            "v1"
+        );
+        assert_eq!(
+            start_enabled_source("/* x\npub mod chat_mirror;\n", m),
+            "invalid"
+        );
+        let main = "fn main() {\n    let h = ChatMirror::start(cfg);\n}\n";
+        assert_eq!(start_enabled_source(main, st), "v1");
+        assert_eq!(
+            start_enabled_source("fn main() { ChatMirror :: start (c); }", st),
+            "v1"
+        );
+        assert_eq!(
+            start_enabled_source(
+                "#[cfg(feature = \"x\")]\nfn main() { ChatMirror::start(c); }",
+                st
+            ),
+            "invalid"
+        );
+        assert_eq!(
+            start_enabled_source("fn main() {\n #[cfg(x)]\n { ChatMirror::start(c); } }", st),
+            "invalid"
+        );
+        assert_eq!(
+            start_enabled_source(
+                "fn main() { if x { #[cfg(x)] f(); } ChatMirror::start(c); }",
+                st
+            ),
+            "v1"
+        );
+        assert_eq!(
+            start_enabled_source("fn main() { ChatMirror::start; }", st),
+            "invalid"
+        );
+        assert_eq!(
+            StartTarget::by_pattern(r"pub\s+mod\s+chat_mirror\s*;"),
+            Some(m)
+        );
+        assert_eq!(
+            StartTarget::by_pattern(r"ChatMirror\s*::\s*start\s*\("),
+            Some(st)
+        );
+        assert_eq!(StartTarget::by_pattern("x"), None);
+    }
 
     #[test]
     fn discovery_reads_the_crate_root_declaration() {

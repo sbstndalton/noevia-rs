@@ -225,6 +225,68 @@ pub fn auto_roles_write_pairing_with(
     Ok(true)
 }
 
+/// The chat mirror schedule pairing (Core's `require('./rust-chat-mirror.cjs')` with its exported
+/// `rust-chat-mirror-v1`, beside the front's `rust-chat-mirror-v1` FEATURES entry; once moved, no Node journal
+/// reader, and the front carries and starts the schedule). `Ok(true)` is the script's
+/// `chat_mirror_paired = rust`, which the chat move reader pairing reads later.
+pub fn chat_mirror_pairing(tree: &Path) -> Result<bool, String> {
+    chat_mirror_pairing_with(tree, &core_marker::evaluate)
+}
+
+/// [`chat_mirror_pairing`] with a chosen evaluator for Core's export (tests).
+pub fn chat_mirror_pairing_with(
+    tree: &Path,
+    eval: &dyn Fn(&Path, &str) -> Eval,
+) -> Result<bool, String> {
+    use crate::features_reader::{start_enabled, StartTarget};
+    use crate::guard::{grep_fixed, move_capability, MoveKind};
+    const SCHEDULE: &str = "chat mirror schedule ownership pairing";
+    let spec = core_marker::CHAT_MIRROR;
+    let mut core_owner = false;
+    if grep_fixed(
+        &tree.join("core/server/index.cjs"),
+        "require('./rust-chat-mirror.cjs')",
+    ) {
+        if core_marker::version_with(&spec, &tree.join(spec.file), eval) != "v1" {
+            return Err("chat mirror ownership pairing: index.cjs requires rust-chat-mirror.cjs, but it does not export RUST_CHAT_MIRROR_OWNED = 'rust-chat-mirror-v1'".into());
+        }
+        core_owner = true;
+    }
+    let lib = tree.join(LIB_RS);
+    let version = features_reader::read(Reader::ChatMirror, &lib);
+    if version == "invalid" {
+        return Err(format!("{SCHEDULE}: invalid capability scope"));
+    }
+    let rs_owner = version == "v1";
+    if core_owner != rs_owner {
+        return Err(format!(
+            "{SCHEDULE}: Core and Rust must move together (rust-chat-mirror-v1)"
+        ));
+    }
+    if !rs_owner {
+        return Ok(false);
+    }
+    // `[ ! -e … ]`: anything at the path (a file, a directory, a symlink that resolves).
+    if tree.join("core/server/chat-change-journal.cjs").exists() {
+        return Err(format!("{SCHEDULE}: the core still carries the Node journal reader (server/chat-change-journal.cjs) beside the front's schedule"));
+    }
+    let carried = start_enabled(&lib, StartTarget::ModChatMirror) == "v1"
+        && move_capability(
+            read_file(&tree.join("rs/crates/chat-mirror-sched/src/lib.rs")).as_deref(),
+            "MARKER",
+            "noevia-chat-mirror-scheduler/1",
+            MoveKind::Rust,
+        )
+        && start_enabled(
+            &tree.join("rs/bins/noevia-server/src/main.rs"),
+            StartTarget::ChatMirrorStart,
+        ) == "v1";
+    if !carried {
+        return Err(format!("{SCHEDULE}: the front declares rust-chat-mirror-v1 but does not carry and start the schedule (chat_mirror.rs, crate chat-mirror-sched)"));
+    }
+    Ok(true)
+}
+
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 mod tests {
@@ -399,6 +461,57 @@ mod tests {
                 "auto-roles write ownership pairing: ambiguous or unknown capability marker".into()
             )
         );
+    }
+
+    #[test]
+    fn chat_mirror_from_the_tree() {
+        let t = tree();
+        let v1 = |_: &Path, _: &str| Eval::Str("rust-chat-mirror-v1".into());
+        let none = |_: &Path, _: &str| Eval::Undefined;
+        assert_eq!(chat_mirror_pairing_with(t.path(), &none), Ok(false));
+        put(
+            t.path(),
+            "core/server/index.cjs",
+            "require('./rust-chat-mirror.cjs');\n",
+        );
+        assert_eq!(
+            chat_mirror_pairing_with(t.path(), &none),
+            Err("chat mirror ownership pairing: index.cjs requires rust-chat-mirror.cjs, but it does not export RUST_CHAT_MIRROR_OWNED = 'rust-chat-mirror-v1'".into())
+        );
+        put(t.path(), core_marker::CHAT_MIRROR.file, "x");
+        assert_eq!(
+            chat_mirror_pairing_with(t.path(), &v1),
+            Err("chat mirror schedule ownership pairing: Core and Rust must move together (rust-chat-mirror-v1)".into())
+        );
+        put(
+            t.path(),
+            LIB_RS,
+            "pub mod chat_mirror;\npub const FEATURES: &[&str] = &[\"rust-chat-mirror-v1\"];\n",
+        );
+        put(t.path(), "core/server/chat-change-journal.cjs", "");
+        assert!(chat_mirror_pairing_with(t.path(), &v1)
+            .is_err_and(|e| e.contains("Node journal reader")));
+        let _ = fs::remove_file(t.path().join("core/server/chat-change-journal.cjs"));
+        let carry = "chat mirror schedule ownership pairing: the front declares rust-chat-mirror-v1 but does not carry and start the schedule (chat_mirror.rs, crate chat-mirror-sched)";
+        assert_eq!(chat_mirror_pairing_with(t.path(), &v1), Err(carry.into()));
+        put(
+            t.path(),
+            "rs/crates/chat-mirror-sched/src/lib.rs",
+            "pub const MARKER: &str = \"noevia-chat-mirror-scheduler/1\";\n",
+        );
+        assert_eq!(chat_mirror_pairing_with(t.path(), &v1), Err(carry.into()));
+        put(
+            t.path(),
+            "rs/bins/noevia-server/src/main.rs",
+            "fn main() { ChatMirror::start(c); }\n",
+        );
+        assert_eq!(chat_mirror_pairing_with(t.path(), &v1), Ok(true));
+        put(
+            t.path(),
+            "rs/bins/noevia-server/src/main.rs",
+            "#[cfg(test)]\nfn main() { ChatMirror::start(c); }\n",
+        );
+        assert_eq!(chat_mirror_pairing_with(t.path(), &v1), Err(carry.into()));
     }
 
     #[test]
