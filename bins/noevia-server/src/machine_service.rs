@@ -24,9 +24,144 @@ pub struct Service {
 struct Runtime {
     epoch: u64,
     turns: HashMap<String, String>,
+    /// #1880: this process's own native chat turns per machine ([`Service::begin_native_turn`]), apart from core's
+    /// `turns`: core's `session` (a core restart) clears core's, never a native turn still running here.
+    native: HashMap<u64, String>,
+    native_next: u64,
     run: Option<Run>,
     active: Option<String>,
     ended_through: u64,
+}
+/// How long a chat turn starting on a machine waits for that machine's measurement to stop (`turnBegin`).
+const TURN_WAIT: Duration = Duration::from_secs(2);
+impl Runtime {
+    /// Core's `session` (core started): its run is stopped, its turns and sequence forgotten, a new epoch answered.
+    /// This process's native turns stay counted: they run here, whatever core's process does.
+    fn new_session(&mut self) -> u64 {
+        if let Some(run) = self.run.take() {
+            let _ = run.cancel.send(true);
+        }
+        // Do not reuse a prior front's numeric session after a native restart.
+        // Keep the value exact in the synchronous JavaScript client as well.
+        if self.epoch == 0 {
+            use rand_core::RngCore;
+            self.epoch = (rand_core::OsRng.next_u64() & ((1_u64 << 51) - 1)) + 1;
+        } else {
+            self.epoch += 1;
+        }
+        self.turns.clear();
+        self.ended_through = 0;
+        self.epoch
+    }
+    /// #1880 `busy(machine)`: whether a chat turn, core's or this process's own, is in flight on `machine`.
+    fn busy(&self, machine: &str) -> bool {
+        self.turns
+            .values()
+            .chain(self.native.values())
+            .any(|m| m == machine)
+    }
+    /// A chat turn starts on `machine` (`turnBegin`, [`Service::begin_native_turn`]): a measurement running there is
+    /// told to stop (`interrupted`, `chatTurn`). Answers the reserved run the turn waits for, if any: the active one
+    /// when no run status is written yet or the run is this machine's.
+    fn turn_starts(&mut self, machine: &str) -> Option<String> {
+        let wait = if self
+            .run
+            .as_ref()
+            .is_none_or(|run| run.status["machine"]["id"] == machine)
+        {
+            self.active.clone()
+        } else {
+            None
+        };
+        if let Some(run) = self.run.as_mut() {
+            if run.status["state"] == "running" && run.status["machine"]["id"] == machine {
+                run.status["state"] = "interrupted".into();
+                run.status["code"] = "chatTurn".into();
+                let _ = run.cancel.send(true);
+            }
+        }
+        wait
+    }
+}
+/// #1880: a native chat turn counted on its machine until this is dropped (core's `turnEnd`), so a measurement there
+/// is refused (`machineBusy`) while it runs. Dropping it twice is impossible; dropping it is always safe, even after a
+/// poisoned lock (the count is removed all the same).
+#[must_use = "the turn is counted only while the hold lives"]
+pub struct NativeTurn {
+    service: Arc<Service>,
+    id: u64,
+}
+impl NativeTurn {
+    /// The machine this turn is counted on (for logs and tests).
+    pub fn machine(&self) -> Option<String> {
+        let r = self
+            .service
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        r.native.get(&self.id).cloned()
+    }
+}
+impl Drop for NativeTurn {
+    fn drop(&mut self) {
+        let mut r = self
+            .service
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        r.native.remove(&self.id);
+    }
+}
+impl std::fmt::Debug for NativeTurn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NativeTurn").field("id", &self.id).finish()
+    }
+}
+impl Service {
+    /// #1880 in this process (core inference-machines.cjs `beginTurn` + this file's `turnBegin`, for a turn the
+    /// native executor runs on an Inference machine): counts a turn on `machine`, stops a measurement running
+    /// there and waits up to [`TURN_WAIT`] for it to let go. Refused (`machinesUnavailable`, the count removed) when
+    /// it does not let go in time or the state is unreadable, as `turnBegin` refuses and core's turn fails.
+    ///
+    /// No epoch or sequence: core's are there for its process restarting between `turnBegin` and `turnEnd`; this
+    /// hold lives and ends inside the process that counts it.
+    pub async fn begin_native_turn(
+        self: &Arc<Self>,
+        machine: &str,
+    ) -> Result<NativeTurn, registry::Refusal> {
+        let (id, wait) = {
+            let mut r = self.inner.lock().map_err(|_| unavailable())?;
+            r.native_next += 1;
+            let id = r.native_next;
+            r.native.insert(id, machine.to_owned());
+            (id, r.turn_starts(machine))
+        };
+        let hold = NativeTurn {
+            service: Arc::clone(self),
+            id,
+        };
+        if let Some(run) = wait {
+            self.wait_run_gone(&run).await?;
+        }
+        Ok(hold)
+    }
+    /// Waits up to [`TURN_WAIT`] until `id` is no longer the active measurement.
+    async fn wait_run_gone(&self, id: &str) -> Result<(), registry::Refusal> {
+        tokio::time::timeout(TURN_WAIT, async {
+            loop {
+                let active = {
+                    let r = self.inner.lock().map_err(|_| unavailable())?;
+                    r.active.as_deref() == Some(id)
+                };
+                if !active {
+                    return Ok::<(), registry::Refusal>(());
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .map_err(|_| unavailable())?
+    }
 }
 struct Run {
     status: Value,
@@ -461,20 +596,7 @@ async fn operation(app: &Arc<App>, body: Value) -> Result<Value, registry::Refus
     let op = body["op"].as_str().unwrap_or_default();
     if op == "session" {
         let mut r = app.machines.inner.lock().map_err(|_| unavailable())?;
-        if let Some(run) = r.run.take() {
-            let _ = run.cancel.send(true);
-        }
-        // Do not reuse a prior front's numeric session after a native restart.
-        // Keep the value exact in the synchronous JavaScript client as well.
-        if r.epoch == 0 {
-            use rand_core::RngCore;
-            r.epoch = (rand_core::OsRng.next_u64() & ((1_u64 << 51) - 1)) + 1;
-        } else {
-            r.epoch += 1;
-        }
-        r.turns.clear();
-        r.ended_through = 0;
-        return Ok(json!({"epoch":r.epoch}));
+        return Ok(json!({"epoch":r.new_session()}));
     }
     if op == "turnBegin" || op == "turnEnd" {
         let sequence = body["sequence"]
@@ -507,40 +629,11 @@ async fn operation(app: &Arc<App>, body: Value) -> Result<Value, registry::Refus
                 }
                 let machine = registry::text(&body["machine"]);
                 grant.armed = r.turns.insert(token, machine.clone()).is_none();
-                let wait = if r
-                    .run
-                    .as_ref()
-                    .is_none_or(|run| run.status["machine"]["id"] == machine)
-                {
-                    r.active.clone()
-                } else {
-                    None
-                };
-                if let Some(run) = r.run.as_mut() {
-                    if run.status["state"] == "running" && run.status["machine"]["id"] == machine {
-                        run.status["state"] = "interrupted".into();
-                        run.status["code"] = "chatTurn".into();
-                        let _ = run.cancel.send(true);
-                    }
-                }
-                wait
+                r.turn_starts(&machine)
             }
         };
         if let Some(id) = wait {
-            tokio::time::timeout(Duration::from_secs(2), async {
-                loop {
-                    let active = {
-                        let r = app.machines.inner.lock().map_err(|_| unavailable())?;
-                        r.active.as_deref() == Some(id.as_str())
-                    };
-                    if !active {
-                        return Ok::<(), registry::Refusal>(());
-                    }
-                    tokio::time::sleep(Duration::from_millis(5)).await;
-                }
-            })
-            .await
-            .map_err(|_| unavailable())??;
+            app.machines.wait_run_gone(&id).await?;
         }
         grant.armed = false;
         return Ok(json!({"ok":true}));
@@ -837,7 +930,7 @@ pub async fn start(app: &Arc<App>, body: &Value) -> Result<Value, registry::Refu
                 "A measurement is already running. Wait for it or stop it first.",
             ));
         }
-        if r.turns.values().any(|m| m == &machine) {
+        if r.busy(&machine) {
             return Err(registry::fail(
                 409,
                 "machineBusy",
@@ -1445,5 +1538,204 @@ mod cancellation_tests {
             assert!(r.turns.is_empty());
             assert_eq!(r.ended_through, 7);
         }
+    }
+}
+/// #1880 in this process: [`Service::begin_native_turn`] against `turnBegin`'s rules (council p18-3).
+#[cfg(test)]
+mod native_turn_tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+    use super::*;
+
+    fn running(service: &Service, machine: &str) -> tokio::sync::watch::Receiver<bool> {
+        let (cancel, seen) = tokio::sync::watch::channel(false);
+        let mut r = service.inner.lock().unwrap();
+        r.epoch = 1;
+        r.active = Some("run".into());
+        r.run = Some(Run {
+            status: json!({"id":"run","state":"running","machine":{"id":machine}}),
+            cancel,
+        });
+        seen
+    }
+
+    fn busy(service: &Service, machine: &str) -> bool {
+        service.inner.lock().unwrap().busy(machine)
+    }
+
+    fn lets_go_after(service: &Arc<Service>, ms: u64) -> tokio::task::JoinHandle<()> {
+        let service = Arc::clone(service);
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(ms)).await;
+            service.inner.lock().unwrap().active = None;
+        })
+    }
+
+    #[tokio::test]
+    async fn a_native_turn_is_counted_on_its_machine_until_it_is_dropped() {
+        let service = Arc::new(Service::default());
+        let hold = service
+            .begin_native_turn("synthetic-machine")
+            .await
+            .unwrap();
+        assert!(busy(&service, "synthetic-machine"));
+        assert!(!busy(&service, "other-machine"));
+        assert!(!busy(&service, ""));
+        assert_eq!(hold.machine().as_deref(), Some("synthetic-machine"));
+        drop(hold);
+        assert!(!busy(&service, "synthetic-machine"));
+        assert!(service.inner.lock().unwrap().native.is_empty());
+    }
+
+    #[tokio::test]
+    async fn two_turns_on_one_machine_are_two_counts() {
+        let service = Arc::new(Service::default());
+        let first = service
+            .begin_native_turn("synthetic-machine")
+            .await
+            .unwrap();
+        let second = service
+            .begin_native_turn("synthetic-machine")
+            .await
+            .unwrap();
+        drop(first);
+        assert!(busy(&service, "synthetic-machine"), "one turn still runs");
+        drop(second);
+        assert!(!busy(&service, "synthetic-machine"));
+    }
+
+    #[tokio::test]
+    async fn core_and_native_turns_count_alike_and_core_restarting_keeps_the_native_ones() {
+        let service = Arc::new(Service::default());
+        let hold = service.begin_native_turn("native-machine").await.unwrap();
+        {
+            let mut r = service.inner.lock().unwrap();
+            r.epoch = 4;
+            r.turns.insert("core-token".into(), "core-machine".into());
+            r.ended_through = 3;
+            assert!(r.busy("core-machine") && r.busy("native-machine"));
+            // Core's process restarts: `session` forgets core's turns only.
+            assert_eq!(r.new_session(), 5);
+            assert!(!r.busy("core-machine"));
+            assert!(r.busy("native-machine"));
+            assert_eq!(r.ended_through, 0);
+        }
+        drop(hold);
+        assert!(!busy(&service, "native-machine"));
+    }
+
+    #[tokio::test]
+    async fn a_native_turn_stops_the_measurement_on_its_machine_and_waits_for_it() {
+        let service = Arc::new(Service::default());
+        let seen = running(&service, "synthetic-machine");
+        let gone = lets_go_after(&service, 40);
+        let started = Instant::now();
+        let hold = service
+            .begin_native_turn("synthetic-machine")
+            .await
+            .unwrap();
+        assert!(started.elapsed() >= Duration::from_millis(35), "it waited");
+        gone.await.unwrap();
+        assert!(*seen.borrow(), "the run was told to stop");
+        let r = service.inner.lock().unwrap();
+        let status = &r.run.as_ref().unwrap().status;
+        assert_eq!(status["state"], "interrupted");
+        assert_eq!(status["code"], "chatTurn");
+        assert!(r.busy("synthetic-machine"));
+        drop(r);
+        drop(hold);
+    }
+
+    #[tokio::test]
+    async fn a_measurement_that_never_lets_go_refuses_the_turn_and_uncounts_it() {
+        let service = Arc::new(Service::default());
+        let _seen = running(&service, "synthetic-machine");
+        let started = Instant::now();
+        let refused = service
+            .begin_native_turn("synthetic-machine")
+            .await
+            .unwrap_err();
+        assert!(started.elapsed() >= TURN_WAIT);
+        assert_eq!(refused.0, 503);
+        assert_eq!(refused.1["code"], "machinesUnavailable");
+        assert!(
+            !busy(&service, "synthetic-machine"),
+            "a refused turn is not counted"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_measurement_on_another_machine_is_left_alone_and_not_waited_for() {
+        let service = Arc::new(Service::default());
+        let seen = running(&service, "measured-machine");
+        let started = Instant::now();
+        let hold = service.begin_native_turn("chat-machine").await.unwrap();
+        assert!(started.elapsed() < TURN_WAIT);
+        assert!(!*seen.borrow());
+        let r = service.inner.lock().unwrap();
+        assert_eq!(r.run.as_ref().unwrap().status["state"], "running");
+        assert!(r.busy("chat-machine") && !r.busy("measured-machine"));
+        drop(r);
+        drop(hold);
+    }
+
+    #[tokio::test]
+    async fn a_reserved_run_without_a_status_yet_is_waited_for() {
+        // `turnBegin`: a reservation (active, no run written) is waited for whatever its machine.
+        let service = Arc::new(Service::default());
+        service.inner.lock().unwrap().active = Some("run".into());
+        let gone = lets_go_after(&service, 30);
+        let started = Instant::now();
+        let hold = service
+            .begin_native_turn("synthetic-machine")
+            .await
+            .unwrap();
+        assert!(started.elapsed() >= Duration::from_millis(25));
+        gone.await.unwrap();
+        drop(hold);
+    }
+
+    #[tokio::test]
+    async fn the_native_rule_is_the_core_rule() {
+        // The same runtime and the same call: what `turnBegin` decides for core's turn, turn_starts decides for both.
+        for (run_machine, turn_machine, waits, stops) in
+            [("m", "m", true, true), ("m", "n", false, false)]
+        {
+            let service = Arc::new(Service::default());
+            let _seen = running(&service, run_machine);
+            let mut r = service.inner.lock().unwrap();
+            assert_eq!(r.turn_starts(turn_machine).is_some(), waits);
+            assert_eq!(
+                r.run.as_ref().unwrap().status["state"] == "interrupted",
+                stops
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_poisoned_state_refuses_a_new_turn_and_still_uncounts_a_running_one() {
+        let service = Arc::new(Service::default());
+        let hold = service
+            .begin_native_turn("synthetic-machine")
+            .await
+            .unwrap();
+        let poison = Arc::clone(&service);
+        let _ = std::thread::spawn(move || {
+            let _g = poison.inner.lock().unwrap();
+            panic!("poison the state for the test");
+        })
+        .join();
+        assert!(service.inner.is_poisoned());
+        let refused = service
+            .begin_native_turn("synthetic-machine")
+            .await
+            .unwrap_err();
+        assert_eq!(refused.1["code"], "machinesUnavailable");
+        assert_eq!(hold.machine().as_deref(), Some("synthetic-machine"));
+        drop(hold);
+        let r = service
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        assert!(r.native.is_empty());
     }
 }
