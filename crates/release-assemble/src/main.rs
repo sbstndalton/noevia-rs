@@ -16,6 +16,9 @@
 //! release-assemble project-routes-core FILE [NAME] a Core module's OWNED_ROUTES (project_routes_core)
 //! release-assemble core-requires FILE MODULE     yes, no or invalid: does the Core module call
 //!                                                 require(MODULE) (core_requires, without node)
+//! release-assemble features-version READER FILE none, invalid or the version a strict FEATURES reader gives
+//!                                                 for the front's lib.rs (features_reader::ALL by CLI or
+//!                                                 shell function name, e.g. discovery, lease_rs_version)
 //! release-assemble code-body FILE                 the code lines a pairing reads, as "$(code_body FILE)"
 //!                                                 gives them (trailing blank lines dropped) plus one newline
 //! release-assemble pairing NAME TREE              one ownership pairing over an assembled tree; NAME is
@@ -25,7 +28,8 @@
 //!                                                 task-reads, model-scan, document-pages,
 //!                                                 conversation-import, project-documents,
 //!                                                 public-pages, plugin-directory, model-writes,
-//!                                                 model-manager, embedding-admin, or one of the facts
+//!                                                 model-manager, embedding-admin, mcp-discovery, or one
+//!                                                 of the facts
 //!                                                 pairings (facts::ALL: autotune-settings,
 //!                                                 idle-unload-read, model-assignments, preset-read,
 //!                                                 autotune-clear, autotune-resume, autotune-cancel,
@@ -41,8 +45,10 @@
 //! release-assemble pairing NAME TREE VERDICTS     a route pairing with earlier verdicts the script has by
 //!                                                 then and this crate does not port yet: a comma list
 //!                                                 of auto-roles-write (close-out) and discovery
-//!                                                 (toolbox-picker, mcp-views), or empty; those three
-//!                                                 names take only this form (bad usage without it)
+//!                                                 (toolbox-picker, mcp-views), or empty; auto
+//!                                                 computes discovery with the MCP discovery pairing
+//!                                                 (council p15) instead; those three names take only
+//!                                                 this form (bad usage without it)
 //! ```
 //! Refusals print `assemble-release: <reason>` on stderr and exit 1; bad usage exits 2.
 
@@ -50,12 +56,13 @@ use release_assemble::guard::{self, MoveKind};
 use release_assemble::lock::Lock;
 use release_assemble::plan::{self, Component, Resolution, Resolved};
 use release_assemble::{
-    bridged, core_requires, digest, facts, model_pairings, route_pairings, tar, tree,
+    bridged, core_requires, digest, facts, features_reader, model_pairings, route_pairings, tar,
+    tree,
 };
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: release-assemble lock-value LOCK KEY | plan LOCK SHA | check-sha256 FILE REPO REF SUM | extract TGZ DEST [STRIP] | finish TREE SHA OUT_DIR WEB CORE SERVICES [RS] | manifest TGZ | routes-toml FILE | move-capability FILE NAME VALUE KIND | project-routes-core FILE [NAME] | core-requires FILE MODULE | code-body FILE | pairing NAME TREE [VERDICTS]";
+const USAGE: &str = "usage: release-assemble lock-value LOCK KEY | plan LOCK SHA | check-sha256 FILE REPO REF SUM | extract TGZ DEST [STRIP] | finish TREE SHA OUT_DIR WEB CORE SERVICES [RS] | manifest TGZ | routes-toml FILE | move-capability FILE NAME VALUE KIND | project-routes-core FILE [NAME] | core-requires FILE MODULE | features-version READER FILE | code-body FILE | pairing NAME TREE [VERDICTS]";
 
 fn write_out(bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
@@ -214,6 +221,13 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             write_out(verdict.word().as_bytes())?;
             Ok(ExitCode::SUCCESS)
         }
+        ["features-version", reader, file] => {
+            let Some(reader) = features_reader::Reader::by_name(reader) else {
+                return Ok(usage());
+            };
+            write_out(features_reader::read(reader, Path::new(file)).as_bytes())?;
+            Ok(ExitCode::SUCCESS)
+        }
         ["code-body", file] => {
             let mut body = model_pairings::code_body(guard::read_file(Path::new(file)).as_deref());
             if !body.is_empty() {
@@ -262,6 +276,10 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 "model-writes" => model_pairings::model_writes_pairing(t)?,
                 "model-manager" => model_pairings::model_manager_pairing(t)?,
                 "embedding-admin" => model_pairings::embedding_admin_pairing(t)?,
+                // The MCP discovery ownership pairing (council p15), with its deferred refusal at once.
+                "mcp-discovery" => {
+                    features_reader::discovery_deferred(features_reader::discovery_pairing(t)?)?
+                }
                 other => match facts::by_name(other) {
                     Some(p) => facts::facts_pairing(t, p)?,
                     // These take earlier verdicts this crate does not port yet: the VERDICTS form only.
@@ -276,17 +294,31 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
         }
         // The route pairings that take verdicts of pairings not ported yet: VERDICTS is a comma list of
         // auto-roles-write (auto_roles_write_owner = rust) and discovery (md_rs_owner = rust), or empty.
+        // `auto` (council p15) instead computes the discovery verdict as the script does: the MCP discovery
+        // pairing runs first (its refusal is the answer), and its deferred refusal comes after.
         ["pairing", which, tree_dir, verdicts] => {
             let t = Path::new(tree_dir);
-            if verdicts
-                .split(',')
-                .any(|v| !v.is_empty() && v != "auto-roles-write" && v != "discovery")
-            {
+            if verdicts.split(',').any(|v| {
+                !v.is_empty() && v != "auto-roles-write" && v != "discovery" && v != "auto"
+            }) {
                 return Ok(usage());
             }
-            match route_pairings::by_name(t, which, earlier(t, verdicts)) {
+            let auto = verdicts.split(',').any(|v| v == "auto");
+            let discovery = if auto {
+                Some(features_reader::discovery_pairing(t)?)
+            } else {
+                None
+            };
+            let mut before = earlier(t, verdicts);
+            if let Some(d) = discovery {
+                before.discovery_rs_owner = d.rs_owner;
+            }
+            match route_pairings::by_name(t, which, before) {
                 Some(verdict) => verdict?,
                 None => return Ok(usage()),
+            }
+            if let Some(d) = discovery {
+                features_reader::discovery_deferred(d)?;
             }
             Ok(ExitCode::SUCCESS)
         }
