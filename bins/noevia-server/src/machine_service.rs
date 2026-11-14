@@ -1687,8 +1687,9 @@ mod native_turn_tests {
     }
 
     #[tokio::test]
-    async fn a_reserved_run_without_a_status_yet_is_waited_for() {
-        // `turnBegin`: a reservation (active, no run written) is waited for whatever its machine.
+    async fn a_run_core_restarting_took_is_waited_for_until_it_lets_go() {
+        // `turnBegin`: an active run with no status (core's `session` took it, cancelled, and it has not let go
+        // yet) is waited for whatever its machine; start() writes both together otherwise.
         let service = Arc::new(Service::default());
         service.inner.lock().unwrap().active = Some("run".into());
         let gone = lets_go_after(&service, 30);
