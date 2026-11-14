@@ -71,7 +71,7 @@ pub fn core_requires(bytes: &[u8], want: &str) -> Requires {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Tok {
+pub(crate) enum Tok {
     /// One punctuation code unit (`(` and `)` also stand for a template's `${` and its closing `}`).
     P(u16),
     /// A string value: a quoted string or a whole template without substitutions.
@@ -101,7 +101,7 @@ fn u(c: u8) -> u16 {
 }
 
 /// JavaScript's `\s` over one code unit.
-fn js_space(c: u16) -> bool {
+pub(crate) fn js_space(c: u16) -> bool {
     matches!(
         c,
         0x09..=0x0d
@@ -354,7 +354,7 @@ impl Lexer {
     }
 }
 
-fn tokens(s: Vec<u16>) -> Result<Vec<Tok>, ()> {
+pub(crate) fn tokens(s: Vec<u16>) -> Result<Vec<Tok>, ()> {
     let mut lx = Lexer {
         s,
         i: 0,
