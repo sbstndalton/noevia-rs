@@ -28,7 +28,8 @@
 //!                                                 task-reads, model-scan, document-pages,
 //!                                                 conversation-import, project-documents,
 //!                                                 public-pages, plugin-directory, model-writes,
-//!                                                 model-manager, embedding-admin, or one of the facts
+//!                                                 model-manager, embedding-admin, mcp-discovery, or one
+//!                                                 of the facts
 //!                                                 pairings (facts::ALL: autotune-settings,
 //!                                                 idle-unload-read, model-assignments, preset-read,
 //!                                                 autotune-clear, autotune-resume, autotune-cancel,
@@ -44,7 +45,9 @@
 //! release-assemble pairing NAME TREE VERDICTS     a route pairing with earlier verdicts the script has by
 //!                                                 then and this crate does not port yet: a comma list
 //!                                                 of auto-roles-write (close-out) and discovery
-//!                                                 (toolbox-picker, mcp-views), or empty
+//!                                                 (toolbox-picker, mcp-views), or empty; auto
+//!                                                 computes discovery with the MCP discovery pairing
+//!                                                 (council p15) instead
 //! ```
 //! Refusals print `assemble-release: <reason>` on stderr and exit 1; bad usage exits 2.
 
@@ -272,6 +275,10 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 "model-writes" => model_pairings::model_writes_pairing(t)?,
                 "model-manager" => model_pairings::model_manager_pairing(t)?,
                 "embedding-admin" => model_pairings::embedding_admin_pairing(t)?,
+                // The MCP discovery ownership pairing (council p15), with its deferred refusal at once.
+                "mcp-discovery" => {
+                    features_reader::discovery_deferred(features_reader::discovery_pairing(t)?)?
+                }
                 other => match facts::by_name(other) {
                     Some(p) => facts::facts_pairing(t, p)?,
                     None => match route_pairings::by_name(t, other, earlier(t, "")) {
@@ -284,17 +291,31 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
         }
         // The route pairings that take verdicts of pairings not ported yet: VERDICTS is a comma list of
         // auto-roles-write (auto_roles_write_owner = rust) and discovery (md_rs_owner = rust), or empty.
+        // `auto` (council p15) instead computes the discovery verdict as the script does: the MCP discovery
+        // pairing runs first (its refusal is the answer), and its deferred refusal comes after.
         ["pairing", which, tree_dir, verdicts] => {
             let t = Path::new(tree_dir);
-            if verdicts
-                .split(',')
-                .any(|v| !v.is_empty() && v != "auto-roles-write" && v != "discovery")
-            {
+            if verdicts.split(',').any(|v| {
+                !v.is_empty() && v != "auto-roles-write" && v != "discovery" && v != "auto"
+            }) {
                 return Ok(usage());
             }
-            match route_pairings::by_name(t, which, earlier(t, verdicts)) {
+            let auto = verdicts.split(',').any(|v| v == "auto");
+            let discovery = if auto {
+                Some(features_reader::discovery_pairing(t)?)
+            } else {
+                None
+            };
+            let mut before = earlier(t, verdicts);
+            if let Some(d) = discovery {
+                before.discovery_rs_owner = d.rs_owner;
+            }
+            match route_pairings::by_name(t, which, before) {
                 Some(verdict) => verdict?,
                 None => return Ok(usage()),
+            }
+            if let Some(d) = discovery {
+                features_reader::discovery_deferred(d)?;
             }
             Ok(ExitCode::SUCCESS)
         }

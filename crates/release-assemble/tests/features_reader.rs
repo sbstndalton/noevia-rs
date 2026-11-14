@@ -320,3 +320,129 @@ fn cli_prints_one_verdict() {
         Some(Reader::MediaBackground)
     );
 }
+
+fn tree_with(files: &[(&str, &str)]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().expect("tempdir");
+    for (rel, text) in files {
+        let path = dir.path().join(rel);
+        fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        fs::write(path, text).expect("write");
+    }
+    dir
+}
+
+const INDEX: &str = "core/server/index.cjs";
+const LIB: &str = "rs/bins/noevia-server/src/lib.rs";
+const CORE_REQUIRE: &str =
+    "const d = require('./mcp-native-discovery.cjs');\ncreateChatFactsPublisher();\n";
+const FRONT_V1: &str = "pub const FEATURES: &[&str] = &[\"rust-mcp-discovery\"];\n";
+
+#[test]
+fn discovery_pairing_follows_the_script() {
+    use features_reader::{discovery_deferred, discovery_pairing, Discovery};
+    let empty = tree_with(&[]);
+    assert_eq!(discovery_pairing(empty.path()), Ok(Discovery::default()));
+    let moved = tree_with(&[
+        (INDEX, CORE_REQUIRE),
+        (LIB, FRONT_V1),
+        (
+            "core/server/mcp-native-discovery.cjs",
+            "module.exports = {};\n",
+        ),
+    ]);
+    let d = discovery_pairing(moved.path()).expect("moved pair passes");
+    assert!(d.rs_owner && !d.deferred_invalid);
+    let core_only = tree_with(&[(INDEX, CORE_REQUIRE)]);
+    assert_eq!(
+        discovery_pairing(core_only.path()),
+        Err("MCP discovery ownership pairing: Core and Rust must move together".to_string())
+    );
+    let gated = tree_with(&[(
+        LIB,
+        "pub const FEATURES: &[&str] = &[#[cfg(x)] \"rust-mcp-discovery\"];\n",
+    )]);
+    assert_eq!(
+        discovery_pairing(gated.path()),
+        Err("MCP discovery ownership pairing: invalid Rust capability".to_string())
+    );
+    // An unprovable declaration that never names the capability is deferred, then refused.
+    let deferred = tree_with(&[(
+        LIB,
+        "#![cfg(test)]\npub const FEATURES: &[&str] = &[\"rust-x\"];\n",
+    )]);
+    let d = discovery_pairing(deferred.path()).expect("deferred");
+    assert!(d.deferred_invalid && !d.rs_owner);
+    assert!(discovery_deferred(d).is_err());
+    let missing_client = tree_with(&[(INDEX, CORE_REQUIRE), (LIB, FRONT_V1)]);
+    assert_eq!(
+        discovery_pairing(missing_client.path()),
+        Err("MCP discovery ownership pairing: missing the discovery client".to_string())
+    );
+    let still = tree_with(&[
+        (INDEX, CORE_REQUIRE),
+        (LIB, FRONT_V1),
+        ("core/server/mcp-native-discovery.cjs", ""),
+        (
+            "core/server/mcp-wiring.cjs",
+            "async function discoverOneServer() {}\n",
+        ),
+    ]);
+    assert_eq!(
+        discovery_pairing(still.path()),
+        Err("MCP discovery ownership pairing: Core still discovers".to_string())
+    );
+    let bridge = tree_with(&[
+        (INDEX, CORE_REQUIRE),
+        (LIB, FRONT_V1),
+        ("core/server/mcp-native-discovery.cjs", ""),
+        ("core/server/rust-toolbox-picker-facts.cjs", ""),
+    ]);
+    assert_eq!(
+        discovery_pairing(bridge.path()),
+        Err("MCP discovery ownership pairing: the picker facts bridge is gone".to_string())
+    );
+}
+
+#[test]
+fn cli_mcp_discovery_and_auto_verdicts() {
+    let bin = env!("CARGO_BIN_EXE_release-assemble");
+    let core_only = tree_with(&[(INDEX, CORE_REQUIRE)]);
+    let out = Command::new(bin)
+        .args(["pairing", "mcp-discovery"])
+        .arg(core_only.path())
+        .output()
+        .expect("run");
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&out.stderr).trim_end(),
+        "assemble-release: MCP discovery ownership pairing: Core and Rust must move together"
+    );
+    let empty = tree_with(&[]);
+    for args in [
+        ["pairing", "mcp-discovery"].as_slice(),
+        ["pairing", "toolbox-picker"].as_slice(),
+    ] {
+        let mut cmd = Command::new(bin);
+        cmd.args(args).arg(empty.path());
+        if args[1] == "toolbox-picker" {
+            cmd.arg("auto");
+        }
+        let out = cmd.output().expect("run");
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+    let out = Command::new(bin)
+        .args(["pairing", "mcp-views"])
+        .arg(core_only.path())
+        .arg("auto")
+        .output()
+        .expect("run");
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "the discovery refusal comes first"
+    );
+}

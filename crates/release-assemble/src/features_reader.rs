@@ -971,6 +971,82 @@ fn split_elements(body: &str) -> Result<Vec<String>, &'static str> {
     Err(INVALID)
 }
 
+/// The MCP discovery ownership pairing's verdict (row T): the front half and whether its reader's `invalid`
+/// was deferred (the script refuses it after the last strict reader, `md_rs_deferred`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Discovery {
+    /// `md_rs_owner = rust`.
+    pub rs_owner: bool,
+    /// `md_rs_deferred = invalid`: a declaration the reader cannot prove that never names the capability.
+    pub deferred_invalid: bool,
+}
+
+const DISCOVERY: &str = "MCP discovery ownership pairing";
+const LIB_RS: &str = "rs/bins/noevia-server/src/lib.rs";
+
+/// The MCP discovery ownership pairing of the script (Core's `require('./mcp-native-discovery.cjs')` beside the
+/// front's `rust-mcp-discovery` FEATURES entry, then the files that must and must not be there once moved).
+/// The deferred refusal (`[ "$md_rs_deferred" != invalid ] || die …` after the other strict readers) is the
+/// caller's: [`discovery_deferred`].
+pub fn discovery_pairing(tree: &Path) -> Result<Discovery, String> {
+    use crate::bridged::code_has;
+    use crate::guard::{grep_fixed, read_file};
+    let index = tree.join("core/server/index.cjs");
+    let core_owner = grep_fixed(&index, "require('./mcp-native-discovery.cjs')");
+    let lib = tree.join(LIB_RS);
+    let version = read(Reader::Discovery, &lib);
+    let mut out = Discovery::default();
+    if version == INVALID {
+        if grep_fixed(&lib, "rust-mcp-discovery") {
+            return Err(format!("{DISCOVERY}: invalid Rust capability"));
+        }
+        out.deferred_invalid = true;
+    }
+    out.rs_owner = version == "v1";
+    if core_owner != out.rs_owner {
+        return Err(format!("{DISCOVERY}: Core and Rust must move together"));
+    }
+    if out.rs_owner {
+        if !tree.join("core/server/mcp-native-discovery.cjs").is_file() {
+            return Err(format!("{DISCOVERY}: missing the discovery client"));
+        }
+        let wiring = read_file(&tree.join("core/server/mcp-wiring.cjs"));
+        if code_has(
+            wiring.as_deref(),
+            "(async[[:space:]]+)?function[[:space:]]+discoverOneServer",
+        ) {
+            return Err(format!("{DISCOVERY}: Core still discovers"));
+        }
+        let index_src = read_file(&index);
+        if !code_has(index_src.as_deref(), "createChatFactsPublisher") {
+            return Err(format!(
+                "{DISCOVERY}: Core must publish the chat process's toolbox facts"
+            ));
+        }
+        if code_has(index_src.as_deref(), "createMcpDiscoveryPublisher") {
+            return Err(format!(
+                "{DISCOVERY}: Core still publishes a discovery catalogue"
+            ));
+        }
+        if tree
+            .join("core/server/rust-toolbox-picker-facts.cjs")
+            .is_file()
+        {
+            return Err(format!("{DISCOVERY}: the picker facts bridge is gone"));
+        }
+    }
+    Ok(out)
+}
+
+/// The deferred refusal of [`discovery_pairing`], which the script gives after its last strict reader.
+pub fn discovery_deferred(d: Discovery) -> Result<(), String> {
+    if d.deferred_invalid {
+        Err(format!("{DISCOVERY}: invalid Rust capability"))
+    } else {
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
