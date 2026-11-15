@@ -136,13 +136,14 @@ async fn send<P: Post + ?Sized>(post: &P, url: &str, body: &JValue) -> Result<Se
         .map_err(|_| "reply is not JSON".to_string())
 }
 
-/// `body?.choices?.[0]?.message?.content` when it is a string.
+/// `body?.choices?.[0]?.message?.content` when it is a string (`[0]` of an object is its `"0"` key).
 pub fn content_of(body: &JValue) -> Option<String> {
-    let JValue::Arr(choices) = body.get("choices") else {
-        return None;
+    let first = match body.get("choices") {
+        JValue::Arr(choices) => choices.first()?,
+        object @ JValue::Obj(_) => object.get("0"),
+        _ => return None,
     };
-    choices
-        .first()?
+    first
         .get("message")
         .get("content")
         .as_str()
