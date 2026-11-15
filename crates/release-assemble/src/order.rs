@@ -18,7 +18,8 @@
 //! The web-address pairings (no-routes and GET/POST) joined it in council p23, the source pairings
 //! (large-document lock, project source work, source jobs with the source job store) in council p25
 //! ([`source_pairings`]), with the model downloads read pairing ([`downloads_pairing`], its residual
-//! fallback probe answered `no` without node) and the chat move pairings ([`chat_move_pairing`]).
+//! fallback probe answered `no` without node), the chat move pairings ([`chat_move_pairing`]) and the
+//! auto-tune read and runner pairings ([`autotune_pairing`]).
 //! The retention PUT, account deletion, reranker settings and inference machines pairings joined [`ORDER`] in council p22
 //! ([`account_pairings`], [`capability_pairings`]).
 //!
@@ -28,7 +29,7 @@
 //!
 //! Inert: nothing in the release path calls it (the `ASSEMBLE_RS_BIN` seam is the root's, p18-1 CONTINUE).
 use crate::{
-    account_pairings, bridged, capability_pairings, chat_move_pairing, downloads_pairing, facts, features_reader, guard, marker_pairings, model_pairings,
+    account_pairings, autotune_pairing, bridged, capability_pairings, chat_move_pairing, downloads_pairing, facts, features_reader, guard, marker_pairings, model_pairings,
     route_pairings, source_pairings, web_address_pairings,
 };
 use std::path::Path;
@@ -120,6 +121,11 @@ pub const ORDER: &[Step] = &[
         &["framing suggestion ownership pairing"],
     ), // 1760
     step("toolbox-picker", "toolbox picker ownership pairing", &["toolbox picker ownership pairing"]), // 1792
+    step(
+        "autotune",
+        "auto-tune read ownership pairing",
+        &["auto-tune read ownership pairing", "auto-tune runner ownership pairing"],
+    ), // 1830
     step("model-writes", "model writes pairing", &["model writes pairing"]), // 2045
     step("model-manager", "model manager proxy pairing", &["model manager proxy pairing"]), // 2097
     step("embedding-admin", "embedding admin pairing", &["embedding admin pairing"]), // 2119
@@ -328,8 +334,6 @@ pub const NOT_PORTED: &[&str] = &[
     "diary backup worker pairing",
     "budget watch pairing",
     "calibration worker pairing",
-    "auto-tune read ownership pairing",
-    "auto-tune runner ownership pairing",
     "native chat executor pairing",
     "Code executor pairing",
 ];
@@ -464,6 +468,7 @@ fn run_step(
         "source-work" => source_pairings::source_work_pairing(t),
         "source-jobs" => source_pairings::source_jobs_pairing(t),
         "model-downloads" => downloads_pairing::model_downloads_pairing(t),
+        "autotune" => autotune_pairing::autotune_pairing(t),
         "chat-move" => chat_move_pairing::chat_move_pairing(t, v.chat_mirror_paired),
         "chat-mirror" => {
             v.chat_mirror_paired = marker_pairings::chat_mirror_pairing(t)?;

@@ -51,6 +51,7 @@
 //! Nothing in the release path calls this crate yet.
 
 pub mod account_pairings;
+pub mod autotune_pairing;
 pub mod bridged;
 pub mod capability_pairings;
 pub mod chat_move_pairing;
