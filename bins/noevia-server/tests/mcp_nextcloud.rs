@@ -118,7 +118,7 @@ async fn anything_else_is_none_and_an_address_off_the_list_is_refused() {
     let d = tempfile::tempdir().unwrap();
     let db = seed(d.path());
     let app = app(d.path());
-    let none = |app: &noevia_server::App, why: &str| {
+    let none = |app: &Arc<noevia_server::App>, why: &str| {
         let got = resolve_blocking(app, &who(A), Some(A), &origins());
         assert!(matches!(got, Decision::None), "{why}: {got:?}");
         assert_eq!(got.request_value(), Some(js_json::JValue::Null), "{why}");

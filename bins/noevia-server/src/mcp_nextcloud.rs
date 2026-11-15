@@ -120,7 +120,7 @@ impl Origins {
             return false;
         }
         let serialized = origin.ascii_serialization();
-        self.0.iter().any(|o| *o == serialized)
+        self.0.contains(&serialized)
     }
 }
 
@@ -165,7 +165,9 @@ impl PassThrough {
         plain.extend_from_slice(username.as_bytes());
         plain.push(b':');
         plain.extend_from_slice(secret);
-        let mut authorization = Zeroizing::new(String::from("Basic "));
+        // Sized up front so the encoder never reallocates (a grown buffer would leave unzeroed copies).
+        let mut authorization = Zeroizing::new(String::with_capacity(6 + 4 * (plain.len() / 3 + 1)));
+        authorization.push_str("Basic ");
         base64::engine::general_purpose::STANDARD.encode_string(plain.as_slice(), &mut *authorization);
         PassThrough {
             authorization,
