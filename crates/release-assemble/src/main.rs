@@ -23,6 +23,9 @@
 //!                                                 (core_marker::ALL by CLI or shell function name, e.g.
 //!                                                 lease, dav_listener_core_version), read without node;
 //!                                                 a refusal of the static reader adds its reason on stderr
+//! release-assemble rs-capability FILE NAME LITERAL BUILD
+//!                                                 v1, legacy or invalid(<reason>): rs_capability_version
+//!                                                 with rs_capability_build=BUILD, without node
 //! release-assemble code-body FILE                 the code lines a pairing reads, as "$(code_body FILE)"
 //!                                                 gives them (trailing blank lines dropped) plus one newline
 //! release-assemble pairing NAME TREE              one ownership pairing over an assembled tree; NAME is
@@ -36,7 +39,8 @@
 //!                                                 auto-roles-write, chat-mirror, a
 //!                                                 marker pairing (marker_pairings::ALL: lease,
 //!                                                 admission, residual, source-startup, dav-listener,
-//!                                                 index-outbox, media), or one of the facts
+//!                                                 index-outbox, media), reranker,
+//!                                                 inference-machines, or one of the facts
 //!                                                 pairings (facts::ALL: autotune-settings,
 //!                                                 idle-unload-read, model-assignments, preset-read,
 //!                                                 autotune-clear, autotune-resume, autotune-cancel,
@@ -70,13 +74,13 @@ use release_assemble::guard::{self, MoveKind};
 use release_assemble::lock::Lock;
 use release_assemble::plan::{self, Component, Resolution, Resolved};
 use release_assemble::{
-    bridged, core_marker, core_requires, digest, facts, features_reader, marker_pairings,
-    model_pairings, order, route_pairings, tar, tree,
+    bridged, capability_pairings, core_marker, core_requires, digest, facts, features_reader,
+    marker_pairings, model_pairings, order, route_pairings, rs_capability, tar, tree,
 };
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: release-assemble lock-value LOCK KEY | plan LOCK SHA | check-sha256 FILE REPO REF SUM | extract TGZ DEST [STRIP] | finish TREE SHA OUT_DIR WEB CORE SERVICES [RS] | manifest TGZ | routes-toml FILE | move-capability FILE NAME VALUE KIND | project-routes-core FILE [NAME] | core-requires FILE MODULE | features-version READER FILE | core-marker NAME FILE | code-body FILE | pairing NAME TREE [VERDICTS] | pairings TREE [--trace] [--through STEP]";
+const USAGE: &str = "usage: release-assemble lock-value LOCK KEY | plan LOCK SHA | check-sha256 FILE REPO REF SUM | extract TGZ DEST [STRIP] | finish TREE SHA OUT_DIR WEB CORE SERVICES [RS] | manifest TGZ | routes-toml FILE | move-capability FILE NAME VALUE KIND | project-routes-core FILE [NAME] | core-requires FILE MODULE | features-version READER FILE | core-marker NAME FILE | code-body FILE | pairing NAME TREE [VERDICTS] | pairings TREE [--trace] [--through STEP] | rs-capability FILE NAME LITERAL BUILD";
 
 fn write_out(bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
@@ -254,6 +258,13 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             write_out(v.word.as_bytes())?;
             Ok(ExitCode::SUCCESS)
         }
+        // `rs_capability_version FILE NAME LITERAL` with `rs_capability_build=BUILD` (council p22): v1, legacy
+        // or invalid(<reason>), one line.
+        ["rs-capability", file, name, literal, build] => {
+            let v = rs_capability::version(Path::new(file), name, literal, Path::new(build));
+            write_out(format!("{v}\n").as_bytes())?;
+            Ok(ExitCode::SUCCESS)
+        }
         ["code-body", file] => {
             let mut body = model_pairings::code_body(guard::read_file(Path::new(file)).as_deref());
             if !body.is_empty() {
@@ -315,6 +326,9 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 "auto-roles-write" => {
                     marker_pairings::auto_roles_write_pairing(t)?;
                 }
+                // The front's direct FEATURES literal against Core's marker (council p22).
+                "reranker" => capability_pairings::reranker_pairing(t)?,
+                "inference-machines" => capability_pairings::machines_pairing(t)?,
                 other if marker_pairings::by_name(other).is_some() => {
                     if let Some(p) = marker_pairings::by_name(other) {
                         marker_pairings::pairing(t, &p)?

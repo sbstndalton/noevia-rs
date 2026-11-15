@@ -27,12 +27,13 @@ const REAL: &[(&str, &str)] = &[
     ("residual", "v1"),
     ("source-startup", "v1"),
     ("dav-listener", "v1"),
+    ("machines", "v1"),
     ("index-outbox", "v3"),
     ("media", "v1"),
 ];
 
 #[test]
-fn the_ten_core_modules_read_without_node() {
+fn the_core_modules_read_without_node() {
     assert_eq!(REAL.len(), ALL.len());
     for (name, want) in REAL {
         let spec = core_marker::by_name(name).expect("spec");

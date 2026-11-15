@@ -114,6 +114,16 @@ pub const DAV_LISTENER: Spec = Spec {
     values: Values::Table(&[("rust-dav-listener-v1", "v1")]),
 };
 
+pub const MACHINES: Spec = Spec {
+    shell_name: "machines_core_version",
+    name: "machines",
+    export: "MACHINES_CLIENT_MARKER",
+    file: "core/server/rust-inference-machines.cjs",
+    absent: Absent::NoneUnlessLiteral("noevia-inference-machines-client/"),
+    // /^noevia-inference-machines-(client)\/(1)$/ printed as "v" + the version.
+    values: Values::Table(&[("noevia-inference-machines-client/1", "v1")]),
+};
+
 pub const OUTBOX: Spec = Spec {
     shell_name: "outbox_core_version",
     name: "index-outbox",
@@ -155,6 +165,7 @@ pub const ALL: &[Spec] = &[
     RESIDUAL,
     SOURCE_STARTUP,
     DAV_LISTENER,
+    MACHINES,
     OUTBOX,
     MEDIA,
 ];

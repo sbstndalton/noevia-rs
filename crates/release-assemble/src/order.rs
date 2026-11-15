@@ -15,13 +15,16 @@
 //!   unprovable declaration only after the DAV listener pair (`md_rs_deferred`). [`run`] computes each one
 //!   where the script computes it and hands it on, so no caller has to pass a VERDICTS word.
 //!
+//! The reranker settings and inference machines pairings joined [`ORDER`] in council p22 ([`capability_pairings`]).
+//!
 //! [`ORDER`] is the table; `tests/assemble_order.rs` checks it against the script (each step's anchor at a
 //! later line than the one before, every pairing label of the script either answered by one step or listed
 //! in [`NOT_PORTED`]) on a recorded extract and, with `ASSEMBLE_RELEASE_SH`, on the real script.
 //!
 //! Inert: nothing in the release path calls it (the `ASSEMBLE_RS_BIN` seam is the root's, p18-1 CONTINUE).
 use crate::{
-    bridged, facts, features_reader, guard, marker_pairings, model_pairings, route_pairings,
+    bridged, capability_pairings, facts, features_reader, guard, marker_pairings, model_pairings,
+    route_pairings,
 };
 use std::path::Path;
 
@@ -244,6 +247,11 @@ pub const ORDER: &[Step] = &[
     step("lease", "maintenance lease pairing", &["maintenance lease pairing"]), // 3695
     step("admission", "inference admission pairing", &["inference admission pairing"]), // 3867
     step(
+        "reranker",
+        "reranker settings ownership pairing",
+        &["reranker settings ownership pairing"],
+    ), // 3897
+    step(
         "chat-mirror",
         "chat mirror ownership pairing",
         &["chat mirror ownership pairing", "chat mirror schedule ownership pairing"],
@@ -252,6 +260,11 @@ pub const ORDER: &[Step] = &[
     step("source-startup", "source startup ownership pairing", &["source startup ownership pairing"]), // 4643
     step("dav-listener", "DAV listener ownership pairing", &["DAV listener ownership pairing"]), // 4792
     step("mcp-discovery-deferred", "@mcp-discovery-deferred", &[]), // 4807
+    step(
+        "inference-machines",
+        "inference machines ownership pairing",
+        &["inference machines ownership pairing"],
+    ), // 4855
     step("index-outbox", "index outbox ownership pairing", &["index outbox ownership pairing"]), // 5040
     step("media", "media worker pairing", &["media worker pairing"]), // 5213
 ];
@@ -280,12 +293,10 @@ pub const NOT_PORTED: &[&str] = &[
     "project source work ownership pairing",
     "source job ownership pairing",
     "source job store pairing",
-    "reranker settings ownership pairing",
     "web-address ownership pairing",
     "web-address POST ownership pairing",
     "chat move POST ownership pairing",
     "chat move capability pairing",
-    "inference machines ownership pairing",
 ];
 
 /// What the script knows after the ported pairings: the verdicts later guards read.
@@ -408,6 +419,8 @@ fn run_step(
             v.auto_roles_write = marker_pairings::auto_roles_write_pairing(t)?;
             Ok(())
         }
+        "reranker" => capability_pairings::reranker_pairing(t),
+        "inference-machines" => capability_pairings::machines_pairing(t),
         "chat-mirror" => {
             v.chat_mirror_paired = marker_pairings::chat_mirror_pairing(t)?;
             Ok(())
@@ -447,6 +460,9 @@ mod tests {
         for p in marker_pairings::ALL {
             assert!(by_name(p.name).is_some(), "marker pairing {} is not in ORDER", p.name);
         }
+        for n in capability_pairings::NAMES {
+            assert!(by_name(n).is_some(), "capability pairing {n} is not in ORDER");
+        }
         assert!(by_name("mcp-discovery-deferred").is_some());
     }
 
@@ -460,7 +476,11 @@ mod tests {
         assert!(at("mcp-discovery") < at("mcp-views"));
         assert!(at("auto-roles-write") < at("close-out"));
         assert!(at("dav-listener") < at("mcp-discovery-deferred"));
-        assert_eq!(at("mcp-discovery-deferred").checked_add(1), Some(at("index-outbox")));
+        // The deferred discovery refusal, then inference machines (after every other pairing guard but the
+        // index outbox and media readers), then the index outbox.
+        assert_eq!(at("mcp-discovery-deferred").checked_add(1), Some(at("inference-machines")));
+        assert_eq!(at("inference-machines").checked_add(1), Some(at("index-outbox")));
+        assert!(at("admission") < at("reranker") && at("reranker") < at("chat-mirror"));
     }
 
     #[test]
