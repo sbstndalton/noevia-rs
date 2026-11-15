@@ -273,6 +273,8 @@ fn run_one(
     engine: &dyn Engine,
     limits: &Limits,
 ) -> Outcome {
+    // noevia#2798: a new reading's files are written before the record that names them is saved.
+    let _op = crate::in_progress::hold(dir, &job.project);
     let drop_it = || {
         let _ = done(conn, job);
         Outcome::Dropped
@@ -397,7 +399,8 @@ fn run_one(
     });
     match saved {
         Ok(Saved::Stored) => {
-            document_ingest::prune_now(dir, &job.project);
+            // The whole cleanup (noevia#2798: one skipped while this job ran is run here).
+            crate::upload::prune_if_changed(dir, ctx, &job.project);
             let index = outbox::Job {
                 kind: "index",
                 project: &job.project,

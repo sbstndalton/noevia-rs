@@ -179,17 +179,29 @@ fn kiwix_box(app: &App) -> Option<bool> {
     };
     let controller = layer.controller();
     let key = Arc::as_ptr(&controller) as usize;
-    if let Some(v) = registered_kiwix(app, &controller) {
-        if let Ok(mut last) = LAST.lock() {
-            *last = Some((key, v));
-        }
-        return Some(v);
+    let registered = registered_kiwix(app, &controller);
+    let Ok(mut last) = LAST.lock() else {
+        return registered;
+    };
+    let (value, kept) = settle_kiwix(registered, *last, key);
+    *last = kept;
+    value
+}
+
+/// The last registered kiwix value and the controller it was read from.
+type LastKiwix = Option<(usize, bool)>;
+
+/// [`kiwix_box`]'s rule over what was read (noevia#2667): core's registered value when it can be read
+/// (kept as the controller's last), else the last one read from this controller, else not ready.
+fn settle_kiwix(
+    registered: Option<bool>,
+    last: LastKiwix,
+    key: usize,
+) -> (Option<bool>, LastKiwix) {
+    match registered {
+        Some(v) => (Some(v), Some((key, v))),
+        None => (last.filter(|(k, _)| *k == key).map(|(_, v)| v), last),
     }
-    LAST.lock()
-        .ok()
-        .and_then(|l| *l)
-        .filter(|(k, _)| *k == key)
-        .map(|(_, v)| v)
 }
 
 /// The facts for this deployment now. `None` while MCP discovery is not configured here (the caller
@@ -288,6 +300,39 @@ mod tests {
         assert_eq!(
             wtf16::stringify(&JValue::Arr(boxes().to_vec())).unwrap(),
             wtf16::stringify(all.get("facts").get("builtin")).unwrap()
+        );
+    }
+
+    /// noevia#2667: a store that cannot be read answers not ready until a value was read, keeps the last
+    /// one read from the same controller afterwards, and a later read takes over.
+    #[test]
+    fn the_kiwix_value_is_not_ready_until_read_then_kept_per_controller() {
+        let (none, none_kept) = settle_kiwix(None, None, 1);
+        assert_eq!(
+            (none, none_kept),
+            (None, None),
+            "unreadable, nothing read yet: not ready"
+        );
+        let (v, kept) = settle_kiwix(Some(true), none_kept, 1);
+        assert_eq!(
+            (v, kept),
+            (Some(true), Some((1, true))),
+            "a later build reads it"
+        );
+        assert_eq!(
+            settle_kiwix(None, kept, 1),
+            (Some(true), kept),
+            "unreadable again: the last one"
+        );
+        assert_eq!(
+            settle_kiwix(None, kept, 2),
+            (None, kept),
+            "another controller: not ready"
+        );
+        assert_eq!(
+            settle_kiwix(Some(false), kept, 1),
+            (Some(false), Some((1, false))),
+            "a changed registration takes over"
         );
     }
 

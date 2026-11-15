@@ -176,6 +176,8 @@ pub fn store_create_files(
     if pending.is_empty() {
         return None;
     }
+    // noevia#2798: the originals are written before the list that names them is saved.
+    let _op = crate::in_progress::hold(dir, project_id);
     let current = store::read(dir).ok()?;
     let project = store::find(&current, project_id)?;
     let mut folder = project
