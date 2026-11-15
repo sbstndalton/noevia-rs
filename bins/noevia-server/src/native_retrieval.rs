@@ -34,6 +34,9 @@
 //! - A research job's search does not see Node's in-process wanted versions (a re-index Node runs
 //!   itself; the native index writer is the outbox, which replaces a file's chunks in one
 //!   transaction). Node's own searches send theirs ([`Inputs::versions`]).
+//! - with `NOEVIA_SEARCH_VERSIONS_IN_SQL=1` (noevia#2518, off by default) the version filter runs
+//!   in the SQL ([`version_cut`]); Node's `textHitsConfigured` reads the same switch, so the two
+//!   agree only when both processes see the same value (one container environment).
 //! - those of `project_retrieval::search` (tie-order, unclaimed-legacy) and of
 //!   `project_retrieval::rerank` (the request cut at the deadline, this process's own bench).
 use std::collections::HashMap;
@@ -50,6 +53,13 @@ use prompt_framing::embedding_input::{self, Kind, Profile};
 use prompt_framing::js::units;
 
 pub use project_retrieval::search::TOP_K;
+
+/// Where the search's version filter runs: this process's `NOEVIA_SEARCH_VERSIONS_IN_SQL`
+/// ([`KNOBS`], read once at start; Node reads the same variable; only `1` turns the noevia#2518
+/// fix on).
+pub fn version_cut(knobs: &HashMap<String, String>) -> search::VersionCut {
+    search::VersionCut::from_env(knobs.get(search::VERSION_CUT_ENV).map(String::as_str))
+}
 
 pub mod engine;
 use engine::Engine;
@@ -141,11 +151,12 @@ pub struct Deps<'a> {
     pub shared_engine: bool,
 }
 
-const KNOBS: [&str; 4] = [
+const KNOBS: [&str; 5] = [
     "RAG_RERANK_POOL",
     "RAG_RERANK_KEEP",
     "RAG_RERANK_DEADLINE_MS",
     "RERANK_API_KEY",
+    search::VERSION_CUT_ENV,
 ];
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -458,6 +469,7 @@ where
         return none;
     }
     let versions = inputs.versions;
+    let cut = version_cut(deps.knobs);
     let mut found = blocking(move || {
         let conn = search::open_index(&path).ok()??;
         let target = search::Target {
@@ -465,10 +477,11 @@ where
             model: &model,
         };
         match images {
-            Some(settings) => {
-                search::search_with_images(&conn, target, &query, pool, &versions, settings).ok()
-            }
-            None => search::search(&conn, target, &query, pool, &versions)
+            Some(settings) => search::search_with_images_cut(
+                &conn, target, &query, pool, &versions, settings, cut,
+            )
+            .ok(),
+            None => search::search_cut(&conn, target, &query, pool, &versions, cut)
                 .ok()
                 .map(|text| WithImages {
                     text,
