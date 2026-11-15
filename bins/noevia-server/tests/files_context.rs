@@ -471,3 +471,39 @@ async fn the_route_defers_off_and_refuses_a_malformed_body() {
     assert_eq!((status, got), (200, json!({ "defer": "shared index" })));
     assert_eq!(on.embeds.load(Ordering::SeqCst), 0);
 }
+
+/// Council p24 (noevia#2538's deadline case, for this route): an embedding service that takes the
+/// query and never answers ends in `{defer: "deadline"}` at `STORE_DEADLINE` (25 s), under core
+/// `rust-retrieval.cjs`'s 30 s, so Node's own filesContext answers. Real time: about 25 s.
+#[tokio::test]
+async fn a_stalled_embedding_service_ends_in_a_deadline_deferral() {
+    use noevia_server::native_retrieval::STORE_DEADLINE;
+    use std::time::{Duration, Instant};
+    let r = rig("on", Some(false)).await;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let taken = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&taken);
+    tokio::spawn(async move {
+        // Every connection is kept open and never answered.
+        let mut open = Vec::new();
+        while let Ok((s, _)) = listener.accept().await {
+            count.fetch_add(1, Ordering::SeqCst);
+            open.push(s);
+        }
+    });
+    let config = r.dir.path().join("embedding-config.json");
+    let mut c: Value = serde_json::from_str(&std::fs::read_to_string(&config).unwrap()).unwrap();
+    c["active"]["baseUrl"] = json!(format!("http://{addr}"));
+    std::fs::write(&config, c.to_string()).unwrap();
+    let started = Instant::now();
+    let (status, got) = route(&r.app, &route_body(&r.want, &r.query, json!({}))).await;
+    let took = started.elapsed();
+    assert_eq!((status, got), (200, json!({ "defer": "deadline" })));
+    assert!(
+        took >= STORE_DEADLINE && took < STORE_DEADLINE + Duration::from_secs(4),
+        "{took:?}"
+    );
+    assert_eq!(taken.load(Ordering::SeqCst), 1, "the query embed was sent once");
+    assert_eq!(r.embeds.load(Ordering::SeqCst), 0, "the answering stub was not asked");
+}
