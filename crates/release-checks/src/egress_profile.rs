@@ -384,7 +384,7 @@ pub fn validate(config: &Value, project_root: &Path, cwd: &Path) -> R<()> {
     let dockerfile = context.join("Dockerfile");
     require(
         dockerfile_ok
-            && std::fs::metadata(&dockerfile)
+            && std::fs::metadata(dockerfile)
                 .map(|m| m.is_file())
                 .unwrap_or(false),
         "native recipe is missing or replaced",

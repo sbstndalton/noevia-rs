@@ -650,6 +650,21 @@ fn a_symlinked_project_root_resolves_like_python() {
         Some(json!(odd)),
     );
     assert!(validate(&c, &p.root, &cwd).is_err());
+    // `..` right after a link is taken from the link's target (physical, as Python), not lexically: link2 points
+    // at proj/deploy/egress-proxy, so link2/../egress-proxy is proj/deploy/egress-proxy (lexically it would be a
+    // missing sibling of link2).
+    let link2 = p.root.with_file_name("link2");
+    if std::os::unix::fs::symlink(p.root.join("deploy/egress-proxy"), &link2).is_err() {
+        return;
+    }
+    let mut c = rendered(&p.root);
+    let physical = format!("{}/../egress-proxy", link2.to_string_lossy());
+    set(
+        &mut c,
+        "/services/egress-rs/build/context",
+        Some(json!(physical)),
+    );
+    assert_eq!(validate(&c, &p.root, &cwd), Ok(()));
 }
 
 fn has_python() -> bool {

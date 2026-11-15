@@ -10,8 +10,9 @@
 //! stdout, exit 1) and the same pass line. One shell quirk is kept on purpose, because CI's verdict must not
 //! move: a Dockerfile's ARG value is everything `$(sed -n 's/^ARG NOEVIA_RS_REF=//p')` prints, so several
 //! matching lines join with newlines and trailing empty ones vanish (a second, empty `ARG NOEVIA_RS_REF=`
-//! line after the right one passes; noevia#2894). A file the script cannot read (sed fails under
-//! `pipefail`) is an [`Error::Io`], the script's exit 2.
+//! line after the right one passes; noevia#2894). A lock or base lock the script cannot read (its `val` pipeline
+//! fails under `pipefail`) is an [`Error::Io`], the script's exit 2; an unreadable Dockerfile reads as empty, as in
+//! the script.
 
 use crate::text::{is_lower_hex, lock_value, sed_output, show};
 use std::path::{Path, PathBuf};
@@ -123,7 +124,9 @@ pub fn check(
                     "services/{svc}/Dockerfile missing from the assembled tree"
                 )))
             }
-            Err(Unreadable) => return Err(Error::Io(df)),
+            // `[ "$(sed … "$df")" = … ]`: no pipeline, so a sed failure is just an empty value (a refusal
+            // unless the wanted pin is empty too).
+            Err(Unreadable) => Vec::new(),
         };
         if sed_output(&text, b"ARG NOEVIA_RS_REF=") != want_ref {
             return Ok(refused(&format!(

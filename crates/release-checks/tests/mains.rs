@@ -100,7 +100,7 @@ fn differential_against_the_scripts_loop() {
         );
         let Ok(out) = Command::new("bash")
             .arg("-c")
-            .arg(&script)
+            .arg(script)
             .arg("excerpt")
             .arg(&sh_dir)
             .arg(&rs)

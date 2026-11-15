@@ -8,8 +8,9 @@
 //!   release-checks mains-pins <services-dir> <rs-ref> <rs-sha256>              = check-mains-assemble.sh's
 //!                  Services Dockerfile pin rewrite (in place) and its ::notice:: line
 //!
-//! Exit codes are each script's own; 2 is also a usage error or an unreadable input (the scripts' sed under
-//! `set -e`), with a `release-checks: ` line on stderr.
+//! Exit codes are each script's own (a missing required argument is bash's 1); 2 is also a usage error of this
+//! binary or an unreadable lock (the scripts' sed under `set -e`), with a `release-checks: ` line on stderr.
+//! egress-ref without CHECK_EGRESS_REPO and outside a checkout exits 1 here (the script: git's 128).
 #![forbid(unsafe_code)]
 
 use release_checks::{egress_profile, egress_ref, mains, services_pins};
@@ -50,10 +51,12 @@ fn services_rs_pins(args: &[String], out: &mut impl Write, err: &mut impl Write)
         args.first().filter(|a| !a.is_empty()),
         args.get(1).filter(|a| !a.is_empty()),
     ) else {
-        return usage(
+        // The script's `${1:?}` / `${2:?}`: bash exits 1.
+        let _ = usage(
             err,
             "usage: release-checks services-rs-pins <assembled-tree> <lock> [<base-lock>]",
         );
+        return 1;
     };
     let base = args.get(2).filter(|a| !a.is_empty()).map(Path::new);
     match services_pins::check(&services_pins::Disk, Path::new(tree), Path::new(lock), base) {
