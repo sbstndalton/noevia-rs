@@ -8,6 +8,9 @@
 //! and trailing newlines, C-locale `sort`, `cut -c1-200`, bash's integer rules for the counters (a leading 0 is
 //! octal; an invalid number makes the test false), and the remote half's `<state>.remote` file.
 //!
+//! Script quirks kept for parity (fix both sides together): noevia#2915 (octal counters and `--oneshot-max`, empty
+//! TSV fields shifting columns, a prefix change reporting every old container as gone).
+//!
 //! Named differences (not reachable through the differential, or not byte-equal on purpose):
 //! - the remote probe is `remote_services::probe` (reqwest, no proxy, no redirects) instead of sourcing
 //!   remote-services.sh, so the "remote-services.sh not found" warning cannot happen and `REMOTE_SERVICES_SCRIPT`
