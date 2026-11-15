@@ -65,43 +65,8 @@ pub struct Request {
     pub nextcloud: Option<PassHeaders>,
 }
 
-/// The Nextcloud pass-through's headers as a call carries them. They hold the account's storage
-/// credential (`Authorization: Basic ...`), so `Debug` prints the header names only and the values are
-/// wiped when the last copy goes (noevia#2904 item 1): a `{request:?}` never prints the credential.
-#[derive(Clone, PartialEq)]
-pub struct PassHeaders(Vec<(String, String)>);
-
-impl PassHeaders {
-    pub fn new(pairs: Vec<(String, String)>) -> PassHeaders {
-        PassHeaders(pairs)
-    }
-
-    /// The pairs in the order they are sent.
-    pub fn pairs(&self) -> &[(String, String)] {
-        &self.0
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-}
-
-impl std::fmt::Debug for PassHeaders {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_list()
-            .entries(self.0.iter().map(|(k, _)| format!("{k}: <redacted>")))
-            .finish()
-    }
-}
-
-impl Drop for PassHeaders {
-    fn drop(&mut self) {
-        use zeroize::Zeroize as _;
-        for (_, v) in &mut self.0 {
-            v.zeroize();
-        }
-    }
-}
+/// The Nextcloud pass-through's headers (defined beside the pass-through, which is not feature-gated).
+pub use crate::mcp_nextcloud::PassHeaders;
 
 impl Request {
     /// The request body of `POST /v1/mcp/call`.
@@ -873,7 +838,7 @@ mod tests {
         let body = js_json::parse(r#"{"server":"s","name":"t","user":"u","workspaceUser":null,"arguments":{"q":1},"write":true,"nextcloud":{"Authorization":"Basic x"}}"#).unwrap();
         let r = Request::from_json(&body).unwrap();
         assert_eq!(
-            (r.user.as_str(), r.workspace_user, r.write),
+            (r.user.as_str(), r.workspace_user.as_deref(), r.write),
             ("u", None, true)
         );
         assert_eq!(

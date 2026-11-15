@@ -150,6 +150,45 @@ impl Storage {
     }
 }
 
+/// The Nextcloud pass-through's headers as a call carries them (mcp_call.rs `Request::nextcloud`). They hold the account's storage
+/// credential (`Authorization: Basic ...`), so `Debug` prints the header names only (noevia#2904 item 1):
+/// a `{request:?}` never prints the credential. Each copy wipes its values when dropped; the copies the
+/// transport makes to send them (and a parsed request body's text) are not wiped.
+#[derive(Clone, PartialEq)]
+pub struct PassHeaders(Vec<(String, String)>);
+
+impl PassHeaders {
+    pub fn new(pairs: Vec<(String, String)>) -> PassHeaders {
+        PassHeaders(pairs)
+    }
+
+    /// The pairs in the order they are sent.
+    pub fn pairs(&self) -> &[(String, String)] {
+        &self.0
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl std::fmt::Debug for PassHeaders {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list()
+            .entries(self.0.iter().map(|(k, _)| format!("{k}: <redacted>")))
+            .finish()
+    }
+}
+
+impl Drop for PassHeaders {
+    fn drop(&mut self) {
+        use zeroize::Zeroize as _;
+        for (_, v) in &mut self.0 {
+            v.zeroize();
+        }
+    }
+}
+
 /// The two headers for one call. No `Debug`, `Clone` or serialization: it carries the credential.
 pub struct PassThrough {
     authorization: Zeroizing<String>,
@@ -182,10 +221,9 @@ impl PassThrough {
         ]
     }
 
-    /// mcp_call.rs `Request::nextcloud`: the same pairs, as Node sends them (redacted in `Debug`,
-    /// wiped on drop: noevia#2904 item 1).
-    pub fn as_request(&self) -> crate::mcp_call::PassHeaders {
-        crate::mcp_call::PassHeaders::new(vec![
+    /// mcp_call.rs `Request::nextcloud`: the same pairs, as Node sends them ([`PassHeaders`]).
+    pub fn as_request(&self) -> PassHeaders {
+        PassHeaders::new(vec![
             ("Authorization".into(), self.authorization.to_string()),
             (USER_HEADER.into(), self.user.clone()),
         ])
