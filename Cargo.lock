@@ -1122,6 +1122,7 @@ name = "docling-service"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "docling-extract",
  "js-json",
  "nix",
  "proptest",

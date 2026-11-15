@@ -8,6 +8,7 @@ publish.workspace = true
 [lints]
 workspace = true
 [dependencies]
+docling-extract = { path = "../docling-extract" }
 serde_json = "1"
 nix = { version = "0.30", features = ["signal", "process"] }
 tempfile = "3"
