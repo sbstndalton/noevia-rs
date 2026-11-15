@@ -14,6 +14,7 @@ pub mod admit;
 pub mod builder;
 pub mod engine;
 pub mod runner;
+pub mod wired;
 
 pub use builder::{Build, Builder, BuilderDeps, Completion, Fallback, Message};
 pub use runner::{BrainStore, DirStore, Runner, Source};

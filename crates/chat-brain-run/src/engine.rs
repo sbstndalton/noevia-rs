@@ -19,7 +19,7 @@ pub const MAX_REPLY_BYTES: usize = 4 * 1024 * 1024;
 /// `REJECTED`: an engine that refuses the constraint fields; retried once without them.
 pub const REJECTED: [u16; 3] = [400, 422, 501];
 /// The `json_schema.name` core sends. It is the task packet's name also for a brain (core passes one
-/// `complete` to both); the local engine ignores the name.
+/// `complete` to both); the local engine ignores the name (noevia#2870 item 2).
 pub const SCHEMA_NAME: &str = "task_packet";
 
 /// The provider row `getProvider(providerId)` gives: its address and whether its capabilities declare
