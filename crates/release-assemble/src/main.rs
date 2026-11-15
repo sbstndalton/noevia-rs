@@ -47,7 +47,7 @@
 //!                                                 inference-machines, large-document-lock,
 //!                                                 source-work, source-jobs, model-downloads,
 //!                                                 chat-move, autotune, budget-watch,
-//!                                                 calibration-worker, or one of the facts
+//!                                                 calibration-worker, chat-turn, or one of the facts
 //!                                                 pairings (facts::ALL: autotune-settings,
 //!                                                 idle-unload-read, model-assignments, preset-read,
 //!                                                 autotune-clear, autotune-resume, autotune-cancel,
@@ -374,6 +374,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 "model-downloads" => release_assemble::downloads_pairing::model_downloads_pairing(t)?,
                 "autotune" => release_assemble::autotune_pairing::autotune_pairing(t)?,
                 "budget-watch" => release_assemble::worker_pairings::budget_watch_pairing(t)?,
+                "chat-turn" => release_assemble::chat_turn_pairing::chat_turn_pairing(t)?,
                 "calibration-worker" => release_assemble::worker_pairings::calibration_worker_pairing(t)?,
                 // The chat mirror verdict first, as the script has it by then.
                 "chat-move" => {

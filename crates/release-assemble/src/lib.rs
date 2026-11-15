@@ -55,6 +55,7 @@ pub mod autotune_pairing;
 pub mod bridged;
 pub mod capability_pairings;
 pub mod chat_move_pairing;
+pub mod chat_turn_pairing;
 pub mod core_marker;
 pub mod core_requires;
 pub mod digest;

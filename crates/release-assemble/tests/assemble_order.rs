@@ -171,12 +171,13 @@ fn every_step_label_is_a_refusal_of_the_crate() {
         include_str!("../src/account_pairings.rs"),
         include_str!("../src/capability_pairings.rs"),
         include_str!("../src/web_address_pairings.rs"),
-        // council p25's seven.
+        // council p25's eight.
         include_str!("../src/source_pairings.rs"),
         include_str!("../src/downloads_pairing.rs"),
         include_str!("../src/chat_move_pairing.rs"),
         include_str!("../src/autotune_pairing.rs"),
         include_str!("../src/worker_pairings.rs"),
+        include_str!("../src/chat_turn_pairing.rs"),
     ]
     .concat();
     for s in ORDER {
