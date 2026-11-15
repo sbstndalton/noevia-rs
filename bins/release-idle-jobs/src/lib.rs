@@ -114,7 +114,9 @@ pub fn gate(args: &[String], env: &Env) -> Outcome {
     if state_root.is_empty() {
         return error("no-state-root");
     }
-    if !(cap.is_finite() && cap.trunc() == cap) || cap < 1.0 {
+    // `!Number.isInteger(cap) || cap < 1`.
+    let whole = cap.is_finite() && cap.trunc() == cap;
+    if !whole || cap < 1.0 {
         return error("bad-cap");
     }
     match prove_strict(&env.tmp_dir) {
