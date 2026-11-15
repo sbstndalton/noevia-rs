@@ -492,14 +492,24 @@ async fn a_reasoner_off_the_keep_list_is_refused_by_budget_before_any_call() {
 struct TableGates {
     runner: Mutex<Vec<Result<bool, String>>>,
     builder: Result<bool, String>,
+    model: Result<String, String>,
     asked: Mutex<Vec<&'static str>>,
 }
 
 impl TableGates {
     fn new(runner: Vec<Result<bool, String>>, builder: Result<bool, String>) -> Arc<TableGates> {
+        Self::with_model(runner, builder, Ok("qa-reasoner".to_string()))
+    }
+
+    fn with_model(
+        runner: Vec<Result<bool, String>>,
+        builder: Result<bool, String>,
+        model: Result<String, String>,
+    ) -> Arc<TableGates> {
         Arc::new(TableGates {
             runner: Mutex::new(runner),
             builder,
+            model,
             asked: Mutex::new(Vec::new()),
         })
     }
@@ -513,6 +523,10 @@ impl Gates for TableGates {
     fn builder(&self) -> Result<bool, String> {
         self.asked.lock().unwrap().push("builder");
         self.builder.clone()
+    }
+    fn reasoner_model(&self) -> Result<String, String> {
+        self.asked.lock().unwrap().push("model");
+        self.model.clone()
     }
 }
 
@@ -547,7 +561,21 @@ async fn gates_answered_here_ask_core_only_for_an_open_build() {
     assert!(!b.enabled, "the builder's gate is this process's");
     assert_eq!(b.model, "qa-reasoner", "the rest is core's");
     assert_eq!(*core.calls.lock().unwrap(), vec![format!("build {U} c1")]);
-    assert_eq!(*gates.asked.lock().unwrap(), vec!["runner", "builder"]);
+    assert_eq!(*gates.asked.lock().unwrap(), vec!["runner", "builder"], "no model() while off");
+
+    // With the builder on, the reasoner model setting is this process's too (untrimmed: the builder trims).
+    let core = FakeCore::new(Ok(build_facts("http://127.0.0.1:1/v1/", true)), vec![]);
+    let gates = TableGates::with_model(vec![Ok(true)], Ok(true), Ok(" qa-native ".to_string()));
+    let with = WithGates::new(Shared(Arc::clone(&core)), gates.clone());
+    let b = with.facts(U, "c1", true).await.unwrap().builder.unwrap();
+    assert_eq!((b.enabled, b.model.as_str()), (true, " qa-native "));
+    assert_eq!(b.loaded_model.as_deref(), Some("qa-reasoner"), "still core's");
+    assert_eq!(*gates.asked.lock().unwrap(), vec!["runner", "builder", "model"]);
+    let with = WithGates::new(
+        Shared(Arc::clone(&core)),
+        TableGates::with_model(vec![Ok(true)], Ok(true), Err("framing settings".into())),
+    );
+    assert_eq!(with.facts(U, "c1", true).await.unwrap_err(), "framing settings");
 
     // A gate that throws is the facts read's error (the build reports `error`); core is not asked.
     let core = FakeCore::new(Ok(build_facts("http://127.0.0.1:1/v1/", true)), vec![]);
@@ -584,7 +612,10 @@ async fn a_whole_build_with_gates_here_rechecks_without_core() {
     assert_eq!(BrainExecutor::run(&brain, U, "c1").await, "built");
     assert!(server_projects::chat_brain::read_brain(&dir, "c1").is_some());
     assert_eq!(*core.calls.lock().unwrap(), vec![format!("build {U} c1")], "no recheck call");
-    assert_eq!(*gates.asked.lock().unwrap(), vec!["runner", "builder", "runner"]);
+    assert_eq!(
+        *gates.asked.lock().unwrap(),
+        vec!["runner", "builder", "model", "runner"]
+    );
     assert_eq!(seen.lock().unwrap().len(), 1);
     assert_eq!(core.lines.lock().unwrap().len(), 1, "the decision line reached core");
 

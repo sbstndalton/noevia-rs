@@ -183,6 +183,42 @@ fn the_gates_follow_core_over_every_combination() -> Result<(), Error> {
 }
 
 #[test]
+fn the_reasoner_model_is_core_framing_settings_get_as_the_builder_reads_it() -> Result<(), Error> {
+    let h = Harness::new()?;
+    let gates = AccountGates::new(&h.app);
+    assert_eq!(gates.reasoner_model()?, "", "no row");
+    let lone = js_json::wtf16::lone_char(0xd800).expect("surrogate");
+    for (row, want) in [
+        (r#"{"framingRouterModel":"qa-router","framingReasonerModel":"qa-reasoner"}"#, "qa-reasoner".to_string()),
+        (r#"{"framingReasonerModel":" qa-reasoner "}"#, " qa-reasoner ".to_string()),
+        (r#"{"framingReasonerModel":""}"#, String::new()),
+        (r#"{"framingRouterModel":"qa-router"}"#, String::new()),
+        // String(x) of a truthy non-string, as the builder's `String(model() || '')` makes it.
+        (r#"{"framingReasonerModel":5}"#, "5".to_string()),
+        (r#"{"framingReasonerModel":0}"#, String::new()),
+        (r#"{"framingReasonerModel":true}"#, "true".to_string()),
+        (r#"{"framingReasonerModel":[1,"a"]}"#, "1,a".to_string()),
+        (r#"{"framingReasonerModel":{}}"#, "[object Object]".to_string()),
+        // JSON.parse: the last duplicate wins; a lone surrogate is kept.
+        (r#"{"framingReasonerModel":"qa-a","framingReasonerModel":"qa-b"}"#, "qa-b".to_string()),
+        (r#"{"framingReasonerModel":"qa-\ud800"}"#, format!("qa-{lone}")),
+        // Not an object with the key, or not JSON: ''.
+        (r#"[{"framingReasonerModel":"qa-a"}]"#, String::new()),
+        (r#""qa-reasoner""#, String::new()),
+        ("null", String::new()),
+        ("not json", String::new()),
+        ("", String::new()),
+    ] {
+        h.set("framing:roles", row)?;
+        assert_eq!(gates.reasoner_model()?, want, "{row}");
+    }
+    // A row this port cannot hold is an error, never a guessed model.
+    h.set("framing:roles", "{\"framingReasonerModel\":\"qa-\u{10f800}\"}")?;
+    assert!(gates.reasoner_model().is_err());
+    Ok(())
+}
+
+#[test]
 fn the_gates_end_with_the_server() -> Result<(), Error> {
     let h = Harness::new()?;
     let gates = AccountGates::new(&h.app);

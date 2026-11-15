@@ -260,15 +260,17 @@ impl FactsSource for Bridge {
     }
 }
 
-/// The flags this process answers itself (council p26-1, p25-1 CONTINUE 5): core's index.cjs gates over
-/// this process's own account store, so the re-check never asks core and an account whose gate is off
-/// costs no facts call at all.
+/// The facts this process answers itself (council p26-1, p25-1 CONTINUE 5): core's index.cjs gates and the
+/// reasoner model setting over this process's own account store, so the re-check never asks core and an
+/// account whose gate is off costs no facts call at all.
 pub trait Gates: Send + Sync + 'static {
     /// The runner's `enabled(userId)`: `features.enabled('framingReasoner') && vaultMirrorAvailable(userId)
     /// && readPreferences(dir).enabled`.
     fn runner(&self, user: &str) -> Result<bool, String>;
     /// The builder's `enabled()`: `features.enabled('framingReasoner') && features.enabled('chatFraming')`.
     fn builder(&self) -> Result<bool, String>;
+    /// The builder's `model()`: `String(framingSettings.get().framingReasonerModel || '')`.
+    fn reasoner_model(&self) -> Result<String, String>;
 }
 
 /// [`Gates`] over the account store ([`server_account::Account`]); `Err` while it cannot be opened or
@@ -302,6 +304,12 @@ impl Gates for AccountGates {
     fn builder(&self) -> Result<bool, String> {
         self.account()?
             .brain_builder_enabled()
+            .map_err(|e| e.to_string())
+    }
+
+    fn reasoner_model(&self) -> Result<String, String> {
+        self.account()?
+            .brain_reasoner_model()
             .map_err(|e| e.to_string())
     }
 }
@@ -339,10 +347,10 @@ impl<F: FactsSource> FactsSource for WithGates<F> {
     }
 }
 
-async fn gate_off_thread(
+async fn off_thread<T: Send + 'static>(
     gates: Arc<dyn Gates>,
-    read: impl FnOnce(&dyn Gates) -> Result<bool, String> + Send + 'static,
-) -> Result<bool, String> {
+    read: impl FnOnce(&dyn Gates) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
     match tokio::task::spawn_blocking(move || read(&*gates)).await {
         Ok(answer) => answer,
         Err(_) => Err("brain gate failed".to_string()),
@@ -357,7 +365,7 @@ async fn gated_facts<F: FactsSource>(
     build: bool,
 ) -> Result<Facts, String> {
     let u = user.clone();
-    let enabled = gate_off_thread(Arc::clone(&gates), move |g| g.runner(&u)).await?;
+    let enabled = off_thread(Arc::clone(&gates), move |g| g.runner(&u)).await?;
     if !build || !enabled {
         return Ok(Facts {
             enabled,
@@ -365,10 +373,18 @@ async fn gated_facts<F: FactsSource>(
         });
     }
     let mut facts = core.facts(&user, &chat, true).await?;
-    let builder_on = gate_off_thread(gates, |g| g.builder()).await?;
+    // The builder's own reads, in its order: enabled(), then model() only when it is on.
+    let (builder_on, model) = off_thread(gates, |g| {
+        let on = g.builder()?;
+        Ok((on, if on { Some(g.reasoner_model()?) } else { None }))
+    })
+    .await?;
     facts.enabled = enabled;
     if let Some(b) = facts.builder.as_mut() {
         b.enabled = builder_on;
+        if let Some(model) = model {
+            b.model = model;
+        }
     }
     Ok(facts)
 }

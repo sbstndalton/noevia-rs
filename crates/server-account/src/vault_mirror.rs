@@ -25,6 +25,8 @@ use std::sync::OnceLock;
 pub const PATH: &str = "/api/chat-vault-mirror/preferences";
 const FILE: &str = "chat-vault-mirror.json";
 const INVALID: &str = "enabled must be true or false";
+/// chat-framing.cjs `SETTINGS_KEY`: the framing roles (router and reasoner model ids).
+const FRAMING_ROLES_KEY: &str = "framing:roles";
 
 /// `readPreferences(dir)`: `{enabled: data?.enabled === true}`; a missing or unreadable file is off.
 fn read(dir: &Path) -> bool {
@@ -102,6 +104,43 @@ impl Account {
                 .map_err(|_| StoreError::NotReady("account directory".into()))?;
             Ok(read(&dir))
         })
+    }
+
+    /// The builder's `model()` as it reads it: `String(framingSettings.get().framingReasonerModel || '')`,
+    /// where core's `createFramingSettings` gives `saved?.framingReasonerModel || ''` of
+    /// `JSON.parse(settings['framing:roles'] || 'null')` (unparseable = `null`). Core parses the row once
+    /// at start and keeps its own saves in memory; this reads the persisted row on each build, which is
+    /// the same value while core is the row's only writer (named difference). `Err` is `String()`'s
+    /// throw, or a row this port cannot hold (a character of U+10F800..=U+10FFFF, stricter only).
+    pub fn brain_reasoner_model(&self) -> Result<String, StoreError> {
+        use server_store::rusqlite::types::Value;
+        let raw = self.writer.read(|reader| {
+            reader.row(
+                "SELECT value FROM settings WHERE key=?1",
+                [FRAMING_ROLES_KEY],
+                |r| r.get::<_, Value>(0),
+            )
+        })?;
+        // better-sqlite3 hands text back as a string and a blob as a Buffer (`|| 'null'` keeps both, and
+        // JSON.parse reads a Buffer as its UTF-8 text); a number parses to a number, which has no keys.
+        let text = match raw {
+            Some(Value::Text(t)) if !t.is_empty() => t,
+            Some(Value::Blob(b)) => String::from_utf8_lossy(&b).into_owned(),
+            _ => return Ok(String::new()),
+        };
+        let saved = match js_json::wtf16::parse(&text) {
+            Ok(v) => v,
+            Err(js_json::wtf16::Refusal::Invalid) => return Ok(String::new()),
+            Err(js_json::wtf16::Refusal::Unsupported) => {
+                return Err(StoreError::NotReady("framing settings".into()))
+            }
+        };
+        // `saved?.framingReasonerModel`: a primitive or an array has no such key.
+        let model = saved.get("framingReasonerModel");
+        if !model.truthy() {
+            return Ok(String::new());
+        }
+        js_json::to_js_string(model).map_err(|_| StoreError::NotReady("framing settings".into()))
     }
 
     /// The builder's `enabled()`: `features.enabled('framingReasoner') && features.enabled('chatFraming')`.
