@@ -62,7 +62,7 @@ pub fn front_files(tree: &Path) -> Vec<PathBuf> {
         for n in names {
             let src = tree.join("rs/crates").join(n).join("src");
             // The glob matches only a `src` that exists (through links).
-            if fs::metadata(&src).is_ok() {
+            if src.exists() {
                 starts.push(src);
             }
         }
@@ -225,7 +225,9 @@ pub fn sed_capture(text: &[u8], prefix: &str, min: usize, ok: fn(u8) -> bool, su
         if n < min {
             continue;
         }
-        let (cap, tail) = rest.split_at(n);
+        let Some((cap, tail)) = rest.split_at_checked(n) else {
+            continue;
+        };
         if suffix.iter().any(|s| tail == s.as_bytes()) {
             out.push(cap.to_vec());
         }

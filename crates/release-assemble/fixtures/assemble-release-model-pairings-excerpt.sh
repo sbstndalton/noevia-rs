@@ -1,6 +1,6 @@
 # Verbatim lines of noevia deploy/tools/assemble-release.sh at noevia origin/main f23eb731: the node-backed primitive
 # core_requires, code_body, the ex_* names and the three track R11 model pairings (council p12). Each '#@<name>' section
-# is a contiguous run of the script (tests/model_pairings.rs checks it when ASSEMBLE_RELEASE_SH is set).
+# is a contiguous run of the script (code_body and ex_names refreshed from noevia main 02a649bc in council p26) (tests/model_pairings.rs checks it when ASSEMBLE_RELEASE_SH is set).
 #@core_requires
 core_requires() {
   [ -f "$1" ] || { echo no; return; }
@@ -95,6 +95,7 @@ code_body() {
   awk '
     block { if (index($0, "*/")) block = 0; next }
     /^#\[cfg\(test\)\]/ { pend = 1; next }
+    pend && ($0 ~ /^#\[/ || $0 ~ /^[ \t]*$/) { next }
     pend { pend = 0; if ($0 ~ /^(pub(\([a-z]+\))? )?mod[ \t]/) exit }
     { line = $0; sub(/^[ \t]+/, "", line) }
     line ~ /^\/\// { next }
@@ -105,8 +106,11 @@ code_body() {
 #@ex_names
 ex_rs_src="$tree/rs/bins/noevia-server/src"
 ex_core="$tree/core/server"
+# The front's source files: bins/noevia-server/src and every crates/*/src (other binaries are other services; never
+# tests/, benches/, a src/**/tests.rs or a src/**/tests/ module), sorted.
+ex_front_files() { { find "$tree"/rs/bins/noevia-server/src "$tree"/rs/crates/*/src -type f -name '*.rs' ! -name tests.rs ! -path "$tree/rs/*/src/*tests/*" 2>/dev/null || true; } | LC_ALL=C sort; }
 # A front that names a switch but whose executor module is not where the guard looks is refused: the markers moved.
-ex_front_named() { grep -rqsF --include='*.rs' -e "$1" "$ex_rs_src"; }
+ex_front_named() { local f; while IFS= read -r f; do grep -qsF -e "$1" "$f" && return 0; done < <(ex_front_files); return 1; }
 #@model_writes
 # Rust port R11: the inference budget and idle unload PUTs (NOEVIA_RUST_MODEL_WRITES). The front's side is
 # model_writes_routes.rs (a dispatch override: the route rows stay GET-only); Core's is rust-model-writes.cjs (its

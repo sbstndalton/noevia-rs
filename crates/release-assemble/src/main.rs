@@ -47,7 +47,8 @@
 //!                                                 inference-machines, large-document-lock,
 //!                                                 source-work, source-jobs, model-downloads,
 //!                                                 chat-move, autotune, budget-watch,
-//!                                                 calibration-worker, chat-turn, or one of the facts
+//!                                                 calibration-worker, chat-turn, chat-executor,
+//!                                                 code-executor, or one of the facts
 //!                                                 pairings (facts::ALL: autotune-settings,
 //!                                                 idle-unload-read, model-assignments, preset-read,
 //!                                                 autotune-clear, autotune-resume, autotune-cancel,

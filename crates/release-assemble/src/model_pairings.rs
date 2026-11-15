@@ -35,6 +35,11 @@ pub fn code_body(src: Option<&[u8]>) -> Vec<u8> {
             pend = true;
             continue;
         }
+        // Attributes and blank lines between the `#[cfg(test)]` and its `mod` keep it pending (council p26:
+        // the script gained this rule after f23eb731, as in `#[cfg(test)] #[allow(clippy::unwrap_used)] mod tests`).
+        if pend && (raw.starts_with(b"#[") || raw.iter().all(|c| *c == b' ' || *c == b'\t')) {
+            continue;
+        }
         if pend {
             pend = false;
             if module.as_ref().is_some_and(|re| re.is_match(raw)) {
@@ -78,10 +83,11 @@ pub fn text_has(text: &[u8], pattern: &str) -> bool {
     }
 }
 
-/// `ex_front_named NEEDLE`: `grep -rqsF --include='*.rs' -e NEEDLE "$ex_rs_src"`. The directory itself is
-/// followed when it is a link; links met inside it are skipped, as `grep -r` does. A missing directory is false.
+/// `ex_front_named NEEDLE`: some front source file ([`crate::executor_pairings::front_files`]:
+/// bins/noevia-server/src and every crates/*/src, no tests) holds the needle. Council p26: the script's
+/// helper walked only bins/noevia-server/src with `grep -r` at f23eb731; on main it walks `ex_front_files`.
 pub fn front_named(tree: &Path, needle: &str) -> bool {
-    grep_rs_files(&rs_src(tree), needle)
+    crate::executor_pairings::front_named(tree, needle)
 }
 
 /// `grep -rqsF --include='*.rs' -e NEEDLE DIR` (council p25 shares it): DIR itself is followed when it is a
