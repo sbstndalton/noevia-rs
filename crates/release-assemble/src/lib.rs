@@ -40,6 +40,9 @@
 //!   auto-roles write, maintenance lease, inference admission, chat mirror, residual fallbacks, source startup,
 //!   DAV listener, index outbox, media background) without node, one tokenizer and one element splitter.
 //!
+//! - [`rs_capability`] (council p22): `rs_capability_version` (noevia deploy/tools/lib/rs-capability.cjs `detect`
+//!   and the Cargo half of `deriveFeatures`) without node, replayed against the helper's recorded cases.
+//!
 //! Nothing in the release path calls this crate yet.
 
 pub mod bridged;
@@ -55,6 +58,7 @@ pub mod model_pairings;
 pub mod order;
 pub mod plan;
 pub mod route_pairings;
+pub mod rs_capability;
 pub mod source;
 pub mod static_marker;
 pub mod tar;
