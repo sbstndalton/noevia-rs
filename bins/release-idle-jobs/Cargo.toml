@@ -1,0 +1,22 @@
+[package]
+name = "release-idle-jobs"
+version = "0.1.0"
+description = "The Coding-job part of a release idle gate (noevia deploy/tools/release-idle-jobs.cjs, #1391) over the native job store's strict list; unused until the release kit calls it"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "release-idle-jobs"
+path = "src/main.rs"
+
+[dependencies]
+server-projects = { path = "../../crates/server-projects" }
+
+[dev-dependencies]
+tempfile = "3"
+sha2 = "0.10"
