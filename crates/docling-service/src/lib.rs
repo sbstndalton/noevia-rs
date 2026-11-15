@@ -32,6 +32,32 @@ pub const FORMATS: &[&str] = &[
     ".pdf", ".png", ".pptx", ".tif", ".tiff", ".xlsx",
 ];
 
+/// Who applies the extraction policy (page statuses, caps, the native-text fallback, OCR marks, figure
+/// caps). `NOEVIA_DOCLING_POLICY` unset, empty, `python` or anything else: the worker runs extract.py's
+/// `extract` and its reply is the answer (today). `rust`: the worker runs engine_raw.py's `raw` (the
+/// engine's results only) and crates/docling-extract applies the same policy here. `rust` needs an
+/// image that ships engine_raw.py; without it the worker cannot start and requests get 503.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Policy {
+    Python,
+    Rust,
+}
+impl Policy {
+    pub fn from_value(value: Option<&str>) -> Self {
+        match value {
+            Some("rust") => Self::Rust,
+            _ => Self::Python,
+        }
+    }
+    /// The worker's `module:function`.
+    pub fn target(self) -> &'static str {
+        match self {
+            Self::Python => "extract:extract",
+            Self::Rust => "engine_raw:raw",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Config {
     pub python: PathBuf,
@@ -43,6 +69,10 @@ pub struct Config {
     pub header_timeout: Duration,
     /// #1867: the largest body of a ranged request.
     pub ranged_body_cap: usize,
+    /// NOEVIA_DOCLING_POLICY (off = Python).
+    pub policy: Policy,
+    /// The two values extract.py reads from the environment, for the Rust policy.
+    pub extract_settings: docling_extract::Settings,
 }
 impl Config {
     pub fn production(directory: PathBuf) -> Self {
@@ -59,6 +89,8 @@ impl Config {
                 .and_then(|v| v.trim().parse::<usize>().ok())
                 .filter(|v| *v > 0)
                 .unwrap_or(RANGED_BODY_CAP),
+            policy: Policy::from_value(std::env::var("NOEVIA_DOCLING_POLICY").ok().as_deref()),
+            extract_settings: docling_extract::Settings::from_env(),
         }
     }
 }
@@ -116,7 +148,7 @@ impl Worker {
     async fn start(&mut self, deadline: Instant) -> Result<(), Failure> {
         let mut child = Command::new(&self.config.python)
             .arg(self.config.directory.join("isolated_worker.py"))
-            .args(["--stdout-replies", "extract:extract"])
+            .args(["--stdout-replies", self.config.policy.target()])
             .current_dir(&self.config.directory)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -247,7 +279,11 @@ impl Worker {
             .and_then(|v| v);
         match reply {
             Ok(Value::Object(mut object)) if object.len() == 1 && object.contains_key("ok") => {
-                object.remove("ok").ok_or(Failure::Conversion)
+                let value = object.remove("ok").ok_or(Failure::Conversion)?;
+                match self.config.policy {
+                    Policy::Python => Ok(value),
+                    Policy::Rust => self.apply_policy(value, path, name, figures, pages),
+                }
             }
             Ok(value) if value == json!({"error":true}) => Err(Failure::Conversion),
             Ok(_) => {
@@ -259,6 +295,35 @@ impl Worker {
                 Err(error)
             }
         }
+    }
+}
+
+impl Worker {
+    /// NOEVIA_DOCLING_POLICY=rust: the engine's raw results through docling-extract, giving the value
+    /// extract.py's `extract` would have answered. A reply that is not the raw shape is a conversion
+    /// failure (the warm worker is kept, as for `{"error": true}`).
+    fn apply_policy(
+        &self,
+        value: Value,
+        path: &std::path::Path,
+        name: &str,
+        figures: bool,
+        pages: Option<(u64, u64)>,
+    ) -> Result<Value, Failure> {
+        let raw: docling_extract::raw::RawConversion =
+            serde_json::from_value(value).map_err(|_| Failure::Conversion)?;
+        let pages = match pages {
+            Some((first, last)) => Some((
+                i64::try_from(first).map_err(|_| Failure::Conversion)?,
+                i64::try_from(last).map_err(|_| Failure::Conversion)?,
+            )),
+            None => None,
+        };
+        let path = path.to_str().ok_or(Failure::Conversion)?;
+        let settings = &self.config.extract_settings;
+        let out = docling_extract::raw::extract_raw(raw, settings, path, name, figures, pages)
+            .map_err(|_| Failure::Conversion)?;
+        serde_json::to_value(&out).map_err(|_| Failure::Conversion)
     }
 }
 

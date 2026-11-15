@@ -23,6 +23,8 @@ for line in sys.stdin:
     let mut config = Config::production(directory.path().to_owned());
     config.python = "python3".into();
     config.ready_timeout = Duration::from_secs(2);
+    // These cases are today's worker: never the ambient NOEVIA_DOCLING_POLICY.
+    config.policy = docling_service::Policy::Python;
     (directory, config)
 }
 #[tokio::test]

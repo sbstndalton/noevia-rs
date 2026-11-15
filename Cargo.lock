@@ -1120,10 +1120,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "docling-extract"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "docling-service"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "docling-extract",
  "js-json",
  "nix",
  "proptest",
