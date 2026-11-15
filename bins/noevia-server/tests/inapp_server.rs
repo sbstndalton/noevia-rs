@@ -475,12 +475,19 @@ async fn the_real_inapp_read_answers_through_the_listener_as_in_the_call_path() 
             name,
             &js_json::parse(args).unwrap(),
             |_| true,
-        )
-        .unwrap();
-        let want = js_json::stringify(&mcp_internal::rpc_ok(&JValue::Num(11.0), direct)).unwrap();
-        assert_eq!(text, want);
+        );
+        match direct {
+            Some(result) => {
+                let want =
+                    js_json::stringify(&mcp_internal::rpc_ok(&JValue::Num(11.0), result)).unwrap();
+                assert_eq!(text, want);
+            }
+            // The call path leaves it to core: so does the listener.
+            None => assert!(text.contains("\"from\":\"core\""), "{text}"),
+        }
     }
-    assert!(core_seen.lock().unwrap().is_empty());
+    let relayed = core_seen.lock().unwrap().len();
+    assert!(relayed <= 1, "only the missing file may be core's");
     let first = send(
         addr,
         "POST",
@@ -491,11 +498,17 @@ async fn the_real_inapp_read_answers_through_the_listener_as_in_the_call_path() 
     .await;
     assert!(first.2.contains("QA-notes.md"), "{}", first.2);
 
-    // A project this account does not have: the front's read leaves it, so core answers it.
+    // A project this account does not have: the front answers core's error itself.
     let t = token(QA_USER, Some("qa-proj-gone"), false, None, "qa-jti-real-gone");
     let (status, _, text) = send(addr, "POST", "/mcp", Some(&t), call(13, "project_list_files", "{}")).await;
     assert_eq!(status, 200);
+    assert!(text.contains("\"isError\":true"), "{text}");
+    assert_eq!(core_seen.lock().unwrap().len(), relayed);
+    // An account with no data here (core's runAs would answer it): core answers it.
+    let t = token("0000bbbb-1111-2222-3333-444455556666", Some("qa-proj"), false, None, "qa-jti-real-nouser");
+    let (status, _, text) = send(addr, "POST", "/mcp", Some(&t), call(14, "project_list_files", "{}")).await;
+    assert_eq!(status, 200);
     assert!(text.contains("\"from\":\"core\""), "{text}");
-    assert_eq!(core_seen.lock().unwrap().len(), 1);
+    assert_eq!(core_seen.lock().unwrap().len(), relayed + 1);
     let _ = std::fs::remove_dir_all(&data);
 }
