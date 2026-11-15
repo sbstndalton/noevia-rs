@@ -26,6 +26,9 @@
 //! release-assemble rs-capability FILE NAME LITERAL BUILD
 //!                                                 v1, legacy or invalid(<reason>): rs_capability_version
 //!                                                 with rs_capability_build=BUILD, without node
+//! release-assemble prove-features BUILD CARGO   the Dockerfile feature proof (council p23): stage=, no_default=,
+//!                                                 features= (the build's --features) and enabled= (closed over
+//!                                                 CARGO's [features]); a refusal is "Dockerfile: <reason>", exit 1
 //! release-assemble code-body FILE                 the code lines a pairing reads, as "$(code_body FILE)"
 //!                                                 gives them (trailing blank lines dropped) plus one newline
 //! release-assemble pairing NAME TREE              one ownership pairing over an assembled tree; NAME is
@@ -75,13 +78,13 @@ use release_assemble::guard::{self, MoveKind};
 use release_assemble::lock::Lock;
 use release_assemble::plan::{self, Component, Resolution, Resolved};
 use release_assemble::{
-    bridged, capability_pairings, core_marker, core_requires, digest, facts, features_reader,
+    bridged, capability_pairings, core_marker, core_requires, digest, dockerfile_features, facts, features_reader,
     marker_pairings, model_pairings, order, route_pairings, rs_capability, tar, tree,
 };
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: release-assemble lock-value LOCK KEY | plan LOCK SHA | check-sha256 FILE REPO REF SUM | extract TGZ DEST [STRIP] | finish TREE SHA OUT_DIR WEB CORE SERVICES [RS] | manifest TGZ | routes-toml FILE | move-capability FILE NAME VALUE KIND | project-routes-core FILE [NAME] | core-requires FILE MODULE | features-version READER FILE | core-marker NAME FILE | code-body FILE | pairing NAME TREE [VERDICTS] | pairings TREE [--trace] [--through STEP] | rs-capability FILE NAME LITERAL BUILD";
+const USAGE: &str = "usage: release-assemble lock-value LOCK KEY | plan LOCK SHA | check-sha256 FILE REPO REF SUM | extract TGZ DEST [STRIP] | finish TREE SHA OUT_DIR WEB CORE SERVICES [RS] | manifest TGZ | routes-toml FILE | move-capability FILE NAME VALUE KIND | project-routes-core FILE [NAME] | core-requires FILE MODULE | features-version READER FILE | core-marker NAME FILE | code-body FILE | pairing NAME TREE [VERDICTS] | pairings TREE [--trace] [--through STEP] | rs-capability FILE NAME LITERAL BUILD | prove-features BUILD CARGO";
 
 fn write_out(bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
@@ -264,6 +267,28 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
         ["rs-capability", file, name, literal, build] => {
             let v = rs_capability::version(Path::new(file), name, literal, Path::new(build));
             write_out(format!("{v}\n").as_bytes())?;
+            Ok(ExitCode::SUCCESS)
+        }
+        ["prove-features", build, cargo] => {
+            let read = |p: &str| {
+                std::fs::read(p)
+                    .map(|b| String::from_utf8_lossy(&b).into_owned())
+                    .map_err(|e| format!("{p}: {e}"))
+            };
+            let (build, cargo) = (read(build)?, read(cargo)?);
+            let proof = dockerfile_features::prove_features(&build, &cargo).map_err(|e| e.to_string())?;
+            let enabled = rs_capability::derive_features(&build, &cargo)
+                .map(|s| s.into_iter().collect::<Vec<_>>().join(","))
+                .unwrap_or_else(|| "underivable".to_string());
+            write_out(
+                format!(
+                    "stage={}\nno_default={}\nfeatures={}\nenabled={enabled}\n",
+                    proof.build_stage,
+                    proof.no_default,
+                    proof.features.join(",")
+                )
+                .as_bytes(),
+            )?;
             Ok(ExitCode::SUCCESS)
         }
         ["code-body", file] => {

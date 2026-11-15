@@ -188,3 +188,32 @@ fn guard_subcommands() {
         "assemble-release: calibration cancellation ownership pairing: Core and Rust must move together\n"
     );
 }
+
+#[test]
+fn prove_features_prints_the_proof_or_refuses() {
+    let fx = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/rs-capability");
+    let build = format!("{fx}/production.Dockerfile");
+    let cargo = format!("{fx}/production-Cargo.toml");
+    let out = bin(&["prove-features", &build, &cargo]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    assert_eq!(
+        text(&out.stdout),
+        "stage=front\nno_default=false\n\
+         features=rust-reasoning-settings,rust-routing-mode,rust-project-chats,rust-free-chats,rust-project-writes,\
+         rust-routing-default,rust-stats,rust-storage-reads,rust-storage-browse,rust-export,rust-chatgpt-status\n\
+         enabled=default,rust-chatgpt-status,rust-export,rust-free-chats,rust-project-chats,rust-project-writes,\
+         rust-reasoning-settings,rust-routing-default,rust-routing-mode,rust-stats,rust-storage-browse,rust-storage-reads\n"
+    );
+    let Ok(d) = tempfile::tempdir() else { return };
+    let bad = d.path().join("Dockerfile");
+    fs::write(&bad, "FROM node:22-bookworm\nCOPY rogue /usr/local/bin/\n").ok();
+    let out = bin(&["prove-features", &bad.to_string_lossy(), &cargo]);
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(
+        text(&out.stderr),
+        "assemble-release: Dockerfile: runtime must COPY the proven output from one stage\n"
+    );
+    let missing = d.path().join("absent").to_string_lossy().into_owned();
+    assert_eq!(bin(&["prove-features", &missing, &cargo]).status.code(), Some(1));
+    assert_eq!(bin(&["prove-features", &build]).status.code(), Some(2));
+}
