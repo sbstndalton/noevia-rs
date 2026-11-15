@@ -230,10 +230,10 @@ fn run_side(case: &Case, root: &Path, side: &str, fix: &Path, stub_dir: &Path) -
 /// difference, so a run that ends in one of them is compared by status and calls only.
 fn own_stderr(s: &str) -> bool {
     s.lines().all(|l| {
-        l.starts_with("candidate-boot: ")
+        (l.starts_with("candidate-boot: ")
             && !l.contains("value too great")
             && !l.starts_with("candidate-boot: install:")
-            && !l.starts_with("candidate-boot: mktemp:")
+            && !l.starts_with("candidate-boot: mktemp:"))
             || l.starts_with("error: ")
             || l.starts_with("usage: ")
             || l.starts_with("stub: ")
@@ -288,8 +288,8 @@ fn usage_and_option_rules() {
         Case::new(&["012345"]),
         Case::new(&["0123ABC"]),
         Case::new(&["0123abcg"]),
-        Case::new(&[&"a".repeat(41)]),
-        Case::new(&[&"f".repeat(40)]),
+        Case::new(&["a".repeat(41).as_str()]),
+        Case::new(&["f".repeat(40).as_str()]),
         Case::new(&[SHA]),
         Case::new(&[SHA]).env("CANDIDATE_FRONT", "node"),
         Case::new(&[SHA]).env("CANDIDATE_FRONT", "Rust"),
@@ -402,7 +402,8 @@ fn generated_scenarios() {
     }
     let n: usize = std::env::var("CANDIDATE_BOOT_CASES").ok().and_then(|v| v.parse().ok()).unwrap_or(200);
     let mut rng = Rng(0x5eed_c0de_2026_1115);
-    let shas = ["0123abc", "deadbeefcafe", "0000000", &"9".repeat(40), "abcdef01"];
+    let nines = "9".repeat(40);
+    let shas: [&str; 5] = ["0123abc", "deadbeefcafe", "0000000", nines.as_str(), "abcdef01"];
     let bodies: [&[u8]; 8] = [
         b"",
         b"{\"ready\":true}",

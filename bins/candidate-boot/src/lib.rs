@@ -8,7 +8,7 @@
 //! clean-up calls, exit statuses (`set -e` hands back the failing command's status), stdout and the script's own
 //! stderr lines, `$(...)` dropping NUL bytes and trailing newlines, `grep -Eci` counting lines, and bash's integer
 //! rules for the readiness deadline (`CANDIDATE_WAIT_SECONDS=010` is 8 seconds; `08` is an arithmetic error after
-//! the containers started, exit 1; noevia#2929, kept for parity: fix both sides together).
+//! the containers started, exit 1; noevia#2926, kept for parity: fix both sides together).
 //!
 //! Named differences (not byte-equal on purpose, or not reachable through the differential):
 //! - stderr texts that other programs write (`mktemp`, `install`, bash's own arithmetic and command-not-found
