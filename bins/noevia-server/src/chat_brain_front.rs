@@ -40,7 +40,7 @@
 //! Core still answers `loadedModel`, the keep list and the load guard. The provider row is this process's
 //! (council p28-3, [`default_engine_from`]): `getProvider(DEFAULT_PROVIDER_ID)` is always the deployment's
 //! own default row, read from the same environment core reads, so the front asks core with
-//! `native: ["engine"]` and core leaves it out (noevia#2903: core's own read threw outside a request).
+//! `native: ["engine"]` and core leaves it out (noevia#2899: core's own read threw outside a request).
 
 use crate::research_routes::Research;
 use chat_brain_run::decision_log::DecisionLog;

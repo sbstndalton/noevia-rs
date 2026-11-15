@@ -5,7 +5,7 @@
 use chat_mirror_sched::{BoxFut, BrainExecutor, Log};
 use js_json::JValue;
 use noevia_server::chat_brain_front::{
-    find_chat, parse_facts, read_history, read_tombstones, BuilderFacts, Engine,
+    default_engine_from, find_chat, parse_facts, read_history, read_tombstones, BuilderFacts, Engine,
     Facts, FactsSource, FrontBrain, Gates, Switch, WithGates,
 };
 use std::path::{Path, PathBuf};
@@ -669,4 +669,71 @@ async fn with_a_decision_log_the_lines_are_written_here_not_sent_to_core() {
         "{\"at\":\"1970-01-01T00:00:00.000Z\",\"kind\":\"chat-brain\",\"event\":\"brain.built\",\"ms\":3}\n",
         "objects only, as core's /brain-decisions records them"
     );
+}
+
+/// Council p28-3: the engine row answered here from the environment (`default_engine_from`), over
+/// whatever core says (a stale row, or none: core leaves it out when the front names it native).
+#[tokio::test]
+async fn the_engine_row_is_this_processs_own_over_cores() {
+    let env_for = |url: &str, kind: &str| {
+        let pairs = [
+            ("INFERENCE_BASE_URL", url.to_string()),
+            ("INFERENCE_API_KEY", "qa-native".to_string()),
+            ("MODEL_MANAGER_KIND", kind.to_string()),
+        ];
+        move |k: &str| pairs.iter().find(|(n, _)| *n == k).map(|(_, v)| v.clone())
+    };
+    for (kind, constrained) in [("llamacpp", true), ("none", false)] {
+        for core_engine in [true, false] {
+            let root = tempfile::tempdir().unwrap();
+            let dir = account(root.path());
+            let (url, seen) = engine(200, completion_body()).await;
+            // Core's row points nowhere and carries another token; or core left it out.
+            let mut facts = build_facts("http://127.0.0.1:1/v1/", !constrained);
+            if !core_engine {
+                if let Some(b) = facts.builder.as_mut() {
+                    b.engine = None;
+                }
+            }
+            let core = FakeCore::new(Ok(facts), vec![]);
+            let gates = TableGates::new(vec![Ok(true), Ok(true)], Ok(true));
+            let native = default_engine_from(env_for(&url, kind));
+            assert!(native.is_some());
+            let brain = FrontBrain::with_facts(
+                WithGates::new(Shared(Arc::clone(&core)), gates).with_engine(native),
+                root.path().to_path_buf(),
+                Arc::new(Lines::default()),
+            );
+            assert_eq!(BrainExecutor::run(&brain, U, "c1").await, "built", "{kind} {core_engine}");
+            assert!(server_projects::chat_brain::read_brain(&dir, "c1").is_some());
+            let seen = seen.lock().unwrap();
+            assert_eq!(seen.len(), 1, "{kind} {core_engine}");
+            let (head, body) = &seen[0];
+            assert!(head.starts_with("post /v1/chat/completions "), "{head}");
+            assert!(head.contains("authorization: bearer qa-native"), "{head}");
+            assert!(!head.contains("qa-token"), "core's row is not used");
+            assert!(head.contains("content-type: application/json"));
+            assert_eq!(
+                parse(body).get("response_format").truthy(),
+                constrained,
+                "kind {kind}: supportsJsonSchema of the deployment row"
+            );
+        }
+    }
+
+    // Without `with_engine` core's row stays (today's facts contract).
+    let core = FakeCore::new(Ok(build_facts("http://127.0.0.1:1/v1/", true)), vec![]);
+    let with = WithGates::new(Shared(Arc::clone(&core)), TableGates::new(vec![Ok(true)], Ok(true)));
+    let b = with.facts(U, "c1", true).await.unwrap().builder.unwrap();
+    assert_eq!(
+        b.engine.unwrap().base_url.as_deref(),
+        Some("http://127.0.0.1:1/v1/")
+    );
+    // With it, even core's re-check stays out (the engine is a build-phase fact only).
+    let core = FakeCore::new(Ok(build_facts("http://127.0.0.1:1/v1/", true)), vec![]);
+    let with = WithGates::new(Shared(Arc::clone(&core)), TableGates::new(vec![Ok(true)], Ok(true)))
+        .with_engine(None);
+    let f = with.facts(U, "c1", false).await.unwrap();
+    assert!(f.builder.is_none());
+    assert!(core.calls.lock().unwrap().is_empty());
 }
