@@ -23,7 +23,7 @@
 //!
 //! The token's single use holds across the two: every `tools/call` spends its `jti` in the front's guard
 //! first, the native ones in the handler and the relayed ones just before the relay
-//! ([`Listener::spend_relayed`]); a token spent here is refused here with core's words whichever way its
+//! (`Listener::spend_relayed`); a token spent here is refused here with core's words whichever way its
 //! next use would go, and a relayed call reaches core's own guard, which has not seen it, so core runs it
 //! once. The front relays only when its code did not start the tool (a
 //! write that may have begun answers "outcome unknown" in `inapp_writes.rs`, never `None`).
