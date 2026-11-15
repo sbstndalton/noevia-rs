@@ -1,0 +1,33 @@
+{
+  "name": "noevia",
+  "services": {
+    "code-verify": {
+      "profiles": ["code"],
+      "build": {"context": "/src/core/code-sandbox", "dockerfile": "Dockerfile"},
+      "image": "cowork-code-sandbox:local",
+      "command": ["/usr/local/libexec/noevia/code-verify-native"],
+      "restart": "unless-stopped",
+      "user": "0:0",
+      "read_only": true,
+      "network_mode": "none",
+      "cap_drop": ["ALL"],
+      "cap_add": ["SETUID", "SETGID"],
+      "security_opt": ["no-new-privileges:true"],
+      "pids_limit": 256,
+      "cpus": 2,
+      "mem_limit": "2147483648",
+      "environment": {
+        "VERIFY_SOURCE_ROOT": "/workspaces",
+        "VERIFY_SOCKET": "/run/noevia-verify/verify.sock",
+        "VERIFY_TEST_USER": "1003:1003",
+        "VERIFY_GIT_USER": "1002:1005",
+        "CODE_VERIFY": "app|npm test"
+      },
+      "volumes": [
+        {"type": "volume", "source": "code-workspaces", "target": "/workspaces", "read_only": true, "volume": {}},
+        {"type": "volume", "source": "code-verify-socket", "target": "/run/noevia-verify", "volume": {}}
+      ]
+    }
+  },
+  "volumes": {"code-workspaces": {"name": "noevia_code-workspaces"}, "code-verify-socket": {"name": "noevia_code-verify-socket"}}
+}
