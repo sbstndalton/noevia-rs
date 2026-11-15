@@ -1,7 +1,22 @@
 //! One chat's brain build (sbstndalton/noevia#742), ported from noevia-core `chat-brain.cjs`
 //! `createBrainBuilder` (the reasoner call: admission, deadline, fallbacks, `brain.*` decision lines) and
 //! `createBrainRunner` (opt-out, gone chat, up-to-date check, deleted while building #811, failed replies left
-//! out #2116), as a [`chat_mirror_sched::BrainExecutor`].
+//! out #2116), plus `framing-reasoner.cjs` `admitReasoner`, as a [`chat_mirror_sched::BrainExecutor`].
 //!
-//! Unused on main: the server still hands every brain build to core over the loopback bridge. Wiring this in
-//! (behind an off switch) is a later step.
+//! The pure half (schema, parser, record storage, clip) is `server_projects::chat_brain`; the transcript is
+//! `server_export::markdown::render_as_node` (core's `chatMarkdown`) and the failed-reply rule
+//! `chat_prepare::history::is_failed_turn` (core's `isFailedTurn`).
+//!
+//! Unused on main: the server still hands every brain build to core over the loopback bridge
+//! (`/internal/chat-mirror/brain`). Wiring this in behind an off switch is a later step.
+
+pub mod admit;
+pub mod builder;
+pub mod engine;
+pub mod runner;
+
+pub use builder::{Build, Builder, BuilderDeps, Completion, Fallback, Message};
+pub use runner::{BrainStore, DirStore, Runner, Source};
+
+/// A boxed, owned future (as chat-mirror-sched's executors return).
+pub use chat_mirror_sched::BoxFut;

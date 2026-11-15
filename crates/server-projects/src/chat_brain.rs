@@ -53,7 +53,7 @@ pub const KEYS: [&str; 6] = [
 ];
 
 /// `LISTS` with `LIMITS`: each list key, its item cap and its per-item length cap, in `Object.entries` order.
-const LISTS: [(&str, usize, usize); 4] = [
+pub const LISTS: [(&str, usize, usize); 4] = [
     ("decisions", 12, ITEM_CHARS),
     ("facts", 16, ITEM_CHARS),
     ("open_questions", 12, ITEM_CHARS),
@@ -497,7 +497,7 @@ impl Record {
 }
 
 /// `Number(value) || 0`.
-fn number_or_zero(v: &JValue) -> f64 {
+pub fn number_or_zero(v: &JValue) -> f64 {
     let n = match v {
         JValue::Num(n) => *n,
         JValue::Bool(b) => f64::from(u8::from(*b)),
