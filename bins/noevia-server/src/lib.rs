@@ -56,6 +56,7 @@ pub mod health;
 pub mod health_routes;
 pub mod identity;
 pub mod idle_unload_read;
+pub mod inapp_search;
 #[cfg(feature = "rust-storage-reads")]
 pub mod inapp_writes;
 pub mod inference_machines;

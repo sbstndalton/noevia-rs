@@ -440,7 +440,7 @@ fn read(dir: &Path, project: Option<&JValue>, args: &JValue) -> Option<Outcome> 
 }
 
 /// core mcp-internal.cjs `textResult(text, isError)`: the in-app server's tool result.
-fn text_result(text: String, is_error: bool) -> JValue {
+pub(crate) fn text_result(text: String, is_error: bool) -> JValue {
     let mut items = vec![(
         "content".to_string(),
         JValue::Arr(vec![JValue::obj([
@@ -455,10 +455,10 @@ fn text_result(text: String, is_error: bool) -> JValue {
 }
 
 /// mcp-internal-tools.cjs `requireProject`'s refusal, as the in-app server answers a throw.
-const NO_PROJECT: &str = "ERROR: this chat is not in a project, so there are no project files";
+pub(crate) const NO_PROJECT: &str = "ERROR: this chat is not in a project, so there are no project files";
 
 /// mcp-internal-tools.cjs `clip`: at most [`TOOL_RESULT_CAP`] UTF-16 units, then a mark.
-fn clip(text: &str) -> String {
+pub(crate) fn clip(text: &str) -> String {
     let u = units(text);
     if u.len() > TOOL_RESULT_CAP {
         format!("{}\n…[truncated]", slice(&u, 0, TOOL_RESULT_CAP))
@@ -483,7 +483,13 @@ pub fn inapp_result(
     if reserved_in(arguments) {
         return None;
     }
-    let result = inapp_answer(dir, project, name, arguments)?;
+    deliverable(inapp_answer(dir, project, name, arguments)?)
+}
+
+/// An in-app result the front may hand on as core's server would, or `None` (core's): no lone
+/// surrogate in its texts and within the front's MCP reply cap. Shared by the search tool
+/// ([`crate::inapp_search`]).
+pub(crate) fn deliverable(result: JValue) -> Option<JValue> {
     // A lone surrogate in the text (a cut through an astral character, or one stored in a name or a
     // text): core's server sends it as `\udxxx`, which the front's MCP client refuses ("could not be
     // checked"); answering it here would hand on a different text, so core answers it.
@@ -502,7 +508,7 @@ pub fn inapp_result(
 }
 
 /// Whether a string anywhere in `v` holds a character of U+10F800..=U+10FFFF.
-fn reserved_in(v: &JValue) -> bool {
+pub(crate) fn reserved_in(v: &JValue) -> bool {
     let reserved = |s: &str| s.chars().any(|c| u32::from(c) >= wtf16::LONE_BASE);
     match v {
         JValue::Str(s) => reserved(s),
