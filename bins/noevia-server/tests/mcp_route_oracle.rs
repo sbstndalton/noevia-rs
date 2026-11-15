@@ -238,3 +238,66 @@ async fn every_recorded_call_is_routed_and_answered_as_cores_executor_did() {
     assert!(thrown > 0, "a fixed caller was refused");
     assert!(reduced > 0, "a long result was reduced");
 }
+
+/// Council p28-4: the front's own Nextcloud pass-through (mcp_nextcloud.rs) in the routed call. It is
+/// awaited only for a call that routes to a Nextcloud server, and what it makes reaches the call; with
+/// none (the switch off) the outcome stays "needed". Synthetic servers, no fixture needed.
+#[tokio::test]
+async fn the_fronts_own_pass_through_is_asked_only_for_a_nextcloud_server_and_reaches_the_call() {
+    use base64::Engine as _;
+    use noevia_server::mcp_nextcloud::{decide, Decision, Origins, Storage};
+    use noevia_server::mcp_route::run_with_own_nextcloud;
+    let f = json!({
+        "servers": [
+            {"id": "nc", "url": "http://nc.lan/mcp", "auth": "nextcloud"},
+            {"id": "ops", "url": "http://ops.lan/mcp", "auth": "none"}
+        ],
+        "results": {}, "sharedHeaders": {}, "env": {}
+    });
+    let b = Scripted { f: &f, rounds: Mutex::new(Vec::new()) };
+    let limits = Mutex::new(RateLimit::default());
+    let snap = snapshot_of(&json!([["nc_notes_search_notes", "nc"], ["web_search", "ops"]]));
+    let call = |name: &str, server: &str| {
+        Call::from_json(&jv(&json!({"name": name, "serverId": server, "arguments": {}, "user": "u-qa", "workspaceUser": "u-qa"}))).unwrap()
+    };
+    // Another server: the pass-through is never polled.
+    let mut logs = Vec::new();
+    let never = async {
+        if reached() {
+            panic!("the pass-through was asked for a call to another server");
+        }
+        Decision::None
+    };
+    let out = run_with_own_nextcloud(&b, &limits, &snap, &call("web_search", "ops"), 8000, &mut logs, Some(never)).await;
+    assert!(matches!(&out, Outcome::Text(t) if t.contains("web_search from ops")), "{out:?}");
+    // The Nextcloud server: the front's headers reach the call.
+    let pass = async {
+        decide(
+            Some("u-qa"),
+            |_| Storage::Connection {
+                dav: true,
+                base_url: "https://cloud.example.test/dav".into(),
+                username: "qa".into(),
+                secret: zeroize::Zeroizing::new(b"pw".to_vec()),
+            },
+            &Origins::parse("https://cloud.example.test"),
+        )
+    };
+    let out = run_with_own_nextcloud(&b, &limits, &snap, &call("nc_notes_search_notes", "nc"), 8000, &mut logs, Some(pass)).await;
+    assert!(matches!(&out, Outcome::Text(t) if t.contains("nc_notes_search_notes from nc")), "{out:?}");
+    let rounds = b.rounds.lock().unwrap().clone();
+    assert_eq!(rounds.len(), 2, "{rounds:?}");
+    let want = format!("Basic {}", base64::engine::general_purpose::STANDARD.encode("qa:pw"));
+    assert_eq!(rounds[1]["headers"]["Authorization"], want.as_str());
+    assert_eq!(rounds[1]["headers"]["X-Cowork-User-ID"], "u-qa");
+    // The switch off: "needed", as before, and nothing sent.
+    let out = run_with_own_nextcloud(&b, &limits, &snap, &call("nc_notes_search_notes", "nc"), 8000, &mut logs, None::<std::future::Ready<Decision>>).await;
+    assert_eq!(out, Outcome::NeedsNextcloud { server: "nc".into() });
+    assert_eq!(b.rounds.lock().unwrap().len(), 2);
+}
+
+/// Always true: makes the never-polled future's panic reachable for the compiler, unreachable at run time
+/// unless the future is polled.
+fn reached() -> bool {
+    true
+}

@@ -277,8 +277,8 @@ pub async fn run<B: Backend>(
 }
 
 /// What a call that routed to a Nextcloud server without the pass-through becomes once this front has
-/// made the pass-through itself (mcp_nextcloud.rs, council p28-4).
-#[derive(Debug, PartialEq)]
+/// made the pass-through itself (mcp_nextcloud.rs, council p28-4). No `Debug`: the call carries the
+/// credential.
 pub enum Supplied {
     /// Run it again with `nextcloud` supplied (the headers, or none: then R5's executor answers core's
     /// "needs your Nextcloud account" text, as core does for `mcpAuthHeaders()` = null).
@@ -298,7 +298,20 @@ pub fn supply(
 ) -> Supplied {
     logs.extend(decision.warning());
     let nextcloud = match decision {
-        crate::mcp_nextcloud::Decision::Headers(p) => Some(p.as_request()),
+        // The headers are made for one account; a call that acts in another workspace never carries
+        // them (nor another account's rate-limit key with them).
+        crate::mcp_nextcloud::Decision::Headers(p)
+            if call.request.workspace_user.as_deref() == Some(p.user()) =>
+        {
+            Some(p.as_request())
+        }
+        crate::mcp_nextcloud::Decision::Headers(_) => {
+            return Supplied::Text(format!(
+                "ERROR calling {}: {}",
+                call.request.name,
+                crate::mcp_call::UNAVAILABLE
+            ))
+        }
         crate::mcp_nextcloud::Decision::None | crate::mcp_nextcloud::Decision::Refused { .. } => {
             None
         }
@@ -497,14 +510,34 @@ mod tests {
             crate::mcp_nextcloud::Decision::Unreadable,
             crate::mcp_nextcloud::Decision::OtherAccount,
         ] {
-            assert_eq!(
+            assert!(matches!(
                 supply(&nc_call(), &d, &mut Vec::new()),
-                Supplied::Text(
-                    "ERROR calling nc_notes_search_notes: MCP tools are unavailable right now. Try again in a moment."
-                        .into()
-                )
-            );
+                Supplied::Text(t) if t == "ERROR calling nc_notes_search_notes: MCP tools are unavailable right now. Try again in a moment."
+            ));
         }
+    }
+
+    #[test]
+    fn headers_made_for_another_workspace_are_never_supplied() {
+        let mut call = nc_call();
+        call.request.workspace_user = Some("u-other".into());
+        assert!(matches!(
+            supply(
+                &call,
+                &decision("https://cloud.example.test/dav", "qa", "pw"),
+                &mut Vec::new()
+            ),
+            Supplied::Text(_)
+        ));
+        call.request.workspace_user = None;
+        assert!(matches!(
+            supply(
+                &call,
+                &decision("https://cloud.example.test/dav", "qa", "pw"),
+                &mut Vec::new()
+            ),
+            Supplied::Text(_)
+        ));
     }
 
     fn entry(name: &str, server: &str, read_only: Option<bool>) -> Entry {
