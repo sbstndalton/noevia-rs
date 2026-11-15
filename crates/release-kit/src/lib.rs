@@ -14,6 +14,7 @@ pub mod dry;
 pub mod env;
 pub mod ovr;
 pub mod reads;
+pub mod rollback;
 pub mod rows;
 pub mod running;
 pub mod stamp;

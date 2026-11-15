@@ -890,3 +890,132 @@ fn switch_edits_match_switch_sh() {
     }
     assert!(reached_edit >= 20, "only {reached_edit} cases reached the edit");
 }
+
+// ---------------------------------------------------------------- rollback-web.sh planning block
+
+const ROLLBACK_WEB_SH: &str = include_str!("../fixtures/rollback-web.sh");
+
+fn rollback_oracle_script() -> String {
+    let lines: Vec<&str> = ROLLBACK_WEB_SH.lines().collect();
+    let one = |needle: &str| *lines.iter().find(|l| l.contains(needle)).expect("line in rollback-web.sh");
+    let a = lines.iter().position(|l| l.starts_with("W=$(mktemp -d)")).expect("block start");
+    let b = a + lines[a..].iter().position(|l| l.contains("override_edit_adds_lines")).expect("block end");
+    format!(
+        r#"set -euo pipefail
+. "$LIB"
+die() {{ echo "rollback_error=$1"; exit 1; }}
+HERE=$TD/kit; ENV=$TD/live.env; OVR=$TD/ovr.yml; B=$TD/bak; TT=$TD/tree; RKEYS=$RK; DROP=$DROPV; OV=$OVV
+{tree}
+{newline}
+{block}
+cp "$W/env" "$TD/out.env"; cp "$W/ovr" "$TD/out.ovr"; echo ok
+"#,
+        tree = one("[ -d \"$TT/rs\" ] && [ -d \"$TT/core/server\" ]"),
+        newline = one("[ -z \"$(tail -c1 \"$ENV\")\" ] && [ -z \"$(tail -c1 \"$OVR\")\" ] || die file_without_final_newline"),
+        block = lines[a..=b].join("\n")
+    )
+}
+
+const LIVE_ENV: &[&str] = &["NOEVIA_RUST_A=1", "NOEVIA_RUST_B=", "NOEVIA_RUST_B=rust", "NOEVIA_CODE_EXECUTOR=rust", "X=1", "Y=2", "# c", "", "NOEVIA_RUST_A=-"];
+const BACKUP_ENV: &[&str] = &["NOEVIA_RUST_A=1", "X=0", "Y=2", "# c", "", "NOEVIA_CODE_EXECUTOR=rust"];
+const OVR_LINES: &[&str] = &[
+    "      NOEVIA_RUST_A: ${NOEVIA_RUST_A:-}",
+    "      NOEVIA_RUST_B: ${NOEVIA_RUST_B:-}",
+    "      NOEVIA_CODE_EXECUTOR: ${NOEVIA_CODE_EXECUTOR:-}",
+    "      OTHER: x",
+];
+
+#[test]
+fn rollback_plan_matches_rollback_web_sh() {
+    if !oracle() {
+        return;
+    }
+    let script = rollback_oracle_script();
+    let mut rng = Rng(0x5eed_000c);
+    let mut planned = 0;
+    for n in 0..200 {
+        let dir = tempfile::tempdir().unwrap();
+        let td = dir.path();
+        let tt = td.join("tree");
+        if rng.chance(95) {
+            gen_tree(&mut rng, &tt);
+        }
+        let mut ws = String::new();
+        for _ in 0..rng.below(5) {
+            ws.push_str(rng.pick(&WS_VOCAB[..9]));
+            ws.push('\n');
+        }
+        let sc = text_of(&mut rng, SC_VOCAB, 4, "");
+        write(&td.join("kit/web-switches.txt"), &ws);
+        write(&td.join("kit/switch-code.txt"), &sc);
+        let live = format!("COWORK_VERSION={}\n{}", rng.pick(&["new", "old"]), text_of(&mut rng, LIVE_ENV, 5, ""));
+        let mut live = live;
+        if rng.chance(5) && live.ends_with('\n') {
+            live.pop();
+        }
+        let backup = if rng.chance(15) {
+            live.clone()
+        } else {
+            format!("{}{}", rng.pick(&["COWORK_VERSION=old\n", ""]), text_of(&mut rng, BACKUP_ENV, 4, ""))
+        };
+        let mut o = OVR_HEAD.to_string();
+        for _ in 0..rng.below(4) {
+            o.push_str(rng.pick(OVR_LINES));
+            o.push('\n');
+        }
+        o.push_str("  egress:\n");
+        if rng.chance(20) {
+            o.push_str(OVR_LINES[0]);
+            o.push('\n');
+        }
+        write(&td.join("live.env"), &live);
+        write(&td.join("bak/.env"), &backup);
+        write(&td.join("ovr.yml"), &o);
+        let rk = rng.pick(&["COWORK_VERSION", "COWORK_VERSION,X", "COWORK_VERSION,,Y", "COWORK_VERSION,bad-key", "COWORK_VERSION,NOEVIA_RUST_A"]);
+        let drop = rng.chance(50);
+        let ov = "0123456789abcdef0123456789abcdef01234567";
+        let out = Command::new("bash")
+            .arg("-c")
+            .arg(&script)
+            .env("LIB", lib())
+            .env("TD", td)
+            .env("RK", rk)
+            .env("DROPV", if drop { "1" } else { "0" })
+            .env("OVV", ov)
+            .env("LC_ALL", "C.UTF-8")
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .unwrap();
+        let res = release_kit::rollback::plan(&release_kit::rollback::Inputs {
+            live_env: live.as_bytes(),
+            backup_env: backup.as_bytes(),
+            override_yml: o.as_bytes(),
+            web_switches: ws.as_bytes(),
+            switch_code: sc.as_bytes(),
+            target_tree: &tt,
+            release_keys: rk,
+            drop_unsupported: drop,
+            rollback_version: ov,
+        });
+        let ctx = format!("case {n}: rk={rk} drop={drop}\nlive:\n{live}\nbackup:\n{backup}\nws:\n{ws}\nsc:\n{sc}\novr:\n{o}");
+        match res {
+            Err(r) => {
+                assert_eq!(format!("{}\n", r.lines.join("\n")), show(&out.stdout), "{ctx}");
+                assert_eq!(out.status.code(), Some(1), "{ctx}");
+            }
+            Ok(p) => {
+                planned += 1;
+                let mut want = p.lines.join("\n");
+                if !want.is_empty() {
+                    want.push('\n');
+                }
+                want.push_str("ok\n");
+                assert_eq!(want, show(&out.stdout), "{ctx}");
+                assert_eq!(Some(p.env), std::fs::read(td.join("out.env")).ok(), "{ctx}");
+                assert_eq!(Some(p.override_yml), std::fs::read(td.join("out.ovr")).ok(), "{ctx}");
+            }
+        }
+    }
+    assert!(planned >= 20, "only {planned} cases planned");
+}
