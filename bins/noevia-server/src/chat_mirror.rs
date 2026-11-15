@@ -89,8 +89,17 @@ impl ChatMirror {
         let work = Arc::new(NodeWork { research });
         let mirror = Mirror::new(work.clone(), Arc::clone(&log), options.mirror);
         let built_mirror = mirror.clone();
+        // NOEVIA_RUST_CHAT_BRAIN=1: the brain build runs here (crate chat-brain-run); unset, core's.
+        let brain_work: Arc<dyn BrainExecutor> = if crate::chat_brain_front::selected() {
+            Arc::new(crate::chat_brain_front::FrontBrain::new(
+                Arc::clone(&work.research),
+                data_dir.clone(),
+            ))
+        } else {
+            work
+        };
         let brains = Brains::new(
-            work,
+            brain_work,
             Arc::new(move |user: &str, chat: &str| built_mirror.schedule(user, Some(chat), false)),
             Arc::clone(&log),
             options.brain,

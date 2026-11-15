@@ -1,0 +1,537 @@
+//! The chat brain build answered by this process (sbstndalton/noevia#742) instead of core's
+//! `/internal/chat-mirror/brain`: crate `chat-brain-run` (core `chat-brain.cjs` createBrainRunner +
+//! createBrainBuilder, `framing-reasoner.cjs` admitReasoner + createEngineCompletion) over this
+//! process's own stores. Behind `NOEVIA_RUST_CHAT_BRAIN=1`; unset (or anything else), the schedule
+//! hands every build to core exactly as before ([`crate::chat_mirror`] `NodeWork`).
+//!
+//! Native here: the account's chat lookup (free chats plus its non-internal projects' chats, as core's
+//! runner `chat`), the transcript (`readHistory`), the tombstones (`readTombstones`), the brain records
+//! (`readBrain/writeBrain/removeBrain` in the account's directory), the builder's whole flow, and the
+//! engine call itself.
+//!
+//! Still core's, read over the loopback bridge with the per-start secret (one call before the build,
+//! one after the model call for the runner's re-check):
+//!
+//!   POST /internal/chat-mirror/brain-facts {user, chatId, phase: "build"|"recheck"}
+//!     -> 200 {enabled, builder?: {enabled, model, loadedModel, keep|keepError, loadRefusal, engine}}
+//!
+//! `enabled` = `features.enabled('framingReasoner') && vaultMirrorAvailable(userId) &&
+//! readPreferences(dir).enabled` (the runner's gate); `builder` (phase "build" only) =
+//! `features.framingReasoner && chatFraming`, `framingSettings.get().framingReasonerModel`,
+//! `lastLoadedModel()`, `keepAlongside()` under the rerank settings (or its throw's message),
+//! `modelManager.loadRefusal(model)` for the reasoner model (`null` when the manager has none), and the
+//! default provider row (`baseUrl`, `jsonSchemaParam`, `providerHeaders(row, {})`). The decision lines
+//! (`recordDecision('chat-brain', entry)`) go back in one call after the build:
+//!
+//!   POST /internal/chat-mirror/brain-decisions {lines: [entry...]}   -> 200 (ignored either way)
+//!
+//! A facts call that fails or answers anything but that shape is core's thrown dependency: the build
+//! reports `error` (and the schedule retries it with backoff), it never guesses a flag.
+//!
+//! Named differences from core: (1) the keep list and the load guard are read before the build starts
+//! (core reads them inside admission, a few milliseconds later); (2) the decision lines reach core's log
+//! after the build, not as each is made; (3) the re-check reads the flags once more over the bridge.
+
+use crate::research_routes::Research;
+use chat_brain_run::engine::{EngineRow, Post, Reply, MAX_REPLY_BYTES};
+use chat_brain_run::wired::Wired;
+use chat_brain_run::{Build, Builder, DirStore, Fallback, Runner, Source};
+use chat_mirror_sched::{BoxFut, BrainExecutor, Log, StderrLog};
+use js_json::JValue;
+use server_projects::chat_brain::Brain;
+use server_projects::chats::{FREE_CHATS_FILE, TOMBSTONES_FILE};
+use server_projects::store::{self, PROJECTS_FILE};
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+/// The off switch: `1` answers the build here; anything else leaves it to core.
+pub const SWITCH: &str = "NOEVIA_RUST_CHAT_BRAIN";
+pub const FACTS_PATH: &str = "/internal/chat-mirror/brain-facts";
+pub const DECISIONS_PATH: &str = "/internal/chat-mirror/brain-decisions";
+/// One facts read: settings and a model-manager check, nothing slow.
+const FACTS_DEADLINE: Duration = Duration::from_secs(15);
+const DECISIONS_DEADLINE: Duration = Duration::from_secs(5);
+/// The engine call's own transport bound; the builder's 30 s deadline cuts it first.
+const ENGINE_DEADLINE: Duration = Duration::from_secs(120);
+/// core `readHistory`'s practical bound: a transcript larger than this is not read for a brain.
+const HISTORY_CAP: u64 = 64 * 1024 * 1024;
+
+/// `NOEVIA_RUST_CHAT_BRAIN=1`.
+pub fn selected() -> bool {
+    selected_by(std::env::var(SWITCH).ok().as_deref())
+}
+
+pub fn selected_by(value: Option<&str>) -> bool {
+    value == Some("1")
+}
+
+/// The default engine row as core's `getProvider(DEFAULT_PROVIDER_ID)` + `providerHeaders` give it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Engine {
+    pub base_url: Option<String>,
+    pub json_schema_param: bool,
+    /// Header names and values; never logged.
+    pub headers: Vec<(String, String)>,
+}
+
+/// The builder's core-only facts for one build.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BuilderFacts {
+    pub enabled: bool,
+    pub model: String,
+    pub loaded_model: Option<String>,
+    /// `keepAlongside()`, or its throw's message.
+    pub keep: Result<Vec<String>, String>,
+    /// `loadRefusal(model)`: `None` when the model manager has no guard.
+    pub load_refusal: Option<bool>,
+    pub engine: Option<Engine>,
+}
+
+/// One facts reply.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Facts {
+    pub enabled: bool,
+    pub builder: Option<BuilderFacts>,
+}
+
+fn strict_bool(v: &JValue) -> Option<bool> {
+    match v {
+        JValue::Bool(b) => Some(*b),
+        _ => None,
+    }
+}
+
+fn opt_str(v: &JValue) -> Option<Option<String>> {
+    match v {
+        JValue::Undefined | JValue::Null => Some(None),
+        JValue::Str(s) => Some(Some(s.clone())),
+        _ => None,
+    }
+}
+
+fn parse_engine(v: &JValue) -> Option<Option<Engine>> {
+    match v {
+        JValue::Undefined | JValue::Null => return Some(None),
+        JValue::Obj(_) => {}
+        _ => return None,
+    }
+    let base_url = opt_str(v.get("baseUrl"))?;
+    let json_schema_param = match v.get("jsonSchemaParam") {
+        JValue::Undefined | JValue::Null => false,
+        other => strict_bool(other)?,
+    };
+    let headers = match v.get("headers") {
+        JValue::Undefined | JValue::Null => Vec::new(),
+        JValue::Obj(pairs) => {
+            let mut out = Vec::with_capacity(pairs.len());
+            for (k, val) in pairs {
+                out.push((k.clone(), val.as_str()?.to_string()));
+            }
+            out
+        }
+        _ => return None,
+    };
+    Some(Some(Engine {
+        base_url,
+        json_schema_param,
+        headers,
+    }))
+}
+
+fn parse_builder(v: &JValue) -> Option<BuilderFacts> {
+    let JValue::Obj(_) = v else {
+        return None;
+    };
+    let keep = match (v.get("keep"), v.get("keepError")) {
+        (_, JValue::Str(message)) => Err(message.clone()),
+        (JValue::Arr(items), JValue::Undefined | JValue::Null) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                out.push(item.as_str()?.to_string());
+            }
+            Ok(out)
+        }
+        _ => return None,
+    };
+    let load_refusal = match v.get("loadRefusal") {
+        JValue::Undefined | JValue::Null => None,
+        other => Some(strict_bool(other)?),
+    };
+    Some(BuilderFacts {
+        enabled: strict_bool(v.get("enabled"))?,
+        model: match v.get("model") {
+            JValue::Undefined | JValue::Null => String::new(),
+            JValue::Str(s) => s.clone(),
+            _ => return None,
+        },
+        loaded_model: opt_str(v.get("loadedModel"))?,
+        keep,
+        load_refusal,
+        engine: parse_engine(v.get("engine"))?,
+    })
+}
+
+/// A facts reply body; `None` for anything but the documented shape (the build's `error`).
+pub fn parse_facts(bytes: &[u8], want_builder: bool) -> Option<Facts> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let v = js_json::parse(text).ok()?;
+    let JValue::Obj(_) = v else {
+        return None;
+    };
+    let enabled = strict_bool(v.get("enabled"))?;
+    let builder = match v.get("builder") {
+        JValue::Undefined | JValue::Null if !want_builder => None,
+        JValue::Undefined | JValue::Null => return None,
+        other => Some(parse_builder(other)?),
+    };
+    Some(Facts { enabled, builder })
+}
+
+/// Where the facts come from: core over the bridge here, a table in tests.
+pub trait FactsSource: Send + Sync + 'static {
+    fn facts(&self, user: &str, chat: &str, build: bool) -> BoxFut<Result<Facts, String>>;
+    fn decisions(&self, lines: Vec<JValue>) -> BoxFut<()>;
+}
+
+/// Core over the loopback bridge.
+pub struct Bridge {
+    research: Arc<Research>,
+}
+
+impl FactsSource for Bridge {
+    fn facts(&self, user: &str, chat: &str, build: bool) -> BoxFut<Result<Facts, String>> {
+        let research = Arc::clone(&self.research);
+        let phase = if build { "build" } else { "recheck" };
+        let body = serde_json::json!({"user": user, "chatId": chat, "phase": phase});
+        Box::pin(async move {
+            match research.node_call(FACTS_PATH, &body, FACTS_DEADLINE).await {
+                Some((200, bytes)) => {
+                    parse_facts(&bytes, build).ok_or_else(|| "brain facts unreadable".to_string())
+                }
+                Some((status, _)) => Err(format!("brain facts answered {status}")),
+                None => Err("brain facts unavailable".to_string()),
+            }
+        })
+    }
+
+    fn decisions(&self, lines: Vec<JValue>) -> BoxFut<()> {
+        let research = Arc::clone(&self.research);
+        Box::pin(async move {
+            if lines.is_empty() {
+                return;
+            }
+            let Some(body) = js_json::stringify(&JValue::Obj(vec![(
+                "lines".to_string(),
+                JValue::Arr(lines),
+            )])) else {
+                return;
+            };
+            let _ = research
+                .node_call_text(DECISIONS_PATH, body, DECISIONS_DEADLINE)
+                .await;
+        })
+    }
+}
+
+/// The engine transport: `fetch(url, {method: 'POST', headers, body})`, no proxy, no redirect.
+pub struct EnginePost {
+    client: reqwest::Client,
+    row: Option<Engine>,
+}
+
+impl EnginePost {
+    pub fn new(client: reqwest::Client, row: Option<Engine>) -> Self {
+        EnginePost { client, row }
+    }
+}
+
+impl Post for EnginePost {
+    fn row(&self) -> Option<EngineRow> {
+        self.row.as_ref().map(|r| EngineRow {
+            base_url: r.base_url.clone(),
+            json_schema_param: r.json_schema_param,
+        })
+    }
+
+    fn post(&self, url: String, body: Vec<u8>) -> BoxFut<Result<Reply, String>> {
+        let client = self.client.clone();
+        let headers = self.row.as_ref().map(|r| r.headers.clone()).unwrap_or_default();
+        Box::pin(async move {
+            let mut req = client.post(&url).body(body);
+            let mut typed = false;
+            for (name, value) in &headers {
+                typed |= name.eq_ignore_ascii_case("content-type");
+                req = req.header(name.as_str(), value.as_str());
+            }
+            if !typed {
+                req = req.header("Content-Type", "application/json");
+            }
+            let mut res = req.send().await.map_err(|_| "fetch failed".to_string())?;
+            let status = res.status().as_u16();
+            let mut body = Vec::new();
+            if (200..=299).contains(&status) {
+                // At most one byte past the cap is kept, so an over-long body is seen as such.
+                while let Some(chunk) = res.chunk().await.map_err(|_| "terminated".to_string())? {
+                    let room = (MAX_REPLY_BYTES + 1).saturating_sub(body.len());
+                    body.extend_from_slice(chunk.get(..room.min(chunk.len())).unwrap_or(&[]));
+                    if body.len() > MAX_REPLY_BYTES {
+                        break;
+                    }
+                }
+            }
+            Ok(Reply { status, body })
+        })
+    }
+}
+
+/// The flags the runner reads, as the latest facts call gave them. `Err` = that call failed.
+type Gate = Arc<Mutex<Result<bool, String>>>;
+
+/// The runner's account reads over this process's files.
+pub struct FrontSource {
+    data_dir: PathBuf,
+    gate: Gate,
+}
+
+fn user_dir(data_dir: &Path, user: &str) -> Result<PathBuf, String> {
+    store::user_dir(data_dir, user).map_err(|e| format!("{e:?}"))
+}
+
+fn read_value(file: &Path) -> Result<Option<JValue>, String> {
+    store::read_json(file).map_err(|e| format!("{e:?}"))
+}
+
+/// `[...FREE_CHATS, ...PROJECTS.filter((p) => !internalProject(p)).flatMap((p) => p.chats || [])]
+/// .find((c) => c && c.id === chatId) || null`.
+pub fn find_chat(dir: &Path, chat: &str) -> Result<Option<JValue>, String> {
+    let hit = |c: &JValue| matches!(c.get("id"), JValue::Str(id) if id == chat);
+    if let Some(JValue::Arr(free)) = read_value(&dir.join(FREE_CHATS_FILE))? {
+        if let Some(c) = free.into_iter().find(|c| hit(c)) {
+            return Ok(Some(c));
+        }
+    }
+    let projects = match read_value(&dir.join(PROJECTS_FILE))? {
+        Some(parsed) => match parsed.get("projects") {
+            JValue::Arr(items) => items.clone(),
+            _ => Vec::new(),
+        },
+        None => Vec::new(),
+    };
+    for project in projects {
+        let JValue::Obj(_) = project else {
+            continue;
+        };
+        let Some(id) = project.get("id").as_str() else {
+            // `project.id.startsWith` throws in internalProject.
+            return Err("project without id".to_string());
+        };
+        if store::internal_project_id(id) {
+            continue;
+        }
+        if let JValue::Arr(chats) = project.get("chats") {
+            if let Some(c) = chats.iter().find(|c| hit(c)) {
+                return Ok(Some(c.clone()));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// chat-lists.cjs `readTombstones(dir)`: the string ids, any failure an empty set.
+pub fn read_tombstones(dir: &Path) -> HashSet<String> {
+    let Ok(bytes) = std::fs::read(dir.join(TOMBSTONES_FILE)) else {
+        return HashSet::new();
+    };
+    let Ok(text) = std::str::from_utf8(&bytes) else {
+        return HashSet::new();
+    };
+    match js_json::parse(text) {
+        Ok(JValue::Arr(items)) => items
+            .into_iter()
+            .filter_map(|x| match x {
+                JValue::Str(s) => Some(s),
+                _ => None,
+            })
+            .collect(),
+        _ => HashSet::new(),
+    }
+}
+
+/// `readHistory(chatId)`: the stored `history` array, `[]` when missing or unreadable.
+pub fn read_history(dir: &Path, chat: &str) -> JValue {
+    let Some(file) = server_export::route::history_file(dir, &JValue::Str(chat.to_string())) else {
+        return JValue::Arr(Vec::new());
+    };
+    let too_big = std::fs::metadata(&file).map(|m| m.len() > HISTORY_CAP).unwrap_or(true);
+    if too_big {
+        return JValue::Arr(Vec::new());
+    }
+    match read_value(&file) {
+        Ok(Some(parsed)) => match parsed.get("history") {
+            h @ JValue::Arr(_) => h.clone(),
+            h if h.truthy() => h.clone(),
+            _ => JValue::Arr(Vec::new()),
+        },
+        _ => JValue::Arr(Vec::new()),
+    }
+}
+
+impl Source for FrontSource {
+    fn enabled(&self, _user: &str) -> Result<bool, String> {
+        self.gate
+            .lock()
+            .map_err(|_| "brain facts poisoned".to_string())?
+            .clone()
+    }
+
+    fn chat(&self, user: &str, chat: &str) -> Result<Option<JValue>, String> {
+        find_chat(&user_dir(&self.data_dir, user)?, chat)
+    }
+
+    fn read_history(&self, user: &str, chat: &str) -> Result<JValue, String> {
+        Ok(read_history(&user_dir(&self.data_dir, user)?, chat))
+    }
+
+    fn deleted(&self, user: &str) -> Result<HashSet<String>, String> {
+        Ok(read_tombstones(&user_dir(&self.data_dir, user)?))
+    }
+}
+
+/// The builder plus the runner's re-check: once the model has answered, the flags are read again
+/// from core before the runner looks at them (core reads them live at that point).
+pub struct Rechecked<B, F> {
+    inner: B,
+    facts: Arc<F>,
+    gate: Gate,
+    user: String,
+    chat: String,
+}
+
+impl<B: Build, F: FactsSource> Build for Rechecked<B, F> {
+    fn build(&self, chat: JValue, history: JValue) -> BoxFut<Result<Brain, Fallback>> {
+        let built = self.inner.build(chat, history);
+        let (facts, gate) = (Arc::clone(&self.facts), Arc::clone(&self.gate));
+        let (user, chat_id) = (self.user.clone(), self.chat.clone());
+        Box::pin(async move {
+            let brain = built.await?;
+            let fresh = facts.facts(&user, &chat_id, false).await.map(|f| f.enabled);
+            if let Ok(mut g) = gate.lock() {
+                *g = fresh;
+            }
+            Ok(brain)
+        })
+    }
+}
+
+/// `hasHarmonyReasoning(model)` from role-engine's family table.
+fn channel_reasoning(model: &str) -> bool {
+    role_engine::has_harmony_reasoning(model)
+}
+
+/// The brain executor this process runs under `NOEVIA_RUST_CHAT_BRAIN=1`.
+pub struct FrontBrain<F> {
+    facts: Arc<F>,
+    data_dir: PathBuf,
+    client: reqwest::Client,
+    log: Arc<dyn Log>,
+}
+
+impl FrontBrain<Bridge> {
+    pub fn new(research: Arc<Research>, data_dir: PathBuf) -> Self {
+        Self::with_facts(Bridge { research }, data_dir, Arc::new(StderrLog))
+    }
+}
+
+impl<F: FactsSource> FrontBrain<F> {
+    pub fn with_facts(facts: F, data_dir: PathBuf, log: Arc<dyn Log>) -> Self {
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(ENGINE_DEADLINE)
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
+        FrontBrain {
+            facts: Arc::new(facts),
+            data_dir,
+            client,
+            log,
+        }
+    }
+
+    /// One build: facts, then the ported runner over them, then the decision lines to core.
+    pub async fn run_one(&self, user: &str, chat: &str) -> String {
+        let facts = self.facts.facts(user, chat, true).await;
+        let (gate_value, builder) = match facts {
+            Ok(f) => (Ok(f.enabled), f.builder),
+            Err(e) => (Err(e), None),
+        };
+        let gate: Gate = Arc::new(Mutex::new(gate_value));
+        let lines: Arc<Mutex<Vec<JValue>>> = Arc::new(Mutex::new(Vec::new()));
+        let b = builder.unwrap_or(BuilderFacts {
+            enabled: false,
+            model: String::new(),
+            loaded_model: None,
+            keep: Err("brain facts unavailable".to_string()),
+            load_refusal: None,
+            engine: None,
+        });
+        let sink = Arc::clone(&lines);
+        let (enabled, model, loaded) = (b.enabled, b.model.clone(), b.loaded_model.clone());
+        let keep = b.keep.clone();
+        let refusal = b.load_refusal;
+        let wired = Wired {
+            post: Arc::new(EnginePost::new(self.client.clone(), b.engine.clone())),
+            enabled: Box::new(move || enabled),
+            model: Box::new(move || model.clone()),
+            loaded_model: Box::new(move || loaded.clone()),
+            keep_alongside: Box::new(move || {
+                let keep = keep.clone();
+                Box::pin(async move { keep })
+            }),
+            load_refusal: refusal.map(|r| {
+                let guard: chat_brain_run::wired::LoadRefusal =
+                    Arc::new(move |_m: String| Box::pin(async move { Ok(r) }));
+                guard
+            }),
+            channel_reasoning,
+            log: Box::new(move |entry: &JValue| {
+                if let Ok(mut l) = sink.lock() {
+                    l.push(entry.clone());
+                }
+            }),
+        };
+        let data_dir = self.data_dir.clone();
+        let store = DirStore::new(move |u: &str| user_dir(&data_dir, u));
+        let source = FrontSource {
+            data_dir: self.data_dir.clone(),
+            gate: Arc::clone(&gate),
+        };
+        let builder = Rechecked {
+            inner: Builder::new(wired),
+            facts: Arc::clone(&self.facts),
+            gate,
+            user: user.to_string(),
+            chat: chat.to_string(),
+        };
+        let runner = Runner::new(source, store, builder, Arc::clone(&self.log));
+        let reason = runner.run_one(user, chat).await;
+        let taken = lines.lock().map(|mut l| std::mem::take(&mut *l)).unwrap_or_default();
+        self.facts.decisions(taken).await;
+        reason
+    }
+}
+
+impl<F: FactsSource> BrainExecutor for FrontBrain<F> {
+    fn run(&self, user: &str, chat: &str) -> BoxFut<String> {
+        let me = FrontBrain {
+            facts: Arc::clone(&self.facts),
+            data_dir: self.data_dir.clone(),
+            client: self.client.clone(),
+            log: Arc::clone(&self.log),
+        };
+        let (user, chat) = (user.to_string(), chat.to_string());
+        Box::pin(async move { me.run_one(&user, &chat).await })
+    }
+}

@@ -55,6 +55,7 @@ rust-project-writes = []
 [dependencies]
 autotune-plan = { path = "../../crates/autotune-plan" }
 autotune-runner = { path = "../../crates/autotune-runner" }
+chat-brain-run = { path = "../../crates/chat-brain-run" }
 chat-mirror-sched = { path = "../../crates/chat-mirror-sched" }
 embedding-worker = { path = "../../crates/embedding-worker" }
 context-fit = { path = "../../crates/context-fit" }

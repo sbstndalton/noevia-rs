@@ -2429,6 +2429,7 @@ dependencies = [
  "browser-cdp",
  "browser-task",
  "bytes",
+ "chat-brain-run",
  "chat-mirror-sched",
  "chat-prepare",
  "chat-turn",
