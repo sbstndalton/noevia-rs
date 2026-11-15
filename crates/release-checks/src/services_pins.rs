@@ -37,16 +37,20 @@ pub enum Error {
 /// Reads files for the check. The CLI uses [`Disk`]; tests may serve memory.
 pub trait Files {
     /// The file's bytes; `Ok(None)` when it is not a regular file (`[ -f ]` is false).
-    fn read(&self, path: &Path) -> Result<Option<Vec<u8>>, ()>;
+    fn read(&self, path: &Path) -> Result<Option<Vec<u8>>, Unreadable>;
 }
+
+/// A regular file that could not be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Unreadable;
 
 /// The file system, with bash `[ -f ]` semantics (a symlink to a regular file counts).
 pub struct Disk;
 
 impl Files for Disk {
-    fn read(&self, path: &Path) -> Result<Option<Vec<u8>>, ()> {
+    fn read(&self, path: &Path) -> Result<Option<Vec<u8>>, Unreadable> {
         match std::fs::metadata(path) {
-            Ok(m) if m.is_file() => std::fs::read(path).map(Some).map_err(|_| ()),
+            Ok(m) if m.is_file() => std::fs::read(path).map(Some).map_err(|_| Unreadable),
             _ => Ok(None),
         }
     }
@@ -84,7 +88,7 @@ pub fn check(files: &impl Files, tree: &Path, lock: &Path, base: Option<&Path>) 
             Some(b) => match files.read(b) {
                 Ok(Some(t)) => Some(t),
                 Ok(None) => None,
-                Err(()) => return Err(Error::Io(b.to_path_buf())),
+                Err(Unreadable) => return Err(Error::Io(b.to_path_buf())),
             },
             None => None,
         };
@@ -110,7 +114,7 @@ pub fn check(files: &impl Files, tree: &Path, lock: &Path, base: Option<&Path>) 
         let text = match files.read(&df) {
             Ok(Some(t)) => t,
             Ok(None) => return Ok(refused(&format!("services/{svc}/Dockerfile missing from the assembled tree"))),
-            Err(()) => return Err(Error::Io(df)),
+            Err(Unreadable) => return Err(Error::Io(df)),
         };
         if sed_output(&text, b"ARG NOEVIA_RS_REF=") != want_ref {
             return Ok(refused(&format!(

@@ -74,9 +74,9 @@ mod tests {
     #[test]
     fn lines_follow_sed() {
         assert!(lines(b"").is_empty());
-        assert_eq!(lines(b"a\nb"), vec![&b"a"[..], &b"b"[..]]);
-        assert_eq!(lines(b"a\nb\n"), vec![&b"a"[..], &b"b"[..]]);
-        assert_eq!(lines(b"\n\n"), vec![&b""[..], &b""[..]]);
+        assert_eq!(lines(b"a\nb"), vec![b"a".as_slice(), b"b".as_slice()]);
+        assert_eq!(lines(b"a\nb\n"), vec![b"a".as_slice(), b"b".as_slice()]);
+        assert_eq!(lines(b"\n\n"), vec![b"".as_slice(), b"".as_slice()]);
     }
 
     #[test]
