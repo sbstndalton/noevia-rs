@@ -24,6 +24,9 @@
 //! routed request that did not carry it gets [`Outcome::NeedsNextcloud`] when it routes there: nothing has
 //! been sent, and Node asks again with `nextcloud` (an object, or `null` for none). A request that
 //! carries `nextcloud` (even `null`) is never answered that way.
+//! An in-process caller with the request gate's identity (the native chat loop) can instead have this
+//! front make the pass-through itself ([`run_with_own_nextcloud`], mcp_nextcloud.rs, behind
+//! `NOEVIA_RUST_MCP_NEXTCLOUD=1`); `POST /v1/mcp/call-routed` keeps asking Node (its caller is Node).
 //!
 //! Switch: `NOEVIA_RUST_MCP_ROUTE=1`, together with track R5's `NOEVIA_RUST_MCP_CALLS=1` (the routed call
 //! runs R5's executor). Either off, `POST /v1/mcp/call-routed` is a 404 and nothing in core asks it.
@@ -273,6 +276,98 @@ pub async fn run<B: Backend>(
     Outcome::Text(text)
 }
 
+/// What a call that routed to a Nextcloud server without the pass-through becomes once this front has
+/// made the pass-through itself (mcp_nextcloud.rs, council p28-4).
+#[derive(Debug, PartialEq)]
+pub enum Supplied {
+    /// Run it again with `nextcloud` supplied (the headers, or none: then R5's executor answers core's
+    /// "needs your Nextcloud account" text, as core does for `mcpAuthHeaders()` = null).
+    Call(Call),
+    /// The pass-through could not be made: nothing sent. core's call throws there (its storage read
+    /// threw); the front answers its own "unavailable" text, as R5's executor does when it cannot make
+    /// a credential itself.
+    Text(String),
+}
+
+/// [`Supplied`] for `call` and the front's own [`crate::mcp_nextcloud::Decision`]; core's refusal
+/// warning, if any, is pushed to `logs` (core logs it inside `mcpAuthHeaders`, before the call).
+pub fn supply(
+    call: &Call,
+    decision: &crate::mcp_nextcloud::Decision,
+    logs: &mut Vec<String>,
+) -> Supplied {
+    logs.extend(decision.warning());
+    let nextcloud = match decision {
+        crate::mcp_nextcloud::Decision::Headers(p) => Some(p.as_request()),
+        crate::mcp_nextcloud::Decision::None | crate::mcp_nextcloud::Decision::Refused { .. } => {
+            None
+        }
+        crate::mcp_nextcloud::Decision::Unreadable
+        | crate::mcp_nextcloud::Decision::OtherAccount => {
+            return Supplied::Text(format!(
+                "ERROR calling {}: {}",
+                call.request.name,
+                crate::mcp_call::UNAVAILABLE
+            ))
+        }
+    };
+    let mut next = call.clone();
+    next.request.nextcloud = nextcloud;
+    next.nextcloud_supplied = true;
+    Supplied::Call(next)
+}
+
+/// [`run`] for an in-process caller that holds the request gate's identity (the native chat loop). A
+/// call that routes to a Nextcloud server without the pass-through awaits `pass` for it (`None`: the
+/// switch `NOEVIA_RUST_MCP_NEXTCLOUD` is off, and the outcome is [`run`]'s "needed", as before) and runs
+/// again with it: the same snapshot routes it to the same server, and nothing was sent the first time.
+/// `pass` is only polled then (an `async fn`'s future does nothing before it is polled), so a call to
+/// any other server reads no storage.
+pub async fn run_with_own_nextcloud<B, Fut>(
+    b: &B,
+    limits: &Mutex<RateLimit>,
+    snap: &Snapshot,
+    call: &Call,
+    cap: usize,
+    logs: &mut Vec<String>,
+    pass: Option<Fut>,
+) -> Outcome
+where
+    B: Backend,
+    Fut: std::future::Future<Output = crate::mcp_nextcloud::Decision>,
+{
+    let outcome = run(b, limits, snap, call, cap, logs).await;
+    let Some(pass) = pass else {
+        return outcome;
+    };
+    if !matches!(outcome, Outcome::NeedsNextcloud { .. }) {
+        return outcome;
+    }
+    match supply(call, &pass.await, logs) {
+        Supplied::Text(t) => Outcome::Text(t),
+        Supplied::Call(next) => run(b, limits, snap, &next, cap, logs).await,
+    }
+}
+
+/// The `pass` of [`run_with_own_nextcloud`] for the signed-in `identity` acting in `workspace_user`'s
+/// workspace: `None` unless `NOEVIA_RUST_MCP_NEXTCLOUD=1`. The operator's `MCP_NEXTCLOUD_ORIGINS` is
+/// read as core reads it at boot (here: when the pass-through is asked for).
+pub fn own_nextcloud(
+    app: &Arc<App>,
+    identity: &server_auth::Identity,
+    workspace_user: Option<&str>,
+) -> Option<impl std::future::Future<Output = crate::mcp_nextcloud::Decision>> {
+    if !crate::mcp_nextcloud::enabled() {
+        return None;
+    }
+    Some(crate::mcp_nextcloud::resolve(
+        Arc::clone(app),
+        identity.clone(),
+        workspace_user.map(str::to_owned),
+        Arc::new(crate::mcp_nextcloud::Origins::from_env()),
+    ))
+}
+
 impl Outcome {
     /// The wire form: `{ text }`, `{ thrown }` or `{ nextcloud: "needed", server }`.
     pub fn to_json(&self) -> JValue {
@@ -329,6 +424,88 @@ pub async fn op(app: &Arc<App>, mcp: &Arc<Mcp>, body: &JValue) -> Response<Body>
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    fn nc_call() -> Call {
+        Call::from_json(
+            &js_json::parse(
+                r#"{"name":"nc_notes_search_notes","serverId":"nc","arguments":{"q":"qa"},"user":"u-qa","workspaceUser":"u-qa","write":false}"#,
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn decision(base: &str, user: &str, secret: &str) -> crate::mcp_nextcloud::Decision {
+        crate::mcp_nextcloud::decide(
+            Some("u-qa"),
+            |_| crate::mcp_nextcloud::Storage::Connection {
+                dav: true,
+                base_url: base.into(),
+                username: user.into(),
+                secret: zeroize::Zeroizing::new(secret.as_bytes().to_vec()),
+            },
+            &crate::mcp_nextcloud::Origins::parse("https://cloud.example.test"),
+        )
+    }
+
+    #[test]
+    fn the_fronts_own_pass_through_is_supplied_and_nothing_else_changes() {
+        let call = nc_call();
+        assert!(!call.nextcloud_supplied);
+        let mut logs = Vec::new();
+        let Supplied::Call(next) = supply(
+            &call,
+            &decision("https://cloud.example.test/dav", "qa", "pw"),
+            &mut logs,
+        ) else {
+            unreachable!()
+        };
+        assert!(logs.is_empty());
+        assert!(next.nextcloud_supplied);
+        let headers = next.request.nextcloud.clone().unwrap();
+        assert_eq!(
+            headers.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(),
+            ["Authorization", "X-Cowork-User-ID"]
+        );
+        assert_eq!(headers.get(1).map(|h| h.1.as_str()), Some("u-qa"));
+        let mut same = next.clone();
+        same.request.nextcloud = None;
+        same.nextcloud_supplied = false;
+        assert_eq!(same, call);
+    }
+
+    #[test]
+    fn none_and_a_refused_origin_are_supplied_as_none_with_cores_warning() {
+        let call = nc_call();
+        for (d, warned) in [
+            (decision("https://cloud.example.test/dav", "", "pw"), false),
+            (decision("https://other.example.test/dav", "qa", "pw"), true),
+        ] {
+            let mut logs = Vec::new();
+            let Supplied::Call(next) = supply(&call, &d, &mut logs) else {
+                unreachable!()
+            };
+            assert!(next.nextcloud_supplied);
+            assert_eq!(next.request.nextcloud, None);
+            assert_eq!(logs.len(), usize::from(warned), "{logs:?}");
+        }
+    }
+
+    #[test]
+    fn an_unreadable_connection_or_another_accounts_workspace_sends_nothing() {
+        for d in [
+            crate::mcp_nextcloud::Decision::Unreadable,
+            crate::mcp_nextcloud::Decision::OtherAccount,
+        ] {
+            assert_eq!(
+                supply(&nc_call(), &d, &mut Vec::new()),
+                Supplied::Text(
+                    "ERROR calling nc_notes_search_notes: MCP tools are unavailable right now. Try again in a moment."
+                        .into()
+                )
+            );
+        }
+    }
 
     fn entry(name: &str, server: &str, read_only: Option<bool>) -> Entry {
         Entry {
