@@ -181,8 +181,12 @@ fn a_silent_server_fails_after_the_reference_timeout() {
     assert!(elapsed < Duration::from_millis(4_900), "{elapsed:?}");
 }
 
+/// services laya/Dockerfile's build step relies on this: only a launcher with the probe answers
+/// `healthcheck usage-check extra` with 2 (an older one starts the server and exits 1 or hangs).
 #[test]
 fn usage_errors_exit_2() {
+    let output = healthcheck(&["usage-check", "extra"]);
+    assert_eq!(output.status.code(), Some(2));
     let output = healthcheck(&["http://127.0.0.1:9/health", "extra"]);
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(
@@ -271,14 +275,14 @@ fn every_scenario_matches_the_python_reference() {
         let url = url_of(script);
         // The production HEALTHCHECK's own program text with the URL substituted.
         let program = format!("import urllib.request; urllib.request.urlopen('{url}',timeout=3)");
-        let reference = Command::new(&python)
-            .args(["-c", &program])
-            .env_remove("http_proxy")
-            .env_remove("HTTP_PROXY")
-            .env_remove("no_proxy")
-            .env_remove("NO_PROXY")
-            .output()
-            .unwrap();
+        let mut reference = Command::new(&python);
+        reference.args(["-I", "-c", &program]);
+        for proxy in ["http_proxy", "https_proxy", "all_proxy", "no_proxy"] {
+            reference
+                .env_remove(proxy)
+                .env_remove(proxy.to_ascii_uppercase());
+        }
+        let reference = reference.output().unwrap();
         assert_eq!(
             reference.status.success(),
             healthy,
