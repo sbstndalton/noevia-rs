@@ -848,7 +848,7 @@ fn prove_build(all: &[Stage], source: usize, cargo: &str) -> Result<(Vec<String>
     match ins.as_slice() {
         [env, copy, workdir, run]
             if env.kw == "ENV"
-                && toolchain(&env.args)
+                && toolchain(env.args.as_str())
                 && copy.kw == "COPY"
                 && copy.args == "rs/ /src/"
                 && workdir.kw == "WORKDIR"

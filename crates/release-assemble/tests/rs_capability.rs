@@ -79,7 +79,8 @@ fn expanded() -> Vec<Case> {
 #[test]
 fn every_recorded_case_matches_the_helper() {
     let all = expanded();
-    assert!(all.len() > 448, "the matrix expanded ({} cases)", all.len());
+    // 448 recorded + 52 branch markers x 73 `new` cases (noevia#2869 item 1).
+    assert_eq!(all.len(), 4244, "the matrix expanded");
     let mut failures = Vec::new();
     for c in &all {
         let got = detect(&c.source, &c.declaration, &c.capability, c.features.as_ref());

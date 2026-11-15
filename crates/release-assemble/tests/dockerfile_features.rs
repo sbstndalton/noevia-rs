@@ -74,6 +74,10 @@ enum Want<'a> {
     Set { yes: &'a [&'a str], no: &'a [&'a str] },
 }
 
+fn set<'a>(yes: &'a [&'a str], no: &'a [&'a str]) -> Want<'a> {
+    Want::Set { yes, no }
+}
+
 /// Every (build, manifest) pair the probes use, for the node differential.
 #[derive(Default)]
 struct Probes {
@@ -103,7 +107,6 @@ impl Probes {
 fn feature_proof_probes() -> Probes {
     let mut p = Probes::default();
     let c = cargo();
-    let set = |yes, no| Want::Set { yes, no };
     p.check("plain literal build", &d(), set(&["rust-reasoning-settings", "default-only"], &[]), &c);
     p.check(
         "active comment/continuation",
@@ -415,13 +418,14 @@ fn the_production_feature_cases_answer_as_the_helper() {
         let set = derive_features(build, &manifest);
         let declared = manifest.contains("default=");
         let default_src = "pub const FEATURES: &[&str] = &[#[cfg(feature = \"default\")] \"cap\"];";
+        let expected = if declared { "v1" } else { "legacy" };
         cases.push((
             format!("default declaration presence {}", manifest.len()),
             set.as_ref().is_some_and(|s| s.contains("default") == declared),
         ));
         cases.push((
             format!("queried default declaration {}", manifest.len()),
-            detect(default_src, "FEATURES", "cap", set.as_ref()) == if declared { "v1" } else { "legacy" },
+            detect(default_src, "FEATURES", "cap", set.as_ref()) == expected,
         ));
     }
     cases.push((
@@ -503,6 +507,8 @@ fn derive_features_matches_the_helper_under_node() {
         return;
     };
     let helper = Path::new(&script).with_file_name("lib").join("rs-capability.cjs");
+    // require() needs an absolute path.
+    let helper = std::fs::canonicalize(&helper).unwrap_or(helper);
     let node_ok = Command::new("node").arg("-e").arg("0").status().is_ok_and(|s| s.success());
     if !node_ok || !helper.is_file() {
         common::skip("dockerfile features oracle: node or lib/rs-capability.cjs missing");
