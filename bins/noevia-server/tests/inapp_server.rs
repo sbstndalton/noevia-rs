@@ -291,9 +291,48 @@ async fn a_write_needs_the_tokens_write_bit() {
     assert_eq!(status, 200, "{text}");
     let calls = r.fake.calls.lock().unwrap();
     let (inv, write) = &calls[0];
-    assert!(write);
+    assert!(*write);
     assert_eq!(inv.ctx.edit_target.as_deref(), Some("qa-target"));
     assert!(seen(&r).is_empty());
+}
+
+#[tokio::test]
+async fn one_token_runs_once_across_the_front_and_core() {
+    let r = rig(Fake::default()).await;
+    // Spent on a native call, then replayed on a relayed one: refused here, core never sees it.
+    let t = token("qa-user", Some("qa-proj"), false, None, "qa-jti-cross-1");
+    let (status, _, _) = send(r.addr, "POST", "/mcp", Some(&t), call(20, "project_list_files", "{}")).await;
+    assert_eq!(status, 200);
+    let (status, _, text) = send(r.addr, "POST", "/mcp", Some(&t), call(21, "qa_other_tool", "{}")).await;
+    assert_eq!(status, 401);
+    assert_eq!(
+        text,
+        r#"{"jsonrpc":"2.0","id":21,"error":{"code":-32004,"message":"this authorization has already been used"}}"#
+    );
+    assert!(seen(&r).is_empty());
+    // Relayed first, then replayed on a native call: refused here, the tool does not run.
+    let t = token("qa-user", Some("qa-proj"), false, None, "qa-jti-cross-2");
+    let (status, _, _) = send(r.addr, "POST", "/mcp", Some(&t), call(22, "qa_other_tool", "{}")).await;
+    assert_eq!(status, 200);
+    assert_eq!(seen(&r).len(), 1);
+    let calls_before = r.fake.calls.lock().unwrap().len();
+    let (status, _, _) = send(r.addr, "POST", "/mcp", Some(&t), call(23, "project_list_files", "{}")).await;
+    assert_eq!(status, 401);
+    assert_eq!(r.fake.calls.lock().unwrap().len(), calls_before);
+    // Listing is not a call: the same token lists through core as often as core lets it.
+    let t = token("qa-user", None, false, None, "qa-jti-cross-3");
+    for _ in 0..2 {
+        let (status, _, _) = send(
+            r.addr,
+            "POST",
+            "/mcp",
+            Some(&t),
+            r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#,
+        )
+        .await;
+        assert_eq!(status, 200);
+    }
+    assert_eq!(seen(&r).len(), 3);
 }
 
 #[tokio::test]

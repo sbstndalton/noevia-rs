@@ -21,9 +21,11 @@
 //!   `runAs` refuses, a project read that fails, a wording the port does not match), is sent to core's
 //!   listener with the same body and `Authorization`, and core's status, `Content-Type` and body come back.
 //!
-//! The token's single use holds across the two: a call the front answered spent its `jti` here and core
-//! never sees it; a call relayed after the front spent the `jti` reaches core's own replay guard, which
-//! has not seen it, and core runs it once. The front relays only when its code did not start the tool (a
+//! The token's single use holds across the two: every `tools/call` spends its `jti` in the front's guard
+//! first, the native ones in the handler and the relayed ones just before the relay
+//! ([`Listener::spend_relayed`]); a token spent here is refused here with core's words whichever way its
+//! next use would go, and a relayed call reaches core's own guard, which has not seen it, so core runs it
+//! once. The front relays only when its code did not start the tool (a
 //! write that may have begun answers "outcome unknown" in `inapp_writes.rs`, never `None`).
 //!
 //! Switch: `NOEVIA_RUST_INAPP_SERVER=1` (off by default) with `NOEVIA_RUST_INAPP_SERVER_ADDR` (a loopback
@@ -64,6 +66,8 @@ pub const CORE_ENV: &str = "NOEVIA_RUST_INAPP_SERVER_CORE";
 pub const RELAY_DEADLINE: Duration = Duration::from_secs(120);
 /// The most of core's reply that is relayed (core `mcp.cjs` reads at most 8 MiB of a reply).
 pub const RELAY_REPLY_CAP: usize = 8 * 1024 * 1024;
+/// mcp_call.rs's words for a write whose task failed.
+const WRITE_UNKNOWN: &str = "noevia could not finish this write, so it cannot tell whether it was saved. Outcome unknown: sync this project's Sources to check whether it was saved before trying again.";
 /// The JSON-RPC error message of a relay that failed.
 pub const UNREACHABLE: &str = "the in-app MCP server could not be reached";
 
@@ -154,8 +158,8 @@ pub enum Route {
 
 /// The project tool a request calls, if the request is plainly one: a JSON object whose `method` is
 /// `tools/call` and whose `params.name` is a string naming a tool the front answers. Anything odd (not
-/// JSON, an array, a key given twice, a lone surrogate the JSON reader would keep) goes to core, which
-/// answers it as it always has.
+/// JSON, an array, a surrogate escape) goes to core, which answers it as it always has. A key given twice
+/// counts with its last value, as `JSON.parse` and the handler read it.
 pub fn route(body: &[u8], native: &dyn Fn(&str) -> bool) -> Route {
     let Ok(text) = std::str::from_utf8(body) else {
         return Route::Core;
@@ -166,20 +170,14 @@ pub fn route(body: &[u8], native: &dyn Fn(&str) -> bool) -> Route {
     let Ok(message) = js_json::parse(text) else {
         return Route::Core;
     };
-    let JValue::Obj(top) = &message else {
-        return Route::Core;
-    };
-    if !single(top, "method") || !single(top, "params") {
+    if !matches!(message, JValue::Obj(_)) {
         return Route::Core;
     }
     if message.get("method").as_str() != Some("tools/call") {
         return Route::Core;
     }
     let params = message.get("params");
-    let JValue::Obj(fields) = params else {
-        return Route::Core;
-    };
-    if !single(fields, "name") || !single(fields, "arguments") {
+    if !matches!(params, JValue::Obj(_)) {
         return Route::Core;
     }
     match params.get("name").as_str() {
@@ -209,11 +207,6 @@ fn backslashes_before(b: &[u8], i: usize) -> usize {
         .map_or(0, |head| head.iter().rev().take_while(|c| **c == b'\\').count())
 }
 
-/// At most one entry for `key` (JSON.parse keeps the last of several; nothing here has to guess).
-fn single(items: &[(String, JValue)], key: &str) -> bool {
-    items.iter().filter(|(k, _)| k == key).count() <= 1
-}
-
 /// The listener: the host's answers, a handler per key (its replay guard lives as long as the key),
 /// the relay client and the settings.
 pub struct Listener {
@@ -239,6 +232,9 @@ impl Listener {
             .redirect(reqwest::redirect::Policy::none())
             .no_proxy()
             .timeout(RELAY_DEADLINE)
+            // No idle connection is kept: one core closed meanwhile (Node's 5 s keep-alive) would turn a
+            // call whose token the front may already have spent into a 502.
+            .pool_max_idle_per_host(0)
             .build()
             .map_err(|e| format!("relay client: {e}"))?;
         Ok(Listener {
@@ -283,12 +279,13 @@ impl Listener {
     /// One `POST <path>` with its body: the front's reply, or `None` to relay it to core.
     pub fn decide(&self, url: &str, body: &[u8], auth: Option<&str>) -> Option<Reply> {
         let answers = &self.answers;
-        let Route::Native(name) = route(body, &|n| answers.native(n)) else {
-            return None;
-        };
+        let route = route(body, &|n| answers.native(n));
         let key = self.answers.key()?;
         let handler = self.handler_for(&key);
         let now = (self.clock)();
+        let Route::Native(name) = route else {
+            return self.spend_relayed(&handler, &key, body, auth, now);
+        };
         match handler.listen("POST", url, &self.config.path, Some(body), auth, now) {
             Step::Reply(r) => Some(r),
             Step::Invoke(inv) => {
@@ -305,6 +302,45 @@ impl Listener {
                 })
             }
         }
+    }
+
+    /// A `tools/call` relayed to core spends its token here too, so that one token runs once across both
+    /// guards in either order (a token is not bound to a tool: spent on a native call, it must not run a
+    /// relayed one, and the reverse). Only a token core would also spend gets here: it verifies, is not a
+    /// listing token and has a user (core checks those first and answers them itself). A token already
+    /// spent is answered with core's words; anything else is relayed (`None`).
+    ///
+    /// Named difference: core spends a token only once it found the tool (and, for a write, `w`); a call
+    /// core refuses for an unknown tool or a missing `w` therefore spends its token here but not in core,
+    /// and that token's second use is refused here where core would run it. Tokens are minted per call.
+    fn spend_relayed(
+        &self,
+        handler: &Handler,
+        key: &[u8],
+        body: &[u8],
+        auth: Option<&str>,
+        now: f64,
+    ) -> Option<Reply> {
+        let message = js_json::parse(std::str::from_utf8(body).ok()?).ok()?;
+        if !message.truthy() || message.get("method").as_str() != Some("tools/call") {
+            return None;
+        }
+        let token = auth.and_then(|a| a.strip_prefix("Bearer ")).unwrap_or("");
+        let claims = mcp_internal::verify(key, token, now).ok()?;
+        if claims.get("d").truthy() || !claims.get("uid").truthy() {
+            return None;
+        }
+        if handler.guard().consume(&claims, now) {
+            return None;
+        }
+        Some(Reply {
+            status: 401,
+            body: Some(mcp_internal::rpc_error(
+                message.get("id"),
+                -32004.0,
+                "this authorization has already been used",
+            )),
+        })
     }
 
     /// core's listener's answer to the same request.
@@ -489,15 +525,23 @@ impl Answers for AppAnswers {
             _ => return None,
         };
         if write {
-            return crate::inapp_writes::answer(
-                &self.app,
-                uid,
-                pid,
-                &invoke.name,
-                &invoke.args,
-                invoke.ctx.edit_target.as_deref(),
-                true,
-            );
+            // A write that panicked may have begun: answered as mcp_call.rs answers it (outcome unknown),
+            // never relayed and never a protocol error the model might retry blindly.
+            let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                crate::inapp_writes::answer(
+                    &self.app,
+                    uid,
+                    pid,
+                    &invoke.name,
+                    &invoke.args,
+                    invoke.ctx.edit_target.as_deref(),
+                    true,
+                )
+            }));
+            return run.unwrap_or_else(|_| {
+                eprintln!("noevia-server: an in-app project write task failed; answered as outcome unknown");
+                Some(edit_target_lookup::inapp::error_result(WRITE_UNKNOWN))
+            });
         }
         let data = self.app.config.data_dir.as_deref()?;
         crate::project_file_read::inapp_answer(data, uid, pid, &invoke.name, &invoke.args, |u| {
