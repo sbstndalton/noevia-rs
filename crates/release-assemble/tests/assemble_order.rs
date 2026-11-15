@@ -171,6 +171,8 @@ fn every_step_label_is_a_refusal_of_the_crate() {
         include_str!("../src/account_pairings.rs"),
         include_str!("../src/capability_pairings.rs"),
         include_str!("../src/web_address_pairings.rs"),
+        // council p25's three.
+        include_str!("../src/source_pairings.rs"),
     ]
     .concat();
     for s in ORDER {

@@ -44,7 +44,8 @@
 //!                                                 admission, residual, source-startup, dav-listener,
 //!                                                 index-outbox, media), retention-put,
 //!                                                 account-deletion, reranker,
-//!                                                 inference-machines, or one of the facts
+//!                                                 inference-machines, large-document-lock,
+//!                                                 source-work, source-jobs, or one of the facts
 //!                                                 pairings (facts::ALL: autotune-settings,
 //!                                                 idle-unload-read, model-assignments, preset-read,
 //!                                                 autotune-clear, autotune-resume, autotune-cancel,
@@ -364,6 +365,10 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                     release_assemble::web_address_pairings::web_address_no_routes_pairing(t)?
                 }
                 "web-address" => release_assemble::web_address_pairings::web_address_pairing(t)?,
+                // The source pairings (council p25).
+                "large-document-lock" => release_assemble::source_pairings::large_lock_pairing(t)?,
+                "source-work" => release_assemble::source_pairings::source_work_pairing(t)?,
+                "source-jobs" => release_assemble::source_pairings::source_jobs_pairing(t)?,
                 other if marker_pairings::by_name(other).is_some() => {
                     if let Some(p) = marker_pairings::by_name(other) {
                         marker_pairings::pairing(t, &p)?

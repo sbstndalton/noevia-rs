@@ -68,6 +68,7 @@ pub mod plan;
 pub mod route_pairings;
 pub mod rs_capability;
 pub mod source;
+pub mod source_pairings;
 pub mod static_marker;
 pub mod tar;
 pub mod tree;
