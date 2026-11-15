@@ -104,8 +104,14 @@ fn storage(v: &Value) -> Storage {
 #[test]
 fn the_pass_through_for_every_scope_and_connection_is_cores() {
     let Some(f) = fixture() else { return };
+    // The port drops a stored address's userinfo from the warning (noevia#2904 item 4); a core without
+    // that fix logs it, so its warnings cannot be the oracle. Record at a core that has it.
+    assert_eq!(
+        f["coreWithoutUserinfo"], true,
+        "fixture recorded at a core without withoutUserinfo (noevia#2904): re-record at the p31-2 core branch or later"
+    );
     let cases = f["auth"].as_array().unwrap();
-    assert!(cases.len() >= 20, "{}", cases.len());
+    assert!(cases.len() >= 25, "{}", cases.len());
     for case in cases {
         let why = case["why"].as_str().unwrap();
         let workspace = case["workspaceUser"].as_str();

@@ -34,6 +34,11 @@
 //! - the workspace must be the signed-in account's own (the projection binds a credential to the
 //!   request gate's identity); a workspace of another account is [`Decision::OtherAccount`], never
 //!   that account's credential. Core reads `workspace.userId` whatever it is.
+//! - more fail-closed refusals than core has, all [`Decision::Unreadable`] (the call then answers
+//!   `mcp_call::UNAVAILABLE`): no data directory, a store that does not open, a key file that does not
+//!   read, a stored credential over the projection's size bound (noevia#2904 item 5).
+//! - [`resolve_blocking`] reads the key file on every call and callers pass the [`Origins`] they hold;
+//!   core reads both once at boot. A key rotated while the front runs is picked up on the next call here.
 //!
 //! The operator's list is trimmed as JavaScript trims (U+FEFF yes, U+0085 no). The discovery handle
 //! (`mcp_discovery_backend::parse_nextcloud_origins`) and the connector view (`nextcloud_routes.rs`) use

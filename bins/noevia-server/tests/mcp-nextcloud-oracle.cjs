@@ -22,7 +22,8 @@ const [core, out] = process.argv.slice(2);
 if (!core || !out) throw new Error('Usage: node mcp-nextcloud-oracle.cjs <core-checkout> <out.json>');
 const SOURCES = ['mcp-wiring.cjs', 'tool-rate-limit.cjs'];
 const req = (m) => require(path.join(path.resolve(core), 'server', m));
-const { createMcpWiring, createCredentialOriginCheck, parseNextcloudOrigins } = req('mcp-wiring.cjs');
+const wiringExports = req('mcp-wiring.cjs');
+const { createMcpWiring, createCredentialOriginCheck, parseNextcloudOrigins } = wiringExports;
 
 // ── The operator's list and the origin check ────────────────────────────────────────────────────────
 const LISTS = [
@@ -199,6 +200,8 @@ for (const s of SCENARIOS) {
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(path.resolve(core), 'server', f))).digest('hex');
 const fixture = {
   version: 1,
+  // noevia#2904 item 4: the replay needs a core whose refusal warning drops the userinfo.
+  coreWithoutUserinfo: typeof wiringExports.withoutUserinfo === 'function',
   recordedWith: process.version,
   sources: Object.fromEntries(SOURCES.map((f) => [`server/${f}`, sha(f)])),
   origins,
