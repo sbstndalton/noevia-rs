@@ -396,39 +396,35 @@ fn remote_vars(r: &mut Rng, fix: &Fixture, vars: &mut Vec<(String, Vec<u8>)>) {
         "nothing-known",
     ]);
     let via_file = r.chance(20);
-    let mut file = String::new();
-    let mut set = |k: &str, v: String, vars: &mut Vec<(String, Vec<u8>)>| {
-        if via_file {
-            file.push_str(&format!("{k}={v}\n"));
-        } else {
-            vars.push((k.to_string(), v.into_bytes()));
-        }
-    };
-    set("NOEVIA_REMOTE_SERVICES", list.to_string(), vars);
+    let mut pairs: Vec<(String, String)> = vec![("NOEVIA_REMOTE_SERVICES".into(), list.to_string())];
     for (i, role) in ["DECISION", "SENSITIVITY", "EMBEDDING", "RERANKER"].iter().enumerate() {
         let legacy = ["KEV", "LAYA", "EMBED", "RERANK"][i];
+        let url = format!("http://10.0.0.{}:80{i}/health", i + 1);
         match r.below(5) {
             0 => {}
-            1 => set(&format!("NOEVIA_REMOTE_{legacy}_HEALTH_URL"), format!("http://10.0.0.{}:80{i}/health", i + 1), vars),
-            _ => set(&format!("NOEVIA_REMOTE_{role}_HEALTH_URL"), format!("http://10.0.0.{}:80{i}/health", i + 1), vars),
+            1 => pairs.push((format!("NOEVIA_REMOTE_{legacy}_HEALTH_URL"), url)),
+            _ => pairs.push((format!("NOEVIA_REMOTE_{role}_HEALTH_URL"), url)),
         }
         if r.chance(40) {
-            set(&format!("NOEVIA_REMOTE_{role}_MACHINE"), r.pick(&["gpu-box", "pi 5!", "", "m.1_x"]).to_string(), vars);
+            pairs.push((format!("NOEVIA_REMOTE_{role}_MACHINE"), r.pick(&["gpu-box", "pi 5!", "", "m.1_x"]).to_string()));
         }
     }
     match r.below(6) {
-        0 => set("NOEVIA_REMOTE_FAIL_THRESHOLD", "1".into(), vars),
-        1 => set("NOEVIA_REMOTE_FAIL_THRESHOLD", "3".into(), vars),
-        2 => set("NOEVIA_REMOTE_FAIL_THRESHOLD", "0".into(), vars),
-        3 => set("NOEVIA_REMOTE_FAIL_THRESHOLD", "x".into(), vars),
+        0 => pairs.push(("NOEVIA_REMOTE_FAIL_THRESHOLD".into(), "1".into())),
+        1 => pairs.push(("NOEVIA_REMOTE_FAIL_THRESHOLD".into(), "3".into())),
+        2 => pairs.push(("NOEVIA_REMOTE_FAIL_THRESHOLD".into(), "0".into())),
+        3 => pairs.push(("NOEVIA_REMOTE_FAIL_THRESHOLD".into(), "x".into())),
         _ => {}
     }
     if r.chance(30) {
-        set("NOEVIA_REMOTE_PROBE_TIMEOUT", r.pick(&["1", "30", "31", "abc"]).to_string(), vars);
+        pairs.push(("NOEVIA_REMOTE_PROBE_TIMEOUT".into(), r.pick(&["1", "30", "31", "abc"]).to_string()));
     }
     if via_file {
+        let file: String = pairs.iter().map(|(k, v)| format!("{k}={v}\n")).collect();
         std::fs::write(fix.p("remote.env"), file).unwrap();
         vars.push(("NOEVIA_REMOTE_ENV_FILE".into(), fix.p("remote.env").into_os_string().into_vec()));
+    } else {
+        vars.extend(pairs.into_iter().map(|(k, v)| (k, v.into_bytes())));
     }
 }
 
@@ -545,7 +541,12 @@ fn generated_scenarios_match_the_script() {
         }
         seed = Rng(seed).next();
         let mut r = Rng(seed);
-        let mut live: Vec<Container> = NAMES.iter().filter(|_| r.chance(45)).map(|n| container(&mut r, n)).collect();
+        let mut live: Vec<Container> = Vec::new();
+        for n in NAMES {
+            if r.chance(45) {
+                live.push(container(&mut r, n));
+            }
+        }
         for step in 0..3 {
             fix.reset();
             if step > 0 {
