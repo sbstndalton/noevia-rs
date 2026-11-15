@@ -1,0 +1,21 @@
+[package]
+name = "sidecar-restart-alert"
+version = "0.1.0"
+description = "Alerts when a container restarts or is replaced outside a known deploy (port of noevia deploy/tools/sidecar-restart-alert.sh; not wired)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "sidecar-restart-alert"
+path = "src/main.rs"
+
+[dependencies]
+remote-services = { path = "../remote-services" }
+
+[dev-dependencies]
+tempfile = "3"
