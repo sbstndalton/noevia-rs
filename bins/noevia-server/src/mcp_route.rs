@@ -42,16 +42,15 @@ use crate::App;
 use axum::body::Body;
 use axum::http::Response;
 use js_json::JValue;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use tool_rate_limit::RateLimit;
 
 /// The switch of the routed call (see the module docs).
 pub const SWITCH: &str = "NOEVIA_RUST_MCP_ROUTE";
 
-/// Whether `NOEVIA_RUST_MCP_ROUTE=1` (read once).
-pub fn enabled() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var(SWITCH).as_deref() == Ok("1"))
+/// Whether this front answers routed calls: both switches on (`mcp_broker::Settings` `calls`, `route`).
+pub fn enabled(settings: &crate::mcp_broker::Settings) -> bool {
+    settings.calls && settings.route
 }
 
 /// core `executeOperatorToolCall`'s `publicMessage` when no single operator server offers the name.
@@ -293,7 +292,7 @@ impl Outcome {
 /// `POST /v1/mcp/call`, the call runs in its own task: the request going away stops it.
 pub async fn op(app: &Arc<App>, mcp: &Arc<Mcp>, body: &JValue) -> Response<Body> {
     use crate::mcp_routes::{internal, internal_error};
-    if !app.config.mcp.calls || !enabled() {
+    if !enabled(&app.config.mcp) {
         return internal_error(404, "not found");
     }
     let call = match Call::from_json(body) {

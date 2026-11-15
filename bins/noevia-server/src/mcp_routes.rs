@@ -416,7 +416,7 @@ pub async fn internal_op(app: Option<Arc<App>>, op: &str, raw: &[u8]) -> Respons
         return internal_error(404, "not found");
     }
     // Council p26: a call routed by the front (mcp_route.rs), behind NOEVIA_RUST_MCP_ROUTE as well.
-    if op == "call-routed" && !(app.config.mcp.calls && crate::mcp_route::enabled()) {
+    if op == "call-routed" && !crate::mcp_route::enabled(&app.config.mcp) {
         return internal_error(404, "not found");
     }
     let Some(mcp) = app.mcp.as_ref().map(Arc::clone) else {

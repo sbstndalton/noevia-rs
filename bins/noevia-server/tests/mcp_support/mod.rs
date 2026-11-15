@@ -890,6 +890,26 @@ pub fn write_snapshot(front: &Front, dir: &std::path::Path, body: serde_json::Va
     });
 }
 
+/// The front's discovery offers (name, server), replacing what it had; nothing else changes.
+pub fn set_offers(front: &Front, offers: &[(&str, &str)]) {
+    use noevia_server::mcp_discovery_actor::{Entry, Snapshot};
+    let mut guard = front.source.0.lock().unwrap();
+    let next = Snapshot {
+        generation: guard.generation + 1,
+        offers: offers
+            .iter()
+            .map(|(name, server)| Entry {
+                name: (*name).into(),
+                server: (*server).into(),
+                tool: js_json::JValue::Null,
+                read_only: Some(true),
+            })
+            .collect(),
+        ..(**guard).clone()
+    };
+    *guard = Arc::new(next);
+}
+
 /// The directory row `id` as a plain value, or None.
 pub fn dir_row(db: &Connection, id: &str) -> Option<(String, String, Option<String>, i64, i64)> {
     db.query_row(

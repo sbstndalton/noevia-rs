@@ -545,6 +545,9 @@ pub struct Settings {
     /// `NOEVIA_RUST_MCP_CALLS=1` (track R5, off by default): this front runs MCP tool calls for Node
     /// (`POST /v1/mcp/call`, mcp_call.rs). Off, that operation is a 404.
     pub calls: bool,
+    /// `NOEVIA_RUST_MCP_ROUTE=1` (council p26, off by default): with `calls`, this front also chooses the
+    /// server (`POST /v1/mcp/call-routed`, mcp_route.rs). Off, that operation is a 404.
+    pub route: bool,
 }
 
 impl Settings {
@@ -559,6 +562,7 @@ impl Settings {
                 .and_then(|v| v.trim().parse::<f64>().ok())
                 .filter(|v| v.is_finite() && *v >= 0.0),
             calls: get("NOEVIA_RUST_MCP_CALLS").as_deref() == Some("1"),
+            route: get(crate::mcp_route::SWITCH).as_deref() == Some("1"),
         }
     }
 }
