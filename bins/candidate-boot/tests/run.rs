@@ -206,14 +206,41 @@ fn deadline_and_polls() {
 }
 
 #[test]
-fn invalid_octal_wait_fails_after_the_run_and_cleans_up() {
+fn invalid_octal_wait_leaves_the_deadline_unset() {
+    // not ready: the first deadline check is set -u's exit 1, through the trap, without the error count
     let mut f = fake();
+    f.exec.push_back(ok("starting"));
     assert_eq!(program(&args(&[SHA]), &off("08"), &mut f), 1);
     let calls = lines(&f);
-    assert_eq!(calls.len(), 2);
+    assert_eq!(calls.len(), 4, "{calls:?}");
     assert!(calls[0].starts_with("run -d"));
-    assert_eq!(calls[1], format!("rm -f {NAME}"));
-    assert!(String::from_utf8(f.stderr).unwrap().contains("value too great for base (error token is \"08\")"));
+    assert!(calls[1].starts_with("inspect "));
+    assert!(calls[2].starts_with("exec "));
+    assert_eq!(calls[3], format!("rm -f {NAME}"));
+    let err = String::from_utf8(f.stderr).unwrap();
+    assert!(err.contains("value too great for base (error token is \"08\")"));
+    assert!(err.ends_with("deadline: unbound variable\n"));
+    assert!(f.sleeps.is_empty());
+    // ready at the first probe: the deadline is never read, the run is ok
+    let mut f = fake();
+    f.exec.push_back(ok(READY));
+    assert_eq!(program(&args(&[SHA]), &off("08"), &mut f), 0);
+    assert!(String::from_utf8(f.stdout).unwrap().starts_with("ok: "));
+    // with egress: Ready at the first look is ok, else the egress loop's check exits 1
+    let mut f = fake();
+    f.exec.push_back(ok(READY));
+    f.logs.push_back(ok("{\"event\":\"egress.control_ready\"}"));
+    assert_eq!(program(&args(&[SHA]), &egress("08"), &mut f), 0);
+    let mut f = fake();
+    f.exec.push_back(ok(READY));
+    f.logs.push_back(ok("waiting"));
+    assert_eq!(program(&args(&[SHA]), &egress("08"), &mut f), 1);
+    assert!(f.stdout.is_empty());
+    // the container is gone before any check: the not-ready line, exit 1
+    let mut f = fake();
+    f.inspect = VecDeque::from([ok("false")]);
+    assert_eq!(program(&args(&[SHA]), &off("08"), &mut f), 1);
+    assert!(String::from_utf8(f.stderr).unwrap().contains("not ready at 0123abc within 08s"));
 }
 
 #[test]

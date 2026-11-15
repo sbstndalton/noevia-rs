@@ -232,6 +232,7 @@ fn own_stderr(s: &str) -> bool {
     s.lines().all(|l| {
         (l.starts_with("candidate-boot: ")
             && !l.contains("value too great")
+            && !l.contains("unbound variable")
             && !l.starts_with("candidate-boot: install:")
             && !l.starts_with("candidate-boot: mktemp:"))
             || l.starts_with("error: ")
@@ -336,6 +337,7 @@ fn boots_without_egress() {
         off(Case::new(&[SHA])).env("CANDIDATE_WAIT_SECONDS", "00").file("exec.1", b"x"),
         off(Case::new(&[SHA])).env("CANDIDATE_WAIT_SECONDS", "08").file("exec.1", READY),
         off(Case::new(&[SHA])).env("CANDIDATE_WAIT_SECONDS", "09"),
+        off(Case::new(&[SHA])).env("CANDIDATE_WAIT_SECONDS", "019").file("inspect", b"false\n"),
     ];
     for (i, c) in cases.iter().enumerate() {
         check(c, &format!("no egress {i}"));

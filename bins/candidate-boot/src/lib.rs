@@ -8,17 +8,24 @@
 //! clean-up calls, exit statuses (`set -e` hands back the failing command's status), stdout and the script's own
 //! stderr lines, `$(...)` dropping NUL bytes and trailing newlines, `grep -Eci` counting lines, and bash's integer
 //! rules for the readiness deadline (`CANDIDATE_WAIT_SECONDS=010` is 8 seconds; `08` is an arithmetic error after
-//! the containers started, exit 1; noevia#2926, kept for parity: fix both sides together).
+//! the containers started: bash reports it, discards that one command and runs on with `deadline` unset, so a
+//! candidate that is ready at the first probe (and, with egress, Ready at the first look) still ends `ok`, exit 0,
+//! and the first deadline check is `set -u`'s "unbound variable", exit 1 through the trap; noevia#2926, kept for
+//! parity: fix both sides together).
 //!
 //! Named differences (not byte-equal on purpose, or not reachable through the differential):
 //! - stderr texts that other programs write (`mktemp`, `install`, bash's own arithmetic and command-not-found
 //!   messages) are this program's own lines;
 //! - `mktemp -d` and `install -d -m 0750 -o 0 -g 1006` are done in-process (same name pattern and modes);
-//! - the throwaway tokens come from /dev/urandom directly (same 48 lowercase hex characters);
+//! - the throwaway tokens come from /dev/urandom directly (same 48 lowercase hex characters); without a readable
+//!   /dev/urandom bash stops before any docker call, while this falls back to a clock-and-pid pattern (the candidate
+//!   has no network, so the tokens only need to be throwaway);
 //! - the container name carries this process's id, as the script's carries the shell's;
 //! - `grep -i` folds ASCII only (GNU grep in a UTF-8 locale also folds e.g. U+017F into `s`), and a NUL byte in the
 //!   container log never ends a line here;
-//! - an interrupt (Ctrl-C) stops this program without the clean-up calls; bash's EXIT trap runs them.
+//! - an interrupt (Ctrl-C) or a SIGTERM/SIGHUP (timeout, a CI cancel) stops this program without the clean-up calls;
+//!   bash's EXIT trap runs them (containers, the internal network and the key directory would be left);
+//! - a failed write to stdout is ignored (bash's `echo` would fail the run under `set -e`).
 
 use std::ffi::OsString;
 use std::io::{Read, Write};
@@ -90,7 +97,7 @@ pub struct Plan {
     pub egress_image: Vec<u8>,
 }
 
-/// The script's checks before anything runs: `Err((stderr, 2))` is a usage error.
+/// The script's checks before anything runs: `Err(stderr line)` is a usage error, exit 2.
 pub fn plan(args: &[Vec<u8>], env: &Env) -> Result<Plan, Vec<u8>> {
     let sha = args.first().cloned().unwrap_or_default();
     if !is_sha(&sha) {
@@ -319,6 +326,17 @@ pub fn program(args: &[Vec<u8>], env: &Env, host: &mut dyn Host) -> u8 {
     status
 }
 
+/// `[ "$(date +%s)" -ge "$deadline" ]`; Err is `set -u`'s exit 1 on the unset variable.
+fn past(deadline: Option<i64>, host: &mut dyn Host) -> Result<bool, u8> {
+    match deadline {
+        Some(d) => Ok(host.now() >= d),
+        None => {
+            host.err(b"candidate-boot: deadline: unbound variable\n");
+            Err(1)
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn boot(
     plan: &Plan,
@@ -368,14 +386,15 @@ fn boot(
         return exit_byte(s);
     }
 
-    let wait = match bash_digits(&plan.wait) {
-        Ok(w) => w,
+    // `deadline=$(( $(date +%s) + wait_s ))`: an invalid octal word is reported and leaves `deadline` unset.
+    let now = host.now();
+    let deadline = match bash_digits(&plan.wait) {
+        Ok(w) => Some(now.wrapping_add(w)),
         Err(line) => {
             host.err(&line);
-            return 1;
+            None
         }
     };
-    let deadline = host.now().wrapping_add(wait);
     let mut body = Vec::new();
     let mut ready = false;
     let version = [br#""version":""#.as_slice(), &plan.sha, b"\""].concat();
@@ -394,8 +413,10 @@ fn boot(
             ready = true;
             break;
         }
-        if host.now() >= deadline {
-            break;
+        match past(deadline, host) {
+            Ok(true) => break,
+            Ok(false) => {}
+            Err(status) => return status,
         }
         host.sleep(POLL_SECONDS);
     }
@@ -409,8 +430,10 @@ fn boot(
                 egress_ready = true;
                 break;
             }
-            if host.now() >= deadline {
-                break;
+            match past(deadline, host) {
+                Ok(true) => break,
+                Ok(false) => {}
+                Err(status) => return status,
             }
             host.sleep(POLL_SECONDS);
         }
