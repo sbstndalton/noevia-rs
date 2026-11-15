@@ -19,7 +19,8 @@
 //!   `invalid(production-features-underivable)` here where the helper may prove it. Both literals read today
 //!   (`reranker-settings-v1`, `rust-inference-machines`) are unconditional.
 //! - Item nesting deeper than [`MAX_DEPTH`] braces is `invalid(depth)` (the helper's own recursion would
-//!   end in a stack overflow, `invalid(Maximum call stack size exceeded)`, somewhat deeper).
+//!   end in a stack overflow, `invalid(Maximum call stack size exceeded)`, far deeper; 256 keeps a debug
+//!   test thread inside its stack, and no real front nests past a handful).
 //! - No node and no timeout: a source the helper would not finish reading in 10 s is read to its end.
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -29,7 +30,7 @@ pub const MAX_SOURCE_UNITS: usize = 8 * 1024 * 1024;
 /// The helper's token bound (checked, as there, after each punctuation token).
 pub const MAX_TOKENS: usize = 1_000_000;
 /// How deep the item scopes may nest (see the module notes).
-pub const MAX_DEPTH: usize = 2048;
+pub const MAX_DEPTH: usize = 256;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
@@ -90,27 +91,42 @@ fn starts_with(s: &[char], at: usize, lit: &str) -> bool {
     true
 }
 
+/// The character at `i`, if any.
+fn at(s: &[char], i: usize) -> Option<char> {
+    s.get(i).copied()
+}
+
+/// `s[a..b]` as text (empty when out of range; every caller has checked the range).
+fn span(s: &[char], a: usize, b: usize) -> String {
+    s.get(a..b).map(|x| x.iter().collect()).unwrap_or_default()
+}
+
+/// `s[k..]` (empty when out of range).
+fn from(s: &str, k: usize) -> &str {
+    s.get(k..).unwrap_or("")
+}
+
 fn index_of(s: &[char], from: usize, lit: &[char]) -> Option<usize> {
     if lit.is_empty() {
         return Some(from.min(s.len()));
     }
-    (from..s.len()).find(|&k| s[k..].starts_with(lit))
+    (from..s.len()).find(|&k| s.get(k..).is_some_and(|r| r.starts_with(lit)))
 }
 
 /// The helper's `quoted(quote, kind)`: `i` stands on the opening quote.
 fn quoted(s: &[char], i: &mut usize, quote: char, kind: Kind, out: &mut Vec<Token>) -> Result<(), Fail> {
     *i += 1;
     let mut value = String::new();
-    while *i < s.len() && s[*i] != quote {
-        if s[*i] != '\\' {
-            if s[*i] == '\r' && s.get(*i + 1) == Some(&'\n') {
+    while let Some(ch) = at(s, *i).filter(|c| *c != quote) {
+        if ch != '\\' {
+            if ch == '\r' && at(s, *i + 1) == Some('\n') {
                 value.push('\n');
                 *i += 2;
             } else {
-                if s[*i] == '\r' {
+                if ch == '\r' {
                     return Err(Fail("bare-carriage-return"));
                 }
-                value.push(s[*i]);
+                value.push(ch);
                 *i += 1;
             }
             continue;
@@ -143,7 +159,7 @@ fn quoted(s: &[char], i: &mut usize, quote: char, kind: Kind, out: &mut Vec<Toke
                 let Some(end) = index_of(s, *i, &['}']) else {
                     return Err(Fail("escape"));
                 };
-                let hex: String = s[*i..end].iter().filter(|c| **c != '_').collect();
+                let hex: String = span(s, *i, end).chars().filter(|c| *c != '_').collect();
                 if hex.is_empty() || hex.chars().count() > 6 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
                     return Err(Fail("escape"));
                 }
@@ -158,7 +174,7 @@ fn quoted(s: &[char], i: &mut usize, quote: char, kind: Kind, out: &mut Vec<Toke
                 if c == '\r' {
                     *i += 1;
                 }
-                while *i < s.len() && matches!(s[*i], ' ' | '\t' | '\r' | '\n') {
+                while matches!(at(s, *i), Some(' ' | '\t' | '\r' | '\n')) {
                     *i += 1;
                 }
             }
@@ -180,8 +196,7 @@ fn tokenize(s: &[char]) -> Result<Vec<Token>, Fail> {
     let mut tokens = Vec::new();
     let mut i = 0;
     let push = |tokens: &mut Vec<Token>, kind: Kind, value: String| tokens.push(Token { kind, value });
-    while i < s.len() {
-        let c = s[i];
+    while let Some(c) = at(s, i) {
         if js_space(c) {
             i += 1;
             continue;
@@ -229,7 +244,7 @@ fn tokenize(s: &[char]) -> Result<Vec<Token>, Fail> {
                 let Some(end) = index_of(s, start, &close) else {
                     return Err(Fail("unterminated-raw"));
                 };
-                push(&mut tokens, Kind::Raw, s[start..end].iter().collect());
+                push(&mut tokens, Kind::Raw, span(s, start, end));
                 i = end + close.len();
                 continue;
             }
@@ -256,7 +271,7 @@ fn tokenize(s: &[char]) -> Result<Vec<Token>, Fail> {
                     end += 1;
                 }
                 if s.get(end) != Some(&'\'') {
-                    push(&mut tokens, Kind::Lifetime, s[i..end].iter().collect());
+                    push(&mut tokens, Kind::Lifetime, span(s, i, end));
                     i = end;
                     continue;
                 }
@@ -272,7 +287,7 @@ fn tokenize(s: &[char]) -> Result<Vec<Token>, Fail> {
             while s.get(end).is_some_and(|c| ident_char(*c)) {
                 end += 1;
             }
-            push(&mut tokens, Kind::Id, s[start..end].iter().collect());
+            push(&mut tokens, Kind::Id, span(s, start, end));
             i = end;
             continue;
         }
@@ -442,8 +457,7 @@ impl Reader<'_> {
                 attributes.push((open + 1, close));
                 p = close + 1;
             }
-            if self.kind(p) == Some(Kind::Str) {
-                let value = &self.tokens[p].value;
+            if let Some(value) = self.tokens.get(p).filter(|t| t.kind == Kind::Str).map(|t| &t.value) {
                 p += 1;
                 if value == self.capability {
                     matches += 1;
@@ -452,25 +466,26 @@ impl Reader<'_> {
                     }
                     let mut cfg_feature: Option<&str> = None;
                     for &(a, b) in &attributes {
-                        let attr = &self.tokens[a..b];
+                        let attr = self.tokens.get(a..b).unwrap_or_default();
                         let first = attr.first();
                         if first.is_some_and(|t| t.kind == Kind::Id && HARMLESS.contains(&t.value.as_str())) {
                             continue;
                         }
-                        let punct = |t: &Token, v: &str| t.kind == Kind::Punct && t.value == v;
-                        let ok = first.is_some_and(|t| t.kind == Kind::Id && t.value == "cfg")
+                        let is = |k: usize, kind: Kind, v: Option<&str>| {
+                            attr.get(k).is_some_and(|t| t.kind == kind && v.is_none_or(|v| t.value == v))
+                        };
+                        let ok = is(0, Kind::Id, Some("cfg"))
                             && cfg_feature.is_none()
                             && attr.len() == 6
-                            && punct(&attr[1], "(")
-                            && attr[2].kind == Kind::Id
-                            && attr[2].value == "feature"
-                            && punct(&attr[3], "=")
-                            && attr[4].kind == Kind::Str
-                            && punct(&attr[5], ")");
-                        if !ok {
-                            return Err(Fail("queried-element-cfg"));
+                            && is(1, Kind::Punct, Some("("))
+                            && is(2, Kind::Id, Some("feature"))
+                            && is(3, Kind::Punct, Some("="))
+                            && is(4, Kind::Str, None)
+                            && is(5, Kind::Punct, Some(")"));
+                        match attr.get(4) {
+                            Some(t) if ok => cfg_feature = Some(t.value.as_str()),
+                            _ => return Err(Fail("queried-element-cfg")),
                         }
-                        cfg_feature = Some(&attr[4].value);
                     }
                     present = match cfg_feature {
                         None => true,
@@ -558,7 +573,11 @@ fn detect_inner(
             _ => continue,
         };
         match stack.pop() {
-            Some(open) if tokens[open].value == want => pairs[open] = Some(k),
+            Some(open) if tokens.get(open).is_some_and(|t| t.value == want) => {
+                if let Some(slot) = pairs.get_mut(open) {
+                    *slot = Some(k);
+                }
+            }
             _ => return Err(Fail("unbalanced")),
         }
     }
@@ -584,32 +603,32 @@ pub fn feature_graph(cargo: &str) -> Option<Vec<(String, Vec<String>)>> {
     // cargo.matchAll(/^\[features\]\s*$/gm): `\s*` greedy, then `$` (end of input or before a line
     // terminator), so a match ends at the end of input or before the last terminator of the space run.
     let mut found: Vec<usize> = Vec::new();
-    let mut from = 0;
+    let mut from_byte = 0;
     for at in line_starts(cargo) {
-        if at < from || !cargo[at..].starts_with("[features]") {
+        if at < from_byte || !from(cargo, at).starts_with("[features]") {
             continue;
         }
         let after = at + "[features]".len();
-        let rest = &cargo[after..];
+        let rest = from(cargo, after);
         let ws = rest.len() - rest.trim_start_matches(js_space).len();
         let end = if ws == rest.len() {
             after + ws
         } else {
-            match rest[..ws].rfind(terminator) {
+            match rest.get(..ws).and_then(|run| run.rfind(terminator)) {
                 Some(t) => after + t,
                 None => continue,
             }
         };
         found.push(end);
-        from = end;
+        from_byte = end;
     }
-    if found.len() != 1 {
+    let [only] = found.as_slice() else {
         return None;
-    }
-    let tail = &cargo[found[0]..];
+    };
+    let tail = from(cargo, *only);
     // tail.split(/^\[/m)[0]: up to the first line that starts with '['.
-    let table = match line_starts(tail).find(|&at| tail[at..].starts_with('[')) {
-        Some(at) => &tail[..at],
+    let table = match line_starts(tail).find(|&at| from(tail, at).starts_with('[')) {
+        Some(at) => tail.get(..at).unwrap_or(""),
         None => tail,
     };
     let clean = strip_toml_comments(table);
@@ -621,7 +640,7 @@ pub fn feature_graph(cargo: &str) -> Option<Vec<(String, Vec<String>)>> {
             return None;
         }
         graph.push((name, values));
-        rest = &rest[used..];
+        rest = from(rest, used);
     }
     Some(graph)
 }
@@ -645,14 +664,14 @@ fn strip_toml_comments(s: &str) -> String {
     let c: Vec<char> = s.chars().collect();
     let mut out = String::new();
     let mut i = 0;
-    while i < c.len() {
-        if c[i] == '"' {
+    while let Some(ch) = at(&c, i) {
+        if ch == '"' {
             // A basic string, if it closes; otherwise the quote is plain text.
             let mut j = i + 1;
             let mut closed = None;
-            while j < c.len() {
-                match c[j] {
-                    '\\' if j + 1 < c.len() && !terminator(c[j + 1]) => j += 2,
+            while let Some(cj) = at(&c, j) {
+                match cj {
+                    '\\' if at(&c, j + 1).is_some_and(|n| !terminator(n)) => j += 2,
                     '\\' => break,
                     '"' => {
                         closed = Some(j);
@@ -663,7 +682,7 @@ fn strip_toml_comments(s: &str) -> String {
             }
             match closed {
                 Some(end) => {
-                    out.extend(&c[i..=end]);
+                    out.push_str(&span(&c, i, end + 1));
                     i = end + 1;
                 }
                 None => {
@@ -671,12 +690,12 @@ fn strip_toml_comments(s: &str) -> String {
                     i += 1;
                 }
             }
-        } else if c[i] == '#' {
-            while i < c.len() && c[i] != '\n' {
+        } else if ch == '#' {
+            while at(&c, i).is_some_and(|n| n != '\n') {
                 i += 1;
             }
         } else {
-            out.push(c[i]);
+            out.push(ch);
             i += 1;
         }
     }
@@ -685,23 +704,24 @@ fn strip_toml_comments(s: &str) -> String {
 
 /// `/^\s*([A-Za-z0-9_-]+)\s*=\s*\[([^\]]*)\]\s*/` and the JSON array of strings inside.
 fn feature_line(s: &str) -> Option<(String, Vec<String>, usize)> {
-    let mut k = s.len() - s.trim_start_matches(js_space).len();
-    let name_len = s[k..]
+    let spaces = |r: &str| r.len() - r.trim_start_matches(js_space).len();
+    let mut k = spaces(s);
+    let name_len = from(s, k)
         .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
-        .unwrap_or(s.len() - k);
+        .unwrap_or(from(s, k).len());
     if name_len == 0 {
         return None;
     }
-    let name = s[k..k + name_len].to_string();
+    let name = s.get(k..k + name_len)?.to_string();
     k += name_len;
-    k += s[k..].len() - s[k..].trim_start_matches(js_space).len();
-    k += s[k..].strip_prefix('=').map(|_| 1)?;
-    k += s[k..].len() - s[k..].trim_start_matches(js_space).len();
-    k += s[k..].strip_prefix('[').map(|_| 1)?;
-    let inner_len = s[k..].find(']')?;
-    let inner = &s[k..k + inner_len];
+    k += spaces(from(s, k));
+    k += from(s, k).strip_prefix('=').map(|_| 1)?;
+    k += spaces(from(s, k));
+    k += from(s, k).strip_prefix('[').map(|_| 1)?;
+    let inner_len = from(s, k).find(']')?;
+    let inner = s.get(k..k + inner_len)?;
     k += inner_len + 1;
-    k += s[k..].len() - s[k..].trim_start_matches(js_space).len();
+    k += spaces(from(s, k));
     Some((name, json_strings(inner)?, k))
 }
 
@@ -718,7 +738,7 @@ fn json_strings(inner: &str) -> Option<Vec<String>> {
     let mut out = Vec::new();
     let mut i = 0;
     let skip = |i: &mut usize| {
-        while *i < c.len() && json_ws(c[*i]) {
+        while at(&c, *i).is_some_and(json_ws) {
             *i += 1;
         }
     };

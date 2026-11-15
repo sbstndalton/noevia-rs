@@ -1,5 +1,6 @@
 //! The reranker settings and inference machines pairings (council p22) on assembled trees: each verdict pair,
 //! the moved half of the machines pairing, and where the ordered driver stops.
+#![allow(clippy::expect_used)]
 use release_assemble::capability_pairings::{machines_pairing, reranker_pairing};
 use release_assemble::order;
 use std::path::Path;

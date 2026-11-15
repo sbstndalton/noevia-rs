@@ -1,3 +1,5 @@
+#![allow(clippy::indexing_slicing, clippy::expect_used)]
+
 use super::*;
 
 fn d(src: &str, cap: &str) -> String {

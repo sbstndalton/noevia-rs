@@ -1,6 +1,7 @@
 //! The capability reader against the helper's own recorded fixtures (noevia df816a8a
 //! deploy/tools/fixtures/rs-capability/cases.json and branch-markers.json, copied unchanged), expanded the
 //! way test-rs-capability.cjs expands them, and the shell adapter's cases (test-rs-capability.sh) on files.
+#![allow(clippy::indexing_slicing, clippy::expect_used)]
 #[path = "support/mini_json.rs"]
 mod mini_json;
 
