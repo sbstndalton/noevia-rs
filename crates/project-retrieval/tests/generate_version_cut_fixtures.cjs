@@ -104,10 +104,11 @@ const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
     ['qa-stale.md', stale],
     ['qa-fresh.md', prose(50, 6, 'hotel', 4)],
     ['qa-gone.md', prose(60, 1)],
-    [odd, prose(40, 2, 'echo', 2)],
-    ['qa-plain.md', prose(40, 7, 'echo', 4)],
+    [odd, prose(60, 2, 'echo', 2)],
+    ['qa-plain.md', prose(60, 7, 'echo', 4)],
   ];
   const steps = [];
+  for (const [file, text] of files) if (text.length <= 2400) throw new Error(`${file} would be injected whole, not indexed`);
   for (const [file, text] of files) steps.push({ step: 'index', file, version: sha(text), result: await rag.indexProjectFile(project, file, text, user) });
   // A re-index whose write fails (another connection holds the write lock past the 5 s busy timeout): the old
   // chunks stay, the wanted version is the new text's.

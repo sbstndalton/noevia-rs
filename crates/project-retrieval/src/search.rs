@@ -635,8 +635,8 @@ pub fn search_with_images_cut(
 #[cfg(test)]
 mod tests {
     use super::{
-        is_current, js_number, js_parse_int, round3, safe, slot_id, versions_json, ImageSettings, Target,
-        VersionCut, Versions,
+        is_current, js_number, js_parse_int, round3, safe, slot_id, versions_json, ImageSettings,
+        Target, VersionCut, Versions,
     };
     use serde_json::json;
 

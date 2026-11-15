@@ -254,7 +254,11 @@ fn the_sql_rule_is_is_current_version_for_any_file_name() {
     let rename = |hits: Vec<(String, String, f64)>| -> Vec<_> {
         hits.into_iter()
             .map(|(file, body, score)| {
-                let file = if file == "qa-stale.md" { odd.to_owned() } else { file };
+                let file = if file == "qa-stale.md" {
+                    odd.to_owned()
+                } else {
+                    file
+                };
                 (file, body, score)
             })
             .collect()
