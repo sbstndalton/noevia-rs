@@ -44,6 +44,9 @@
 //!   and the Cargo half of `deriveFeatures`) without node, replayed against the helper's recorded cases; and
 //!   [`capability_pairings`]: the reranker settings and inference machines pairings on it; [`account_pairings`]:
 //!   the retention PUT and account deletion pairings.
+//! - [`dockerfile_features`] (council p23): `proveFeatures` (noevia deploy/tools/lib/dockerfile-rs-features.cjs)
+//!   without node, so `deriveFeatures` is whole and a capability literal under `#[cfg(feature)]` is read as the
+//!   shipped front has it.
 //!
 //! Nothing in the release path calls this crate yet.
 
@@ -53,6 +56,7 @@ pub mod capability_pairings;
 pub mod core_marker;
 pub mod core_requires;
 pub mod digest;
+pub mod dockerfile_features;
 pub mod facts;
 pub mod features_reader;
 pub mod guard;

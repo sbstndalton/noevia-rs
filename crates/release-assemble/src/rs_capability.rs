@@ -12,12 +12,10 @@
 //! [`version`] is the adapter: a missing file is `legacy`, an unreadable one `invalid(read)`, and the enabled
 //! features come from [`derive_features`] over the build file and the source's sibling `../Cargo.toml`.
 //!
+//! [`derive_features`] is the helper's whole `deriveFeatures`: the Cargo `[features]` graph read here and the
+//! Dockerfile proof of the release build ([`crate::dockerfile_features::prove_features`], council p23).
+//!
 //! Differences from the helper, each one stricter (never `v1` where the helper says otherwise):
-//! - [`derive_features`] reads the Cargo `[features]` table as the helper does, but the Dockerfile proof
-//!   (`dockerfile-rs-features.cjs` `proveFeatures`, which names the features the release build turns on) is
-//!   not ported: it answers `None`, so a queried literal under `#[cfg(feature = …)]` is
-//!   `invalid(production-features-underivable)` here where the helper may prove it. Both literals read today
-//!   (`reranker-settings-v1`, `rust-inference-machines`) are unconditional.
 //! - Item nesting deeper than [`MAX_DEPTH`] braces is `invalid(depth)` (the helper's own recursion would
 //!   end in a stack overflow, `invalid(Maximum call stack size exceeded)`, far deeper; 256 keeps a debug
 //!   test thread inside its stack, and no real front nests past a handful).
@@ -791,10 +789,10 @@ fn json_strings(inner: &str) -> Option<Vec<String>> {
     }
 }
 
-/// What the release build of the front enables (`proveFeatures` over the Dockerfile): not ported, so never
-/// proven (see the module notes).
-pub fn prove_build_features(_build: &str, _cargo: &str) -> Option<(Vec<String>, bool)> {
-    None
+/// What the release build of the front enables (`proveFeatures` over the Dockerfile): the explicit
+/// `--features` and whether `--no-default-features` is given; `None` when the build is not proven.
+pub fn prove_build_features(build: &str, cargo: &str) -> Option<(Vec<String>, bool)> {
+    crate::dockerfile_features::prove_features(build, cargo).ok().map(|p| (p.features, p.no_default))
 }
 
 /// The helper's `deriveFeatures(build, cargo)`: the enabled feature set, or `None`.
