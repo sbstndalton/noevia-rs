@@ -3117,6 +3117,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "release-kit"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
 name = "replay"
 version = "0.1.0"
 dependencies = [

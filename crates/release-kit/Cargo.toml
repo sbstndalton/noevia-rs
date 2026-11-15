@@ -1,0 +1,18 @@
+[package]
+name = "release-kit"
+version = "0.1.0"
+description = "Rust port of the web half of noevia's deploy/release-kit (lib.sh helpers, check-switch-rows.sh, stamp.sh, switch.sh's file edits and checks); inert, nothing calls it yet"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+regex = "1"
+sha2 = "=0.10.9"
+
+[dev-dependencies]
+tempfile = "3"

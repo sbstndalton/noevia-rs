@@ -1,0 +1,22 @@
+# Web port switches that switch.sh may set: KEY, an extended regular expression every allowed value must match, and the
+# side of the release that reads the key: front (the Rust front), core, or both. A key not listed here is refused. A
+# value is a switch value (never a secret): off/shadow/on, 1, rust, native, or native:<one account id> (never a list).
+# Grow this file in the release whose pins carry a new switch: check-switch-rows.sh (CI, "Assembled release") refuses a
+# row whose key the pinned code does not read on exactly that side (#2808), and rollback-web.sh checks the same side in
+# the rollback target (#2686).
+NOEVIA_RUST_RETRIEVAL ^(shadow|on)$ both
+NOEVIA_CHAT_EXECUTOR ^(native|native:[A-Za-z0-9-]{6,64})$ front
+NOEVIA_RUST_MCP_CALLS ^1$ both
+NOEVIA_RUST_DRIVE_TOOLS ^1$ both
+NOEVIA_CODE_EXECUTOR ^rust$ both
+NOEVIA_RUST_SETTINGS_ROUTES ^1$ front
+NOEVIA_RUST_EDIT_TARGET ^1$ front
+NOEVIA_RUST_LEGACY_WEBDAV ^1$ front
+NOEVIA_RUST_SECRETS_ROTATE ^1$ front
+NOEVIA_RUST_USAGE_WRITES ^1$ core
+NOEVIA_RUST_READ_FILE ^1$ front
+NOEVIA_RUST_INAPP_READS ^1$ front
+NOEVIA_RUST_MODEL_WRITES ^rust$ both
+NOEVIA_RUST_MODEL_MANAGER ^rust$ both
+NOEVIA_RUST_ENGINE_FACTS ^(shadow|rust)$ front
+NOEVIA_CHAT_PREPARE ^(shadow|shadow:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$ front

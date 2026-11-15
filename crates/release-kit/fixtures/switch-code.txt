@@ -1,0 +1,15 @@
+# What a release tree must carry for a live web switch to keep working after a rollback onto it (rollback-web.sh, #2638).
+# KEY, a path inside the target release tree (the assembled tarball's layout: rs/, core/, ...), then optionally a fixed
+# string one of that file's code lines must contain (comments and Rust test modules do not count). Every row of a key
+# must hold. Beyond these rows, rollback-web.sh requires every set switch to be read by the side(s) web-switches.txt
+# names for it (front, core or both) in the target's code lines (lib.sh kit_reads, #2686): a target that does not read it
+# either ignores the key (a stale line) or splits the pair the way #2638 describes (Core refuses Code starts while
+# nothing serves them). check-switch-rows.sh checks these rows against the release's own tree in CI (#2808).
+NOEVIA_CODE_EXECUTOR rs/bins/noevia-server/src/code_routes.rs pub const SWITCH: &str = "NOEVIA_CODE_EXECUTOR";
+NOEVIA_CODE_EXECUTOR core/server/rust-code-executor.cjs NOEVIA_CODE_EXECUTOR
+NOEVIA_CHAT_EXECUTOR rs/bins/noevia-server/src/chat_native.rs
+NOEVIA_CHAT_EXECUTOR core/server/rust-chat-native.cjs
+NOEVIA_RUST_MODEL_WRITES rs/bins/noevia-server/src/model_writes_routes.rs pub const SWITCH: &str = "NOEVIA_RUST_MODEL_WRITES";
+NOEVIA_RUST_MODEL_WRITES core/server/rust-model-writes.cjs const SWITCH = 'NOEVIA_RUST_MODEL_WRITES';
+NOEVIA_RUST_MODEL_MANAGER rs/bins/noevia-server/src/model_manager_routes.rs pub const SWITCH: &str = "NOEVIA_RUST_MODEL_MANAGER";
+NOEVIA_RUST_MODEL_MANAGER core/server/rust-model-manager-proxy.cjs const SWITCH = 'NOEVIA_RUST_MODEL_MANAGER';
