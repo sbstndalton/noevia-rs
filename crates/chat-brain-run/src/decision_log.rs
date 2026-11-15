@@ -31,6 +31,9 @@ pub struct DecisionLog {
     /// `echo(`[system-one] ${kind}`, JSON.stringify(entry))`, joined with one space as console.info does
     /// (standard error in [`DecisionLog::new`]; core's console.info writes standard output).
     echo: Option<Box<dyn Fn(&str) + Send + Sync>>,
+    /// One record at a time in this process: core's synchronous record never interleaves, while threads
+    /// here could both see the limit crossed and rotate twice (losing the rotated half).
+    lock: std::sync::Mutex<()>,
 }
 
 fn system_now() -> f64 {
@@ -47,6 +50,7 @@ impl DecisionLog {
             max_bytes: MAX_BYTES,
             now: Box::new(system_now),
             echo: Some(Box::new(|text: &str| eprintln!("{text}"))),
+            lock: std::sync::Mutex::new(()),
         }
     }
 
@@ -62,6 +66,7 @@ impl DecisionLog {
             max_bytes,
             now,
             echo,
+            lock: std::sync::Mutex::new(()),
         }
     }
 
@@ -79,6 +84,10 @@ impl DecisionLog {
         let Some(line) = line(kind, entry, (self.now)()) else {
             return;
         };
+        let _one = self
+            .lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let size = std::fs::metadata(&self.file).map_or(0, |m| m.len());
         let units = js_json::wtf16::len(&line) as u64;
         if size + units > self.max_bytes {

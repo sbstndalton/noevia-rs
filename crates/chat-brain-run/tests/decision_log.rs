@@ -120,3 +120,36 @@ fn a_missing_directory_never_fails_the_caller() {
     log.record("k", &JValue::Null);
     assert!(!gone.exists());
 }
+
+#[test]
+fn threads_of_one_process_rotate_once_per_crossing() {
+    // 8 threads x 25 records with room for 4 lines: every line is in the file or `.1` until a later
+    // rotation replaces `.1`, so the two files together always hold the last 4..=8 lines, never fewer.
+    let dir = tempfile::tempdir().unwrap();
+    let one = line("k", &j(r#"{"n":0}"#), NOW).unwrap();
+    let log = Arc::new(DecisionLog::with(
+        dir.path(),
+        FILE,
+        (one.len() * 4) as u64,
+        Box::new(|| NOW),
+        None,
+    ));
+    let handles: Vec<_> = (0..8)
+        .map(|_| {
+            let log = Arc::clone(&log);
+            std::thread::spawn(move || {
+                for _ in 0..25 {
+                    log.record("k", &j(r#"{"n":0}"#));
+                }
+            })
+        })
+        .collect();
+    for h in handles {
+        h.join().unwrap();
+    }
+    let read = |name: String| std::fs::read_to_string(dir.path().join(name)).unwrap_or_default();
+    let current = read(FILE.to_string()).lines().count();
+    let rotated = read(format!("{FILE}.1")).lines().count();
+    assert!((1..=4).contains(&current), "{current}");
+    assert_eq!(rotated, 4, "a rotation always moves a full file");
+}
