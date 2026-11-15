@@ -413,3 +413,20 @@ fn difference_3_a_journal_row_that_is_not_an_object_refuses() {
         "jobs_gate=busy reason=job-state-unknown",
     );
 }
+
+#[test]
+fn an_unreadable_journal_file_is_busy() {
+    let w = Work::new();
+    let root = w.root("unreadable-journal");
+    let account = root.join("users").join(USER);
+    let id = add_job(&account, "code");
+    let journal = account.join("jobs").join(format!("{id}.jsonl"));
+    fs::set_permissions(&journal, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read(&journal).is_ok() {
+        eprintln!("skip unreadable case: running as root");
+        return;
+    }
+    let r = w.gate(&root, &[]);
+    fs::set_permissions(&journal, fs::Permissions::from_mode(0o600)).unwrap();
+    expect(&r, 2, "jobs_gate=busy reason=job-state-unknown");
+}
