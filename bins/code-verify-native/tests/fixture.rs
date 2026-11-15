@@ -96,6 +96,24 @@ fn end(pid: i32) {
     let _ = nix::sys::wait::waitpid(Pid::from_raw(pid), None);
 }
 
+/// Ends every holder when a test leaves early: an inherited-stdout holder would keep the test
+/// runner's pipe open forever.
+struct Reap;
+impl Drop for Reap {
+    fn drop(&mut self) {
+        for pid in holds() {
+            end(pid);
+        }
+    }
+}
+
+/// Whether scripts in the temp directory can run (a noexec TMPDIR skips the tests that need it).
+fn temp_exec(q: &Qa) -> bool {
+    let probe = q.root.join("exec-probe");
+    executable(&probe, "#!/bin/sh\nexit 0\n");
+    Command::new(&probe).status().is_ok_and(|s| s.success())
+}
+
 #[test]
 fn quiet_cases_print_started_and_witness_the_operator() {
     for mode in QUIET_CASES {
@@ -194,6 +212,7 @@ fn tail_through_a_paused_real_pipe() {
 #[test]
 fn escaped_descendants_and_the_git_wrapper() {
     // One test: the descendants are found by parent pid and argv[0], so nothing else may spawn them.
+    let _reap = Reap;
     let me_session = session_of(std::process::id() as i32);
     for (mode, keep) in [("detached", false), ("pipe", true)] {
         let q = qa();
@@ -220,6 +239,10 @@ fn escaped_descendants_and_the_git_wrapper() {
     // The Git wrapper: the real Git with the same arguments; its exit status; for a clone, a
     // Git-uid escaped pipe holder witnessed in the proof volume.
     let q = qa();
+    if !temp_exec(&q) {
+        eprintln!("skipped: the Git wrapper part (the temp directory is noexec)");
+        return;
+    }
     let args_file = q.root.join("git-args");
     executable(&q.ctx.real_git, &format!("#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\nexit 0\n", args_file.display()));
     let args = |list: &[&str]| list.iter().map(std::ffi::OsString::from).collect::<Vec<_>>();
@@ -399,6 +422,10 @@ fn clone_case_on_a_noexec_mount() {
         return;
     }
     let mut q = qa();
+    if !temp_exec(&q) {
+        eprintln!("skipped: the temp directory is noexec too (the trusted artifact must run)");
+        return;
+    }
     let shm = tempfile::tempdir_in("/dev/shm").unwrap();
     q.ctx.cwd = shm.path().to_path_buf();
     q.ctx.copy_mount = "/dev/shm".into();

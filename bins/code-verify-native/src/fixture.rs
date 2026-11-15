@@ -131,10 +131,10 @@ fn class_of(tok: Tok) -> Option<(fn(char) -> bool, usize)> {
         c == '0'
     }
     match tok {
-        Tok::Spaces => Some((js_space, 1)),
-        Tok::MaybeSpaces => Some((js_space, 0)),
-        Tok::Zeros => Some((zero, 1)),
-        Tok::MaybeZeros => Some((zero, 0)),
+        Tok::Spaces => Some((js_space as fn(char) -> bool, 1)),
+        Tok::MaybeSpaces => Some((js_space as fn(char) -> bool, 0)),
+        Tok::Zeros => Some((zero as fn(char) -> bool, 1)),
+        Tok::MaybeZeros => Some((zero as fn(char) -> bool, 0)),
         Tok::Lit(_) => None,
     }
 }
