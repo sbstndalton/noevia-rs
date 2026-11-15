@@ -369,11 +369,8 @@ pub fn read_history(dir: &Path, chat: &str) -> JValue {
         return JValue::Arr(Vec::new());
     }
     match read_value(&file) {
-        Ok(Some(parsed)) => match parsed.get("history") {
-            h @ JValue::Arr(_) => h.clone(),
-            h if h.truthy() => h.clone(),
-            _ => JValue::Arr(Vec::new()),
-        },
+        // `.history || []`.
+        Ok(Some(parsed)) if parsed.get("history").truthy() => parsed.get("history").clone(),
         _ => JValue::Arr(Vec::new()),
     }
 }
@@ -486,13 +483,15 @@ impl<F: FactsSource> FrontBrain<F> {
             enabled: Box::new(move || enabled),
             model: Box::new(move || model.clone()),
             loaded_model: Box::new(move || loaded.clone()),
-            keep_alongside: Box::new(move || {
+            keep_alongside: Box::new(move || -> BoxFut<Result<Vec<String>, String>> {
                 let keep = keep.clone();
                 Box::pin(async move { keep })
             }),
             load_refusal: refusal.map(|r| {
                 let guard: chat_brain_run::wired::LoadRefusal =
-                    Arc::new(move |_m: String| Box::pin(async move { Ok(r) }));
+                    Arc::new(move |_m: String| -> BoxFut<Result<bool, String>> {
+                        Box::pin(async move { Ok(r) })
+                    });
                 guard
             }),
             channel_reasoning,
