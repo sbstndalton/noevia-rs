@@ -479,8 +479,9 @@ pub(crate) fn clip(text: &str) -> String {
 }
 
 /// [`clip`] with the switch given. `safe`: a cut whose last unit is a high surrogate ends one unit
-/// earlier, so it never leaves the first half of a pair alone (noevia#2854). A lone surrogate already
-/// in the text is not touched ([`deliverable`] still leaves that to core).
+/// earlier, so it never leaves the first half of a pair alone (noevia#2854), as core's `clipProject`
+/// does (`charCodeAt(cap - 1)`, also for a high half that was lone already). A lone surrogate
+/// elsewhere in the text is not touched ([`deliverable`] still leaves that to core).
 pub(crate) fn clip_with(text: &str, safe: bool) -> String {
     let u = units(text);
     if u.len() > TOOL_RESULT_CAP {
@@ -711,5 +712,50 @@ mod tests {
             })
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// noevia#2854: `clip_with` unset is today's cut; safe never ends on a high surrogate (core
+    /// mcp-internal-tools.cjs `clipProject`, the same cases as mcp-internal-clip-2853-2854.test.cjs).
+    #[test]
+    fn the_safe_clip_never_ends_on_a_high_surrogate() {
+        const MARK: &str = "\n…[truncated]";
+        let halved = format!("{}\u{1F600}b", "a".repeat(TOOL_RESULT_CAP - 1));
+        let today = clip_with(&halved, false);
+        assert_eq!(units(&today).len(), TOOL_RESULT_CAP + units(MARK).len());
+        assert_eq!(units(&today)[TOOL_RESULT_CAP - 1], 0xD83D, "today's lone high half");
+        assert_eq!(
+            clip_with(&halved, true),
+            format!("{}{MARK}", "a".repeat(TOOL_RESULT_CAP - 1))
+        );
+        // An exact fit is not cut in either mode; a pair ending at the cap stays whole.
+        let fit = format!("{}\u{1F600}", "a".repeat(TOOL_RESULT_CAP - 2));
+        for safe in [false, true] {
+            assert_eq!(clip_with(&fit, safe), fit);
+            assert_eq!(clip_with(&format!("{fit}c"), safe), format!("{fit}{MARK}"));
+        }
+        // A lone low half at the cap (or a lone high half before it) is not the cut's: unchanged.
+        let low = format!(
+            "{}{}z",
+            "a".repeat(TOOL_RESULT_CAP - 1),
+            wtf16::lone_char(0xDC00).unwrap()
+        );
+        assert_eq!(clip_with(&low, true), clip_with(&low, false));
+        let early = format!(
+            "{}{}",
+            wtf16::lone_char(0xD800).unwrap(),
+            "a".repeat(TOOL_RESULT_CAP)
+        );
+        assert_eq!(clip_with(&early, true), clip_with(&early, false));
+        assert!(clip_with(&early, true).starts_with(wtf16::lone_char(0xD800).unwrap()));
+        // A lone high half exactly at the cap goes too, as `charCodeAt(cap - 1)` decides in core.
+        let lone_at_cap = format!(
+            "{}{}z",
+            "a".repeat(TOOL_RESULT_CAP - 1),
+            wtf16::lone_char(0xD800).unwrap()
+        );
+        assert_eq!(
+            clip_with(&lone_at_cap, true),
+            format!("{}{MARK}", "a".repeat(TOOL_RESULT_CAP - 1))
+        );
     }
 }
