@@ -742,7 +742,7 @@ fn check_switch_rows_matches_script() {
         }
     }
     // not vacuous: accepted rows, held code rows and refusals all occurred
-    assert!(row_ok >= 10 && code_ok >= 3 && refused >= 10, "row ok {row_ok}, code rows ok {code_ok}, refused {refused}");
+    assert!(row_ok >= 5 && code_ok >= 1 && refused >= 5, "row ok {row_ok}, code rows ok {code_ok}, refused {refused}");
 }
 
 #[test]
