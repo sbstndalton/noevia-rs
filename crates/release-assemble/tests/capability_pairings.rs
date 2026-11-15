@@ -124,7 +124,8 @@ fn the_driver_runs_them_in_the_script_order() {
     assert!(at("admission") < at("reranker") && at("reranker") < at("chat-mirror"));
     assert_eq!(at("mcp-discovery-deferred") + 1, at("inference-machines"));
     assert!(!order::NOT_PORTED.contains(&R) && !order::NOT_PORTED.contains(&M));
-    assert_eq!(order::NOT_PORTED.len(), 23);
+    // 23 in council p22; p23 and p25 ported 18 more, p26 the two executor pairings.
+    assert_eq!(order::NOT_PORTED.len(), 5);
     assert!(at("autotune-untuned") < at("account-deletion") && at("account-deletion") < at("document-pages"));
     assert!(at("autotune-resume") < at("retention-put") && at("retention-put") < at("autotune-cancel"));
 }

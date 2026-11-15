@@ -61,6 +61,7 @@ pub mod core_requires;
 pub mod digest;
 pub mod downloads_pairing;
 pub mod dockerfile_features;
+pub mod executor_pairings;
 pub mod facts;
 pub mod features_reader;
 pub mod guard;

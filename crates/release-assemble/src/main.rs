@@ -375,6 +375,9 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 "autotune" => release_assemble::autotune_pairing::autotune_pairing(t)?,
                 "budget-watch" => release_assemble::worker_pairings::budget_watch_pairing(t)?,
                 "chat-turn" => release_assemble::chat_turn_pairing::chat_turn_pairing(t)?,
+                // The executor pairings (council p26).
+                "chat-executor" => release_assemble::executor_pairings::chat_executor_pairing(t)?,
+                "code-executor" => release_assemble::executor_pairings::code_executor_pairing(t)?,
                 "calibration-worker" => release_assemble::worker_pairings::calibration_worker_pairing(t)?,
                 // The chat mirror verdict first, as the script has it by then.
                 "chat-move" => {

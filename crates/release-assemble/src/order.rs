@@ -20,7 +20,8 @@
 //! ([`source_pairings`]), with the model downloads read pairing ([`downloads_pairing`], its residual
 //! fallback probe answered `no` without node), the chat move pairings ([`chat_move_pairing`]) and the
 //! auto-tune read and runner pairings ([`autotune_pairing`]) and the budget watch and calibration worker
-//! pairings ([`worker_pairings`]) and the chat turn pairings ([`chat_turn_pairing`]).
+//! pairings ([`worker_pairings`]) and the chat turn pairings ([`chat_turn_pairing`]); the native chat
+//! executor and Code executor pairings ([`executor_pairings`]) in council p26.
 //! The retention PUT, account deletion, reranker settings and inference machines pairings joined [`ORDER`] in council p22
 //! ([`account_pairings`], [`capability_pairings`]).
 //!
@@ -30,7 +31,7 @@
 //!
 //! Inert: nothing in the release path calls it (the `ASSEMBLE_RS_BIN` seam is the root's, p18-1 CONTINUE).
 use crate::{
-    account_pairings, autotune_pairing, bridged, capability_pairings, chat_move_pairing, chat_turn_pairing, downloads_pairing, facts, features_reader, guard, marker_pairings, model_pairings,
+    account_pairings, autotune_pairing, bridged, capability_pairings, chat_move_pairing, chat_turn_pairing, downloads_pairing, executor_pairings, facts, features_reader, guard, marker_pairings, model_pairings,
     route_pairings, source_pairings, web_address_pairings, worker_pairings,
 };
 use std::path::Path;
@@ -134,6 +135,8 @@ pub const ORDER: &[Step] = &[
         "auto-tune read ownership pairing",
         &["auto-tune read ownership pairing", "auto-tune runner ownership pairing"],
     ), // 1830
+    step("chat-executor", "native chat executor pairing", &["native chat executor pairing"]), // 1955
+    step("code-executor", "Code executor pairing", &["Code executor pairing"]), // 2004
     step("model-writes", "model writes pairing", &["model writes pairing"]), // 2045
     step("model-manager", "model manager proxy pairing", &["model manager proxy pairing"]), // 2097
     step("embedding-admin", "embedding admin pairing", &["embedding admin pairing"]), // 2119
@@ -338,8 +341,6 @@ pub const NOT_PORTED: &[&str] = &[
     "Diary local exchange ownership pairing",
     "Diary route ownership pairing",
     "diary backup worker pairing",
-    "native chat executor pairing",
-    "Code executor pairing",
 ];
 
 /// What the script knows after the ported pairings: the verdicts later guards read.
@@ -450,6 +451,8 @@ fn run_step(
             Some(d) => features_reader::discovery_deferred(d),
             None => Err("ordered pairings: the MCP discovery pairing has not run".to_string()),
         },
+        "chat-executor" => executor_pairings::chat_executor_pairing(t),
+        "code-executor" => executor_pairings::code_executor_pairing(t),
         "model-writes" => model_pairings::model_writes_pairing(t),
         "model-manager" => model_pairings::model_manager_pairing(t),
         "embedding-admin" => model_pairings::embedding_admin_pairing(t),
