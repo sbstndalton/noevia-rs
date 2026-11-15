@@ -6,8 +6,9 @@
 //! object's or an array's own keys (a string's code units, index by index) over `at` and `kind` in JS property
 //! order, so array-index keys go first and a duplicate `at`/`kind` keeps its place with the entry's value.
 //! Lone surrogates are written as `JSON.stringify` writes them (`\udxxx`). Rotation follows core byte for
-//! byte, including its unit mix: the file's size in bytes plus the line's `length` in UTF-16 units against
-//! `maxBytes`. The file is created with mode 0600.
+//! byte: the file's size plus the line's UTF-8 length (`Buffer.byteLength(line)`, noevia#2887; the line is
+//! ASCII-escaped where a lone surrogate would be, so its bytes are what is appended) against `maxBytes`. The
+//! file is created with mode 0600.
 //!
 //! Named difference: core and this process may append to the same file (it is shared by every decision
 //! kind); appends are whole lines (`O_APPEND`), but two writers crossing the rotation point at once can both
@@ -89,8 +90,9 @@ impl DecisionLog {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let size = std::fs::metadata(&self.file).map_or(0, |m| m.len());
-        let units = js_json::wtf16::len(&line) as u64;
-        if size + units > self.max_bytes {
+        // noevia#2887: bytes on both sides (core changed with this port).
+        let bytes = line.len() as u64;
+        if size + bytes > self.max_bytes {
             let mut rotated = self.file.clone().into_os_string();
             rotated.push(".1");
             if std::fs::rename(&self.file, rotated).is_err() {

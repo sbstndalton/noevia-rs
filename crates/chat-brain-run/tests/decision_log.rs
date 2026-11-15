@@ -95,20 +95,27 @@ fn record_appends_rotates_once_over_the_limit_and_echoes() {
 }
 
 #[test]
-fn the_limit_counts_the_line_in_units_and_the_file_in_bytes() {
-    // core: `size + line.length > maxBytes`, size in bytes, line.length in UTF-16 units. A line with
-    // three-byte characters is shorter in units than in bytes, so it fits where a byte count would not.
+fn the_limit_counts_the_line_in_bytes_as_the_file_is_counted() {
+    // noevia#2887 (core and port together): `size + Buffer.byteLength(line) > maxBytes`. A line of
+    // three-byte characters is longer in bytes than in units; exactly its bytes fit, the next line rotates.
     let dir = tempfile::tempdir().unwrap();
     let entry = j(r#"{"t":"€€€€€€€€€€"}"#);
     let one = line("k", &entry, NOW).unwrap();
-    let units = js_json::wtf16::len(&one) as u64;
-    assert!((one.len() as u64) > units);
-    let log = DecisionLog::with(dir.path(), FILE, units, Box::new(|| NOW), None);
+    let bytes = one.len() as u64;
+    assert!(bytes > js_json::wtf16::len(&one) as u64);
+    let file = dir.path().join(FILE);
+    let log = DecisionLog::with(dir.path(), FILE, bytes, Box::new(|| NOW), None);
     log.record("k", &entry);
+    assert_eq!(std::fs::metadata(&file).unwrap().len(), bytes);
     assert!(!dir.path().join(format!("{FILE}.1")).exists());
-    // The second line: bytes so far + units > limit, so the first rotates.
     log.record("k", &entry);
-    assert!(dir.path().join(format!("{FILE}.1")).exists());
+    assert_eq!(std::fs::metadata(dir.path().join(format!("{FILE}.1"))).unwrap().len(), bytes);
+    assert_eq!(std::fs::metadata(&file).unwrap().len(), bytes);
+    // Under the line's bytes but over its units: the rotation of a missing file fails, so the line is skipped
+    // (as core's renameSync throw skips the append); before #2887 both wrote it past the bound.
+    let small = tempfile::tempdir().unwrap();
+    DecisionLog::with(small.path(), FILE, bytes - 1, Box::new(|| NOW), None).record("k", &entry);
+    assert!(!small.path().join(FILE).exists());
     assert_eq!(MAX_BYTES, 1_048_576);
 }
 
