@@ -172,7 +172,7 @@ pub fn program(args: &[Vec<u8>], docker: &mut dyn Docker) -> Run {
     let usage = || Run { status: 2, stderr: USAGE.to_vec(), ..Run::default() };
     let mut rest = args;
     let mut keys_only = false;
-    if rest.first().map(Vec::as_slice) == Some(b"--keys") {
+    if rest.first().map(Vec::as_slice) == Some(&b"--keys"[..]) {
         keys_only = true;
         rest = rest.get(1..).unwrap_or_default();
     }
