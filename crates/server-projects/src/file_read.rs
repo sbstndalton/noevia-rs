@@ -232,6 +232,7 @@ fn read_skill(
     skill: &instruction_skills::Skill,
     text: &str,
     offset: &JValue,
+    safe: bool,
 ) -> Option<String> {
     let name = file.get("name").as_str()?;
     let latest = instruction_skills::list(view).ok()?;
@@ -297,6 +298,9 @@ fn read_skill(
         return Some("ERROR: Skill metadata exceeds the tool output limit.".into());
     }
     let end = len.min(offset.saturating_add(available as usize));
+    // noevia#2907: with the switch, the piece never ends on a halved pair; the offset it names is
+    // where it ended, so the next part starts with the pair.
+    let end = document_read::pair_safe_end(&u, offset, end, safe);
     let full = offset == 0 && end == len;
     let mut out = String::from(if full {
         "Loaded instruction skill "
@@ -315,13 +319,26 @@ fn read_skill(
 /// (`None`: a call without a project). `dir` is the account's directory (`users/<id>`), where the
 /// sources' text files and the documents' stored results are.
 pub fn read_project_file(dir: &Path, project: Option<&JValue>, args: &JValue) -> Outcome {
-    match read(dir, project, args) {
+    read_project_file_with(dir, project, args, clip_safe())
+}
+
+/// [`read_project_file`] with the cut chosen by `safe` ([`CLIP_SAFE_ENV`]; core toolboxes.cjs
+/// `read_project_file` reads the same switch): with `safe`, none of the three reads (a skill's
+/// part, a document's pages, a file's first [`TOOL_RESULT_CAP`] units) ends on the first half of
+/// a surrogate pair, and the offset a part names is where it ended (noevia#2907).
+pub fn read_project_file_with(
+    dir: &Path,
+    project: Option<&JValue>,
+    args: &JValue,
+    safe: bool,
+) -> Outcome {
+    match read(dir, project, args, safe) {
         Some(o) => o,
         None => Outcome::Core,
     }
 }
 
-fn read(dir: &Path, project: Option<&JValue>, args: &JValue) -> Option<Outcome> {
+fn read(dir: &Path, project: Option<&JValue>, args: &JValue, safe: bool) -> Option<Outcome> {
     let empty = JValue::Null;
     let p = project.unwrap_or(&empty);
     let files: Vec<&JValue> = match p.get("files") {
@@ -361,7 +378,7 @@ fn read(dir: &Path, project: Option<&JValue>, args: &JValue) -> Option<Outcome> 
             v => v,
         };
         let text = content(dir, project_id, f)?;
-        return Some(done(read_skill(view, f, &skill, &text, offset)?, false));
+        return Some(done(read_skill(view, f, &skill, &text, offset, safe)?, false));
     }
     let attachment = f.get("attachment");
     if attachment.get("state").as_str() == Some("stored") {
@@ -400,7 +417,7 @@ fn read(dir: &Path, project: Option<&JValue>, args: &JValue) -> Option<Outcome> 
             v => v,
         };
         return Some(
-            match document_read::read_pages(f, start, end, offset, TOOL_RESULT_CAP, |v| {
+            match document_read::read_pages_with(f, start, end, offset, TOOL_RESULT_CAP, safe, |v| {
                 document_read::stored_result(dir, project_id, v)
             }) {
                 Ok(out) => done(
@@ -432,7 +449,8 @@ fn read(dir: &Path, project: Option<&JValue>, args: &JValue) -> Option<Outcome> 
         out.push('\n');
     }
     out.push_str(&format!("File \"{name}\" ({} chars):\n\n", u.len()));
-    out.push_str(&slice(&u, 0, u.len().min(TOOL_RESULT_CAP)));
+    let cut = document_read::pair_safe_end(&u, 0, u.len().min(TOOL_RESULT_CAP), safe);
+    out.push_str(&slice(&u, 0, cut));
     if u.len() > TOOL_RESULT_CAP {
         out.push_str("\n…[truncated]");
     }
@@ -639,7 +657,7 @@ fn list_files(dir: &Path, project: &JValue) -> Option<String> {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 mod tests {
     use super::*;
 
@@ -711,6 +729,64 @@ mod tests {
                 failed: false
             })
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// noevia#2907: a file's first 8 000 units halving an emoji. Unset (and `read_project_file`
+    /// with the switch unset) ends on the lone high half, as core does today; safe ends before the
+    /// pair; a text that fits is read whole either way.
+    #[test]
+    fn the_safe_file_read_never_ends_on_a_halved_pair() {
+        let dir = std::env::temp_dir().join(format!("qa-file-read-2907-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = |name: &str, text: String| {
+            JValue::obj([
+                ("name", JValue::Str(name.into())),
+                ("content", JValue::Str(text)),
+            ])
+        };
+        let project = JValue::obj([
+            ("id", JValue::Str("qa-p".into())),
+            (
+                "files",
+                JValue::Arr(vec![
+                    file(
+                        "QA-cut.md",
+                        format!("{}\u{1F600}y", "x".repeat(TOOL_RESULT_CAP - 1)),
+                    ),
+                    file(
+                        "QA-fit.md",
+                        format!("{}\u{1F600}", "x".repeat(TOOL_RESULT_CAP - 2)),
+                    ),
+                ]),
+            ),
+        ]);
+        let args = |name: &str| JValue::obj([("name", JValue::Str(name.into()))]);
+        let text = |o: Outcome| match o {
+            Outcome::Done(r) => r.text,
+            other => panic!("not answered here: {other:?}"),
+        };
+        let head = format!("File \"QA-cut.md\" ({} chars):\n\n", TOOL_RESULT_CAP + 2);
+        let today = text(read_project_file_with(&dir, Some(&project), &args("QA-cut.md"), false));
+        assert_eq!(units(&today)[units(&head).len() + TOOL_RESULT_CAP - 1], 0xD83D);
+        assert_eq!(
+            text(read_project_file(&dir, Some(&project), &args("QA-cut.md"))),
+            today,
+            "the switch is unset in tests: today's cut"
+        );
+        assert_eq!(
+            text(read_project_file_with(&dir, Some(&project), &args("QA-cut.md"), true)),
+            format!("{head}{}\n…[truncated]", "x".repeat(TOOL_RESULT_CAP - 1))
+        );
+        for safe in [false, true] {
+            assert_eq!(
+                text(read_project_file_with(&dir, Some(&project), &args("QA-fit.md"), safe)),
+                format!(
+                    "File \"QA-fit.md\" ({TOOL_RESULT_CAP} chars):\n\n{}\u{1F600}",
+                    "x".repeat(TOOL_RESULT_CAP - 2)
+                )
+            );
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

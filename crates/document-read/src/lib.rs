@@ -688,12 +688,46 @@ fn from_units(units: &[u16]) -> String {
 /// `offset`, with the document's [`notice`]. `start`, `end` and `offset` are the values the caller
 /// passes (`undefined` takes the default). `load(version)` reads the stored result (see
 /// [`stored_result`]); it is called only for a version that passed versionPath's check.
+/// Today's cut (see [`read_pages_with`] for the pair-safe one).
 pub fn read_pages(
     file: &JValue,
     start: &JValue,
     end: &JValue,
     offset: &JValue,
     cap: usize,
+    load: impl FnOnce(&str) -> Result<JValue, Unreadable>,
+) -> Result<Pages, ReadError> {
+    read_pages_with(file, start, end, offset, cap, false, load)
+}
+
+/// noevia#2907: where a cut of `units` from `from` would end at `to` on the first half of a
+/// surrogate pair, the end one unit earlier, so the piece never ends on a lone high half and the
+/// next offset starts at the pair. Only when `safe`, only before the end of the text (a text that
+/// itself ends on a lone half is returned as it is), and never down to an empty piece.
+/// core's rule is `charCodeAt(to - 1)` in 0xD800..=0xDBFF, whatever follows it.
+pub fn pair_safe_end(units: &[u16], from: usize, to: usize, safe: bool) -> usize {
+    let high = |c: &u16| (0xD800..=0xDBFF).contains(c);
+    if safe
+        && to < units.len()
+        && to > from.saturating_add(1)
+        && units.get(to - 1).is_some_and(high)
+    {
+        to - 1
+    } else {
+        to
+    }
+}
+
+/// [`read_pages`] with the cut chosen by `safe` (core `readPages(..., cap, safe)`, the switch
+/// `NOEVIA_INAPP_CLIP_SAFE=1`): with `safe`, the piece ends by [`pair_safe_end`] and
+/// `next_offset` is where it ended, so paging continues at the pair (noevia#2907).
+pub fn read_pages_with(
+    file: &JValue,
+    start: &JValue,
+    end: &JValue,
+    offset: &JValue,
+    cap: usize,
+    safe: bool,
     load: impl FnOnce(&str) -> Result<JValue, Unreadable>,
 ) -> Result<Pages, ReadError> {
     let start = match start {
@@ -780,11 +814,16 @@ pub fn read_pages(
     // `text.slice(offset, offset + cap)`: both ends clamped to the length.
     let from = offset.min(len) as usize;
     let to = (offset + cap as f64).min(len) as usize;
+    let cut = pair_safe_end(&text, from, to, safe);
     let piece = text
-        .get(from..to.max(from))
+        .get(from..cut.max(from))
         .map(from_units)
         .unwrap_or_default();
-    let next_offset = (offset + (cap as f64) < len).then_some(offset + cap as f64);
+    let next_offset = if cut < to {
+        Some(cut as f64)
+    } else {
+        (offset + (cap as f64) < len).then_some(offset + cap as f64)
+    };
     Ok(Pages {
         text: piece,
         next_offset,
