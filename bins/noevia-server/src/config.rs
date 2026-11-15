@@ -441,7 +441,12 @@ impl Config {
             host,
             port,
             trust_proxy: get("TRUST_PROXY").as_deref() == Some("true"),
-            retrieval: std::sync::Arc::new(crate::native_retrieval::Retrieval::from_lookup(&get)?),
+            retrieval: std::sync::Arc::new(
+                crate::native_retrieval::Retrieval::from_lookup(&get)?.paired(
+                    &format!("http://{}", upstream.authority()),
+                    project_store.as_ref().map(|p| p.token.as_str()),
+                ),
+            ),
             research,
             approval_revocation: crate::approval_revocation::Revoker::new(
                 format!("http://{}", upstream.authority()),
