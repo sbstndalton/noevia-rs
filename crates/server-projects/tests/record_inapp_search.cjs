@@ -46,7 +46,7 @@ const cases = [
   { note: 'no project and no query', project: null, pid: null, args: {} },
   // String(args.query || '').trim()
   { note: 'query trimmed', args: { query: '  QA budget \n' }, hits: [hit('QA-a.md', 'budget line')] },
-  { note: 'BOM and NBSP trimmed', args: { query: '﻿QA ' }, hits: [] },
+  { note: 'BOM and NBSP trimmed', args: { query: '\ufeffQA\u00a0' }, hits: [] },
   { note: 'NEL kept', args: { query: '\u0085QA' }, hits: [] },
   { note: 'missing query', args: {} },
   { note: 'blank query', args: { query: '   ' } },
@@ -61,6 +61,9 @@ const cases = [
   { note: 'true query', args: { query: true }, hits: [] },
   { note: 'object query', args: { query: { a: 1 } }, hits: [] },
   { note: 'nested array query', args: { query: [' a', null, [1, [2]], {}, 'b '] }, hits: [] },
+  { note: 'own toString key (String() throws)', args: { query: { toString: 1 } }, coreOnly: true },
+  { note: 'own toString key inside an array', args: { query: ['qa', { toString: 'x' }] }, coreOnly: true },
+  { note: 'own valueOf key only', args: { query: { valueOf: 1 } }, hits: [] },
   { note: 'arguments an array', rawArgs: ['qa'] },
   { note: 'arguments a string', rawArgs: 'qa' },
   { note: 'arguments null', rawArgs: null },
@@ -85,7 +88,7 @@ const cases = [
   { note: 'astral char ends at the cap', args: { query: 'qa' }, hits: [hit('QA-a.md', long(8000 - PREFIX - 2) + '\u{1F600}')] },
   { note: 'astral char cut by the cap (lone surrogate)', args: { query: 'qa' }, hits: [hit('QA-a.md', long(8000 - PREFIX - 1) + '\u{1F600}b')], coreOnly: true },
   { note: 'unicode bodies and names', project: { id: 'qa-proj', files: files('QA-ü ñ.md', 'QA 日本.md') }, args: { query: 'QA ü' },
-    hits: [hit('QA 日本.md', '日本語のテキスト'), hit('QA-ü ñ.md', 'café   line')] },
+    hits: [hit('QA 日本.md', '日本語のテキスト'), hit('QA-ü ñ.md', 'café \u2028 line')] },
   { note: 'unicode query nothing matched', args: { query: 'QA 😀 日本' }, hits: [] },
 ];
 

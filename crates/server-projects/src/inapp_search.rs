@@ -41,24 +41,29 @@ pub enum Step {
 
 /// JS `String(v)` for a JSON value (no `undefined` here: [`truthy`] has taken it). Arrays are
 /// `Array.prototype.join(',')`, whose `null` and `undefined` elements are empty; an object is
-/// `[object Object]` (JSON has no own `toString`).
-fn js_string(v: &JValue) -> String {
-    match v {
+/// `[object Object]`. `None` where `String()` throws: an object with an own `toString` key (JSON
+/// cannot make it callable, so ToPrimitive skips it, `valueOf` gives the object back, and core
+/// answers "Cannot convert object to primitive value"), also inside an array.
+fn js_string(v: &JValue) -> Option<String> {
+    Some(match v {
         JValue::Undefined => "undefined".into(),
         JValue::Null => "null".into(),
         JValue::Bool(b) => b.to_string(),
         JValue::Num(n) => number_to_string(*n),
         JValue::Str(s) => s.clone(),
-        JValue::Arr(items) => items
-            .iter()
-            .map(|e| match e {
-                JValue::Undefined | JValue::Null => String::new(),
-                other => js_string(other),
-            })
-            .collect::<Vec<_>>()
-            .join(","),
+        JValue::Arr(items) => {
+            let mut parts = Vec::with_capacity(items.len());
+            for e in items {
+                parts.push(match e {
+                    JValue::Undefined | JValue::Null => String::new(),
+                    other => js_string(other)?,
+                });
+            }
+            parts.join(",")
+        }
+        JValue::Obj(pairs) if pairs.iter().any(|(k, _)| k == "toString") => return None,
         JValue::Obj(_) => "[object Object]".into(),
-    }
+    })
 }
 
 /// JS truthiness of a JSON value.
@@ -72,18 +77,19 @@ fn truthy(v: &JValue) -> bool {
     }
 }
 
-/// `String(args.query || '').trim()`. `args` is what mcp-internal.cjs hands the handler: the call's
-/// `params.arguments` when it is a plain object, else `{}`.
-pub fn query_of(arguments: &JValue) -> String {
+/// `String(args.query || '').trim()`, or `None` where `String()` throws (core's TypeError). `args`
+/// is what mcp-internal.cjs hands the handler: the call's `params.arguments` when it is a plain
+/// object, else `{}`.
+pub fn query_of(arguments: &JValue) -> Option<String> {
     let q = if arguments.is_object() {
         arguments.get("query")
     } else {
         &JValue::Undefined
     };
     if truthy(q) {
-        crate::js::trim(&js_string(q)).to_string()
+        Some(crate::js::trim(&js_string(q)?).to_string())
     } else {
-        String::new()
+        Some(String::new())
     }
 }
 
@@ -127,7 +133,9 @@ pub fn begin(project: Option<&JValue>, arguments: &JValue) -> Step {
     if present(project).is_none() {
         return Step::Core;
     }
-    let query = query_of(arguments);
+    let Some(query) = query_of(arguments) else {
+        return Step::Core;
+    };
     if query.is_empty() {
         return Step::Answer(text_result(NO_QUERY.into(), true));
     }
@@ -180,26 +188,33 @@ mod tests {
 
     #[test]
     fn query_follows_js_string_coercion_and_trim() {
-        assert_eq!(query_of(&args(r#"{"query":"  qa budget \n"}"#)), "qa budget");
-        assert_eq!(query_of(&args(r#"{"query":"﻿qa "}"#)), "qa");
+        assert_eq!(query_of(&args(r#"{"query":"  qa budget \n"}"#)).as_deref(), Some("qa budget"));
+        assert_eq!(query_of(&args(r#"{"query":"\ufeffqa\u00a0"}"#)).as_deref(), Some("qa"));
         // NEL is not JS white space.
-        assert_eq!(query_of(&args(r#"{"query":"\u0085qa"}"#)), "\u{85}qa");
-        assert_eq!(query_of(&args(r#"{"query":0}"#)), "");
-        assert_eq!(query_of(&args(r#"{"query":false}"#)), "");
-        assert_eq!(query_of(&args(r#"{"query":null}"#)), "");
-        assert_eq!(query_of(&args(r#"{}"#)), "");
-        assert_eq!(query_of(&args(r#"{"query":12.5}"#)), "12.5");
-        assert_eq!(query_of(&args(r#"{"query":1e21}"#)), "1e+21");
-        assert_eq!(query_of(&args(r#"{"query":true}"#)), "true");
-        assert_eq!(query_of(&args(r#"{"query":{"a":1}}"#)), "[object Object]");
+        assert_eq!(query_of(&args(r#"{"query":"\u0085qa"}"#)).as_deref(), Some("\u{85}qa"));
+        assert_eq!(query_of(&args(r#"{"query":0}"#)).as_deref(), Some(""));
+        assert_eq!(query_of(&args(r#"{"query":false}"#)).as_deref(), Some(""));
+        assert_eq!(query_of(&args(r#"{"query":null}"#)).as_deref(), Some(""));
+        assert_eq!(query_of(&args(r#"{}"#)).as_deref(), Some(""));
+        assert_eq!(query_of(&args(r#"{"query":12.5}"#)).as_deref(), Some("12.5"));
+        assert_eq!(query_of(&args(r#"{"query":1e21}"#)).as_deref(), Some("1e+21"));
+        assert_eq!(query_of(&args(r#"{"query":true}"#)).as_deref(), Some("true"));
+        assert_eq!(query_of(&args(r#"{"query":{"a":1}}"#)).as_deref(), Some("[object Object]"));
         assert_eq!(
-            query_of(&args(r#"{"query":[" a",null,[1,[2]],{},"b "]}"#)),
-            "a,,1,2,[object Object],b"
+            query_of(&args(r#"{"query":[" a",null,[1,[2]],{},"b "]}"#)).as_deref(),
+            Some("a,,1,2,[object Object],b")
         );
-        assert_eq!(query_of(&args(r#"{"query":[]}"#)), "");
+        assert_eq!(query_of(&args(r#"{"query":[]}"#)).as_deref(), Some(""));
+        // An own toString key: String() throws in JS (core's TypeError text), also inside an array.
+        assert_eq!(query_of(&args(r#"{"query":{"toString":1}}"#)), None);
+        assert_eq!(query_of(&args(r#"{"query":["a",{"toString":"x"}]}"#)), None);
+        assert_eq!(
+            query_of(&args(r#"{"query":{"valueOf":1}}"#)).as_deref(),
+            Some("[object Object]")
+        );
         // Not a plain object: mcp-internal.cjs hands the handler `{}`.
-        assert_eq!(query_of(&args(r#"["qa"]"#)), "");
-        assert_eq!(query_of(&args(r#""qa""#)), "");
+        assert_eq!(query_of(&args(r#"["qa"]"#)).as_deref(), Some(""));
+        assert_eq!(query_of(&args(r#""qa""#)).as_deref(), Some(""));
     }
 
     #[test]
@@ -241,6 +256,10 @@ mod tests {
         );
         assert_eq!(
             begin(Some(&project(r#"[null]"#)), &args(r#"{"query":"qa"}"#)),
+            Step::Core
+        );
+        assert_eq!(
+            begin(Some(&p), &args(r#"{"query":{"toString":1}}"#)),
             Step::Core
         );
         // Falsy files: `[]`, so the search runs and finds nothing usable.
