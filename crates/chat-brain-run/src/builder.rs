@@ -313,7 +313,7 @@ pub fn deadline(ms: f64) -> Duration {
     } else {
         ms
     };
-    let ms = ms.max(MIN_DEADLINE_MS).min(TIMEOUT_MAX_MS);
+    let ms = ms.clamp(MIN_DEADLINE_MS, TIMEOUT_MAX_MS);
     Duration::from_secs_f64(ms / 1000.0)
 }
 

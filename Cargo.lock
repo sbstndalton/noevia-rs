@@ -479,7 +479,6 @@ dependencies = [
  "chat-mirror-sched",
  "chat-prepare",
  "js-json",
- "prompt-framing",
  "server-export",
  "server-projects",
  "tempfile",

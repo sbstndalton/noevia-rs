@@ -19,7 +19,8 @@ use chat_brain_run::{
 };
 use chat_mirror_sched::{BrainExecutor, Log};
 use js_json::JValue;
-use server_projects::chat_brain::{read_brain, validate_brain, Brain, BRAIN_DIR};
+use server_projects::chat_brain::{read_brain, validate_brain, Brain};
+use server_projects::chat_delete::BRAIN_DIR;
 
 // ── Stubs ─────────────────────────────────────────────────────────────────────────────────────
 

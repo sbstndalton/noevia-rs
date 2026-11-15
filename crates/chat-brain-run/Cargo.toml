@@ -13,11 +13,9 @@ workspace = true
 [dependencies]
 # The scheduler's executor trait (workspace crate).
 chat-mirror-sched = { path = "../chat-mirror-sched" }
-# chat-sources.cjs isFailedTurn (workspace crate).
+# chat-sources.cjs isFailedTurn, and frameUntrusted over prompt-framing (workspace crate).
 chat-prepare = { path = "../chat-prepare" }
 js-json = { path = "../js-json" }
-# prompt-framing.cjs frameUntrusted (workspace crate).
-prompt-framing = { path = "../prompt-framing" }
 # chat-export.cjs chatMarkdown (workspace crate).
 server-export = { path = "../server-export" }
 # chat-brain.cjs's pure half: parse/validate, record storage, clipTranscript (workspace crate).
