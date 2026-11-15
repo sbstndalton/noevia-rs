@@ -3,12 +3,15 @@
 //!   release-checks services-rs-pins <assembled-tree> <lock> [<base-lock>]    = check-services-rs-pins.sh
 //!   release-checks egress-ref [--rs-ref|--noevia] <EGRESS_RS_VERSION> <cand>  = check-egress-ref.sh
 //!                  (the repository is CHECK_EGRESS_REPO, else the current checkout's top level)
+//!   release-checks egress-profile [--project-root DIR] < rendered.json        = check-egress-native-profile.py
+//!                  (DIR defaults to the current checkout's top level)
 //!
 //! Exit codes are each script's own; 2 is also a usage error or an unreadable input (the scripts' sed under
 //! `set -e`), with a `release-checks: ` line on stderr.
 #![forbid(unsafe_code)]
 
-use release_checks::{egress_ref, services_pins};
+use release_checks::{egress_profile, egress_ref, services_pins};
+use std::io::Read;
 use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
@@ -34,13 +37,20 @@ fn run(args: &[String], out: &mut impl Write, err: &mut impl Write) -> u8 {
     match cmd.as_str() {
         "services-rs-pins" => services_rs_pins(rest, out, err),
         "egress-ref" => egress_ref_cmd(rest, out, err),
+        "egress-profile" => egress_profile_cmd(rest, out, err),
         other => usage(err, &format!("unknown check {other}")),
     }
 }
 
 fn services_rs_pins(args: &[String], out: &mut impl Write, err: &mut impl Write) -> u8 {
-    let (Some(tree), Some(lock)) = (args.first().filter(|a| !a.is_empty()), args.get(1).filter(|a| !a.is_empty())) else {
-        return usage(err, "usage: release-checks services-rs-pins <assembled-tree> <lock> [<base-lock>]");
+    let (Some(tree), Some(lock)) = (
+        args.first().filter(|a| !a.is_empty()),
+        args.get(1).filter(|a| !a.is_empty()),
+    ) else {
+        return usage(
+            err,
+            "usage: release-checks services-rs-pins <assembled-tree> <lock> [<base-lock>]",
+        );
     };
     let base = args.get(2).filter(|a| !a.is_empty()).map(Path::new);
     match services_pins::check(&services_pins::Disk, Path::new(tree), Path::new(lock), base) {
@@ -65,7 +75,10 @@ fn egress_ref_cmd(args: &[String], out: &mut impl Write, err: &mut impl Write) -
                 None => toplevel(),
             };
             let Some(repo) = repo else {
-                let _ = writeln!(err, "check-egress-ref: not inside a git checkout (set CHECK_EGRESS_REPO)");
+                let _ = writeln!(
+                    err,
+                    "check-egress-ref: not inside a git checkout (set CHECK_EGRESS_REPO)"
+                );
                 return 1;
             };
             egress_ref::check(&egress_ref::ProcessGit { repo }, mode, built, cand)
@@ -90,4 +103,42 @@ fn toplevel() -> Option<std::path::PathBuf> {
     let text = String::from_utf8(o.stdout).ok()?;
     let line = text.trim_end_matches('\n');
     (o.status.success() && !line.is_empty()).then(|| std::path::PathBuf::from(line))
+}
+
+fn egress_profile_cmd(args: &[String], out: &mut impl Write, err: &mut impl Write) -> u8 {
+    // argparse: --project-root DIR or --project-root=DIR (the last one wins); anything else is a usage error (2).
+    let mut root: Option<std::path::PathBuf> = None;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        if let Some(v) = a.strip_prefix("--project-root=") {
+            root = Some(v.into());
+        } else if a == "--project-root" {
+            let Some(v) = it.next() else {
+                return usage(err, "egress-profile: --project-root expects one argument");
+            };
+            root = Some(v.into());
+        } else {
+            return usage(err, &format!("egress-profile: unrecognized arguments: {a}"));
+        }
+    }
+    let Some(root) = root.or_else(toplevel) else {
+        return usage(
+            err,
+            "egress-profile: not inside a git checkout (pass --project-root)",
+        );
+    };
+    let Ok(cwd) = std::env::current_dir() else {
+        return usage(err, "egress-profile: no working directory");
+    };
+    let mut input = Vec::new();
+    if std::io::stdin().read_to_end(&mut input).is_err() {
+        return usage(err, "egress-profile: cannot read stdin");
+    }
+    let (code, line) = egress_profile::run(&input, &root, &cwd);
+    if code == 0 {
+        let _ = writeln!(out, "{line}");
+    } else {
+        let _ = writeln!(err, "{line}");
+    }
+    code
 }

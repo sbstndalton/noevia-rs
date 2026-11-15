@@ -48,13 +48,18 @@ pub fn command_output(out: &[u8]) -> Vec<u8> {
 pub fn lock_value(lock: &[u8], key: &str) -> Vec<u8> {
     let mut prefix = key.as_bytes().to_vec();
     prefix.push(b'=');
-    let last = sed_suffixes(lock, &prefix).last().map(|s| s.to_vec()).unwrap_or_default();
+    let last = sed_suffixes(lock, &prefix)
+        .last()
+        .map(|s| s.to_vec())
+        .unwrap_or_default();
     command_output(&last)
 }
 
 /// `[[ $x =~ ^[0-9a-f]{min,max}$ ]]`.
 pub fn is_lower_hex(x: &[u8], min: usize, max: usize) -> bool {
-    (min..=max).contains(&x.len()) && x.iter().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b))
+    (min..=max).contains(&x.len())
+        && x.iter()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b))
 }
 
 /// Bytes for a message (the scripts echo values as they are; a terminal shows invalid UTF-8 as it can).

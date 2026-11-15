@@ -76,10 +76,18 @@ pub struct Answer {
 
 impl Answer {
     fn out(code: u8, line: String) -> Answer {
-        Answer { code, stdout: line, stderr: String::new() }
+        Answer {
+            code,
+            stdout: line,
+            stderr: String::new(),
+        }
     }
     fn err(line: String) -> Answer {
-        Answer { code: 1, stdout: String::new(), stderr: line }
+        Answer {
+            code: 1,
+            stdout: String::new(),
+            stderr: line,
+        }
     }
 }
 
@@ -87,7 +95,9 @@ impl Answer {
 /// `ARG NOEVIA_RS_SHA256=<64 hex>` line (the script's `cand_ref`).
 fn cand_ref(git: &impl Git, rev: &str) -> Result<String, Answer> {
     let Some(raw) = git.show(&format!("{rev}:{DOCKERFILE}")) else {
-        return Err(Answer::err(format!("check-egress-ref: no {DOCKERFILE} at {rev}")));
+        return Err(Answer::err(format!(
+            "check-egress-ref: no {DOCKERFILE} at {rev}"
+        )));
     };
     // `df=$(git show …)` then `<<<"$df"`: NULs and trailing newlines go, one newline comes back.
     let df = command_output(&raw);
@@ -98,7 +108,8 @@ fn cand_ref(git: &impl Git, rev: &str) -> Result<String, Answer> {
         .filter(|r| is_lower_hex(r, 40, 40))
         .collect();
     let has_sum = ls.iter().any(|l| {
-        l.strip_prefix(b"ARG NOEVIA_RS_SHA256=".as_slice()).is_some_and(|s| is_lower_hex(s, 64, 64))
+        l.strip_prefix(b"ARG NOEVIA_RS_SHA256=".as_slice())
+            .is_some_and(|s| is_lower_hex(s, 64, 64))
     });
     match refs.as_slice() {
         [one] if has_sum => Ok(show(one)),
@@ -121,7 +132,9 @@ pub fn check(git: &impl Git, mode: Mode, built: &str, cand: &str) -> Answer {
     };
     let mode = match mode {
         Mode::Auto => {
-            if git.exists(&format!("{built}^{{commit}}")) && git.exists(&format!("{built}:{DOCKERFILE}")) {
+            if git.exists(&format!("{built}^{{commit}}"))
+                && git.exists(&format!("{built}:{DOCKERFILE}"))
+            {
                 Mode::Noevia
             } else {
                 Mode::RsRef
@@ -129,15 +142,23 @@ pub fn check(git: &impl Git, mode: Mode, built: &str, cand: &str) -> Answer {
         }
         m => m,
     };
-    let (b12, c12, cr12) = (first_chars(built, 12), first_chars(cand, 12), first_chars(&cr, 12));
+    let (b12, c12, cr12) = (
+        first_chars(built, 12),
+        first_chars(cand, 12),
+        first_chars(&cr, 12),
+    );
     if mode == Mode::Noevia {
         let br = match cand_ref(git, built) {
             Ok(r) => r,
             Err(a) => return a,
         };
-        let (Some(ta), Some(tb)) = (git.rev_parse(&format!("{built}:{DIR}")), git.rev_parse(&format!("{cand}:{DIR}")))
-        else {
-            return Answer::err(format!("check-egress-ref: no {DIR} tree at {built} or {cand}"));
+        let (Some(ta), Some(tb)) = (
+            git.rev_parse(&format!("{built}:{DIR}")),
+            git.rev_parse(&format!("{cand}:{DIR}")),
+        ) else {
+            return Answer::err(format!(
+                "check-egress-ref: no {DIR} tree at {built} or {cand}"
+            ));
         };
         if ta == tb {
             return Answer::out(
@@ -198,7 +219,11 @@ mod tests {
 
     impl Fake {
         fn commit(&self, rev: &str) -> Option<&BTreeMap<String, Vec<u8>>> {
-            let hits: Vec<_> = self.commits.iter().filter(|(k, _)| k.starts_with(rev)).collect();
+            let hits: Vec<_> = self
+                .commits
+                .iter()
+                .filter(|(k, _)| k.starts_with(rev))
+                .collect();
             match hits.as_slice() {
                 [(_, c)] if rev.len() >= 4 => Some(*c),
                 _ => None,
@@ -235,7 +260,8 @@ mod tests {
     }
 
     fn df(r: &str, s: &str) -> Vec<u8> {
-        format!("FROM rust AS build\nARG NOEVIA_RS_REF={r}\nARG NOEVIA_RS_SHA256={s}\n").into_bytes()
+        format!("FROM rust AS build\nARG NOEVIA_RS_REF={r}\nARG NOEVIA_RS_SHA256={s}\n")
+            .into_bytes()
     }
 
     fn rep(c: char, n: usize) -> String {
@@ -248,21 +274,38 @@ mod tests {
         let c1 = format!("c1{}", rep('0', 38));
         let c3 = format!("c3{}", rep('0', 38));
         let mut commits = BTreeMap::new();
-        commits.insert(c1.clone(), BTreeMap::from([(DOCKERFILE.to_owned(), df(&r1, &s1))]));
-        commits.insert(c3.clone(), BTreeMap::from([(DOCKERFILE.to_owned(), df(&r2, &s2))]));
+        commits.insert(
+            c1.clone(),
+            BTreeMap::from([(DOCKERFILE.to_owned(), df(&r1, &s1))]),
+        );
+        commits.insert(
+            c3.clone(),
+            BTreeMap::from([(DOCKERFILE.to_owned(), df(&r2, &s2))]),
+        );
         let g = Fake { commits };
         let a = check(&g, Mode::Auto, &c1, &c1);
         assert_eq!(a.code, 0);
-        assert!(a.stdout.starts_with("egress=current mode=noevia built_at=c10000000000 "));
+        assert!(a
+            .stdout
+            .starts_with("egress=current mode=noevia built_at=c10000000000 "));
         let a = check(&g, Mode::Auto, &c1, &c3);
         assert_eq!(a.code, 3);
         assert!(a.stdout.contains("rs 111111111111 -> 222222222222"));
         let a = check(&g, Mode::Auto, &rep('1', 8), &c1);
-        assert_eq!((a.code, a.stdout.contains("egress=current mode=rs-ref tag=11111111")), (0, true));
+        assert_eq!(
+            (
+                a.code,
+                a.stdout.contains("egress=current mode=rs-ref tag=11111111")
+            ),
+            (0, true)
+        );
         assert_eq!(check(&g, Mode::RsRef, &c1, &c1).code, 3);
         assert_eq!(check(&g, Mode::Auto, "local", &c1).code, 1);
         let a = check(&g, Mode::Auto, &rep('1', 8), "deadbeef");
-        assert_eq!(a.stderr, "check-egress-ref: no deploy/egress-proxy/Dockerfile at deadbeef");
+        assert_eq!(
+            a.stderr,
+            "check-egress-ref: no deploy/egress-proxy/Dockerfile at deadbeef"
+        );
     }
 
     #[test]
@@ -270,16 +313,39 @@ mod tests {
         let (r1, s1) = (rep('1', 40), rep('a', 64));
         let bodies: Vec<(Vec<u8>, bool)> = vec![
             (df(&r1, &s1), true),
-            (format!("ARG NOEVIA_RS_REF={r1}\nARG NOEVIA_RS_REF={r1}\nARG NOEVIA_RS_SHA256={s1}\n").into_bytes(), false),
-            (format!("ARG NOEVIA_RS_REF={r1}\r\nARG NOEVIA_RS_SHA256={s1}\n").into_bytes(), false),
+            (
+                format!(
+                    "ARG NOEVIA_RS_REF={r1}\nARG NOEVIA_RS_REF={r1}\nARG NOEVIA_RS_SHA256={s1}\n"
+                )
+                .into_bytes(),
+                false,
+            ),
+            (
+                format!("ARG NOEVIA_RS_REF={r1}\r\nARG NOEVIA_RS_SHA256={s1}\n").into_bytes(),
+                false,
+            ),
             (format!("ARG NOEVIA_RS_REF={r1}\n").into_bytes(), false),
-            (format!("ARG NOEVIA_RS_REF={r1}\nARG NOEVIA_RS_SHA256={s1}x\n").into_bytes(), false),
-            (format!("ARG NOEVIA_RS_REF={r1}\nARG NOEVIA_RS_REF=${{X}}\nARG NOEVIA_RS_SHA256={s1}").into_bytes(), true),
+            (
+                format!("ARG NOEVIA_RS_REF={r1}\nARG NOEVIA_RS_SHA256={s1}x\n").into_bytes(),
+                false,
+            ),
+            (
+                format!(
+                    "ARG NOEVIA_RS_REF={r1}\nARG NOEVIA_RS_REF=${{X}}\nARG NOEVIA_RS_SHA256={s1}"
+                )
+                .into_bytes(),
+                true,
+            ),
             (b"ARG NOEVIA_RS_REF=${X}\n".to_vec(), false),
         ];
         for (body, ok) in bodies {
             let c = rep('c', 40);
-            let g = Fake { commits: BTreeMap::from([(c.clone(), BTreeMap::from([(DOCKERFILE.to_owned(), body)]))]) };
+            let g = Fake {
+                commits: BTreeMap::from([(
+                    c.clone(),
+                    BTreeMap::from([(DOCKERFILE.to_owned(), body)]),
+                )]),
+            };
             assert_eq!(cand_ref(&g, &c).is_ok(), ok);
         }
     }
@@ -287,8 +353,14 @@ mod tests {
     #[test]
     fn args() {
         let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert_eq!(parse_args(&v(&["--rs-ref", "abc1234", "x"])).ok(), Some((Mode::RsRef, "abc1234", "x")));
-        assert_eq!(parse_args(&v(&["abc1234", "x", "extra"])).ok(), Some((Mode::Auto, "abc1234", "x")));
+        assert_eq!(
+            parse_args(&v(&["--rs-ref", "abc1234", "x"])).ok(),
+            Some((Mode::RsRef, "abc1234", "x"))
+        );
+        assert_eq!(
+            parse_args(&v(&["abc1234", "x", "extra"])).ok(),
+            Some((Mode::Auto, "abc1234", "x"))
+        );
         assert_eq!(parse_args(&v(&["abc1234"])).err().map(|a| a.code), Some(1));
         assert_eq!(parse_args(&v(&["--noevia"])).err().map(|a| a.code), Some(1));
         assert_eq!(parse_args(&v(&["", "x"])).err().map(|a| a.code), Some(1));

@@ -65,7 +65,12 @@ fn must_read(files: &impl Files, path: &Path) -> Result<Vec<u8>, Error> {
 }
 
 /// `check-services-rs-pins.sh tree lock [base]`. `base` is `None` when the argument is absent or empty.
-pub fn check(files: &impl Files, tree: &Path, lock: &Path, base: Option<&Path>) -> Result<Outcome, Error> {
+pub fn check(
+    files: &impl Files,
+    tree: &Path,
+    lock: &Path,
+    base: Option<&Path>,
+) -> Result<Outcome, Error> {
     let lock_text = must_read(files, lock)?;
     let rs_ref = lock_value(&lock_text, "NOEVIA_RS_REF");
     let rs_sum = lock_value(&lock_text, "NOEVIA_RS_SHA256");
@@ -113,7 +118,11 @@ pub fn check(files: &impl Files, tree: &Path, lock: &Path, base: Option<&Path>) 
         let df = tree.join("services").join(svc).join("Dockerfile");
         let text = match files.read(&df) {
             Ok(Some(t)) => t,
-            Ok(None) => return Ok(refused(&format!("services/{svc}/Dockerfile missing from the assembled tree"))),
+            Ok(None) => {
+                return Ok(refused(&format!(
+                    "services/{svc}/Dockerfile missing from the assembled tree"
+                )))
+            }
             Err(Unreadable) => return Err(Error::Io(df)),
         };
         if sed_output(&text, b"ARG NOEVIA_RS_REF=") != want_ref {

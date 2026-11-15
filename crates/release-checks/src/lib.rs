@@ -10,6 +10,7 @@
 //! - [`text`]: the shell text rules they share (sed's lines, `$(…)`, `val KEY FILE`).
 #![forbid(unsafe_code)]
 
+pub mod egress_profile;
 pub mod egress_ref;
 pub mod services_pins;
 pub mod text;
