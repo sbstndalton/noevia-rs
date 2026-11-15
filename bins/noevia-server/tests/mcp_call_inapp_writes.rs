@@ -117,6 +117,7 @@ fn request(server: &str, name: &str, write: bool, target: Option<&str>) -> Reque
         edit_target: target.map(str::to_owned),
         write,
         nextcloud: None,
+        search_versions: None,
     }
 }
 

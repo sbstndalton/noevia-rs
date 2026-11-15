@@ -10,18 +10,22 @@
 //! itself, and so does this call. The tool's steps around the search are
 //! `server_projects::inapp_search`.
 //!
-//! Left to core's server (`None`): the switch off, retrieval not `on`, no data directory, the claims
-//! or the body past core's caps, an account core's `runAs` would refuse, a project read that fails,
+//! The search filters by core's wanted versions of the project's files (`rag.cjs` `wantedVersions`:
+//! a file Node is re-indexing or deleting right now), which only core knows: core's mcp-wiring.cjs
+//! sends them with the call as `searchVersions` (council p21-2, under the same switch), and the
+//! search here takes them as core's `searchProject` sends them to the native search. A call without
+//! them (an older core, or core's switch unset) is core's server's, so the answer is always the one
+//! core's own search would give.
+//!
+//! Left to core's server (`None`): the switch off, no `searchVersions`, retrieval not `on`, no data
+//! directory, the claims or the body past core's caps, an account core's `runAs` would refuse, a project read that fails,
 //! every case `inapp_search` leaves to core, a search that defers ([`native_retrieval::Outcome::Defer`])
 //! or that does not finish within [`DEADLINE`] (core then searches as it always does: through this
 //! front's search route, then its own on a deferral).
 //!
 //! Named differences from core:
-//! - core's `searchProject` sends this process's search Node's in-process wanted versions
-//!   (`rag.cjs` `wantedVersions`: a file Node is re-indexing right now, or deleting). They are not
-//!   visible here, as for research (native_retrieval.rs): while Node re-indexes a file, its rows of
-//!   the old text can be hits here where core shows none of that file. A deleted file is not one of
-//!   the project's files any more, so its rows are filtered as core filters them.
+//! - the wanted versions are core's at the moment it sent the call, not at the moment its own
+//!   search would have read them (the same few milliseconds earlier).
 //! - `ragAvailable()` is always true here (the index reader is compiled in); core's "Retrieval is
 //!   not available on this deployment" text is a core whose native index modules did not load.
 use std::future::Future;
@@ -29,6 +33,7 @@ use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
 use js_json::JValue;
+use project_retrieval::search::Versions;
 use server_projects::inapp_search::{begin, finish, Step};
 
 use crate::native_retrieval::{Inputs, Mode, Outcome, STORE_DEADLINE};
@@ -99,30 +104,50 @@ where
     finish(&project, &query, &pairs)
 }
 
-/// [`answer_for`] behind the switch ([`enabled`]): mcp_call.rs's hook.
+/// [`route`] behind the switch ([`enabled`]): mcp_call.rs's hook.
 pub async fn answer(
     app: &Arc<crate::App>,
     uid: &str,
     pid: Option<&str>,
+    name: &str,
     arguments: &JValue,
+    versions: Option<&Versions>,
 ) -> Option<JValue> {
     if !enabled() {
         return None;
     }
-    answer_for(app, uid, pid, arguments).await
+    route(app, uid, pid, name, arguments, versions).await
+}
+
+/// The hook with the switch on: only this tool, and only with core's wanted versions (none sent:
+/// core's server, whose own search has them).
+pub async fn route(
+    app: &Arc<crate::App>,
+    uid: &str,
+    pid: Option<&str>,
+    name: &str,
+    arguments: &JValue,
+    versions: Option<&Versions>,
+) -> Option<JValue> {
+    if name != NAME {
+        return None;
+    }
+    answer_for(app, uid, pid, arguments, versions?).await
 }
 
 /// [`answer_with`] over this front's native search while its retrieval switch is `on`, or `None`
-/// for core's server.
+/// for core's server. `versions`: core's wanted versions of the project's files.
 pub async fn answer_for(
     app: &Arc<crate::App>,
     uid: &str,
     pid: Option<&str>,
     arguments: &JValue,
+    versions: &Versions,
 ) -> Option<JValue> {
     if app.config.retrieval.mode != Mode::On {
         return None;
     }
+    let versions = versions.clone();
     let data = app.config.data_dir.clone()?;
     let (check, dir) = (data.clone(), data.clone());
     let user = uid.to_string();
@@ -132,19 +157,22 @@ pub async fn answer_for(
         pid,
         arguments,
         move |u| crate::project_file_read::account_active(&check, u),
-        move |project, query| async move { search(app, &dir, &user, &project, &query).await },
+        move |project, query| async move {
+            search(app, &dir, &user, &project, &query, versions).await
+        },
     )
     .await
 }
 
 /// `rag.cjs` `searchProject` for one account's project, natively: the cosine top or the reranker's
-/// keep (no cut: the tool filters and clips), no wanted versions (above).
+/// keep (no cut: the tool filters and clips), filtered by core's wanted versions (above).
 async fn search(
     app: &Arc<crate::App>,
     data_dir: &Path,
     user: &str,
     project: &str,
     query: &str,
+    versions: Versions,
 ) -> Outcome {
     let a = Arc::clone(app);
     let rerank_env =
@@ -164,7 +192,7 @@ async fn search(
             now_ms: crate::identity::now_ms() as f64,
             maintenance_held: &held,
             rerank_env: rerank_env.as_ref(),
-            versions: Default::default(),
+            versions,
             limit: usize::MAX,
             until: Some(std::time::Instant::now() + DEADLINE - std::time::Duration::from_secs(1)),
         })

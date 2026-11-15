@@ -8,6 +8,7 @@
 
 use js_json::JValue;
 use noevia_server::{config::Config, inapp_search, App};
+use project_retrieval::search::Versions;
 use serde_json::{json, Value};
 use server_store::rusqlite::{self, Connection};
 use std::collections::HashMap;
@@ -212,6 +213,11 @@ async fn rig(mode: &str, files: &[&str], disabled: bool) -> Rig {
     }
 }
 
+/// Core's wanted versions when it re-indexes nothing.
+fn none() -> Versions {
+    Versions::new()
+}
+
 fn args(query: &str) -> JValue {
     JValue::obj([("query", JValue::Str(query.to_owned()))])
 }
@@ -237,7 +243,7 @@ fn worded(want: &[(String, String)], present: &[&str]) -> String {
 async fn answers_nodes_hits_of_the_present_files() {
     let r = rig("on", &["qa-dup-1.md", "qa-long-a.md", "qa-dup-2.md"], false).await;
     assert_eq!(r.want.len(), 6, "Node's six recorded hits");
-    let got = inapp_search::answer_for(&r.app, USER, Some(PROJECT), &args("  echo echo echo "))
+    let got = inapp_search::answer_for(&r.app, USER, Some(PROJECT), &args("  echo echo echo "), &none())
         .await
         .expect("answered by the front");
     let present = ["qa-dup-1.md", "qa-long-a.md", "qa-dup-2.md"];
@@ -249,7 +255,7 @@ async fn answers_nodes_hits_of_the_present_files() {
 async fn drops_rows_of_files_the_project_no_longer_has() {
     // qa-dup-2.md left the project; its index rows remain (a stale row).
     let r = rig("on", &["qa-dup-1.md"], false).await;
-    let got = inapp_search::answer_for(&r.app, USER, Some(PROJECT), &args("echo echo echo"))
+    let got = inapp_search::answer_for(&r.app, USER, Some(PROJECT), &args("echo echo echo"), &none())
         .await
         .unwrap();
     let (t, failed) = text(&got);
@@ -257,7 +263,7 @@ async fn drops_rows_of_files_the_project_no_longer_has() {
     assert!(!failed && !t.contains("qa-dup-2.md") && t.matches("[from ").count() == 3);
     // None of the hits' files is in the project now.
     let r = rig("on", &["qa-other.md"], false).await;
-    let got = inapp_search::answer_for(&r.app, USER, Some(PROJECT), &args("echo echo echo"))
+    let got = inapp_search::answer_for(&r.app, USER, Some(PROJECT), &args("echo echo echo"), &none())
         .await
         .unwrap();
     assert_eq!(
@@ -269,11 +275,11 @@ async fn drops_rows_of_files_the_project_no_longer_has() {
 #[tokio::test]
 async fn cores_errors_need_no_search() {
     let r = rig("on", &["qa-dup-1.md"], false).await;
-    let got = inapp_search::answer_for(&r.app, USER, Some(PROJECT), &args(" \u{feff} "))
+    let got = inapp_search::answer_for(&r.app, USER, Some(PROJECT), &args(" \u{feff} "), &none())
         .await
         .unwrap();
     assert_eq!(text(&got), ("ERROR: a query is required".into(), true));
-    let got = inapp_search::answer_for(&r.app, USER, Some("qa-proj-gone"), &args("echo"))
+    let got = inapp_search::answer_for(&r.app, USER, Some("qa-proj-gone"), &args("echo"), &none())
         .await
         .unwrap();
     assert_eq!(
@@ -291,7 +297,7 @@ async fn core_answers_unless_retrieval_is_on_and_the_account_active() {
     for mode in ["off", "shadow"] {
         let r = rig(mode, &["qa-dup-1.md"], false).await;
         assert_eq!(
-            inapp_search::answer_for(&r.app, USER, Some(PROJECT), &args("echo echo echo")).await,
+            inapp_search::answer_for(&r.app, USER, Some(PROJECT), &args("echo echo echo"), &none()).await,
             None,
             "{mode}"
         );
@@ -299,7 +305,7 @@ async fn core_answers_unless_retrieval_is_on_and_the_account_active() {
     }
     let r = rig("on", &["qa-dup-1.md"], true).await;
     assert_eq!(
-        inapp_search::answer_for(&r.app, USER, Some(PROJECT), &args("echo echo echo")).await,
+        inapp_search::answer_for(&r.app, USER, Some(PROJECT), &args("echo echo echo"), &none()).await,
         None,
         "a disabled account is core's"
     );
@@ -307,8 +313,102 @@ async fn core_answers_unless_retrieval_is_on_and_the_account_active() {
     assert!(!inapp_search::enabled());
     let r = rig("on", &["qa-dup-1.md"], false).await;
     assert_eq!(
-        inapp_search::answer(&r.app, USER, Some(PROJECT), &args("echo echo echo")).await,
+        inapp_search::answer(
+            &r.app,
+            USER,
+            Some(PROJECT),
+            inapp_search::NAME,
+            &args("echo echo echo"),
+            Some(&none())
+        )
+        .await,
         None
     );
     assert_eq!(r.embeds.load(Ordering::SeqCst), 0);
+}
+
+/// Council p24: core's wanted versions (`searchVersions`) filter the hits as core's own search
+/// filters them (`isCurrentVersion`, inside the SQL window and before the top-6 cut, so lower hits
+/// of other files move up): a file core re-indexes to another version, or deletes (`null`), has no
+/// hits; a file core names at its rows' version, or a file without rows, changes nothing.
+#[tokio::test]
+async fn cores_wanted_versions_filter_the_hits() {
+    let present = ["qa-dup-1.md", "qa-long-a.md", "qa-dup-2.md"];
+    let r = rig("on", &present, false).await;
+    let (_, index) = recorded();
+    let chunk = |id: i64| {
+        index["chunks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["id"].as_i64() == Some(id))
+            .unwrap()
+            .clone()
+    };
+    // The recorded chunks in the search's order (score, then id), read from the dump: qa-dup-1.md
+    // 15, 14, 13 and qa-dup-2.md 18, 17, 16 (0.896..0.894), then qa-long-a.md 4, 5, 6 (0.374..0.344).
+    let by_ids = |ids: &[i64]| {
+        ids.iter()
+            .map(|id| {
+                let c = chunk(*id);
+                format!("[from {}] {}", c["file"].as_str().unwrap(), c["body"].as_str().unwrap())
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    };
+    assert_eq!(
+        (chunk(15)["file"].as_str(), chunk(18)["file"].as_str(), chunk(4)["file"].as_str()),
+        (Some("qa-dup-1.md"), Some("qa-dup-2.md"), Some("qa-long-a.md"))
+    );
+    let ask = |versions: Versions| {
+        let app = Arc::clone(&r.app);
+        async move {
+            let got = inapp_search::answer_for(&app, USER, Some(PROJECT), &args("echo echo echo"), &versions)
+                .await
+                .expect("answered by the front");
+            text(&got)
+        }
+    };
+    // Re-indexing qa-dup-1.md to a version its rows do not have.
+    let reindexing: Versions = [("qa-dup-1.md".to_string(), Some("qa-version-not-indexed".to_string()))]
+        .into_iter()
+        .collect();
+    assert_eq!(ask(reindexing).await, (by_ids(&[18, 17, 16, 4, 5, 6]), false));
+    // Deleting qa-dup-2.md (core's wanted version null).
+    let deleting: Versions = [("qa-dup-2.md".to_string(), None)].into_iter().collect();
+    assert_eq!(ask(deleting).await, (by_ids(&[15, 14, 13, 4, 5, 6]), false));
+    // Wanted at the version its rows were written with: Node's recorded answer.
+    let v = chunk(15)["version"].as_str().unwrap().to_owned();
+    let current: Versions = [("qa-dup-1.md".to_string(), Some(v))].into_iter().collect();
+    assert_eq!(ask(current).await, (worded(&r.want, &present), false));
+    // A file core names that has no rows changes nothing.
+    let other: Versions = [("qa-other.md".to_string(), None)].into_iter().collect();
+    assert_eq!(ask(other).await, (worded(&r.want, &present), false));
+    assert_eq!(r.embeds.load(Ordering::SeqCst), 4, "one query embed per call");
+}
+
+/// Council p24: with the switch on, the hook answers only `project_search`, and only when core sent
+/// its wanted versions; any other tool, or no versions (an older core), is core's server's.
+#[tokio::test]
+async fn the_route_needs_the_tool_and_cores_versions() {
+    let r = rig("on", &["qa-dup-1.md"], false).await;
+    let q = args("echo echo echo");
+    for name in ["project_read_file", "project_list_files", "diary_search", "Project_search"] {
+        assert_eq!(
+            inapp_search::route(&r.app, USER, Some(PROJECT), name, &q, Some(&none())).await,
+            None,
+            "{name}"
+        );
+    }
+    assert_eq!(
+        inapp_search::route(&r.app, USER, Some(PROJECT), inapp_search::NAME, &q, None).await,
+        None,
+        "no searchVersions: core's server"
+    );
+    assert_eq!(r.embeds.load(Ordering::SeqCst), 0, "nothing embedded");
+    let got = inapp_search::route(&r.app, USER, Some(PROJECT), inapp_search::NAME, &q, Some(&none()))
+        .await
+        .expect("answered by the front");
+    assert_eq!(text(&got), (worded(&r.want, &["qa-dup-1.md"]), false));
+    assert_eq!(r.embeds.load(Ordering::SeqCst), 1);
 }
