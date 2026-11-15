@@ -48,6 +48,10 @@ const LISTS = [
   'https://xn--bcher-kva.example',
   'https://bücher.example',
   'https://cloud.example.test/remote.php/dav',
+  // noevia#2904 item 2: listed non-http origins, against blob: addresses wrapping them.
+  'ws://cloud.example.test, https://cloud.example.test',
+  'ftp://cloud.example.test',
+  'wss://cloud.example.test:8443',
 ];
 const URLS = [
   '',
@@ -83,6 +87,16 @@ const URLS = [
   'ftp://cloud.example.test/',
   'ws://cloud.example.test/',
   'blob:https://cloud.example.test/0000',
+  'blob:http://nc.lan:8080/0000',
+  'blob:https://qa:pw@cloud.example.test/0000',
+  'blob:ws://cloud.example.test/0000',
+  'blob:wss://cloud.example.test:8443/0000',
+  'blob:ftp://cloud.example.test/0000',
+  'blob:blob:https://cloud.example.test/0000',
+  'blob:dav://cloud.example.test/0000',
+  'blob:not a url',
+  'BLOB:https://cloud.example.test/0000',
+  'wss://cloud.example.test:8443/',
   'dav://cloud.example.test/',
 ];
 const origins = [];
@@ -119,6 +133,12 @@ const SCENARIOS = [
   { why: 'off the list (host)', scope: { workspace: { userId: ALICE } }, storage: CONN({ baseUrl: 'https://other.example.test/dav' }) },
   { why: 'off the list (scheme)', scope: { workspace: { userId: ALICE } }, storage: CONN({ baseUrl: 'http://cloud.example.test/dav' }) },
   { why: 'off the list (port)', scope: { workspace: { userId: ALICE } }, storage: CONN({ baseUrl: 'https://cloud.example.test:8443/dav' }) },
+  // noevia#2904 item 4: the warning names the address without its user:password@ (core with the fix).
+  { why: 'off the list with userinfo', scope: { workspace: { userId: ALICE } }, storage: CONN({ baseUrl: 'https://qa:qa-pw@other.example.test/dav' }) },
+  { why: 'off the list with two @', scope: { workspace: { userId: ALICE } }, storage: CONN({ baseUrl: 'https://qa@x:qa-pw@other.example.test/dav?a@b' }) },
+  { why: 'off the list with backslashes', scope: { workspace: { userId: ALICE } }, storage: CONN({ baseUrl: 'https:\\\\qa:qa-pw@other.example.test\\dav' }) },
+  { why: 'opaque with userinfo', scope: { workspace: { userId: ALICE } }, storage: CONN({ baseUrl: 'dav://qa:qa-pw@cloud.example.test/' }) },
+  { why: 'on the list with userinfo', scope: { workspace: { userId: ALICE } }, storage: CONN({ baseUrl: 'https://qa:qa-pw@cloud.example.test/remote.php/dav' }) },
   { why: 'an address that does not parse', scope: { workspace: { userId: ALICE } }, storage: CONN({ baseUrl: 'not a url' }) },
   { why: 'an empty address', scope: { workspace: { userId: ALICE } }, storage: CONN({ baseUrl: '' }) },
   { why: 'upper-case host on the list', scope: { workspace: { userId: ALICE } }, storage: CONN({ baseUrl: 'https://CLOUD.example.test/dav' }) },

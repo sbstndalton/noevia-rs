@@ -96,15 +96,26 @@ impl Origins {
 /// [`Origins::allowed`] over a list already parsed (the discovery handle keeps it as a `Vec`): the one
 /// origin check of this front, used by the pass-through and the connector view alike (noevia#2900).
 pub fn allowed_in(list: &[String], base_url: &str) -> bool {
-    let Ok(url) = url::Url::parse(base_url) else {
-        return false;
+    web_origin(base_url).is_some_and(|origin| list.contains(&origin))
+}
+
+/// `new URL(address).origin` as core's runtime serializes it, or `None` where that is `null` (an
+/// opaque origin) or the address does not parse. One rule differs from the `url` crate's `origin()`:
+/// a `blob:` address has its inner address's origin only when that address is `http` or `https`
+/// (WHATWG URL, "origin" for `blob`); the crate takes it for any inner scheme, nested `blob:` included
+/// (noevia#2904 item 2), which would let `blob:ws://host/x` match a listed `ws://host`.
+pub fn web_origin(address: &str) -> Option<String> {
+    let url = url::Url::parse(address).ok()?;
+    let origin = if url.scheme() == "blob" {
+        let inner = url::Url::parse(url.path()).ok()?;
+        if !matches!(inner.scheme(), "http" | "https") {
+            return None;
+        }
+        inner.origin()
+    } else {
+        url.origin()
     };
-    let origin = url.origin();
-    if !origin.is_tuple() {
-        return false;
-    }
-    let serialized = origin.ascii_serialization();
-    list.contains(&serialized)
+    origin.is_tuple().then(|| origin.ascii_serialization())
 }
 
 /// The account's saved connection, as far as the pass-through reads it.
@@ -166,20 +177,23 @@ impl PassThrough {
         ]
     }
 
-    /// mcp_call.rs `Request::nextcloud`: the same pairs, as Node sends them.
-    pub fn as_request(&self) -> Vec<(String, String)> {
-        vec![
+    /// mcp_call.rs `Request::nextcloud`: the same pairs, as Node sends them (redacted in `Debug`,
+    /// wiped on drop: noevia#2904 item 1).
+    pub fn as_request(&self) -> crate::mcp_call::PassHeaders {
+        crate::mcp_call::PassHeaders::new(vec![
             ("Authorization".into(), self.authorization.to_string()),
             (USER_HEADER.into(), self.user.clone()),
-        ]
+        ])
     }
 
-    /// The `nextcloud` field of a routed call's body (core `Object.fromEntries(...)`).
+    /// The `nextcloud` field of a routed call's body (core `Object.fromEntries(...)`). Plain text: it is
+    /// the body Node would send, made only to be sent.
     pub fn as_json(&self) -> JValue {
         JValue::Obj(
             self.as_request()
-                .into_iter()
-                .map(|(k, v)| (k, JValue::Str(v)))
+                .pairs()
+                .iter()
+                .map(|(k, v)| (k.clone(), JValue::Str(v.clone())))
                 .collect(),
         )
     }
@@ -220,7 +234,8 @@ impl Decision {
     pub fn warning(&self) -> Option<String> {
         match self {
             Decision::Refused { base_url } => Some(format!(
-                "[mcp] refusing to forward credentials for {base_url}: origin not in {ORIGINS_ENV}"
+                "[mcp] refusing to forward credentials for {}: origin not in {ORIGINS_ENV}",
+                without_userinfo(base_url)
             )),
             _ => None,
         }
@@ -241,10 +256,52 @@ impl std::fmt::Debug for Decision {
     // The headers are never printed: only which case it is and, for a refusal, the address.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Decision::Refused { base_url } => write!(f, "Refused({base_url})"),
+            Decision::Refused { base_url } => write!(f, "Refused({})", without_userinfo(base_url)),
             Decision::Headers(p) => write!(f, "Headers(user={})", p.user),
             other => f.write_str(other.kind()),
         }
+    }
+}
+
+/// The stored address without its `user:password@` (core `withoutUserinfo`, noevia#2904 item 4): a log
+/// line never carries a credential. Byte for byte core's
+/// `/^([A-Za-z][A-Za-z0-9+.-]*:[\/\\]{2})[^\/\\?#]*@/` replaced by its first group: after a scheme
+/// and two slashes (either way), everything up to the authority's last `@`.
+pub fn without_userinfo(address: &str) -> std::borrow::Cow<'_, str> {
+    let b = address.as_bytes();
+    let Some(first) = b.first() else {
+        return address.into();
+    };
+    if !first.is_ascii_alphabetic() {
+        return address.into();
+    }
+    let mut i = 1;
+    while b
+        .get(i)
+        .is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'.' | b'-'))
+    {
+        i += 1;
+    }
+    let slash = |c: Option<&u8>| matches!(c, Some(b'/' | b'\\'));
+    if b.get(i) != Some(&b':') || !slash(b.get(i + 1)) || !slash(b.get(i + 2)) {
+        return address.into();
+    }
+    let start = i + 3;
+    let rest = b.get(start..).unwrap_or_default();
+    let end = rest
+        .iter()
+        .position(|c| matches!(c, b'/' | b'\\' | b'?' | b'#'))
+        .unwrap_or(rest.len());
+    let authority = rest.get(..end).unwrap_or_default();
+    match authority.iter().rposition(|c| *c == b'@') {
+        // Every cut is at an ASCII byte, so both halves stay valid text.
+        Some(at) => format!(
+            "{}{}",
+            address.get(..start).unwrap_or_default(),
+            address.get(start + at + 1..).unwrap_or_default()
+        )
+        .into(),
+        None => address.into(),
     }
 }
 
@@ -387,6 +444,66 @@ mod tests {
         assert!(Origins::parse(" , ,").list().is_empty());
     }
 
+    // noevia#2904 item 2: a blob: address has its inner origin only for an http(s) inner address.
+    #[test]
+    fn a_blob_address_has_an_origin_only_around_http_or_https() {
+        let o = Origins::parse(
+            "https://cloud.example.test, ws://cloud.example.test, ftp://cloud.example.test, null",
+        );
+        assert!(o.allowed("blob:https://cloud.example.test/0000"));
+        assert!(o.allowed("BLOB:https://cloud.example.test/0000"));
+        for no in [
+            "blob:ws://cloud.example.test/0000",
+            "blob:ftp://cloud.example.test/0000",
+            "blob:blob:https://cloud.example.test/0000",
+            "blob:dav://cloud.example.test/0000",
+            "blob:not a url",
+            "blob:",
+        ] {
+            assert!(!o.allowed(no), "{no}");
+            assert_eq!(web_origin(no), None, "{no}");
+        }
+        assert_eq!(
+            web_origin("blob:http://nc.lan:8080/x").as_deref(),
+            Some("http://nc.lan:8080")
+        );
+        assert_eq!(
+            web_origin("ws://cloud.example.test/").as_deref(),
+            Some("ws://cloud.example.test")
+        );
+    }
+
+    // noevia#2904 item 4: the warning and Debug never print a stored user name or password.
+    #[test]
+    fn the_refusal_warning_drops_the_userinfo_as_core_does() {
+        for (from, to) in [
+            ("https://qa:pw@other.test/dav", "https://other.test/dav"),
+            ("https://qa@x:pw@other.test/dav?a@b", "https://other.test/dav?a@b"),
+            ("https:\\\\qa:pw@other.test\\dav", "https:\\\\other.test\\dav"),
+            ("dav://qa:pw@cloud.example.test/", "dav://cloud.example.test/"),
+            ("https://other.test/a@b", "https://other.test/a@b"),
+            ("https://other.test#qa:pw@x", "https://other.test#qa:pw@x"),
+            ("https:/qa:pw@other.test/", "https:/qa:pw@other.test/"),
+            ("1https://qa:pw@other.test/", "1https://qa:pw@other.test/"),
+            ("https://ü:pw@other.test/", "https://other.test/"),
+            ("https://qa:pw@", "https://"),
+            ("", ""),
+        ] {
+            assert_eq!(without_userinfo(from), to, "{from}");
+        }
+        let d = decide(
+            Some("u-qa-1"),
+            |_| conn(true, "https://qa:secret-pw@other.test/dav", "qa", "x"),
+            &origins(),
+        );
+        let warning = d.warning().unwrap_or_default();
+        assert_eq!(
+            warning,
+            "[mcp] refusing to forward credentials for https://other.test/dav: origin not in MCP_NEXTCLOUD_ORIGINS"
+        );
+        assert!(!format!("{d:?}").contains("secret-pw"));
+    }
+
     #[test]
     fn an_origin_is_compared_as_the_url_serializes_it() {
         let o = origins();
@@ -484,7 +601,7 @@ mod tests {
             base64::engine::general_purpose::STANDARD.encode("qa-user:app pässword:x")
         );
         assert_eq!(
-            p.as_request(),
+            p.as_request().pairs(),
             [
                 ("Authorization".to_string(), want.clone()),
                 ("X-Cowork-User-ID".to_string(), "u-qa-1".to_string())

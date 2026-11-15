@@ -36,8 +36,9 @@ fn fixture() -> Option<Value> {
     }
 }
 
+/// The address parses and its origin serializes as `null` (blob: by core's rule, see `web_origin`).
 fn opaque(url: &str) -> bool {
-    url::Url::parse(url).is_ok_and(|u| !u.origin().is_tuple())
+    url::Url::parse(url).is_ok() && noevia_server::mcp_nextcloud::web_origin(url).is_none()
 }
 
 #[test]
@@ -168,6 +169,6 @@ fn the_pass_through_for_every_scope_and_connection_is_cores() {
             .map(|k| ((*k).to_owned(), headers[*k].as_str().unwrap().to_owned()))
             .collect();
         assert_eq!(headers.as_object().unwrap().len(), 2, "{why}");
-        assert_eq!(p.as_request(), want, "{why}");
+        assert_eq!(p.as_request().pairs(), want.as_slice(), "{why}");
     }
 }

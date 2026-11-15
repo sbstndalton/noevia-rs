@@ -62,7 +62,45 @@ pub struct Request {
     /// Whether the tool writes (core `isWriteTool(name)`; the approval gate has already let it through).
     pub write: bool,
     /// core `mcpAuthHeaders()` for this scope: the Nextcloud pass-through, or `None`.
-    pub nextcloud: Option<Vec<(String, String)>>,
+    pub nextcloud: Option<PassHeaders>,
+}
+
+/// The Nextcloud pass-through's headers as a call carries them. They hold the account's storage
+/// credential (`Authorization: Basic ...`), so `Debug` prints the header names only and the values are
+/// wiped when the last copy goes (noevia#2904 item 1): a `{request:?}` never prints the credential.
+#[derive(Clone, PartialEq)]
+pub struct PassHeaders(Vec<(String, String)>);
+
+impl PassHeaders {
+    pub fn new(pairs: Vec<(String, String)>) -> PassHeaders {
+        PassHeaders(pairs)
+    }
+
+    /// The pairs in the order they are sent.
+    pub fn pairs(&self) -> &[(String, String)] {
+        &self.0
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl std::fmt::Debug for PassHeaders {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list()
+            .entries(self.0.iter().map(|(k, _)| format!("{k}: <redacted>")))
+            .finish()
+    }
+}
+
+impl Drop for PassHeaders {
+    fn drop(&mut self) {
+        use zeroize::Zeroize as _;
+        for (_, v) in &mut self.0 {
+            v.zeroize();
+        }
+    }
 }
 
 impl Request {
@@ -82,7 +120,7 @@ impl Request {
         let user = optional("user")?.unwrap_or_default();
         let nextcloud = match body.get("nextcloud") {
             JValue::Null | JValue::Undefined => None,
-            JValue::Obj(items) => Some(
+            JValue::Obj(items) => Some(PassHeaders::new(
                 items
                     .iter()
                     .map(|(k, v)| match v {
@@ -90,7 +128,7 @@ impl Request {
                         _ => Err("invalid nextcloud"),
                     })
                     .collect::<Result<Vec<_>, _>>()?,
-            ),
+            )),
             _ => return Err("invalid nextcloud"),
         };
         Ok(Request {
@@ -392,7 +430,7 @@ pub async fn execute<B: Backend>(b: &B, limits: &Mutex<RateLimit>, req: &Request
             }
         }
         "nextcloud" => match &req.nextcloud {
-            Some(h) if !h.is_empty() => h.clone(),
+            Some(h) if !h.is_empty() => h.pairs().to_vec(),
             _ => return Answer::plain("ERROR: this tool needs your Nextcloud account. Connect Nextcloud in Settings → Storage, then try again. (If it is already connected, the administrator has not listed its address in MCP_NEXTCLOUD_ORIGINS.)".into()),
         },
         _ => Vec::new(),
@@ -840,8 +878,15 @@ mod tests {
         );
         assert_eq!(
             r.nextcloud,
-            Some(vec![("Authorization".to_string(), "Basic x".to_string())])
+            Some(PassHeaders::new(vec![(
+                "Authorization".to_string(),
+                "Basic x".to_string()
+            )]))
         );
+        // noevia#2904 item 1: the credential never reaches a Debug print of the request.
+        let printed = format!("{r:?}");
+        assert!(!printed.contains("Basic x"), "{printed}");
+        assert!(printed.contains("Authorization: <redacted>"), "{printed}");
         for bad in [
             r#"{"name":"t"}"#,
             r#"{"server":"s"}"#,

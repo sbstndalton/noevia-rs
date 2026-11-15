@@ -72,7 +72,7 @@ fn basic(plain: &str) -> String {
 
 fn headers(d: &Decision) -> Vec<(String, String)> {
     match d {
-        Decision::Headers(p) => p.as_request(),
+        Decision::Headers(p) => p.as_request().pairs().to_vec(),
         other => panic!("not headers: {other:?}"),
     }
 }
