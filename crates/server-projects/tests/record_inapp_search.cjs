@@ -13,6 +13,11 @@
 // ragAvailable is true (the front's index reader is always there), and search answers the case's hits and records
 // the query it was asked. Recorded per call: the JSON-RPC result core's server answers and `searched` (the query the
 // search got, or null when none ran). Each core source file's sha256 is recorded.
+//
+// Council p29 (noevia#2853/#2854): every case is recorded twice, with NOEVIA_INAPP_CLIP_SAFE unset and with it
+// `1` (`safe` in the record; core reads it per call). A case marked `coreOnly: 'unset'` is core's only unset (the
+// cut halves a pair there; the safe cut does not). Needs a core checkout with the switch (core
+// council/p29-2-inapp-clip-core or later): the recorder refuses one where the switch changes no answer.
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -86,7 +91,13 @@ const cases = [
   { note: 'one over the cap', args: { query: 'qa' }, hits: [hit('QA-a.md', long(8001 - PREFIX))] },
   { note: 'several hits over the cap', args: { query: 'qa' }, hits: [hit('QA-a.md', long(5000)), hit('QA-b.md', long(5000, 'b'))] },
   { note: 'astral char ends at the cap', args: { query: 'qa' }, hits: [hit('QA-a.md', long(8000 - PREFIX - 2) + '\u{1F600}')] },
-  { note: 'astral char cut by the cap (lone surrogate)', args: { query: 'qa' }, hits: [hit('QA-a.md', long(8000 - PREFIX - 1) + '\u{1F600}b')], coreOnly: true },
+  { note: 'astral char cut by the cap (lone surrogate)', args: { query: 'qa' }, hits: [hit('QA-a.md', long(8000 - PREFIX - 1) + '\u{1F600}b')], coreOnly: 'unset' },
+  { note: 'astral char cut in the second hit', args: { query: 'qa' }, hits: [hit('QA-a.md', long(4000)), hit('QA-b.md', long(8000 - 4000 - 2 - 2 * PREFIX - 1, 'b') + '\u{1F600}')], coreOnly: 'unset' },
+  { note: 'astral char one past the cap', args: { query: 'qa' }, hits: [hit('QA-a.md', long(8000 - PREFIX) + '\u{1F600}')] },
+  // #2853 item 1: the no-match answer quotes the query; with the switch it is clipped.
+  { note: 'long query nothing matched', args: { query: long(9000, 'q') }, hits: [hit('QA-gone.md', 'stale')] },
+  { note: 'query exactly filling the no-match cap', args: { query: long(8000 - 35, 'q') }, hits: [] },
+  { note: 'astral query cut by the no-match cap', args: { query: long(8000 - 33 - 1, 'q') + '\u{1F600}' }, hits: [] },
   { note: 'unicode bodies and names', project: { id: 'qa-proj', files: files('QA-ü ñ.md', 'QA 日本.md') }, args: { query: 'QA ü' },
     hits: [hit('QA 日本.md', '日本語のテキスト'), hit('QA-ü ñ.md', 'café \u2028 line')] },
   { note: 'unicode query nothing matched', args: { query: 'QA 😀 日本' }, hits: [] },
@@ -94,7 +105,9 @@ const cases = [
 
 async function main() {
   const out = [];
-  for (const c of cases) {
+  const before = process.env.NOEVIA_INAPP_CLIP_SAFE;
+  for (const safe of [false, true]) for (const c of cases) {
+    if (safe) process.env.NOEVIA_INAPP_CLIP_SAFE = '1'; else delete process.env.NOEVIA_INAPP_CLIP_SAFE;
     const project = c.project === undefined ? base : c.project;
     const pid = c.pid === undefined ? 'qa-proj' : c.pid;
     let searched = null;
@@ -119,11 +132,17 @@ async function main() {
       // The arguments as the front's MCP call carries them (JSON text, parsed by the front's js_json).
       arguments: JSON.stringify(args === undefined ? null : args),
       hits: (c.hits || []).map((h) => [h.file, h.body]),
-      coreOnly: Boolean(c.coreOnly),
+      safe,
+      coreOnly: c.coreOnly === true || (c.coreOnly === 'unset' && !safe),
       searched,
       result: reply.body.result,
     });
   }
+  if (before == null) delete process.env.NOEVIA_INAPP_CLIP_SAFE; else process.env.NOEVIA_INAPP_CLIP_SAFE = before;
+  // A core without the switch answers both modes alike: refuse to record that as the safe half.
+  const half = out.length / 2;
+  const changed = out.slice(0, half).filter((u, i) => JSON.stringify(u.result) !== JSON.stringify(out[half + i].result)).length;
+  if (changed < 3) throw new Error(`recorder: NOEVIA_INAPP_CLIP_SAFE=1 changed ${changed} answers; this core checkout lacks the switch`);
   const text = `${JSON.stringify({ version: 1, sources, cases: out }, null, 1)}\n`;
   const check = process.argv.indexOf('--check');
   if (check >= 0) {

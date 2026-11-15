@@ -7,12 +7,15 @@
 //! writes it) and ask the search the same query; every call it leaves to core must be one the
 //! recorder marked `coreOnly` (a TypeError core words, a lone surrogate the front cannot hand on).
 //!
+//! Each call is recorded with `NOEVIA_INAPP_CLIP_SAFE` unset and with it `1` (`safe`, noevia#2853/#2854) and
+//! replayed through `finish_with` in the same mode.
+//!
 //! The fixture is recorded on the builder (node is not run on the dev host). Until it is committed
 //! this test passes without it, unless `INAPP_SEARCH_ORACLE_REQUIRED=1`, which the build script sets.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use js_json::{wtf16, JValue};
-use server_projects::inapp_search::{begin, finish, Step};
+use server_projects::inapp_search::{begin, finish_with, Step};
 
 const FIXTURE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -43,8 +46,8 @@ fn every_recorded_call_is_cores_answer_or_left_to_core() {
     let JValue::Arr(cases) = f.get("cases") else {
         panic!("no cases")
     };
-    assert!(cases.len() >= 40, "{} cases", cases.len());
-    let (mut answered, mut searched, mut core) = (0, 0, 0);
+    assert!(cases.len() >= 2 * 45, "{} cases", cases.len());
+    let (mut answered, mut searched, mut core, mut safe_calls) = (0, 0, 0, 0);
     for c in cases {
         let note = s(c.get("note"));
         let project = match c.get("project") {
@@ -64,6 +67,9 @@ fn every_recorded_call_is_cores_answer_or_left_to_core() {
             _ => panic!("{note}: hits"),
         };
         let core_only = c.get("coreOnly") == &JValue::Bool(true);
+        let safe = c.get("safe") == &JValue::Bool(true);
+        safe_calls += usize::from(safe);
+        let note = &format!("{note} (safe {safe})");
         let want = wtf16::stringify(c.get("result")).unwrap();
         let got = match begin(project.as_ref(), &arguments) {
             Step::Answer(result) => {
@@ -75,7 +81,7 @@ fn every_recorded_call_is_cores_answer_or_left_to_core() {
             Step::Search { query } => {
                 assert_eq!(s(c.get("searched")), query, "{note}: the query searched");
                 searched += 1;
-                finish(project.as_ref().expect("a project"), &query, &hits)
+                finish_with(project.as_ref().expect("a project"), &query, &hits, safe)
             }
         };
         match got {
@@ -91,4 +97,5 @@ fn every_recorded_call_is_cores_answer_or_left_to_core() {
     }
     eprintln!("node_inapp_search: {answered} answered without a search, {searched} searched, {core} core's");
     assert!(answered >= 10 && searched >= 20 && core >= 4, "{answered}/{searched}/{core}");
+    assert_eq!(2 * safe_calls, cases.len(), "half the calls are the switch's");
 }
