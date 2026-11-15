@@ -23,6 +23,11 @@
 //! or that does not finish within [`DEADLINE`] (core then searches as it always does: through this
 //! front's search route, then its own on a deferral).
 //!
+//! The call's stop signal (mcp_call.rs: Node's request went away) ends the search where it is
+//! ([`answer_until`]): the search is dropped (its embed request, the reranker request and the
+//! embedding foreground hold with it) and the call is left to the server path, which sees the same
+//! stop and answers core's "This operation was aborted" without searching again.
+//!
 //! Named differences from core:
 //! - the wanted versions are core's at the moment it sent the call, not at the moment its own
 //!   search would have read them (the same few milliseconds earlier).
@@ -66,6 +71,35 @@ where
     S: FnOnce(String, String) -> F,
     F: Future<Output = Outcome>,
 {
+    answer_with_stop(
+        data_dir,
+        uid,
+        pid,
+        arguments,
+        active,
+        search,
+        std::future::pending(),
+    )
+    .await
+}
+
+/// [`answer_with`] until `stopped` completes: a stop before the search answers drops the search
+/// and leaves the call to the server path (`None`), which sees the same stop.
+pub async fn answer_with_stop<A, S, F, P>(
+    data_dir: &Path,
+    uid: &str,
+    pid: Option<&str>,
+    arguments: &JValue,
+    active: A,
+    search: S,
+    stopped: P,
+) -> Option<JValue>
+where
+    A: FnOnce(&str) -> bool + Send + 'static,
+    S: FnOnce(String, String) -> F,
+    F: Future<Output = Outcome>,
+    P: Future<Output = ()>,
+{
     let (data, user, project_id, args) = (
         data_dir.to_path_buf(),
         uid.to_string(),
@@ -96,15 +130,19 @@ where
     // `begin` searches only for a project it found.
     let project = project?;
     let pid = pid?;
-    let hits = match tokio::time::timeout(DEADLINE, search(pid.to_string(), query.clone())).await {
-        Ok(Outcome::Hits(hits)) => hits,
-        Ok(Outcome::Defer(_)) | Err(_) => return None,
+    let searching = tokio::time::timeout(DEADLINE, search(pid.to_string(), query.clone()));
+    let hits = tokio::select! {
+        answered = searching => match answered {
+            Ok(Outcome::Hits(hits)) => hits,
+            Ok(Outcome::Defer(_)) | Err(_) => return None,
+        },
+        () = stopped => return None,
     };
     let pairs: Vec<(String, String)> = hits.into_iter().map(|h| (h.file, h.body)).collect();
     finish(&project, &query, &pairs)
 }
 
-/// [`route`] behind the switch ([`enabled`]): mcp_call.rs's hook.
+/// [`route`] behind the switch ([`enabled`]), without a stop signal.
 pub async fn answer(
     app: &Arc<crate::App>,
     uid: &str,
@@ -113,10 +151,33 @@ pub async fn answer(
     arguments: &JValue,
     versions: Option<&Versions>,
 ) -> Option<JValue> {
+    answer_until(
+        app,
+        uid,
+        pid,
+        name,
+        arguments,
+        versions,
+        std::future::pending(),
+    )
+    .await
+}
+
+/// mcp_call.rs's hook: [`route_until`] behind the switch ([`enabled`]); `stopped` is the call's
+/// stop signal.
+pub async fn answer_until(
+    app: &Arc<crate::App>,
+    uid: &str,
+    pid: Option<&str>,
+    name: &str,
+    arguments: &JValue,
+    versions: Option<&Versions>,
+    stopped: impl Future<Output = ()>,
+) -> Option<JValue> {
     if !enabled() {
         return None;
     }
-    route(app, uid, pid, name, arguments, versions).await
+    route_until(app, uid, pid, name, arguments, versions, stopped).await
 }
 
 /// The hook with the switch on: only this tool, and only with core's wanted versions (none sent:
@@ -129,10 +190,32 @@ pub async fn route(
     arguments: &JValue,
     versions: Option<&Versions>,
 ) -> Option<JValue> {
+    route_until(
+        app,
+        uid,
+        pid,
+        name,
+        arguments,
+        versions,
+        std::future::pending(),
+    )
+    .await
+}
+
+/// [`route`] until `stopped` completes ([`answer_with_stop`]).
+pub async fn route_until(
+    app: &Arc<crate::App>,
+    uid: &str,
+    pid: Option<&str>,
+    name: &str,
+    arguments: &JValue,
+    versions: Option<&Versions>,
+    stopped: impl Future<Output = ()>,
+) -> Option<JValue> {
     if name != NAME {
         return None;
     }
-    answer_for(app, uid, pid, arguments, versions?).await
+    answer_for_until(app, uid, pid, arguments, versions?, stopped).await
 }
 
 /// [`answer_with`] over this front's native search while its retrieval switch is `on`, or `None`
@@ -144,6 +227,18 @@ pub async fn answer_for(
     arguments: &JValue,
     versions: &Versions,
 ) -> Option<JValue> {
+    answer_for_until(app, uid, pid, arguments, versions, std::future::pending()).await
+}
+
+/// [`answer_for`] until `stopped` completes ([`answer_with_stop`]).
+pub async fn answer_for_until(
+    app: &Arc<crate::App>,
+    uid: &str,
+    pid: Option<&str>,
+    arguments: &JValue,
+    versions: &Versions,
+    stopped: impl Future<Output = ()>,
+) -> Option<JValue> {
     if app.config.retrieval.mode != Mode::On {
         return None;
     }
@@ -151,7 +246,7 @@ pub async fn answer_for(
     let data = app.config.data_dir.clone()?;
     let (check, dir) = (data.clone(), data.clone());
     let user = uid.to_string();
-    answer_with(
+    answer_with_stop(
         &data,
         uid,
         pid,
@@ -160,6 +255,7 @@ pub async fn answer_for(
         move |project, query| async move {
             search(app, &dir, &user, &project, &query, versions).await
         },
+        stopped,
     )
     .await
 }
@@ -354,6 +450,83 @@ mod tests {
             .await,
             None
         );
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    /// Sets its flag when dropped: the search future went away.
+    struct Dropped(std::sync::Arc<std::sync::atomic::AtomicBool>);
+    impl Drop for Dropped {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_stop_drops_the_search_and_leaves_the_call_to_its_stop() {
+        let data = data_dir("stop");
+        let gone = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let guard = Dropped(std::sync::Arc::clone(&gone));
+        let asked = AtomicUsize::new(0);
+        let counter = &asked;
+        let began = tokio::time::Instant::now();
+        let r = answer_with_stop(
+            &data,
+            USER,
+            Some("qa-proj"),
+            &args(r#"{"query":"qa"}"#),
+            yes,
+            move |_, _| async move {
+                counter.fetch_add(1, Ordering::SeqCst);
+                let _held = guard;
+                tokio::time::sleep(DEADLINE - std::time::Duration::from_secs(5)).await;
+                Outcome::Hits(vec![hit("QA-notes.md", "late")])
+            },
+            tokio::time::sleep(std::time::Duration::from_millis(100)),
+        )
+        .await;
+        assert_eq!(r, None);
+        assert_eq!(asked.load(Ordering::SeqCst), 1, "the search ran until the stop");
+        assert!(gone.load(Ordering::SeqCst), "the search was dropped");
+        assert!(
+            began.elapsed() < std::time::Duration::from_secs(1),
+            "ended at the stop, not at the search"
+        );
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_stop_after_the_answer_changes_nothing() {
+        let data = data_dir("stop-late");
+        let r = answer_with_stop(
+            &data,
+            USER,
+            Some("qa-proj"),
+            &args(r#"{"query":"qa"}"#),
+            yes,
+            |_, _| async { Outcome::Hits(vec![hit("QA-notes.md", "notes excerpt")]) },
+            tokio::time::sleep(std::time::Duration::from_secs(1)),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            text(&r),
+            ("[from QA-notes.md] notes excerpt".to_string(), false)
+        );
+        // A stop that never comes is answer_with: the deadline still ends a slow search.
+        let r = answer_with_stop(
+            &data,
+            USER,
+            Some("qa-proj"),
+            &args(r#"{"query":"qa"}"#),
+            yes,
+            |_, _| async {
+                tokio::time::sleep(DEADLINE + std::time::Duration::from_secs(1)).await;
+                Outcome::Hits(vec![hit("QA-notes.md", "late")])
+            },
+            std::future::pending(),
+        )
+        .await;
+        assert_eq!(r, None);
         let _ = std::fs::remove_dir_all(&data);
     }
 

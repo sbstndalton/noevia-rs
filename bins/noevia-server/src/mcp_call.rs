@@ -718,7 +718,13 @@ impl Backend for AppBackend {
         arguments: &JValue,
         versions: Option<&project_retrieval::search::Versions>,
     ) -> Option<JValue> {
-        crate::inapp_search::answer(&self.app, uid, pid, name, arguments, versions).await
+        let mut stop = self.stop.clone();
+        let stopped = async move {
+            // A dropped sender (the request went away) ends the wait as a stop does.
+            let _ = stop.wait_for(|gone| *gone).await;
+        };
+        crate::inapp_search::answer_until(&self.app, uid, pid, name, arguments, versions, stopped)
+            .await
     }
 
     async fn servers(&self) -> Vec<ServerSpec> {
