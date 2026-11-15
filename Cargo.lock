@@ -625,6 +625,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "code-harness-bridge"
+version = "0.1.0"
+dependencies = [
+ "nix",
+ "sandbox-bridge",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "code-harness-config"
 version = "0.1.0"
 dependencies = [
@@ -2400,6 +2411,7 @@ dependencies = [
  "nix",
  "proptest",
  "serde_json",
+ "synthetic-pdfs",
  "tempfile",
  "tokio",
  "tower",
@@ -4130,6 +4142,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.6",
+]
+
+[[package]]
+name = "synthetic-pdfs"
+version = "0.1.0"
+dependencies = [
+ "docx-text",
+ "flate2",
+ "tempfile",
 ]
 
 [[package]]
