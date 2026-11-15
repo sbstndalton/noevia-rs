@@ -304,7 +304,7 @@ fn elapsed(started: f64, now: f64) -> f64 {
 
 /// `Math.max(100, Number(deadlineMs()) || DEFAULT_DEADLINE_MS)` as a wait.
 ///
-/// Port fix (noevia issue filed with this port): core hands the value to `setTimeout`, which fires a delay
+/// Port fix (sbstndalton/noevia#2870): core hands the value to `setTimeout`, which fires a delay
 /// above `TIMEOUT_MAX` (or `Infinity`) after 1 ms, so a very long deadline became an immediate `deadline`.
 /// Here such a delay is `TIMEOUT_MAX`. Core's server passes no `deadlineMs`, so production is unchanged.
 pub fn deadline(ms: f64) -> Duration {
