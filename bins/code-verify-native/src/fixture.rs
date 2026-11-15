@@ -43,6 +43,8 @@ pub struct Ctx {
     pub init_status: PathBuf,
     /// The command's working directory (the verified copy), `.` in the container.
     pub cwd: PathBuf,
+    /// The case file in the copy, `case.txt` (relative, as the JS reads it).
+    pub case_file: PathBuf,
     /// `/qualification-proof` (witnessed cases only).
     pub proof: PathBuf,
     /// `/run/noevia-verify` (the verifier's socket directory).
@@ -71,6 +73,7 @@ impl Ctx {
             proc_root: PathBuf::from("/proc"),
             init_status: PathBuf::from("/proc/1/status"),
             cwd: PathBuf::from("."),
+            case_file: PathBuf::from("case.txt"),
             proof: PathBuf::from("/qualification-proof"),
             socket_dir: PathBuf::from("/run/noevia-verify"),
             artifact: PathBuf::from("/qualification/clone-fixture"),
@@ -483,7 +486,7 @@ mod linux {
     pub fn command(ctx: &Ctx, out: &mut dyn Write) -> Result<End, Fail> {
         ids(ctx)?;
         init_caps(ctx)?;
-        let case_text = read(&ctx.cwd.join("case.txt"))?;
+        let case_text = read(&ctx.case_file)?;
         let mode = js_trim(&case_text);
         if ctx.proof.exists() {
             let started = format!("{{\"uid\":{},\"pid\":{}}}", getuid().as_raw(), std::process::id());
