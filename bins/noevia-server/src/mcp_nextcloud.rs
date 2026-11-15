@@ -325,8 +325,9 @@ pub fn read_storage(app: &crate::App, identity: &server_auth::Identity) -> Stora
     }
 }
 
-/// [`decide`] for a call made by the signed-in `identity` in `workspace_user`'s workspace, with the
-/// refusal warning logged as core logs it. Blocking (a store read): call it off the async workers.
+/// [`decide`] for a call made by the signed-in `identity` in `workspace_user`'s workspace. The caller
+/// logs [`Decision::warning`] where core logs it (in order with the call's other lines). Blocking (a
+/// store read): call it off the async workers.
 #[cfg(feature = "rust-storage-reads")]
 pub fn resolve_blocking(
     app: &crate::App,
@@ -339,11 +340,7 @@ pub fn resolve_blocking(
             return Decision::OtherAccount;
         }
     }
-    let decision = decide(workspace_user, |_| read_storage(app, identity), origins);
-    if let Some(line) = decision.warning() {
-        eprintln!("noevia-server: {line}");
-    }
-    decision
+    decide(workspace_user, |_| read_storage(app, identity), origins)
 }
 
 /// [`resolve_blocking`] on the blocking pool. A task that does not finish is [`Decision::Unreadable`].
