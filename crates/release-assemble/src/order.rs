@@ -15,6 +15,7 @@
 //!   unprovable declaration only after the DAV listener pair (`md_rs_deferred`). [`run`] computes each one
 //!   where the script computes it and hands it on, so no caller has to pass a VERDICTS word.
 //!
+//! The web-address pairings (no-routes and GET/POST) joined it in council p23.
 //! The retention PUT, account deletion, reranker settings and inference machines pairings joined [`ORDER`] in council p22
 //! ([`account_pairings`], [`capability_pairings`]).
 //!
@@ -25,7 +26,7 @@
 //! Inert: nothing in the release path calls it (the `ASSEMBLE_RS_BIN` seam is the root's, p18-1 CONTINUE).
 use crate::{
     account_pairings, bridged, capability_pairings, facts, features_reader, guard, marker_pairings, model_pairings,
-    route_pairings,
+    route_pairings, web_address_pairings,
 };
 use std::path::Path;
 
@@ -255,6 +256,12 @@ pub const ORDER: &[Step] = &[
         "model maintenance ownership pairing",
         &["model maintenance ownership pairing", "evidence recheck ownership pairing"],
     ), // 3339
+    // The GET label's first refusal (the no-routes.toml check); the web-address step below refuses with it too.
+    step(
+        "web-address-no-routes",
+        "web-address GET ownership pairing",
+        &["web-address GET ownership pairing"],
+    ), // 3400
     step("lease", "maintenance lease pairing", &["maintenance lease pairing"]), // 3695
     step("admission", "inference admission pairing", &["inference admission pairing"]), // 3867
     step(
@@ -267,6 +274,11 @@ pub const ORDER: &[Step] = &[
         "chat mirror ownership pairing",
         &["chat mirror ownership pairing", "chat mirror schedule ownership pairing"],
     ), // 4149
+    step(
+        "web-address",
+        "web-address ownership pairing",
+        &["web-address ownership pairing", "web-address POST ownership pairing"],
+    ), // 4189
     step("residual", "residual fallback pairing", &["residual fallback pairing"]), // 4493
     step("source-startup", "source startup ownership pairing", &["source startup ownership pairing"]), // 4643
     step("dav-listener", "DAV listener ownership pairing", &["DAV listener ownership pairing"]), // 4792
@@ -297,13 +309,10 @@ pub const NOT_PORTED: &[&str] = &[
     "native chat executor pairing",
     "Code executor pairing",
     "model downloads read ownership pairing",
-    "web-address GET ownership pairing",
     "large-document lock pairing",
     "project source work ownership pairing",
     "source job ownership pairing",
     "source job store pairing",
-    "web-address ownership pairing",
-    "web-address POST ownership pairing",
     "chat move POST ownership pairing",
     "chat move capability pairing",
 ];
@@ -432,6 +441,8 @@ fn run_step(
         "account-deletion" => account_pairings::account_deletion_pairing(t),
         "reranker" => capability_pairings::reranker_pairing(t),
         "inference-machines" => capability_pairings::machines_pairing(t),
+        "web-address-no-routes" => web_address_pairings::web_address_no_routes_pairing(t),
+        "web-address" => web_address_pairings::web_address_pairing(t),
         "chat-mirror" => {
             v.chat_mirror_paired = marker_pairings::chat_mirror_pairing(t)?;
             Ok(())

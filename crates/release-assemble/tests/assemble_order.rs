@@ -167,6 +167,10 @@ fn every_step_label_is_a_refusal_of_the_crate() {
         include_str!("../src/marker_pairings.rs"),
         include_str!("../src/model_pairings.rs"),
         include_str!("../src/route_pairings.rs"),
+        // council p22's four steps (missing from this list until p23) and p23's two.
+        include_str!("../src/account_pairings.rs"),
+        include_str!("../src/capability_pairings.rs"),
+        include_str!("../src/web_address_pairings.rs"),
     ]
     .concat();
     for s in ORDER {

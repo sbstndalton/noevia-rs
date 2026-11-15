@@ -11,7 +11,7 @@
 //! lines it prints (`sort -u`; both sides are compared as sets, so the shell's collation does not matter).
 //! Refusal texts are the script's `die` arguments, without the `assemble-release: ` prefix.
 //!
-//! Not in `order::ORDER` yet: the driver still lists the three labels as NOT_PORTED.
+//! In `order::ORDER` as `web-address-no-routes` (3400) and `web-address` (4189) since council p23.
 use crate::guard::{grep_fixed, move_capability, read_file, routes_toml_file, tab_fields, MoveKind, Route};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -210,7 +210,12 @@ pub fn web_address_no_routes_pairing(tree: &Path) -> Result<(), String> {
 /// Lines 4182-4201 (the caller has a `routes.toml`; the script has already died at 4174 on a table that
 /// `routes_toml` refuses, which is refused here too).
 pub fn web_address_pairing(tree: &Path) -> Result<(), String> {
-    let rt = routes_toml_file(&tree.join("rs/contracts/http/routes.toml"));
+    let contract = tree.join("rs/contracts/http/routes.toml");
+    // `if [ -f "$tree/rs/contracts/http/routes.toml" ]` around the whole block.
+    if !contract.is_file() {
+        return Ok(());
+    }
+    let rt = routes_toml_file(&contract);
     if let Some(e) = rt.error {
         return Err(format!(
             "routes.toml cannot be read safely, so the switch checks would not be trustworthy (#2096): {e}"

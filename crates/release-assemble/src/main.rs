@@ -359,6 +359,11 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 }
                 "reranker" => capability_pairings::reranker_pairing(t)?,
                 "inference-machines" => capability_pairings::machines_pairing(t)?,
+                // The web-address pairings (council p23).
+                "web-address-no-routes" => {
+                    release_assemble::web_address_pairings::web_address_no_routes_pairing(t)?
+                }
+                "web-address" => release_assemble::web_address_pairings::web_address_pairing(t)?,
                 other if marker_pairings::by_name(other).is_some() => {
                     if let Some(p) = marker_pairings::by_name(other) {
                         marker_pairings::pairing(t, &p)?
