@@ -434,7 +434,7 @@ fn js_tail(s: &str, start: usize) -> String {
     let mut units = 0usize;
     let mut out = String::new();
     for c in s.chars() {
-        let w = wtf16::len(c.encode_utf8(&mut [0u8; 4]));
+        let w = c.len_utf16();
         if units >= start {
             out.push(c);
         } else if units + w > start {
@@ -467,7 +467,7 @@ fn raw_exchange(
     match mode {
         "malformed" => write_ignoring_reset(stream, b"{not-json}\n")?,
         "partial" => write_ignoring_reset(stream, line.trim_end_matches('\n').as_bytes())?,
-        "oversized" => write_ignoring_reset(stream, &vec![b'x'; 65536])?,
+        "oversized" => write_ignoring_reset(stream, "x".repeat(65536).as_bytes())?,
         "disconnect" => {
             write_ignoring_reset(stream, line.as_bytes())?;
             // The host observer releases the cancel only after actual command admission
@@ -550,7 +550,7 @@ pub fn measured(mode: Option<&str>, head: Option<&str>, paths: &Paths) -> Result
         verify_checkout: &checkout,
         cancel: None,
     };
-    let outcome = verify.run(&request, &mut |_| {});
+    let outcome = verify.run(&request, &mut |_: &crate::Event<'_>| {});
     let result = outcome.to_json();
     judge(m, head.unwrap_or(""), &nonce, &outcome, &result, paths)?;
     let mut line = Vec::new();
