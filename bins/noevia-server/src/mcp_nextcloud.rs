@@ -25,16 +25,20 @@
 //! the switch on answers its own "needed" instead of asking Node. Off, everything is as before.
 //!
 //! Named differences (both fail closed; neither forwards anything core would not):
-//! - core's origin check compares serialized origins, and an address with an opaque origin (any
+//! - core main's origin check compares serialized origins, and an address with an opaque origin (any
 //!   non-special scheme) serializes as `null`; an operator list that contains the word `null` therefore
-//!   lets core forward a credential to such an address. Here an opaque origin never matches.
+//!   lets core forward a credential to such an address (noevia#2900, fixed in core alongside). Here an
+//!   opaque origin never matches.
 //! - core with no secrets key loaded forwards the stored value as it is (`secrets ? decrypt : row.secret`);
 //!   this front refuses to open a stored credential without its keys ([`Decision::Unreadable`]).
 //! - the workspace must be the signed-in account's own (the projection binds a credential to the
 //!   request gate's identity); a workspace of another account is [`Decision::OtherAccount`], never
 //!   that account's credential. Core reads `workspace.userId` whatever it is.
-//! - the operator's list is trimmed as JavaScript trims (U+FEFF yes, U+0085 no), where
-//!   `mcp_discovery_backend::parse_nextcloud_origins` uses Rust's `trim`.
+//!
+//! The operator's list is trimmed as JavaScript trims (U+FEFF yes, U+0085 no). The discovery handle
+//! (`mcp_discovery_backend::parse_nextcloud_origins`) and the connector view (`nextcloud_routes.rs`) use
+//! this same list and check (noevia#2900), so the three can never disagree on an address.
+use crate::decision_settings_routes::js_trim;
 use base64::Engine as _;
 use js_json::JValue;
 use zeroize::Zeroizing;
@@ -54,33 +58,6 @@ pub fn enabled_from(value: Option<&str>) -> bool {
 /// [`enabled_from`] over the process environment.
 pub fn enabled() -> bool {
     enabled_from(std::env::var(SWITCH).ok().as_deref())
-}
-
-/// JavaScript's `String.prototype.trim` set: white space and line terminators, U+FEFF included,
-/// U+0085 not.
-fn js_space(c: char) -> bool {
-    matches!(
-        c,
-        '\u{9}'
-            | '\u{a}'
-            | '\u{b}'
-            | '\u{c}'
-            | '\u{d}'
-            | ' '
-            | '\u{a0}'
-            | '\u{1680}'
-            | '\u{2000}'..='\u{200a}'
-            | '\u{2028}'
-            | '\u{2029}'
-            | '\u{202f}'
-            | '\u{205f}'
-            | '\u{3000}'
-            | '\u{feff}'
-    )
-}
-
-fn js_trim(s: &str) -> &str {
-    s.trim_matches(js_space)
 }
 
 /// The operator's list (core `parseNextcloudOrigins`): split at commas, each trimmed and stripped of
@@ -112,16 +89,22 @@ impl Origins {
     /// core `createCredentialOriginCheck(list)(baseUrl)`: the address's origin is on the list. An
     /// address that does not parse never is; nor (difference, see the module) is an opaque origin.
     pub fn allowed(&self, base_url: &str) -> bool {
-        let Ok(url) = url::Url::parse(base_url) else {
-            return false;
-        };
-        let origin = url.origin();
-        if !origin.is_tuple() {
-            return false;
-        }
-        let serialized = origin.ascii_serialization();
-        self.0.contains(&serialized)
+        allowed_in(&self.0, base_url)
     }
+}
+
+/// [`Origins::allowed`] over a list already parsed (the discovery handle keeps it as a `Vec`): the one
+/// origin check of this front, used by the pass-through and the connector view alike (noevia#2900).
+pub fn allowed_in(list: &[String], base_url: &str) -> bool {
+    let Ok(url) = url::Url::parse(base_url) else {
+        return false;
+    };
+    let origin = url.origin();
+    if !origin.is_tuple() {
+        return false;
+    }
+    let serialized = origin.ascii_serialization();
+    list.contains(&serialized)
 }
 
 /// The account's saved connection, as far as the pass-through reads it.

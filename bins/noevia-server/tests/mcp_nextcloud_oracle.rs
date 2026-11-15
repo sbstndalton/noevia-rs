@@ -3,7 +3,8 @@
 //! and `mcpAuthHeaders()`: for every operator list, the parsed list and the verdict for every address; for
 //! every request scope and storage connection, the headers (or none, or a throw) and the warnings core
 //! logged. The one named difference (an opaque origin never matches, even with `null` listed) is checked
-//! as a difference. Synthetic data only.
+//! as a difference while the fixture comes from a core without the noevia#2900 fix; recorded from a core
+//! with it, the two agree there too. Synthetic data only.
 //!
 //! Without the fixture the replay says so and passes, unless `MCP_NEXTCLOUD_ORACLE_REQUIRED=1` (CI sets it
 //! once the fixture is recorded).
@@ -47,6 +48,7 @@ fn the_operator_lists_and_origin_verdicts_are_cores() {
     assert!(cases.len() >= 20, "{}", cases.len());
     let mut checked = 0;
     let mut differences = 0;
+    let mut opaque_cases = 0;
     for case in cases {
         let list = case["list"].as_str().unwrap();
         let o = Origins::parse(list);
@@ -62,6 +64,9 @@ fn the_operator_lists_and_origin_verdicts_are_cores() {
             let url = pair[0].as_str().unwrap();
             let node = pair[1].as_bool().unwrap();
             let ours = o.allowed(url);
+            if opaque_listed && opaque(url) {
+                opaque_cases += 1;
+            }
             if opaque_listed && node && opaque(url) {
                 // The named difference: core forwards to an opaque origin when `null` is listed.
                 assert!(!ours, "{list:?} {url:?}");
@@ -73,7 +78,12 @@ fn the_operator_lists_and_origin_verdicts_are_cores() {
         }
     }
     assert!(checked >= 600, "{checked}");
-    assert!(differences > 0, "the opaque-origin case was not recorded");
+    assert!(opaque_cases > 0, "the opaque-origin case was not recorded");
+    // Core main forwards to every opaque address when `null` is listed; core with noevia#2900 to none.
+    assert!(
+        differences == 0 || differences == opaque_cases,
+        "core answered some opaque addresses and not others: {differences} of {opaque_cases}"
+    );
 }
 
 fn storage(v: &Value) -> Storage {

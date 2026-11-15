@@ -88,13 +88,10 @@ impl Handle {
     }
 }
 
-/// `parseNextcloudOrigins`.
+/// `parseNextcloudOrigins`: the pass-through's own parser (`mcp_nextcloud::Origins::parse`), so the list
+/// is trimmed as JavaScript trims (U+FEFF yes, U+0085 no; noevia#2900 item 2).
 pub fn parse_nextcloud_origins(value: &str) -> Vec<String> {
-    value
-        .split(',')
-        .map(|x| x.trim().trim_end_matches('/').to_owned())
-        .filter(|x| !x.is_empty())
-        .collect()
+    crate::mcp_nextcloud::Origins::parse(value).list().to_vec()
 }
 
 fn units_of(value: &Option<String>) -> Option<Vec<u16>> {
@@ -588,6 +585,24 @@ fn diary_write_construction_value(
 #[cfg(test)]
 mod tests {
     use super::diary_write_construction_value as value;
+
+    // noevia#2900 item 2: the handle's list is trimmed as core's `.trim()` trims (U+FEFF yes, U+0085
+    // no), so an entry wrapped in U+0085 matches nowhere, as in core.
+    #[test]
+    fn the_nextcloud_origins_are_trimmed_as_javascript_trims() {
+        use super::parse_nextcloud_origins as parse;
+        assert_eq!(
+            parse("\u{feff}https://a.test/\u{feff}, \u{3000}http://b.test:81\u{2028},,"),
+            ["https://a.test", "http://b.test:81"]
+        );
+        let kept = parse("\u{85}https://a.test\u{85}");
+        assert_eq!(kept, ["\u{85}https://a.test\u{85}"]);
+        assert!(!crate::mcp_nextcloud::allowed_in(&kept, "https://a.test/"));
+        assert_eq!(
+            parse(" https://a.test/ ,, http://b.test:81//,"),
+            crate::mcp_nextcloud::Origins::parse(" https://a.test/ ,, http://b.test:81//,").list()
+        );
+    }
 
     // noevia#2666: the old answer, `evaluate(DiaryMcpWrite, env, stored, true).enabled`, was false
     // here, so the Diary box never got its write tools.

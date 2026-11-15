@@ -74,11 +74,12 @@ fn storage_of(app: &App, identity: &server_auth::Identity) -> Storage {
 }
 
 /// core `createCredentialOriginCheck`: the operator's declared origins of the one Nextcloud the MCP
-/// server talks to. A credential is forwarded only to one of them.
+/// server talks to. A credential is forwarded only to one of them. The pass-through's own check
+/// (`mcp_nextcloud::allowed_in`), so the view never says "connected" for an address the pass-through
+/// refuses: an opaque origin (any non-special scheme) never matches, even with `null` listed
+/// (noevia#2900 item 1).
 fn origin_allowed(origins: &[String], base_url: &str) -> bool {
-    url::Url::parse(base_url)
-        .map(|u| u.origin().ascii_serialization())
-        .is_ok_and(|origin| origins.contains(&origin))
+    crate::mcp_nextcloud::allowed_in(origins, base_url)
 }
 
 /// The Nextcloud connector object for one account (core's `nextcloudView`).
@@ -307,5 +308,22 @@ mod tests {
             !origin_allowed(&[], "https://cloud.example.test/"),
             "no declared origin, no pass-through"
         );
+    }
+
+    // noevia#2900 item 1: an address with an opaque origin serializes as `null`; a list naming `null`
+    // must not make the view say "connected" for it (the pass-through refuses it as well).
+    #[test]
+    fn an_opaque_origin_never_matches_even_with_null_listed() {
+        let origins = vec!["null".to_owned(), "https://cloud.example.test".to_owned()];
+        for no in [
+            "dav://cloud.example.test/remote.php/dav",
+            "webdav://qa-nextcloud.test/",
+            "data:text/plain,qa",
+            "file:///srv/qa",
+        ] {
+            assert!(!origin_allowed(&origins, no), "{no}");
+            assert!(!crate::mcp_nextcloud::Origins::parse("null").allowed(no), "{no}");
+        }
+        assert!(origin_allowed(&origins, "https://cloud.example.test/x"));
     }
 }
