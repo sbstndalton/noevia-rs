@@ -281,7 +281,7 @@ fn the_safe_page_cut_is_cores_answer_except_at_a_halved_pair() {
         let ok = want.get("ok").clone();
         if let (JValue::Str(text), JValue::Num(next)) = (ok.get("text"), ok.get("nextOffset")) {
             let u = units16(text);
-            if u.len() >= 2 && matches!(u.last(), Some(0xD800..=0xDBFF)) {
+            if u.len() >= 2 && matches!(u.last().copied(), Some(0xD800..=0xDBFF)) {
                 halved += 1;
                 let shorter = JValue::Str(from16(&u[..u.len() - 1]));
                 let mut pages = ok.clone();
