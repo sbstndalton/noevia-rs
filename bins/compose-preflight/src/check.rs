@@ -111,7 +111,7 @@ pub fn validate_mounts(config: &Val, protected: &[u8]) -> Result<Vec<Vec<u8>>, T
                 errors.push(msg(service, "unresolved mount; use Compose config JSON."));
                 continue;
             }
-            if mount.idx("type").and_then(Val::as_str) != Some(b"bind") || mount.idx("read_only") == Some(&Val::Bool(true)) {
+            if mount.idx("type").and_then(Val::as_str) != Some(&b"bind"[..]) || mount.idx("read_only") == Some(&Val::Bool(true)) {
                 continue;
             }
             match one_mount(mount, &protected) {
@@ -172,7 +172,7 @@ pub fn env_key_drift(config: &Val, expected_file: &[u8], service: &str) -> Vec<V
             present.push(v.split(|c| *c == b'=').next().unwrap_or_default().to_vec());
         }
     }
-    let missing: Vec<&[u8]> = expected.into_iter().filter(|k| !present.iter().any(|p| p == k)).collect();
+    let missing: Vec<&[u8]> = expected.into_iter().filter(|k| !present.iter().any(|p| p.as_slice() == *k)).collect();
     if missing.is_empty() {
         return Vec::new();
     }
@@ -367,7 +367,7 @@ pub fn native_egress_profile(config: &Val) -> Vec<Vec<u8>> {
     }
     let gid = env_str(&we, "CODE_EGRESS_KEY_GID");
     let uid = env_str(&we, "CODE_EGRESS_KEY_UID");
-    if gid == Some(b"0") {
+    if gid == Some(&b"0"[..]) {
         err(&mut errors, "CODE_EGRESS_KEY_GID must not be 0.");
     }
     for (key, v) in [("CODE_EGRESS_KEY_UID", uid), ("CODE_EGRESS_KEY_GID", gid)] {
@@ -396,7 +396,7 @@ pub fn native_egress_profile(config: &Val) -> Vec<Vec<u8>> {
     let dir = dirname(file);
     let wm = key_mount(web, &dir);
     let nm = key_mount(native, &dir);
-    let bind_type = |m: &Val| m.idx("type").and_then(Val::as_str) == Some(b"bind");
+    let bind_type = |m: &Val| m.idx("type").and_then(Val::as_str) == Some(&b"bind"[..]);
     let empty_source = |m: &Val| same(Some(m.idx("source").unwrap_or(&EMPTY)), Some(&EMPTY));
     match (wm, nm) {
         (Some(w), Some(n)) if bind_type(w) && bind_type(n) && !empty_source(w) && same_source(w.idx("source"), n.idx("source")) => {
@@ -415,7 +415,7 @@ pub fn native_egress_profile(config: &Val) -> Vec<Vec<u8>> {
                 continue;
             }
             for (_, v) in each(service.idx("volumes")) {
-                if v.as_arr().is_some() && (same(Some(v.idx("source").unwrap_or(&EMPTY)), w_source) || v.idx("target").and_then(Val::as_str) == Some(&dir)) {
+                if v.as_arr().is_some() && (same(Some(v.idx("source").unwrap_or(&EMPTY)), w_source) || v.idx("target").and_then(Val::as_str) == Some(dir.as_slice())) {
                     let mut m = b"the control key directory must not be mounted into ".to_vec();
                     m.extend_from_slice(&name.to_bytes());
                     m.push(b'.');

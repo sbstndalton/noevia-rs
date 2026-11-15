@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{a, n, o, s, TempDir, J};
+use common::{a, egress, good_boundary, n, o, s, tok, TempDir, J};
 use compose_preflight::check::{
     env_key_drift, model_loader_boundary, native_egress_profile, resolve_host_path, service_env, service_networks,
     validate_mounts, Thrown,
@@ -138,21 +138,6 @@ fn env_drift_as_test_check_php() {
     assert!(env_key_drift(&no_web.val(), e, "web").is_empty());
 }
 
-fn tok() -> String {
-    "a".repeat(64)
-}
-
-fn good_boundary() -> J {
-    o(vec![(
-        "services",
-        o(vec![
-            ("model-loader", o(vec![("environment", o(vec![("MODEL_LOADER_TOKEN", s(&tok()))])), ("networks", o(vec![("models", J::Null)]))])),
-            ("web", o(vec![("environment", o(vec![("MODEL_LOADER_TOKEN", s(&tok()))])), ("networks", o(vec![("default", J::Null), ("models", J::Null)]))])),
-            ("diary", o(vec![("networks", o(vec![("default", J::Null)]))])),
-        ]),
-    )])
-}
-
 fn boundary(c: &J) -> Vec<Vec<u8>> {
     model_loader_boundary(&c.val()).unwrap()
 }
@@ -213,60 +198,6 @@ fn boundary_quirks() {
     assert_eq!(got, vec![b"1.5".to_vec(), b"1".to_vec(), vec![], vec![], vec![], b"10".to_vec()]);
 }
 
-fn egress() -> J {
-    let k = "/run/noevia-egress-control";
-    let file = format!("{k}/current.key");
-    o(vec![(
-        "services",
-        o(vec![
-            (
-                "web",
-                o(vec![
-                    ("networks", o(vec![("code", J::Null)])),
-                    (
-                        "environment",
-                        o(vec![
-                            ("CODE_EGRESS_PORT", s("8040")),
-                            ("CODE_EGRESS_RUST_HOST", s("egress-rs-code")),
-                            ("CODE_EGRESS_KEY_UID", s("0")),
-                            ("CODE_EGRESS_KEY_GID", s("1006")),
-                            ("CODE_EGRESS_CONTROL_KEY_FILE", s(&file)),
-                        ]),
-                    ),
-                    ("volumes", a(vec![o(vec![("type", s("bind")), ("source", s("/keys")), ("target", s(k)), ("bind", o(vec![("create_host_path", J::B(false))]))])])),
-                ]),
-            ),
-            (
-                "egress-rs",
-                o(vec![
-                    (
-                        "environment",
-                        o(vec![
-                            ("CODE_EGRESS_PORT", s("8040")),
-                            ("CODE_EGRESS_BIND", s("egress-rs-code")),
-                            ("CODE_EGRESS_CONTROL_KEY_UID", s("0")),
-                            ("CODE_EGRESS_CONTROL_KEY_GID", s("1006")),
-                            ("CODE_EGRESS_CONTROL_KEY_FILE", s(&file)),
-                        ]),
-                    ),
-                    ("group_add", a(vec![s("1006")])),
-                    ("networks", o(vec![("code", o(vec![("aliases", a(vec![s("egress-rs-code")]))]))])),
-                    (
-                        "volumes",
-                        a(vec![o(vec![
-                            ("type", s("bind")),
-                            ("source", s("/keys")),
-                            ("target", s(k)),
-                            ("read_only", J::B(true)),
-                            ("bind", o(vec![("create_host_path", J::B(false))])),
-                        ])]),
-                    ),
-                ]),
-            ),
-        ]),
-    )])
-}
-
 fn profile(c: &J) -> Vec<String> {
     native_egress_profile(&c.val()).into_iter().map(|m| String::from_utf8(m).unwrap()).collect()
 }
@@ -302,42 +233,42 @@ fn egress_as_test_check_php() {
         profile(&no_service),
         vec!["CODE_EGRESS_PORT is set but the egress-rs service is missing (noevia#2226): see deploy/examples/code-egress-rust.override.yml."]
     );
-    let breaks: Vec<(J, &[&str])> = vec![
-        (e.clone().set(&path(&WEB_ENV, "CODE_EGRESS_IMPL"), s("node")), &["CODE_EGRESS_IMPL must be rust."]),
-        (e.clone().set(&path(&NATIVE_ENV, "CODE_EGRESS_PORT"), s("8041")), &["web and egress-rs CODE_EGRESS_PORT differ."]),
-        (e.clone().set(&path(&WEB_ENV, "CODE_EGRESS_RUST_HOST"), s("egress")), &["CODE_EGRESS_RUST_HOST does not name the egress-rs CODE_EGRESS_BIND."]),
-        (e.clone().set(&["services", "egress-rs", "networks", "code", "aliases"], a(vec![])), &["egress-rs CODE_EGRESS_BIND is not its alias on the code network."]),
-        (e.clone().set(&["services", "egress-rs", "ports"], a(vec![s("8040:8040")])), &["egress-rs must not publish ports."]),
-        (e.clone().unset(&path(&WEB_ENV, "CODE_EGRESS_KEY_UID")), &["CODE_EGRESS_KEY_UID must be set on web.", "web and egress-rs key owner settings differ."]),
+    let breaks: Vec<(J, Vec<&str>)> = vec![
+        (e.clone().set(&path(&WEB_ENV, "CODE_EGRESS_IMPL"), s("node")), vec!["CODE_EGRESS_IMPL must be rust."]),
+        (e.clone().set(&path(&NATIVE_ENV, "CODE_EGRESS_PORT"), s("8041")), vec!["web and egress-rs CODE_EGRESS_PORT differ."]),
+        (e.clone().set(&path(&WEB_ENV, "CODE_EGRESS_RUST_HOST"), s("egress")), vec!["CODE_EGRESS_RUST_HOST does not name the egress-rs CODE_EGRESS_BIND."]),
+        (e.clone().set(&["services", "egress-rs", "networks", "code", "aliases"], a(vec![])), vec!["egress-rs CODE_EGRESS_BIND is not its alias on the code network."]),
+        (e.clone().set(&["services", "egress-rs", "ports"], a(vec![s("8040:8040")])), vec!["egress-rs must not publish ports."]),
+        (e.clone().unset(&path(&WEB_ENV, "CODE_EGRESS_KEY_UID")), vec!["CODE_EGRESS_KEY_UID must be set on web.", "web and egress-rs key owner settings differ."]),
         (
             e.clone().set(&path(&WEB_ENV, "CODE_EGRESS_KEY_GID"), s("0")),
-            &["CODE_EGRESS_KEY_GID must not be 0.", "egress-rs group_add must include CODE_EGRESS_KEY_GID, or it cannot read the key.", "web and egress-rs key owner settings differ."],
+            vec!["CODE_EGRESS_KEY_GID must not be 0.", "egress-rs group_add must include CODE_EGRESS_KEY_GID, or it cannot read the key.", "web and egress-rs key owner settings differ."],
         ),
-        (e.clone().set(&path(&NATIVE_ENV, "CODE_EGRESS_CONTROL_KEY_GID"), s("7")), &["web and egress-rs key owner settings differ."]),
-        (e.clone().unset(&path(&WEB_ENV, "CODE_EGRESS_CONTROL_KEY_FILE")), &["CODE_EGRESS_CONTROL_KEY_FILE must be set and equal on web and egress-rs."]),
-        (e.clone().set(&["services", "web", "volumes"], a(vec![])), &["web and egress-rs must bind the same control key directory."]),
-        (e.clone().set(&["services", "egress-rs", "group_add"], a(vec![])), &["egress-rs group_add must include CODE_EGRESS_KEY_GID, or it cannot read the key."]),
-        (e.clone().set(&["services", "web", "networks"], o(vec![("default", J::Null)])), &["web must be on the code network to reach egress-rs."]),
+        (e.clone().set(&path(&NATIVE_ENV, "CODE_EGRESS_CONTROL_KEY_GID"), s("7")), vec!["web and egress-rs key owner settings differ."]),
+        (e.clone().unset(&path(&WEB_ENV, "CODE_EGRESS_CONTROL_KEY_FILE")), vec!["CODE_EGRESS_CONTROL_KEY_FILE must be set and equal on web and egress-rs."]),
+        (e.clone().set(&["services", "web", "volumes"], a(vec![])), vec!["web and egress-rs must bind the same control key directory."]),
+        (e.clone().set(&["services", "egress-rs", "group_add"], a(vec![])), vec!["egress-rs group_add must include CODE_EGRESS_KEY_GID, or it cannot read the key."]),
+        (e.clone().set(&["services", "web", "networks"], o(vec![("default", J::Null)])), vec!["web must be on the code network to reach egress-rs."]),
         (
             e.clone().set(&path(&WEB_ENV, "CODE_EGRESS_KEY_UID"), s("4294967295")),
-            &["CODE_EGRESS_KEY_UID is out of range.", "web and egress-rs key owner settings differ."],
+            vec!["CODE_EGRESS_KEY_UID is out of range.", "web and egress-rs key owner settings differ."],
         ),
         (
             e.clone().set(&["services", "egress-rs", "volumes", "0", "bind", "create_host_path"], J::B(true)),
-            &["the control key directory must be prepared in advance (create_host_path: false)."],
+            vec!["the control key directory must be prepared in advance (create_host_path: false)."],
         ),
-        (e.clone().set(&["services", "egress-rs", "volumes", "0", "source"], s("/other")), &["web and egress-rs must bind the same control key directory."]),
+        (e.clone().set(&["services", "egress-rs", "volumes", "0", "source"], s("/other")), vec!["web and egress-rs must bind the same control key directory."]),
         (
             e.clone().set(&["services", "web", "volumes", "0", "read_only"], J::B(true)),
-            &["the control key directory must be writable on web and read-only on egress-rs."],
+            vec!["the control key directory must be writable on web and read-only on egress-rs."],
         ),
         (
             e.clone().set(&["services", "egress-rs", "volumes", "0", "read_only"], J::B(false)),
-            &["the control key directory must be writable on web and read-only on egress-rs."],
+            vec!["the control key directory must be writable on web and read-only on egress-rs."],
         ),
     ];
     for (i, (c, want)) in breaks.iter().enumerate() {
-        assert_eq!(profile(c), want.to_vec(), "Broken native egress profile {i}");
+        assert_eq!(profile(c), *want, "Broken native egress profile {i}");
     }
 }
 

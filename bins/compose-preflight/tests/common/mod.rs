@@ -85,7 +85,7 @@ impl J {
 
     fn child(&mut self, key: &str) -> Option<&mut J> {
         match self {
-            J::O(pairs) => pairs.iter_mut().find(|(k, _)| k == key).map(|(_, v)| v),
+            J::O(pairs) => pairs.iter_mut().find(|(k, _)| *k == key).map(|(_, v)| v),
             J::A(items) => key.parse::<usize>().ok().and_then(|i| items.get_mut(i)),
             _ => None,
         }
@@ -145,7 +145,7 @@ fn set_at(j: &mut J, path: &[&str], v: J) {
         *j = J::O(vec![]);
     }
     match j {
-        J::O(pairs) => match pairs.iter().position(|(k, _)| k == first) {
+        J::O(pairs) => match pairs.iter().position(|(k, _)| k == *first) {
             Some(i) => set_at(&mut pairs[i].1, rest, v),
             None => {
                 let mut child = J::O(vec![]);
@@ -170,7 +170,7 @@ fn unset_at(j: &mut J, path: &[&str]) {
         [] => {}
         [last] => {
             if let J::O(pairs) = j {
-                pairs.retain(|(k, _)| k != last);
+                pairs.retain(|(k, _)| k != *last);
             }
         }
         [first, rest @ ..] => {
@@ -180,3 +180,76 @@ fn unset_at(j: &mut J, path: &[&str]) {
         }
     }
 }
+
+/// test_check.php's $tok.
+pub fn tok() -> String {
+    "a".repeat(64)
+}
+
+/// test_check.php's $good.
+pub fn good_boundary() -> J {
+    o(vec![(
+        "services",
+        o(vec![
+            ("model-loader", o(vec![("environment", o(vec![("MODEL_LOADER_TOKEN", s(&tok()))])), ("networks", o(vec![("models", J::Null)]))])),
+            ("web", o(vec![("environment", o(vec![("MODEL_LOADER_TOKEN", s(&tok()))])), ("networks", o(vec![("default", J::Null), ("models", J::Null)]))])),
+            ("diary", o(vec![("networks", o(vec![("default", J::Null)]))])),
+        ]),
+    )])
+}
+
+/// test_check.php's $egress.
+pub fn egress() -> J {
+    let k = "/run/noevia-egress-control";
+    let file = format!("{k}/current.key");
+    o(vec![(
+        "services",
+        o(vec![
+            (
+                "web",
+                o(vec![
+                    ("networks", o(vec![("code", J::Null)])),
+                    (
+                        "environment",
+                        o(vec![
+                            ("CODE_EGRESS_PORT", s("8040")),
+                            ("CODE_EGRESS_RUST_HOST", s("egress-rs-code")),
+                            ("CODE_EGRESS_KEY_UID", s("0")),
+                            ("CODE_EGRESS_KEY_GID", s("1006")),
+                            ("CODE_EGRESS_CONTROL_KEY_FILE", s(&file)),
+                        ]),
+                    ),
+                    ("volumes", a(vec![o(vec![("type", s("bind")), ("source", s("/keys")), ("target", s(k)), ("bind", o(vec![("create_host_path", J::B(false))]))])])),
+                ]),
+            ),
+            (
+                "egress-rs",
+                o(vec![
+                    (
+                        "environment",
+                        o(vec![
+                            ("CODE_EGRESS_PORT", s("8040")),
+                            ("CODE_EGRESS_BIND", s("egress-rs-code")),
+                            ("CODE_EGRESS_CONTROL_KEY_UID", s("0")),
+                            ("CODE_EGRESS_CONTROL_KEY_GID", s("1006")),
+                            ("CODE_EGRESS_CONTROL_KEY_FILE", s(&file)),
+                        ]),
+                    ),
+                    ("group_add", a(vec![s("1006")])),
+                    ("networks", o(vec![("code", o(vec![("aliases", a(vec![s("egress-rs-code")]))]))])),
+                    (
+                        "volumes",
+                        a(vec![o(vec![
+                            ("type", s("bind")),
+                            ("source", s("/keys")),
+                            ("target", s(k)),
+                            ("read_only", J::B(true)),
+                            ("bind", o(vec![("create_host_path", J::B(false))])),
+                        ])]),
+                    ),
+                ]),
+            ),
+        ]),
+    )])
+}
+

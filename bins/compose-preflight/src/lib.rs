@@ -51,8 +51,8 @@ fn main_checks(args: &[Vec<u8>], stdin: &mut dyn Read, protected: &[u8], out: &m
         return Err(Thrown);
     }
     let expected_file: &[u8] = match (args.len(), args.get(2), args.get(3)) {
-        (4, Some(e), Some(file)) if e == b"--expect-env" => file,
-        (2, _, _) => b"",
+        (4, Some(e), Some(file)) if e == b"--expect-env" => file.as_slice(),
+        (2, _, _) => &b""[..],
         _ => return Err(Thrown),
     };
     let raw = if input == b"-" {
