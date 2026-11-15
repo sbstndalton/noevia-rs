@@ -13,12 +13,17 @@
 //!    now (a stale index row outlives its file); none: `Nothing in this project matched "<query>".`;
 //!    else `[from <file>] <body>` joined by a blank line, clipped to 8 000 UTF-16 units.
 //!
+//! With `NOEVIA_INAPP_CLIP_SAFE=1` (noevia#2853/#2854, off by default; core reads the same
+//! switch) the cut never halves a surrogate pair and the no-match answer, which quotes the query,
+//! is clipped as well ([`finish_with`]). Core then also reads the file list before it searches,
+//! which [`begin`] does in both modes (a list it would throw on is core's before any search).
+//!
 //! [`Step::Core`] / `None` is every call whose answer core words from a JavaScript error the port
 //! does not copy (a TypeError on a `files` that is not an array, or a file record that is `null`),
 //! or that the front could not hand on as core's server would ([`crate::file_read`]'s rules: a lone
 //! surrogate, the reply cap, a reserved character in the arguments). The caller then leaves the
 //! call to core's server, so the answer stays core's.
-use crate::file_read::{clip, deliverable, reserved_in, text_result, NO_PROJECT};
+use crate::file_read::{clip_safe, clip_with, deliverable, reserved_in, text_result, NO_PROJECT};
 use js_json::{number_to_string, JValue};
 
 /// The tool this module answers.
@@ -145,6 +150,16 @@ pub fn begin(project: Option<&JValue>, arguments: &JValue) -> Step {
 /// The tool's result for the search's hits (`(file, body)`, in the search's order), or `None` for
 /// core's server.
 pub fn finish(project: &JValue, query: &str, hits: &[(String, String)]) -> Option<JValue> {
+    finish_with(project, query, hits, clip_safe())
+}
+
+/// [`finish`] with the clip switch given (`safe`: `NOEVIA_INAPP_CLIP_SAFE=1`).
+pub fn finish_with(
+    project: &JValue,
+    query: &str,
+    hits: &[(String, String)],
+    safe: bool,
+) -> Option<JValue> {
     let names = present(project)?;
     let usable: Vec<String> = hits
         .iter()
@@ -152,9 +167,14 @@ pub fn finish(project: &JValue, query: &str, hits: &[(String, String)]) -> Optio
         .map(|(file, body)| format!("[from {file}] {body}"))
         .collect();
     let text = if usable.is_empty() {
-        format!("Nothing in this project matched \"{query}\".")
+        let none = format!("Nothing in this project matched \"{query}\".");
+        if safe {
+            clip_with(&none, true)
+        } else {
+            none
+        }
     } else {
-        clip(&usable.join("\n\n"))
+        clip_with(&usable.join("\n\n"), safe)
     };
     deliverable(text_result(text, false))
 }
@@ -319,6 +339,53 @@ mod tests {
         // The cap through the middle of one: JS leaves a lone surrogate, which core's server sends
         // and the front's client refuses: core's.
         let cut = format!("{}{}b", "a".repeat(8000 - 13 - 1), "\u{1F600}");
-        assert_eq!(finish(&p, "qa", &pairs(&[("QA.md", &cut)])), None);
+        assert_eq!(finish_with(&p, "qa", &pairs(&[("QA.md", &cut)]), false), None);
+    }
+
+    // Core mcp-internal-clip-2853-2854.test.cjs, the same cases.
+    #[test]
+    fn the_safe_clip_keeps_pairs_whole_and_clips_the_no_match_answer() {
+        const MARK: &str = "\n…[truncated]";
+        let p = project(r#"[{"name":"QA.md"}]"#);
+        let cut = format!("{}{}b", "a".repeat(8000 - 13 - 1), "\u{1F600}");
+        let (t, e) = text(&finish_with(&p, "qa", &pairs(&[("QA.md", &cut)]), true).unwrap());
+        assert_eq!(t, format!("[from QA.md] {}{MARK}", "a".repeat(8000 - 13 - 1)));
+        assert!(!e);
+        // A pair ending exactly at the cap stays whole; an exact fit is not marked.
+        let whole = format!("{}{}", "a".repeat(8000 - 13 - 2), "\u{1F600}");
+        let (t, _) = text(&finish_with(&p, "qa", &pairs(&[("QA.md", &whole)]), true).unwrap());
+        assert_eq!(t, format!("[from QA.md] {whole}"));
+        let over = format!("{whole}c");
+        let (t, _) = text(&finish_with(&p, "qa", &pairs(&[("QA.md", &over)]), true).unwrap());
+        assert_eq!(t, format!("[from QA.md] {whole}{MARK}"));
+        // The no-match answer: short ones as before, long ones clipped (#2853 item 1).
+        let (t, _) = text(&finish_with(&p, "qa \"x\"", &[], true).unwrap());
+        assert_eq!(t, "Nothing in this project matched \"qa \"x\"\".");
+        let long = "q".repeat(9000);
+        let full = format!("Nothing in this project matched \"{long}\".");
+        let (t, _) = text(&finish_with(&p, &long, &[], true).unwrap());
+        assert_eq!(t, format!("{}{MARK}", &full[..8000]));
+        // Off: today's unclipped echo.
+        let (t, _) = text(&finish_with(&p, &long, &[], false).unwrap());
+        assert_eq!(t, full);
+        // A query whose clip would halve a pair: the safe cut ends before it.
+        let astral = format!("{}{}", "q".repeat(8000 - 33 - 1), "\u{1F600}");
+        let (t, _) = text(&finish_with(&p, &astral, &[], true).unwrap());
+        assert_eq!(
+            t,
+            format!("Nothing in this project matched \"{}{MARK}", "q".repeat(8000 - 33 - 1))
+        );
+        // A lone surrogate already in a hit (not made by the cut) stays core's with the switch on.
+        let lone = format!("x{}", js_json::wtf16::lone_char(0xD83D).unwrap());
+        assert_eq!(finish_with(&p, "qa", &pairs(&[("QA.md", &lone)]), true), None);
+    }
+
+    #[test]
+    fn the_clip_switch_is_exactly_one() {
+        use crate::file_read::clip_safe_from;
+        assert!(clip_safe_from(Some("1")));
+        for off in [None, Some(""), Some("0"), Some("true"), Some("on"), Some(" 1"), Some("1 ")] {
+            assert!(!clip_safe_from(off), "{off:?}");
+        }
     }
 }

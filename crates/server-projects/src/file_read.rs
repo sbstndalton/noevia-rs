@@ -457,11 +457,38 @@ pub(crate) fn text_result(text: String, is_error: bool) -> JValue {
 /// mcp-internal-tools.cjs `requireProject`'s refusal, as the in-app server answers a throw.
 pub(crate) const NO_PROJECT: &str = "ERROR: this chat is not in a project, so there are no project files";
 
-/// mcp-internal-tools.cjs `clip`: at most [`TOOL_RESULT_CAP`] UTF-16 units, then a mark.
+/// The switch both sides read for the in-app project tools' clip (noevia#2853/#2854): only `1`
+/// turns the fix on; core mcp-internal-tools.cjs `clipProject` reads the same variable.
+pub const CLIP_SAFE_ENV: &str = "NOEVIA_INAPP_CLIP_SAFE";
+
+/// Whether `value` (the switch's value, `None` when unset) turns the safe clip on: exactly `1`.
+pub fn clip_safe_from(value: Option<&str>) -> bool {
+    value == Some("1")
+}
+
+/// [`CLIP_SAFE_ENV`] of this process, read once.
+pub fn clip_safe() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| clip_safe_from(std::env::var(CLIP_SAFE_ENV).ok().as_deref()))
+}
+
+/// mcp-internal-tools.cjs `clip` (or `clipProject` under [`CLIP_SAFE_ENV`]): at most
+/// [`TOOL_RESULT_CAP`] UTF-16 units, then a mark.
 pub(crate) fn clip(text: &str) -> String {
+    clip_with(text, clip_safe())
+}
+
+/// [`clip`] with the switch given. `safe`: a cut whose last unit is a high surrogate ends one unit
+/// earlier, so it never leaves the first half of a pair alone (noevia#2854). A lone surrogate already
+/// in the text is not touched ([`deliverable`] still leaves that to core).
+pub(crate) fn clip_with(text: &str, safe: bool) -> String {
     let u = units(text);
     if u.len() > TOOL_RESULT_CAP {
-        format!("{}\n…[truncated]", slice(&u, 0, TOOL_RESULT_CAP))
+        let end = match u.get(TOOL_RESULT_CAP - 1) {
+            Some(c) if safe && (0xD800..=0xDBFF).contains(c) => TOOL_RESULT_CAP - 1,
+            _ => TOOL_RESULT_CAP,
+        };
+        format!("{}\n…[truncated]", slice(&u, 0, end))
     } else {
         text.to_string()
     }
