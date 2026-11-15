@@ -72,8 +72,8 @@ fn files_and_drift() {
     );
     std::fs::write(&keys, "UI_PORT\n").unwrap();
     assert_eq!(run(&["--config-json", config.as_str(), "--expect-env", keys.as_str()], ""), (format!("{PASS_MOUNTS}{PASS_ENV}"), String::new(), 0));
-    // An unreadable expectation file is no drift and no PASS line for it.
-    assert_eq!(run(&["--config-json", config.as_str(), "--expect-env", t.path("absent").as_str()], ""), (PASS_MOUNTS.to_string(), String::new(), 0));
+    // An unreadable expectation file is no drift, so check.php prints the env PASS line anyway.
+    assert_eq!(run(&["--config-json", config.as_str(), "--expect-env", t.path("absent").as_str()], ""), (format!("{PASS_MOUNTS}{PASS_ENV}"), String::new(), 0));
     // A missing or directory config file is the generic refusal.
     assert_eq!(run(&["--config-json", t.path("absent").as_str()], ""), (String::new(), GENERIC.to_string(), 1));
     assert_eq!(run(&["--config-json", t.path("").as_str()], ""), (String::new(), GENERIC.to_string(), 1));

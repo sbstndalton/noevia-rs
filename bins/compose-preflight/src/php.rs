@@ -284,6 +284,8 @@ pub fn int_from_str(s: &[u8]) -> i64 {
     dval_to_lval_cap(d)
 }
 
+// UNSURE (settled by tests/php_differential.rs, palette "1e999"): whether PHP 8's cap returns 0 or the
+// zend_long bound for an infinite double. This keeps 0.
 fn dval_to_lval_cap(d: f64) -> i64 {
     if !d.is_finite() {
         return 0;

@@ -39,6 +39,7 @@ fn palette() -> Vec<J> {
         n("8040"),
         n("1.5"),
         n("-0.0"),
+        n("-0"),
         n("1e400"),
         n("1e15"),
         n("12345678901234567890"),
@@ -180,7 +181,7 @@ fn corpus() -> Vec<String> {
         .set(&["services", "model-loader"], good_boundary().text_value("model-loader"))
         .set(&["services", "web", "environment", "MODEL_LOADER_TOKEN"], s(&tok()));
     cases.push(both.text());
-    for raw in ["", "{", "[]", "{}", "null", "{\"services\":{}}", "{\"services\":[1]}", "{\"services\":{\"web\":1},\"services\":{}}", "{\"a\":\"\\ud800\"}", "[[[[1]]]]"] {
+    for raw in ["", "{", "[]", "{}", "null", "{\"services\":{}}", "{\"services\":[1]}", "{\"services\":{\"web\":1},\"services\":{}}", "{\"a\":\"\\ud800\"}", "[[[[1]]]]", "[TRUE]", "{\"services\":{\"web\":NULL}}", "NuLl", "{\"services\":{\"web\":{\"environment\":{\"CODE_EGRESS_PORT\":-0}}}}"] {
         cases.push(raw.to_string());
     }
     cases

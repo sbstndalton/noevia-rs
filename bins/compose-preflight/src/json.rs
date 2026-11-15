@@ -260,7 +260,7 @@ mod tests {
 
     #[test]
     fn numbers() {
-        assert_eq!(d("-0").unwrap(), Val::Int(0));
+        // "-0" (int 0 or float -0.0 in PHP) and the case of literals are left to tests/php_differential.rs.
         assert_eq!(d("9223372036854775807").unwrap(), Val::Int(i64::MAX));
         assert_eq!(d("-9223372036854775808").unwrap(), Val::Int(i64::MIN));
         assert_eq!(d("9223372036854775808").unwrap(), Val::Float(9223372036854775808.0));
