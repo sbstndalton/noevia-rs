@@ -4,6 +4,7 @@
 //! nothing leaves the machine. Needs bash; without it the tests say so and skip, except with CI or
 //! REMOTE_SERVICES_ORACLE_REQUIRED=1 set, where they fail.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(clippy::type_complexity, clippy::useless_vec)]
 
 use std::cell::RefCell;
 use std::ffi::OsString;
@@ -51,8 +52,11 @@ printf '%s' "${QA_DEFAULT#* }"; exit "${QA_DEFAULT%% *}"
 impl Sandbox {
     fn new() -> Sandbox {
         let dir = tempfile::tempdir().unwrap();
+        // Explicit modes: the auth file's parent rule must not depend on the builder's umask.
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
         for d in ["bin", "answers", "cwd", "files"] {
             std::fs::create_dir(dir.path().join(d)).unwrap();
+            std::fs::set_permissions(dir.path().join(d), std::fs::Permissions::from_mode(0o700)).unwrap();
         }
         let curl = dir.path().join("bin/curl");
         std::fs::write(&curl, CURL).unwrap();
@@ -214,7 +218,7 @@ fn urls_and_probe_answers_match_the_script() {
         generated(11, 300, &["http://", "https://", "pi5", ".lan", "10.0.0.1", "[fd::1]", ":", "80", "/", "?", "@", "#", "x"], 6),
     );
     let args: Vec<Vec<u8>> = urls.iter().map(|u| u.as_bytes().to_vec()).collect();
-    let body = r#"source "$LIB"; i=0; for u in "$@"; do echo "#=$i"; NOEVIA_REMOTE_EMBEDDING_HEALTH_URL=$u; remote_probe embedding; i=$((i+1)); done"#;
+    let body = r##"source "$LIB"; i=0; for u in "$@"; do echo "#=$i"; NOEVIA_REMOTE_EMBEDDING_HEALTH_URL=$u; remote_probe embedding; i=$((i+1)); done"##;
     let (out, _) = sb.bash(&[("QA_DEFAULT", b"0 204".to_vec())], body, &args);
     let bash = cases(&out, urls.len());
     let stub = Stub::new(&[], Some("0 204"));
@@ -299,7 +303,7 @@ fn service_lists_match_the_script() {
     .collect();
     lists.extend(generated(3, 200, &["embed", "kev", "laya", "rerank", ",", " ", "X", "ing", "decision", "?"], 8));
     let args: Vec<Vec<u8>> = lists.iter().map(|s| s.as_bytes().to_vec()).collect();
-    let body = r#"source "$LIB"; i=0; for v in "$@"; do echo "#=$i"; echo "#=$i" >&2; NOEVIA_REMOTE_SERVICES=$v; remote_services; i=$((i+1)); done"#;
+    let body = r##"source "$LIB"; i=0; for v in "$@"; do echo "#=$i"; echo "#=$i" >&2; NOEVIA_REMOTE_SERVICES=$v; remote_services; i=$((i+1)); done"##;
     let (out, err) = sb.bash(&[], body, &args);
     let (outs, errs) = (cases(&out, lists.len()), cases(&err, lists.len()));
     for (i, l) in lists.iter().enumerate() {

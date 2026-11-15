@@ -9,7 +9,7 @@ use std::process::Command;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use remote_services::{header_lines, probe_timeout, services, url_host, host_allowed, Env, Http, Network, HEADER_LINES};
+use remote_services::{header_lines, host_allowed, probe_timeout, services, url_host, Env, Http, Network, HEADER_LINES};
 
 /// Serves `answers` (raw bytes, one per connection, then an optional pause and close) and reports each request head.
 fn serve(answers: Vec<(Vec<u8>, Duration)>) -> (String, mpsc::Receiver<String>) {
@@ -186,4 +186,12 @@ fn named_differences_from_the_script() {
     // A URL path with a space matches the script's rule (curl then refuses the URL; reqwest encodes it).
     assert_eq!(url_host(b"http://pi5.lan/a b"), Some(&b"pi5.lan"[..]));
     assert!(host_allowed(b"pi5.lan"));
+}
+
+#[test]
+fn a_variable_read_drops_trailing_newlines_as_the_scripts_command_substitution_does() {
+    let env = Env::from_pairs([("NOEVIA_REMOTE_EMBED_HEALTH_URL", "http://pi5.lan/h\n\n")]);
+    assert_eq!(remote_services::var(&env, b"embedding", "HEALTH_URL"), b"http://pi5.lan/h".to_vec());
+    let env = Env::from_pairs([("NOEVIA_REMOTE_EMBEDDING_HEALTH_URL", "\n")]);
+    assert_eq!(remote_services::var(&env, b"embedding", "HEALTH_URL"), Vec::<u8>::new());
 }

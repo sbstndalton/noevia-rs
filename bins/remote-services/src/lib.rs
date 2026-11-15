@@ -124,16 +124,19 @@ fn lookup<'e>(env: &'e Env, name: &[u8]) -> Option<&'e [u8]> {
     env.get(name)
 }
 
-/// `remote_var`: the role-named variable when it is not empty, else the same variable under the earlier name.
+/// `remote_var`: the role-named variable when it is not empty, else the same variable under the earlier name. Every
+/// caller reads it through `$(...)`, which drops trailing newlines; so does this.
 pub fn var(env: &Env, svc: &[u8], suffix: &str) -> Vec<u8> {
     let role = role_of(svc).map(str::as_bytes).unwrap_or(svc);
-    if let Some(v) = lookup(env, &var_for(role, suffix)).filter(|v| !v.is_empty()) {
-        return v.to_vec();
-    }
-    match legacy_name(role) {
-        Some(legacy) => lookup(env, &var_for(legacy.as_bytes(), suffix)).unwrap_or_default().to_vec(),
-        None => Vec::new(),
-    }
+    let v = match lookup(env, &var_for(role, suffix)).filter(|v| !v.is_empty()) {
+        Some(v) => v,
+        None => match legacy_name(role) {
+            Some(legacy) => lookup(env, &var_for(legacy.as_bytes(), suffix)).unwrap_or_default(),
+            None => &[][..],
+        },
+    };
+    let keep = v.iter().rposition(|b| *b != b'\n').map_or(0, |i| i + 1);
+    v.get(..keep).unwrap_or_default().to_vec()
 }
 
 /// `remote_machine`: the label safe to print (`tr -cd 'A-Za-z0-9._-' | cut -c1-40`, else `remote`).
