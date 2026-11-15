@@ -67,21 +67,21 @@ fn replays_cores_in_app_search_answers() {
     let Some(fixture) = fixture() else { return };
     assert_eq!(fixture.get("version").as_num(), Some(1.0));
     let user = fixture.get("user").as_str().unwrap().to_string();
+    let stored = fixture.get("project").clone();
+    let sets = fixture.get("hits");
     let JValue::Arr(cases) = fixture.get("cases") else {
         panic!("cases")
     };
     let (mut answered, mut searched, mut left_query, mut left_split) = (0, 0, 0, 0);
     for (i, case) in cases.iter().enumerate() {
         let arguments = js_json::parse(case.get("arguments").as_str().unwrap()).unwrap();
-        let project = match case.get("project") {
-            JValue::Null => None,
-            p => Some(p.clone()),
-        };
+        let project = (case.get("project").as_bool() == Some(true)).then(|| stored.clone());
         // Every recorded call is a tools/call core's handler answers 200.
         assert_eq!(case.get("status").as_num(), Some(200.0), "case {i}");
         let recorded = case.get("result").clone();
         let asked = case.get("asked");
-        let hits: Vec<(String, String)> = match case.get("hits") {
+        let set = case.get("hits").as_str().unwrap();
+        let hits: Vec<(String, String)> = match sets.get(set) {
             JValue::Arr(h) => h
                 .iter()
                 .map(|h| {

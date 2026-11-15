@@ -3,8 +3,8 @@
 // scenario it runs core's REAL in-app server handler (server/mcp-internal.cjs createHandler with a token from
 // its own mintToken) over core's REAL tool definitions (server/mcp-internal-tools.cjs createInternalTools),
 // with scripted ports: the call's project, whether retrieval is available, and the hits searchProject
-// answers. It records the call's arguments (as JSON text, so non-object arguments survive), the project,
-// the hits, what the search was asked (project id, query, account; null when it was not asked) and the
+// answers. It records the project and the hit sets once, and per case the call's arguments (as JSON text,
+// so non-object arguments survive), whether the call has the project, the hit set's name, what the search was asked (project id, query, account; null when it was not asked) and the
 // JSON-RPC result core's server answered. Synthetic data only; nothing is contacted.
 //
 //   node bins/noevia-server/tests/inapp-search-oracle.cjs <core-checkout> <out.json>
@@ -127,10 +127,9 @@ async function main() {
           const message = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'project_search', arguments: JSON.parse(args) } };
           const answer = await handle(message, token);
           cases.push({
-            project: withProject ? PROJECT : null,
+            project: withProject,
             rag,
-            hitsName,
-            hits,
+            hits: hitsName,
             arguments: args,
             asked,
             status: answer.status,
@@ -142,7 +141,7 @@ async function main() {
     }
   }
   const sources = Object.fromEntries(SOURCES.map((f) => [`server/${f}`, sha256(f)]));
-  fs.writeFileSync(out, `${JSON.stringify({ version: 1, user: USER, cap: CAP, sources, cases }, null, 1)}\n`);
+  fs.writeFileSync(out, `${JSON.stringify({ version: 1, user: USER, cap: CAP, sources, project: PROJECT, hits: HITS, cases })}\n`);
 }
 
 main().catch((e) => { process.stderr.write(`${e && e.stack}\n`); process.exit(1); });
