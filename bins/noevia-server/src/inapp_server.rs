@@ -160,6 +160,9 @@ pub fn route(body: &[u8], native: &dyn Fn(&str) -> bool) -> Route {
     let Ok(text) = std::str::from_utf8(body) else {
         return Route::Core;
     };
+    if surrogate_escape(text) {
+        return Route::Core;
+    }
     let Ok(message) = js_json::parse(text) else {
         return Route::Core;
     };
@@ -185,6 +188,25 @@ pub fn route(body: &[u8], native: &dyn Fn(&str) -> bool) -> Route {
         }
         _ => Route::Core,
     }
+}
+
+/// A `\uD800`..`\uDFFF` escape anywhere (half of a pair or alone). Core's `JSON.parse` keeps a lone
+/// one as JS text, which a Rust string cannot hold; such a call is core's, pairs included (rare: the
+/// callers send UTF-8).
+fn surrogate_escape(text: &str) -> bool {
+    let b = text.as_bytes();
+    b.windows(4).enumerate().any(|(i, w)| {
+        matches!(
+            w,
+            [b'\\', b'u', b'd' | b'D', b'8'..=b'9' | b'a'..=b'f' | b'A'..=b'F']
+        ) && backslashes_before(b, i) % 2 == 0
+    })
+}
+
+/// How many backslashes come right before `b[i]` (an even count leaves `b[i]` an escape's start).
+fn backslashes_before(b: &[u8], i: usize) -> usize {
+    b.get(..i)
+        .map_or(0, |head| head.iter().rev().take_while(|c| **c == b'\\').count())
 }
 
 /// At most one entry for `key` (JSON.parse keeps the last of several; nothing here has to guess).
@@ -627,5 +649,14 @@ mod tests {
             assert_eq!(route(body.as_bytes(), &all), Route::Core, "{body}");
         }
         assert_eq!(route(&[0xff, 0xfe], &all), Route::Core);
+        // A surrogate escape (lone or paired) is core's; an escaped backslash before `u` is not one.
+        for args in [r#"{"name":"qa\ud83d"}"#, r#"{"name":"qa\uD83D\uDE00"}"#, r#"{"name":"\\\udc00"}"#] {
+            let body = format!(r#"{{"method":"tools/call","params":{{"name":"project_read_file","arguments":{args}}}}}"#);
+            assert_eq!(route(body.as_bytes(), &all), Route::Core, "{body}");
+        }
+        for args in [r#"{"name":"qa\\ud83d"}"#, r#"{"name":"qa\u00e9"}"#] {
+            let body = format!(r#"{{"method":"tools/call","params":{{"name":"project_read_file","arguments":{args}}}}}"#);
+            assert_eq!(route(body.as_bytes(), &all), Route::Native("project_read_file".into()), "{body}");
+        }
     }
 }

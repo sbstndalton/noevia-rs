@@ -393,3 +393,109 @@ async fn a_switch_that_is_off_binds_nothing() {
     let get = |_: &str| None::<String>;
     assert_eq!(inapp_server::config(&get), Ok(None));
 }
+
+/// The front's real in-app read (`project_file_read::inapp_answer`, the function mcp_call.rs uses)
+/// behind the listener, over a QA data directory.
+struct DataAnswers {
+    data: std::path::PathBuf,
+}
+
+impl Answers for DataAnswers {
+    fn key(&self) -> Option<Vec<u8>> {
+        Some(KEY.to_vec())
+    }
+
+    fn native(&self, name: &str) -> bool {
+        matches!(name, "project_list_files" | "project_read_file")
+    }
+
+    fn answer(&self, invoke: &Invoke, write: bool) -> Option<JValue> {
+        assert!(!write);
+        noevia_server::project_file_read::inapp_answer(
+            &self.data,
+            invoke.ctx.user_id.as_str()?,
+            invoke.ctx.project_id.as_str(),
+            &invoke.name,
+            &invoke.args,
+            |_| true,
+        )
+    }
+}
+
+const QA_USER: &str = "0000aaaa-1111-2222-3333-444455556666";
+
+fn qa_data() -> std::path::PathBuf {
+    let data = std::env::temp_dir().join(format!("qa-p23-inapp-server-{}", std::process::id()));
+    let dir = data.join("users").join(QA_USER);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("projects.json"),
+        r#"{"projects":[{"id":"qa-proj","name":"QA","files":[{"name":"QA-notes.md","content":"QA notes text"}]}]}"#,
+    )
+    .unwrap();
+    data
+}
+
+#[tokio::test]
+async fn the_real_inapp_read_answers_through_the_listener_as_in_the_call_path() {
+    let data = qa_data();
+    let (core_addr, core_seen) =
+        fake_core(200, r#"{"jsonrpc":"2.0","id":1,"result":{"from":"core"}}"#).await;
+    let socket = mcp_internal::listener::bind("127.0.0.1:0".parse().unwrap())
+        .await
+        .unwrap();
+    let addr = socket.local_addr().unwrap();
+    let answers: Arc<dyn Answers> = Arc::new(DataAnswers { data: data.clone() });
+    let config = Config {
+        addr,
+        core_origin: format!("http://{core_addr}"),
+        path: "/mcp".into(),
+    };
+    let listener = Arc::new(Listener::new(answers, config).unwrap());
+    let (_stop, rx) = tokio::sync::oneshot::channel::<()>();
+    tokio::spawn(inapp_server::run(socket, listener, async move {
+        let _ = rx.await;
+    }));
+
+    for (i, (name, args)) in [
+        ("project_list_files", "{}"),
+        ("project_read_file", r#"{"name":"QA-notes.md"}"#),
+        ("project_read_file", r#"{"name":"QA-missing.md"}"#),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let t = token(QA_USER, Some("qa-proj"), false, None, &format!("qa-jti-real-{i}"));
+        let (status, _, text) = send(addr, "POST", "/mcp", Some(&t), call(11, name, args)).await;
+        assert_eq!(status, 200, "{text}");
+        let direct = noevia_server::project_file_read::inapp_answer(
+            &data,
+            QA_USER,
+            Some("qa-proj"),
+            name,
+            &js_json::parse(args).unwrap(),
+            |_| true,
+        )
+        .unwrap();
+        let want = js_json::stringify(&mcp_internal::rpc_ok(&JValue::Num(11.0), direct)).unwrap();
+        assert_eq!(text, want);
+    }
+    assert!(core_seen.lock().unwrap().is_empty());
+    let first = send(
+        addr,
+        "POST",
+        "/mcp",
+        Some(&token(QA_USER, Some("qa-proj"), false, None, "qa-jti-real-list")),
+        call(12, "project_list_files", "{}"),
+    )
+    .await;
+    assert!(first.2.contains("QA-notes.md"), "{}", first.2);
+
+    // A project this account does not have: the front's read leaves it, so core answers it.
+    let t = token(QA_USER, Some("qa-proj-gone"), false, None, "qa-jti-real-gone");
+    let (status, _, text) = send(addr, "POST", "/mcp", Some(&t), call(13, "project_list_files", "{}")).await;
+    assert_eq!(status, 200);
+    assert!(text.contains("\"from\":\"core\""), "{text}");
+    assert_eq!(core_seen.lock().unwrap().len(), 1);
+    let _ = std::fs::remove_dir_all(&data);
+}
