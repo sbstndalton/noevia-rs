@@ -244,3 +244,32 @@ fn the_brain_schema_goes_in_whole() {
         &brain_json_schema()
     );
 }
+
+/// Council p26-1: the transcript's lone surrogates go out as `JSON.stringify` writes them (`\udxxx`), and a lone
+/// escape in the reply is content, as `JSON.parse` reads it (it was "reply is not JSON" before).
+#[tokio::test]
+async fn lone_surrogates_go_out_escaped_and_come_back_as_content() {
+    let high = js_json::wtf16::lone_char(0xd83d).unwrap();
+    let low = js_json::wtf16::lone_char(0xdc00).unwrap();
+    let mut r = req();
+    r.messages[1].content = format!("QA cut {high}");
+    let reply = Ok(Reply {
+        status: 200,
+        body: br#"{"choices":[{"message":{"content":"QA \udc00 reply"}}]}"#.to_vec(),
+    });
+    let e = engine(local(false), vec![reply]);
+    assert_eq!(
+        complete(&e, &r, |_| false).await.unwrap(),
+        format!("QA {low} reply")
+    );
+    let seen = e.seen.lock().unwrap();
+    assert!(seen[0].1.contains(r#""content":"QA cut \ud83d""#), "{}", seen[0].1);
+    assert!(!seen[0].1.contains(high));
+    // Text holding a character of the mapping's own range: refused, never a guessed reading.
+    let reply = Ok(Reply {
+        status: 200,
+        body: "{\"choices\":[{\"message\":{\"content\":\"QA \u{10f800}\"}}]}".as_bytes().to_vec(),
+    });
+    let e = engine(local(false), vec![reply]);
+    assert!(complete(&e, &req(), |_| false).await.is_err());
+}

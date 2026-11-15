@@ -7,12 +7,16 @@
 //!
 //! Lengths, slices and trims are JavaScript's: UTF-16 code units and `String.prototype.trim`'s white
 //! space. Object keys are read in `Object.keys` order (array-index keys first, ascending), so the first
-//! unknown key named in an error is core's. Named differences: a value `JSON.parse` cannot give (a getter,
-//! a class instance, a hole) is not representable here, so core's `$: unreadable` never occurs; a surrogate pair cut by
-//! [`clip_transcript`]'s or [`render_brain_context`]'s slices leaves U+FFFD (one unit, so every length is
-//! core's), where core keeps the lone half.
-//! A lone surrogate escape (`\ud800`) in model output or in a stored record is refused by `js_json::parse`, so
-//! such an output is `invalid-json` and such a record reads as none, where core accepts both: stricter only.
+//! unknown key named in an error is core's. Named difference: a value `JSON.parse` cannot give (a getter,
+//! a class instance, a hole) is not representable here, so core's `$: unreadable` never occurs.
+//!
+//! Lone surrogates (council p26-1) are kept as `js_json::wtf16` holds them (one mapped character each, one
+//! UTF-16 unit long, written back as core's `\udxxx` escape): model output and stored records are read with
+//! `wtf16::parse`, records and the brain's byte size are written and measured with `wtf16::stringify`, and the
+//! slices of [`clip_transcript`] and [`render_brain_context`] keep the lone half of a pair they cut, as core's
+//! `String.prototype.slice` does. Stricter only: text that already holds a character of U+10F800..=U+10FFFF
+//! (the mapping's own range) is refused by `wtf16::parse`, so such an output is `invalid-json` and such a
+//! record reads as none.
 
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::Path;
@@ -142,7 +146,7 @@ fn js_trim(s: &str) -> &str {
 }
 
 fn units(s: &str) -> usize {
-    js_json::js_len(s)
+    js_json::wtf16::len(s)
 }
 
 /// `BAD_CHARS`: C0 controls except tab and newline, DEL, C1, U+200B..U+200F, U+202A..U+202E,
@@ -247,7 +251,8 @@ pub fn validate_brain(raw: &JValue) -> Result<Brain, String> {
         open_questions: next(),
         entities: next(),
     };
-    let bytes = js_json::stringify(&brain.to_json()).map_or(usize::MAX, |s| s.len());
+    // Buffer.byteLength(JSON.stringify(brain)): a lone surrogate is its six-byte escape.
+    let bytes = js_json::wtf16::stringify(&brain.to_json()).map_or(usize::MAX, |s| s.len());
     if bytes > BRAIN_BYTES {
         return Err(format!("$: larger than {BRAIN_BYTES} bytes"));
     }
@@ -283,7 +288,7 @@ pub fn parse_brain(output: &str) -> Result<Brain, (Reason, String)> {
     if let Some(body) = fenced(s) {
         s = js_trim(body);
     }
-    let Ok(raw) = js_json::parse(s) else {
+    let Ok(raw) = js_json::wtf16::parse(s) else {
         return Err((Reason::InvalidJson, "$: not JSON".into()));
     };
     validate_brain(&raw).map_err(|e| (Reason::Schema, e))
@@ -346,8 +351,27 @@ pub struct Entry {
     pub brain: JValue,
 }
 
+/// The JS string's UTF-16 units: a mapped lone surrogate is its one unit.
 fn utf16(s: &str) -> Vec<u16> {
-    s.encode_utf16().collect()
+    let mut out = Vec::with_capacity(s.len());
+    let mut buf = [0u16; 2];
+    for c in s.chars() {
+        match js_json::wtf16::lone_unit(c) {
+            Some(unit) => out.push(unit),
+            None => out.extend_from_slice(c.encode_utf16(&mut buf)),
+        }
+    }
+    out
+}
+
+/// Back from UTF-16 units: a lone surrogate (one a slice cut off its pair) becomes its mapped character.
+fn from_utf16(units: &[u16]) -> String {
+    char::decode_utf16(units.iter().copied())
+        .map(|r| match r {
+            Ok(c) => c,
+            Err(e) => js_json::wtf16::lone_char(e.unpaired_surrogate()).unwrap_or('\u{fffd}'),
+        })
+        .collect()
 }
 
 fn framed(title: &[u16], summary: &[u16]) -> Vec<u16> {
@@ -357,7 +381,7 @@ fn framed(title: &[u16], summary: &[u16]) -> Vec<u16> {
 /// `s.slice(0, n).trimEnd()` + `…`, over UTF-16 units.
 fn clip_units(s: &[u16], n: usize) -> Vec<u16> {
     let head = s.get(..n.min(s.len())).unwrap_or_default();
-    let text = String::from_utf16_lossy(head);
+    let text = from_utf16(head);
     let mut out = utf16(text.trim_end_matches(js_space));
     out.push(0x2026);
     out
@@ -413,7 +437,7 @@ pub fn render_brain_context(entries: &[Entry], max_chars: f64) -> String {
     if out == intro {
         return String::new();
     }
-    String::from_utf16_lossy(&out)
+    from_utf16(&out)
 }
 
 /// `linkedBrainBlock({ enabled, frame, chatId, chats, read, maxChars })`: the retrieval block for a chat with a
@@ -595,8 +619,8 @@ pub fn read_brain(dir: &Path, chat_id: &str) -> Option<Record> {
         return None;
     }
     let bytes = std::fs::read(&file).ok()?;
-    // readFileSync(file, 'utf8'): invalid UTF-8 becomes U+FFFD, then JSON.parse.
-    let record = js_json::parse(&String::from_utf8_lossy(&bytes)).ok()?;
+    // readFileSync(file, 'utf8'): invalid UTF-8 becomes U+FFFD, then JSON.parse (lone surrogates kept).
+    let record = js_json::wtf16::parse(&String::from_utf8_lossy(&bytes)).ok()?;
     if !record.is_object() || record.get("chatId").as_str() != Some(chat_id) {
         return None;
     }
@@ -645,7 +669,8 @@ pub fn write_brain(
         ("builtAt", JValue::Num(built_at)),
         ("brain", checked.to_json()),
     ]);
-    let text = js_json::stringify(&record).ok_or(WriteError::TooLarge)?;
+    // JSON.stringify: a lone surrogate is written as its `\udxxx` escape, and Buffer.byteLength counts that.
+    let text = js_json::wtf16::stringify(&record).ok_or(WriteError::TooLarge)?;
     if text.len() as u64 > MAX_RECORD_BYTES {
         return Err(WriteError::TooLarge);
     }
@@ -703,11 +728,9 @@ pub fn clip_transcript(markdown: &str, max: usize) -> String {
     } else {
         s.len() - tail as usize
     };
-    let mut out = String::from_utf16_lossy(s.get(..head).unwrap_or_default());
+    let mut out = from_utf16(s.get(..head).unwrap_or_default());
     out.push_str("\n\n[… middle of the chat left out …]\n\n");
-    out.push_str(&String::from_utf16_lossy(
-        s.get(start..).unwrap_or_default(),
-    ));
+    out.push_str(&from_utf16(s.get(start..).unwrap_or_default()));
     out
 }
 

@@ -124,17 +124,28 @@ fn the_chat_is_found_in_free_chats_then_in_non_internal_projects() {
 fn tombstones_and_history_read_as_core_reads_them() {
     let root = tempfile::tempdir().unwrap();
     let dir = user_dir(root.path());
-    assert!(read_tombstones(&dir).is_empty());
+    assert!(read_tombstones(&dir).unwrap().is_empty());
     std::fs::write(dir.join("deleted-chats.json"), r#"["c1",2,null,"c-2"]"#).unwrap();
-    let t = read_tombstones(&dir);
+    let t = read_tombstones(&dir).unwrap();
     assert_eq!(t.len(), 2);
     assert!(t.contains("c1") && t.contains("c-2"));
     std::fs::write(dir.join("deleted-chats.json"), b"[\"c1\",\"x\xff\"]").unwrap();
-    assert!(read_tombstones(&dir).contains("c1"), "invalid UTF-8 is read lossily, as readFileSync does");
+    assert!(
+        read_tombstones(&dir).unwrap().contains("c1"),
+        "invalid UTF-8 is read lossily, as readFileSync does"
+    );
     std::fs::write(dir.join("deleted-chats.json"), r#"{"c1":true}"#).unwrap();
-    assert!(read_tombstones(&dir).is_empty(), "not an array");
+    assert!(read_tombstones(&dir).unwrap().is_empty(), "not an array");
     std::fs::write(dir.join("deleted-chats.json"), "not json").unwrap();
-    assert!(read_tombstones(&dir).is_empty());
+    assert!(read_tombstones(&dir).unwrap().is_empty());
+    // Council p26-1: a lone surrogate in one entry keeps the others (JSON.parse reads it), and text this port
+    // cannot hold fails closed (#811) instead of an empty set.
+    std::fs::write(dir.join("deleted-chats.json"), r#"["c1","qa-\ud800"]"#).unwrap();
+    let t = read_tombstones(&dir).unwrap();
+    assert!(t.contains("c1"), "{t:?}");
+    assert!(t.contains("qa-\u{10f800}"), "{t:?}");
+    std::fs::write(dir.join("deleted-chats.json"), "[\"c1\",\"qa-\u{10f800}\"]").unwrap();
+    assert!(read_tombstones(&dir).is_err());
 
     assert_eq!(read_history(&dir, "c1"), JValue::Arr(Vec::new()), "missing");
     std::fs::write(

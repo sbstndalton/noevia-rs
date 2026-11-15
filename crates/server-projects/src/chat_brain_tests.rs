@@ -548,3 +548,115 @@ fn the_linked_block_reads_only_confirmed_frames_and_own_chats_never_itself() {
     assert_eq!(reads, ["a", "b"]);
     assert!(block.contains("label=\"New\"") && !block.contains("label=\"Old\""));
 }
+
+/// Council p26-1: lone surrogates are one UTF-16 unit and survive parse, validation, the byte limit, the
+/// record and the slices, as in core (`JSON.parse` keeps `\ud83d`, `JSON.stringify` writes it back escaped).
+#[test]
+fn lone_surrogates_are_kept_as_core_keeps_them() {
+    let lone = js_json::wtf16::lone_char(0xd83d).unwrap();
+    // parseBrain reads the escape; the summary holds one mapped character, one unit long.
+    let out = r#"{"brain_schema":1,"summary":"QA cut \ud83d","decisions":[],"facts":[],"open_questions":[],"entities":[]}"#;
+    let brain = parse_brain(out).unwrap();
+    assert_eq!(brain.summary, format!("QA cut {lone}"));
+    assert_eq!(units(&brain.summary), 8);
+    // In a fence too.
+    let fenced_out = format!("```json\n{out}\n```");
+    assert_eq!(parse_brain(&fenced_out).unwrap().summary, brain.summary);
+    // The summary limit counts the lone half as one unit: 599 + 1 passes, 600 + 1 does not.
+    let at = |n: usize| {
+        format!(
+            r#"{{"brain_schema":1,"summary":"{}\ud83d","decisions":[],"facts":[],"open_questions":[],"entities":[]}}"#,
+            "s".repeat(n)
+        )
+    };
+    assert!(parse_brain(&at(SUMMARY_CHARS - 1)).is_ok());
+    let (reason, why) = parse_brain(&at(SUMMARY_CHARS)).unwrap_err();
+    assert_eq!(reason, Reason::Schema);
+    assert!(why.contains("longer than 600"), "{why}");
+    // Text holding a character of the mapping's own range is refused (stricter only).
+    let reserved = "{\"brain_schema\":1,\"summary\":\"QA \u{10f800}\",\"decisions\":[],\"facts\":[],\"open_questions\":[],\"entities\":[]}";
+    assert_eq!(parse_brain(reserved).unwrap_err().0, Reason::InvalidJson);
+
+    // writeBrain writes the escape, readBrain reads it back.
+    let dir = tempfile::tempdir().unwrap();
+    let written = write_brain(dir.path(), "qa-chat", &brain.to_json(), 5.0, 6.0).unwrap();
+    assert_eq!(written.summary, brain.summary);
+    let file = brain_file(dir.path(), "qa-chat");
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(text.contains(r#""summary":"QA cut \ud83d""#), "{text}");
+    assert!(!text.contains(lone));
+    let record = read_brain(dir.path(), "qa-chat").unwrap();
+    assert_eq!(record.brain.summary, brain.summary);
+    // A record core wrote with a lone low surrogate reads as that record (it read as none before).
+    std::fs::write(
+        &file,
+        r#"{"chatId":"qa-chat","sourceUpdatedAt":1,"builtAt":2,"brain":{"brain_schema":1,"summary":"QA \udc00 low","decisions":[],"facts":[],"open_questions":[],"entities":[]}}"#,
+    )
+    .unwrap();
+    let low = js_json::wtf16::lone_char(0xdc00).unwrap();
+    assert_eq!(
+        read_brain(dir.path(), "qa-chat").unwrap().brain.summary,
+        format!("QA {low} low")
+    );
+}
+
+#[test]
+fn the_brain_byte_limit_counts_a_lone_surrogate_as_its_escape() {
+    // Buffer.byteLength(JSON.stringify(brain)): `\ud83d` is six bytes; the mapped character is four in UTF-8.
+    // 40 list items of 60 lone halves each: 9,720 bytes as plain UTF-8, 14,520 as core measures it.
+    let lone = js_json::wtf16::lone_char(0xd83d).unwrap();
+    let item = JValue::Str(std::iter::repeat_n(lone, 60).collect());
+    let list = |n: usize| JValue::Arr(vec![item.clone(); n]);
+    let raw = JValue::obj([
+        ("brain_schema", JValue::Num(1.0)),
+        ("summary", JValue::from("QA")),
+        ("decisions", list(12)),
+        ("facts", list(16)),
+        ("open_questions", list(12)),
+        ("entities", JValue::Arr(vec![])),
+    ]);
+    assert!(js_json::stringify(&raw).unwrap().len() < BRAIN_BYTES);
+    assert!(js_json::wtf16::stringify(&raw).unwrap().len() > BRAIN_BYTES);
+    assert_eq!(
+        validate_brain(&raw).unwrap_err(),
+        format!("$: larger than {BRAIN_BYTES} bytes")
+    );
+    // Each item is 60 units, well inside the item limit; with 30 halves per item the brain fits.
+    let half = JValue::Str(std::iter::repeat_n(lone, 30).collect());
+    let fits = JValue::obj([
+        ("brain_schema", JValue::Num(1.0)),
+        ("summary", JValue::from("QA")),
+        ("decisions", JValue::Arr(vec![half.clone(); 12])),
+        ("facts", JValue::Arr(vec![half.clone(); 16])),
+        ("open_questions", JValue::Arr(vec![half; 12])),
+        ("entities", JValue::Arr(vec![])),
+    ]);
+    assert!(js_json::wtf16::stringify(&fits).unwrap().len() < BRAIN_BYTES);
+    assert!(validate_brain(&fits).is_ok());
+}
+
+#[test]
+fn slices_keep_the_lone_half_of_a_pair_they_cut() {
+    // clipTranscript(s, 100): head 40, tail 20; the 40th unit is the high half of U+1F600.
+    let s = format!("{}\u{1f600}{}", "x".repeat(39), "y".repeat(100));
+    let c = clip_transcript(&s, 100);
+    let high = js_json::wtf16::lone_char(0xd83d).unwrap();
+    assert_eq!(
+        c,
+        format!(
+            "{}{high}\n\n[… middle of the chat left out …]\n\n{}",
+            "x".repeat(39),
+            "y".repeat(20)
+        )
+    );
+    assert_eq!(js_json::wtf16::len(&c), 40 + 40 + 20);
+    // A tail that starts inside a pair keeps the low half.
+    let s = format!("{}\u{1f600}{}", "x".repeat(200), "y".repeat(19));
+    let c = clip_transcript(&s, 100);
+    let low = js_json::wtf16::lone_char(0xde00).unwrap();
+    assert!(c.ends_with(&format!("{low}{}", "y".repeat(19))), "{c:?}");
+    // utf16/from_utf16 are inverse over mapped characters.
+    let t = format!("a{high}b\u{1f600}{low}");
+    assert_eq!(from_utf16(&utf16(&t)), t);
+    assert_eq!(utf16(&t).len(), js_json::wtf16::len(&t));
+}

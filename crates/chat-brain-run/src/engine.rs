@@ -118,7 +118,8 @@ enum Sent {
 }
 
 async fn send<P: Post + ?Sized>(post: &P, url: &str, body: &JValue) -> Result<Sent, String> {
-    let bytes = js_json::stringify(body).ok_or("payload not serializable")?;
+    // JSON.stringify: the transcript's lone surrogates (history is read lossless) go out as `\udxxx` escapes.
+    let bytes = js_json::wtf16::stringify(body).ok_or("payload not serializable")?;
     let reply = post.post(url.to_string(), bytes.into_bytes()).await?;
     if !(200..=299).contains(&reply.status) {
         return Ok(Sent::Status(reply.status));
@@ -130,8 +131,10 @@ async fn send<P: Post + ?Sized>(post: &P, url: &str, body: &JValue) -> Result<Se
         ));
     }
     // Buffer#toString('utf8'): invalid sequences become U+FFFD, a BOM is kept (and JSON.parse refuses it).
+    // JSON.parse keeps a lone `\udxxx` escape in the content; so does wtf16::parse (council p26-1). Text that
+    // already holds a character of the mapping's own range (U+10F800..) is refused: stricter only.
     let text = String::from_utf8_lossy(&reply.body);
-    js_json::parse(&text)
+    js_json::wtf16::parse(&text)
         .map(Sent::Ok)
         .map_err(|_| "reply is not JSON".to_string())
 }

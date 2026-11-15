@@ -365,21 +365,26 @@ pub fn find_chat(dir: &Path, chat: &str) -> Result<Option<JValue>, String> {
 }
 
 /// chat-lists.cjs `readTombstones(dir)`: the string ids, any failure an empty set.
-pub fn read_tombstones(dir: &Path) -> HashSet<String> {
+///
+/// Lone surrogates are kept (`wtf16::parse`, as `JSON.parse` does): one such entry no longer empties the whole
+/// set. Text `JSON.parse` would read but this port cannot hold (a character of the mapping's own range) is
+/// `Err`, so the build reports `error` rather than writing a deleted chat's brain back (#811).
+pub fn read_tombstones(dir: &Path) -> Result<HashSet<String>, String> {
     let Ok(bytes) = std::fs::read(dir.join(TOMBSTONES_FILE)) else {
-        return HashSet::new();
+        return Ok(HashSet::new());
     };
     // readFileSync(file, 'utf8'): invalid sequences become U+FFFD (never an empty set, which would let a
     // deleted chat's brain be written back, #811).
-    match js_json::parse(&String::from_utf8_lossy(&bytes)) {
-        Ok(JValue::Arr(items)) => items
+    match js_json::wtf16::parse(&String::from_utf8_lossy(&bytes)) {
+        Ok(JValue::Arr(items)) => Ok(items
             .into_iter()
             .filter_map(|x| match x {
                 JValue::Str(s) => Some(s),
                 _ => None,
             })
-            .collect(),
-        _ => HashSet::new(),
+            .collect()),
+        Err(js_json::wtf16::Refusal::Unsupported) => Err("tombstones unreadable".to_string()),
+        _ => Ok(HashSet::new()),
     }
 }
 
@@ -412,7 +417,7 @@ impl Source for FrontSource {
     }
 
     fn deleted(&self, user: &str) -> Result<HashSet<String>, String> {
-        Ok(read_tombstones(&user_dir(&self.data_dir, user)?))
+        read_tombstones(&user_dir(&self.data_dir, user)?)
     }
 }
 
