@@ -790,6 +790,116 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// noevia#2907 (review): an instruction skill's part and a document's pages through
+    /// `read_project_file_with`. Unset ends on the high half and names the next unit; safe ends
+    /// before the pair, names that offset, and the next part starts with the pair.
+    #[test]
+    fn the_safe_skill_part_and_page_read_name_the_pair_offset() {
+        let dir = std::env::temp_dir().join(format!("qa-file-read-2907b-{}", std::process::id()));
+        let head = "---\nname: Review\ndescription: Review the notes\nversion: 1\n---\n";
+        let skill = |at: Option<usize>| {
+            let mut body: Vec<u16> = "x".repeat(9000).encode_utf16().collect();
+            if let Some(at) = at {
+                let i = at - units(head).len();
+                body.splice(i..i + 2, "\u{1F600}".encode_utf16());
+            }
+            format!("{head}{}", String::from_utf16(&body).unwrap())
+        };
+        let project = |content: String| {
+            JValue::obj([
+                ("id", JValue::Str("qa-p".into())),
+                ("toolboxes", JValue::Arr(vec![JValue::Str("core".into())])),
+                (
+                    "instructionSkills",
+                    JValue::obj([(
+                        "review.md",
+                        JValue::obj([
+                            ("enabled", JValue::Bool(true)),
+                            (
+                                "reviewedHash",
+                                JValue::Str(instruction_skills::hash(&content)),
+                            ),
+                            ("reviewedAt", JValue::Num(1.0)),
+                        ]),
+                    )]),
+                ),
+                (
+                    "files",
+                    JValue::Arr(vec![JValue::obj([
+                        ("name", JValue::Str("review.md".into())),
+                        ("content", JValue::Str(content)),
+                    ])]),
+                ),
+            ])
+        };
+        let text = |o: Outcome| match o {
+            Outcome::Done(r) => r.text,
+            other => panic!("not answered here: {other:?}"),
+        };
+        let at = |offset: usize| {
+            JValue::obj([
+                ("name", JValue::Str("review.md".into())),
+                ("offset", JValue::Num(offset as f64)),
+            ])
+        };
+        let end_of = |out: &str| -> usize {
+            let tail = out.rsplit("Continue with offset ").next().unwrap();
+            tail.trim_end_matches('.').parse().unwrap()
+        };
+        let probe = project(skill(None));
+        let end = end_of(&text(read_project_file_with(&dir, Some(&probe), &at(0), false)));
+        assert!(end > units(head).len() + 2 && end < 8000, "the cut lands in the body ({end})");
+        let p = project(skill(Some(end - 1)));
+        let today = text(read_project_file_with(&dir, Some(&p), &at(0), false));
+        assert_eq!(end_of(&today), end);
+        assert_eq!(
+            text(read_project_file(&dir, Some(&p), &at(0))),
+            today,
+            "the switch is unset in tests"
+        );
+        let safe = text(read_project_file_with(&dir, Some(&p), &at(0), true));
+        assert_eq!(end_of(&safe), end - 1);
+        assert!(safe.contains("x\nSkill is not loaded in full."), "{safe}");
+        let next = text(read_project_file_with(&dir, Some(&p), &at(end - 1), true));
+        assert!(next.contains("\n\n\u{1F600}x"), "the next part starts with the pair");
+
+        // A stored page whose 8 000-unit piece halves an emoji ("[Page 1; ok]\n" is 13 units).
+        let version = "e".repeat(64);
+        let docs = document_read::documents_dir(&dir, "qa-p");
+        std::fs::create_dir_all(&docs).unwrap();
+        let page = format!("{}\u{1F600}y", "x".repeat(TOOL_RESULT_CAP - 14));
+        std::fs::write(
+            docs.join(format!("{version}.json")),
+            format!(r#"{{"pages":1,"pageTexts":[{{"number":1,"status":"ok","text":"{page}"}}]}}"#),
+        )
+        .unwrap();
+        let pdf = JValue::obj([
+            ("id", JValue::Str("qa-p".into())),
+            (
+                "files",
+                JValue::Arr(vec![JValue::obj([
+                    ("name", JValue::Str("QA.pdf".into())),
+                    (
+                        "document",
+                        JValue::obj([("availableVersion", JValue::Str(version))]),
+                    ),
+                ])]),
+            ),
+        ]);
+        let pages = JValue::obj([
+            ("name", JValue::Str("QA.pdf".into())),
+            ("startPage", JValue::Num(1.0)),
+        ]);
+        let today = text(read_project_file_with(&dir, Some(&pdf), &pages, false));
+        assert!(today.ends_with(&format!("\nContinue with offset {TOOL_RESULT_CAP}")), "{today}");
+        let safe = text(read_project_file_with(&dir, Some(&pdf), &pages, true));
+        assert!(
+            safe.ends_with(&format!("x\nContinue with offset {}", TOOL_RESULT_CAP - 1)),
+            "{safe}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// noevia#2854: `clip_with` unset is today's cut; safe never ends on a high surrogate (core
     /// mcp-internal-tools.cjs `clipProject`, the same cases as mcp-internal-clip-2853-2854.test.cjs).
     #[test]
