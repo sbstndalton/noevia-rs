@@ -1,7 +1,7 @@
 //! inapp_search.rs's pure half against core's handler, case by case (mcp-internal-tools.cjs
 //! `project_search` and mcp-internal.cjs `createHandler`; the first cases are core's own tests in
 //! mcp-internal-tools.test.cjs). The whole-handler replay is tests/inapp_search_oracle.rs.
-#![allow(clippy::unwrap_used, clippy::indexing_slicing)]
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 use super::*;
 
 fn project() -> JValue {
