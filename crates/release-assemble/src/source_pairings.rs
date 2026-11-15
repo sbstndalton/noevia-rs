@@ -53,7 +53,7 @@ fn holds(text: &[u8], needle: &[u8]) -> bool {
 
 /// `grep -qiF NEEDLE FILE 2>/dev/null` for an ASCII needle. ASCII letters fold both ways; where a UTF-8 locale
 /// also folds a non-ASCII character onto an ASCII letter of the needle (U+212A KELVIN SIGN = `k`, U+017F LONG S
-/// = `s`) that spelling counts too, so the port finds at least what grep finds in either locale (never looser:
+/// = `s`, U+0131 DOTLESS I = `i`) that spelling counts too, so the port finds at least what grep finds in either locale (never looser:
 /// a found needle refuses).
 fn has_folded(tree: &Path, rel: &str, needle: &str) -> bool {
     let Some(src) = read_file(&tree.join(rel)) else {
@@ -77,6 +77,8 @@ fn folded_at(hay: &[u8], mut i: usize, needle: &[u8]) -> bool {
         let alt: &[u8] = match lower {
             b'k' => b"\xE2\x84\xAA",
             b's' => b"\xC5\xBF",
+            // LATIN SMALL LETTER DOTLESS I C4 B1 (folds onto `i` in GNU grep's UTF-8 matcher).
+            b'i' => b"\xC4\xB1",
             _ => return false,
         };
         if hay.get(i..i + alt.len()) == Some(alt) {
@@ -88,55 +90,48 @@ fn folded_at(hay: &[u8], mut i: usize, needle: &[u8]) -> bool {
     true
 }
 
-/// `sed -n "s/^PREFIX\(VALUE\)SUFFIX.*/\1/p" FILE | head -1`: the first line that starts with `prefix`, then a
-/// value the `accept` rule allows (and, with `whole`, exactly that text), then `suffix`. `Err(())` = FILE unreadable (sed's status 2). A line that
-/// is not valid UTF-8 is not read: in a UTF-8 locale sed's `.`/`[^…]` do not match such bytes (in the C
-/// locale they do, so there the port is the stricter one, which only ever refuses).
-fn sed_first(
-    tree: &Path,
-    rel: &str,
-    prefix: &str,
-    suffix: &str,
-    accept: impl Fn(&[u8]) -> bool,
-    whole: Option<&str>,
-) -> Result<Vec<u8>, ()> {
+/// The capture group of a `sed -n "s/^PREFIX\(…\)SUFFIX.*/\1/p"` the script uses.
+#[derive(Clone, Copy, Debug)]
+enum Capture {
+    /// `[^q]*`: no `q` character.
+    Without(u8),
+    /// Exactly this text (the script's `\(source-file-ops\.json\)` forms).
+    Exactly(&'static str),
+}
+
+/// `sed -n "s/^PREFIX\(VALUE\)SUFFIX.*/\1/p" FILE | head -1`: the value of the first line that starts with
+/// `prefix`, then a value `cap` allows, then `suffix`. `Err(())` = FILE unreadable (sed's status 2).
+/// A line that starts with `prefix` but is not valid UTF-8 answers with the whole line: in a UTF-8 locale
+/// sed's `.*` stops at the bad byte and prints the unmatched tail with the value, so the shell's value is
+/// never the clean one (in the C locale it may be, so there the port is the stricter one, which only ever
+/// refuses).
+fn sed_first(tree: &Path, rel: &str, prefix: &str, suffix: &str, cap: Capture) -> Result<Vec<u8>, ()> {
     let src = read_file(&tree.join(rel)).ok_or(())?;
+    let suffix = suffix.as_bytes();
     for line in records(&src) {
-        if std::str::from_utf8(line).is_err() {
-            continue;
-        }
         let Some(rest) = line.strip_prefix(prefix.as_bytes()) else {
             continue;
         };
-        // `\(…\)` then SUFFIX then `.*`: the value is the longest one the rule allows that SUFFIX follows.
-        // Both rules used here exclude SUFFIX's first character from the value, so the first SUFFIX found
-        // after a run of allowed characters is the only candidate.
-        let mut end = 0usize;
-        while end <= rest.len() {
-            let value = rest.get(..end).unwrap_or_default();
-            if !accept(value) {
-                break;
+        if std::str::from_utf8(line).is_err() {
+            return Ok(line.to_vec());
+        }
+        let found = match cap {
+            // `[^q]*` then SUFFIX, whose first byte is q: the value ends at the first q.
+            Capture::Without(q) => {
+                let end = rest.iter().position(|c| *c == q).unwrap_or(rest.len());
+                let value = rest.get(..end).unwrap_or_default();
+                rest.get(end..).is_some_and(|t| t.starts_with(suffix)).then_some(value)
             }
-            if whole.is_none_or(|w| w.as_bytes() == value)
-                && rest.get(end..).is_some_and(|t| t.starts_with(suffix.as_bytes()))
-            {
-                return Ok(value.to_vec());
-            }
-            end += 1;
+            Capture::Exactly(fixed) => rest
+                .strip_prefix(fixed.as_bytes())
+                .is_some_and(|t| t.starts_with(suffix))
+                .then_some(fixed.as_bytes()),
+        };
+        if let Some(value) = found {
+            return Ok(value.to_vec());
         }
     }
     Ok(Vec::new())
-}
-
-/// `[^q]*`: no `q` character.
-fn without(q: u8) -> impl Fn(&[u8]) -> bool {
-    move |v: &[u8]| !v.contains(&q)
-}
-
-/// A capture of exactly `fixed` (the script's `\(source-file-ops\.json\)` forms); the empty prefix and
-/// every prefix of it are allowed while reading.
-fn exactly(fixed: &'static str) -> impl Fn(&[u8]) -> bool {
-    move |v: &[u8]| fixed.as_bytes().starts_with(v)
 }
 
 /// `[ -e PATH ]`: exists (following a symlink; a dangling one does not).
@@ -206,15 +201,14 @@ pub fn large_lock_pairing(tree: &Path) -> Result<(), String> {
     if !core {
         return Ok(());
     }
-    let core_file = sed_first(tree, CORE_FILE_LOCK, "const LOCK_FILE = '", "';", without(b'\''), None)
+    let core_file = sed_first(tree, CORE_FILE_LOCK, "const LOCK_FILE = '", "';", Capture::Without(b'\''),)
         .map_err(|()| sed_abort(CORE_FILE_LOCK))?;
     let rs_file = sed_first(
         tree,
         RS_EXTRACT,
         "pub const LARGE_LOCK_FILE: &str = \"",
         "\";",
-        without(b'"'),
-        None,
+        Capture::Without(b'"'),
     )
     .map_err(|()| sed_abort(RS_EXTRACT))?;
     if core_file.is_empty() || core_file != rs_file {
@@ -285,15 +279,14 @@ pub fn source_work_pairing(tree: &Path) -> Result<(), String> {
             "{SOURCE_WORK}: Core lacks its readers of the front's file operations"
         ));
     }
-    let core_ops = sed_first(tree, OPS_CORE, "const FILE = '", "';", exactly("source-file-ops.json"), Some("source-file-ops.json"))
+    let core_ops = sed_first(tree, OPS_CORE, "const FILE = '", "';", Capture::Exactly("source-file-ops.json"),)
         .map_err(|()| sed_abort(OPS_CORE))?;
     let rs_ops = sed_first(
         tree,
         OPS_RS,
         "pub const FILE: &str = \"",
         "\";",
-        exactly("source-file-ops.json"),
-        Some("source-file-ops.json"),
+        Capture::Exactly("source-file-ops.json"),
     )
     .map_err(|()| sed_abort(OPS_RS))?;
     if core_ops.is_empty() || core_ops != rs_ops {
@@ -318,8 +311,7 @@ pub fn source_work_pairing(tree: &Path) -> Result<(), String> {
             LATCH_RS,
             "pub const FILE: &str = \"",
             "\";",
-            exactly("storage-latch.db"),
-            Some("storage-latch.db"),
+            Capture::Exactly("storage-latch.db"),
         )
         .map_err(|()| sed_abort(LATCH_RS))?;
         if core_latch.is_empty() || core_latch != rs_latch.as_slice() {
@@ -469,6 +461,8 @@ mod tests {
         assert!(folded_at(kelvin, 0, b"x-noevia-source-work"));
         let long_s = "x-noevia-\u{17F}ource-work".as_bytes();
         assert!(folded_at(long_s, 0, b"x-noevia-source-work"));
+        let dotless = "x-no\u{131}evia-source-work".replace("no\u{131}evia", "noev\u{131}a");
+        assert!(folded_at(dotless.as_bytes(), 0, b"x-noevia-source-work"));
         assert!(!folded_at(b"x-noevia-source-wor", 0, b"x-noevia-source-work"));
         assert!(!folded_at(b"x_noevia-source-work", 0, b"x-noevia-source-work"));
     }

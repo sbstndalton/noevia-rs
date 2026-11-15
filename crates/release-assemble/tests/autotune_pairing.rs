@@ -7,7 +7,7 @@
 //! `AUTOTUNE_PAIRING_ORACLE_REQUIRED=1` or `RELEASE_ASSEMBLE_ORACLES_REQUIRED=1`). `AUTOTUNE_PAIRING_ROUNDS`
 //! sets the number of generated trees (default 500).
 #![cfg(unix)]
-#![allow(clippy::expect_used, clippy::indexing_slicing)]
+#![allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 mod common;
 

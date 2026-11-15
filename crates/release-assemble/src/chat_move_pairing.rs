@@ -126,11 +126,20 @@ pub fn move_facts(tree: &Path) -> MoveFacts {
     }
 }
 
+/// The script's die at the top of the `routes.toml` block (line 4174), which every route read after it relies
+/// on; [`chat_move_pairing`] refuses with it too, so the step run alone is never looser than the script.
+pub const UNREADABLE_ROUTES: &str =
+    "noevia-rs: routes.toml cannot be read safely, so the switch checks would not be trustworthy (#2096)";
+
 /// The chat move pairings on an assembled tree; nothing to check without `routes.toml` (the script's block
-/// is not entered).
+/// is not entered), and a table `routes_toml` refuses is the block's first refusal.
 pub fn chat_move_pairing(tree: &Path, chat_mirror_paired: bool) -> Result<(), String> {
-    if !tree.join("rs/contracts/http/routes.toml").is_file() {
+    let contract = tree.join("rs/contracts/http/routes.toml");
+    if !contract.is_file() {
         return Ok(());
+    }
+    if routes_toml_file(&contract).error.is_some() {
+        return Err(UNREADABLE_ROUTES.to_string());
     }
     decide(&move_facts(tree), chat_mirror_paired)
 }

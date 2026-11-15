@@ -6,7 +6,7 @@
 //! Without `ASSEMBLE_RELEASE_SH` or bash the comparison is skipped (a failure under
 //! `WORKER_PAIRINGS_ORACLE_REQUIRED=1` or `RELEASE_ASSEMBLE_ORACLES_REQUIRED=1`).
 #![cfg(unix)]
-#![allow(clippy::expect_used, clippy::indexing_slicing)]
+#![allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 mod common;
 

@@ -9,7 +9,7 @@
 //! `MOVE_DOWNLOADS_ORACLE_REQUIRED=1` or `RELEASE_ASSEMBLE_ORACLES_REQUIRED=1`). `MOVE_DOWNLOADS_ROUNDS` sets
 //! the number of generated trees per block (default 400).
 #![cfg(unix)]
-#![allow(clippy::expect_used, clippy::indexing_slicing)]
+#![allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 mod common;
 
