@@ -1,6 +1,7 @@
 //! The reranker settings and inference machines pairings (council p22) on assembled trees: each verdict pair,
-//! the moved half of the machines pairing, and where the ordered driver stops.
+//! the moved half of the machines pairing, the retention PUT pairing, and where the ordered driver stops.
 #![allow(clippy::expect_used)]
+use release_assemble::account_pairings::{retention_pairing, CORE_ROW};
 use release_assemble::capability_pairings::{machines_pairing, reranker_pairing};
 use release_assemble::order;
 use std::path::Path;
@@ -123,5 +124,38 @@ fn the_driver_runs_them_in_the_script_order() {
     assert!(at("admission") < at("reranker") && at("reranker") < at("chat-mirror"));
     assert_eq!(at("mcp-discovery-deferred") + 1, at("inference-machines"));
     assert!(!order::NOT_PORTED.contains(&R) && !order::NOT_PORTED.contains(&M));
-    assert_eq!(order::NOT_PORTED.len(), 25);
+    assert_eq!(order::NOT_PORTED.len(), 24);
+    assert!(at("autotune-resume") < at("retention-put") && at("retention-put") < at("autotune-cancel"));
+}
+
+const RT: &str = "retention PUT ownership pairing";
+
+#[test]
+fn retention_pairs() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let t = dir.path();
+    let pair = Err(format!("{RT}: Core and Rust must move together"));
+    assert_eq!(retention_pairing(t), Ok(()));
+    let toml = t.join("rs/contracts/http/routes.toml");
+    let auth = t.join("core/server/rust-auth.cjs");
+    let account = t.join("core/server/routes/account.cjs");
+    write(&toml, "[[route]]\npath = \"/api/account/retention\"\nowner = \"rust\"\nmethods = [\"GET\", \"PUT\"]\n");
+    assert_eq!(retention_pairing(t), pair);
+    write(&auth, &format!("const OWNED_ROUTES = [\n{CORE_ROW}\n];\n"));
+    assert_eq!(retention_pairing(t), Err(format!("{RT}: Core must refuse the moved writer")));
+    write(&account, "json(res, 403, { error: 'Retention settings are owned by the Rust front.' });\nretention.write(dir, body);\n");
+    assert_eq!(retention_pairing(t), Err(format!("{RT}: Core still writes retention settings")));
+    write(&account, "json(res, 403, { error: 'Retention settings are owned by the Rust front.' });\n// retention.write(dir, body) moved\n");
+    assert_eq!(retention_pairing(t), Ok(()));
+    // GET alone in Rust's row: Core moved, the front did not.
+    write(&toml, "[[route]]\npath = \"/api/account/retention\"\nowner = \"rust\"\nmethods = [\"GET\"]\n");
+    assert_eq!(retention_pairing(t), pair);
+    // Two rows print two lines: never equal to Core's one.
+    write(&toml, "[[route]]\npath = \"/api/account/retention\"\nowner = \"rust\"\n\n[[route]]\npath = \"/api/account/retention\"\nowner = \"rust\"\n");
+    assert_eq!(retention_pairing(t), pair);
+    // A refused table reads as empty.
+    write(&toml, "[[route]]\npath = \"/api/account/retention\"\nmethods = [\"GET\"\n");
+    assert_eq!(retention_pairing(t), pair);
+    write(&auth, "const OWNED_ROUTES = [];\n");
+    assert_eq!(retention_pairing(t), Ok(()));
 }

@@ -39,7 +39,7 @@
 //!                                                 auto-roles-write, chat-mirror, a
 //!                                                 marker pairing (marker_pairings::ALL: lease,
 //!                                                 admission, residual, source-startup, dav-listener,
-//!                                                 index-outbox, media), reranker,
+//!                                                 index-outbox, media), retention-put, reranker,
 //!                                                 inference-machines, or one of the facts
 //!                                                 pairings (facts::ALL: autotune-settings,
 //!                                                 idle-unload-read, model-assignments, preset-read,
@@ -327,6 +327,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                     marker_pairings::auto_roles_write_pairing(t)?;
                 }
                 // The front's direct FEATURES literal against Core's marker (council p22).
+                "retention-put" => release_assemble::account_pairings::retention_pairing(t)?,
                 "reranker" => capability_pairings::reranker_pairing(t)?,
                 "inference-machines" => capability_pairings::machines_pairing(t)?,
                 other if marker_pairings::by_name(other).is_some() => {

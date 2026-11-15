@@ -15,7 +15,8 @@
 //!   unprovable declaration only after the DAV listener pair (`md_rs_deferred`). [`run`] computes each one
 //!   where the script computes it and hands it on, so no caller has to pass a VERDICTS word.
 //!
-//! The reranker settings and inference machines pairings joined [`ORDER`] in council p22 ([`capability_pairings`]).
+//! The retention PUT, reranker settings and inference machines pairings joined [`ORDER`] in council p22
+//! ([`account_pairings`], [`capability_pairings`]).
 //!
 //! [`ORDER`] is the table; `tests/assemble_order.rs` checks it against the script (each step's anchor at a
 //! later line than the one before, every pairing label of the script either answered by one step or listed
@@ -23,7 +24,7 @@
 //!
 //! Inert: nothing in the release path calls it (the `ASSEMBLE_RS_BIN` seam is the root's, p18-1 CONTINUE).
 use crate::{
-    bridged, capability_pairings, facts, features_reader, guard, marker_pairings, model_pairings,
+    account_pairings, bridged, capability_pairings, facts, features_reader, guard, marker_pairings, model_pairings,
     route_pairings,
 };
 use std::path::Path;
@@ -139,6 +140,11 @@ pub const ORDER: &[Step] = &[
         "auto-tune resume ownership pairing",
         &["auto-tune resume ownership pairing"],
     ), // 2348
+    step(
+        "retention-put",
+        "retention PUT ownership pairing",
+        &["retention PUT ownership pairing"],
+    ), // 2394
     step(
         "autotune-cancel",
         "auto-tune cancellation ownership pairing",
@@ -286,7 +292,6 @@ pub const NOT_PORTED: &[&str] = &[
     "native chat executor pairing",
     "Code executor pairing",
     "model downloads read ownership pairing",
-    "retention PUT ownership pairing",
     "account deletion ownership pairing",
     "web-address GET ownership pairing",
     "large-document lock pairing",
@@ -419,6 +424,7 @@ fn run_step(
             v.auto_roles_write = marker_pairings::auto_roles_write_pairing(t)?;
             Ok(())
         }
+        "retention-put" => account_pairings::retention_pairing(t),
         "reranker" => capability_pairings::reranker_pairing(t),
         "inference-machines" => capability_pairings::machines_pairing(t),
         "chat-mirror" => {
@@ -460,6 +466,7 @@ mod tests {
         for p in marker_pairings::ALL {
             assert!(by_name(p.name).is_some(), "marker pairing {} is not in ORDER", p.name);
         }
+        assert!(by_name("retention-put").is_some());
         for n in capability_pairings::NAMES {
             assert!(by_name(n).is_some(), "capability pairing {n} is not in ORDER");
         }
