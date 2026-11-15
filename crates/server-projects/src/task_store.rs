@@ -639,6 +639,11 @@ impl Store {
         self.get_unlocked(id)
     }
 
+    /// The store's `jobs/` directory (jobs.cjs `root`).
+    pub fn jobs_root(&self) -> &Path {
+        &self.root
+    }
+
     /// jobs.cjs `ids`: the names in the directory that are job journals.
     pub fn ids(&self) -> Vec<String> {
         let Ok(entries) = fs::read_dir(&self.root) else {
