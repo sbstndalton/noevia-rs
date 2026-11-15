@@ -12,9 +12,12 @@ pub mod code_lines;
 pub mod conf;
 pub mod dry;
 pub mod env;
+pub mod ovr;
 pub mod reads;
 pub mod rows;
+pub mod running;
 pub mod stamp;
+pub mod switch;
 
 /// Splits bytes into awk records: on `\n`, a last line without its newline is a record too, and an
 /// empty input has none.

@@ -111,7 +111,7 @@ mod tests {
         assert_eq!(check(d.path(), "s", &dg, None, 0, "switch").err().as_deref(), Some("switch_error=dry_run_first (run with DRY=1, read it, then CONFIRM_DRY=<digest>)"));
         assert_eq!(check(d.path(), "s", &dg, Some("x"), 0, "kit").err().as_deref(), Some("kit_error=no_dry_run_recorded"));
         assert!(record(d.path(), "s", &dg, 1000).is_ok());
-        let c = &dg[..12];
+        let c = dg.get(..12).unwrap_or_default();
         assert!(check(d.path(), "s", &dg, Some("bad"), 1100, "kit").is_err());
         assert_eq!(check(d.path(), "s", &dg, Some(c), 1059, "kit").err().as_deref(), Some("kit_error=dry_run_too_recent_59s (read it first; at least 60 s)"));
         assert_eq!(check(d.path(), "s", &dg, Some(c), 4601, "kit").err().as_deref(), Some("kit_error=dry_run_too_old_3601s"));
