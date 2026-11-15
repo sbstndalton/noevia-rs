@@ -37,7 +37,10 @@
 //! ([`WithGates`]): the re-check never calls core, a build whose gate is off makes no facts call, core's
 //! `enabled`, `builder.enabled` and `builder.model` are replaced by this process's, and the decision lines
 //! are written to the data directory's decision log by this process (`chat_brain_run::decision_log`).
-//! Core still answers `loadedModel`, the keep list, the load guard and the provider row.
+//! Core still answers `loadedModel`, the keep list and the load guard. The provider row is this process's
+//! (council p28-3, [`default_engine_from`]): `getProvider(DEFAULT_PROVIDER_ID)` is always the deployment's
+//! own default row, read from the same environment core reads, so the front asks core with
+//! `native: ["engine"]` and core leaves it out (noevia#2903: core's own read threw outside a request).
 
 use crate::research_routes::Research;
 use chat_brain_run::decision_log::DecisionLog;
@@ -97,6 +100,43 @@ pub struct Engine {
     pub json_schema_param: bool,
     /// Header names and values; never logged.
     pub headers: Vec<(String, String)>,
+}
+
+/// The facts this process answers itself and names to core in the facts call (`native`), so core
+/// leaves them out.
+pub const NATIVE_FACTS: [&str; 1] = ["engine"];
+
+/// The builder's engine row answered here: core index.cjs `getProvider(DEFAULT_PROVIDER_ID)` (providers.cjs
+/// `{ ...row, capabilities: effectiveCapabilities(row) }` over the merged view, whose first row is always the
+/// deployment's default: `mergeProviders` drops any shared or account row of that id), then what core's
+/// facts bridge takes of it: `baseUrl` when it is text, `supportsJsonSchema(row)` and the text values of
+/// `providerHeaders(row, {})`. `lookup` is the process environment in production (core reads the same
+/// variables at start: `INFERENCE_BASE_URL || LEMONADE_BASE_URL || default`, `INFERENCE_API_KEY ||
+/// LEMONADE_API_KEY || ''`, `DEFAULT_PROVIDER_ID`, `MODEL_MANAGER_KIND`).
+pub fn default_engine_from(lookup: impl Fn(&str) -> Option<String>) -> Option<Engine> {
+    let (id, row) = crate::provider_routes::default_row_from(lookup);
+    let id = JValue::Str(id);
+    let row = engine_facts::provider::get_provider(std::slice::from_ref(&row), &id, id.as_str()?)?;
+    let headers = match engine_facts::provider::headers(&row, &JValue::Obj(Vec::new())) {
+        Ok(JValue::Obj(pairs)) => pairs
+            .into_iter()
+            .filter_map(|(k, v)| match v {
+                JValue::Str(text) => Some((k, text)),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    Some(Engine {
+        base_url: row.get("baseUrl").as_str().map(str::to_string),
+        json_schema_param: role_engine::supports_json_schema(&row),
+        headers,
+    })
+}
+
+/// [`default_engine_from`] over this process's environment.
+pub fn default_engine() -> Option<Engine> {
+    default_engine_from(|k| std::env::var(k).ok())
 }
 
 /// Header values carry the provider's credential: `Debug` names the headers only.
@@ -233,13 +273,18 @@ pub trait FactsSource: Send + Sync + 'static {
 /// Core over the loopback bridge.
 pub struct Bridge {
     research: Arc<Research>,
+    /// The facts named to core as answered here ([`NATIVE_FACTS`]); empty = core answers them all.
+    native: &'static [&'static str],
 }
 
 impl FactsSource for Bridge {
     fn facts(&self, user: &str, chat: &str, build: bool) -> BoxFut<Result<Facts, String>> {
         let research = Arc::clone(&self.research);
         let phase = if build { "build" } else { "recheck" };
-        let body = serde_json::json!({"user": user, "chatId": chat, "phase": phase});
+        let mut body = serde_json::json!({"user": user, "chatId": chat, "phase": phase});
+        if build && !self.native.is_empty() {
+            body["native"] = serde_json::json!(self.native);
+        }
         Box::pin(async move {
             match research.node_call(FACTS_PATH, &body, FACTS_DEADLINE).await {
                 Some((200, bytes)) => {
@@ -332,6 +377,8 @@ pub struct WithGates<F> {
     gates: Arc<dyn Gates>,
     /// Where the decision lines go: this process's own decision log, or (`None`) core's over the bridge.
     log: Option<Arc<DecisionLog>>,
+    /// The engine row answered here ([`default_engine_from`]), put over core's; `None` keeps core's.
+    engine: Option<Option<Engine>>,
 }
 
 impl<F: FactsSource> WithGates<F> {
@@ -340,7 +387,14 @@ impl<F: FactsSource> WithGates<F> {
             core: Arc::new(core),
             gates,
             log: None,
+            engine: None,
         }
+    }
+
+    /// The builder's engine row answered here, not by core (`getProvider(DEFAULT_PROVIDER_ID)`).
+    pub fn with_engine(mut self, engine: Option<Engine>) -> Self {
+        self.engine = Some(engine);
+        self
     }
 
     /// The decision lines written here (`recordDecision('chat-brain', entry)` for each object, as core's
@@ -356,6 +410,7 @@ impl<F: FactsSource> FactsSource for WithGates<F> {
         Box::pin(gated_facts(
             Arc::clone(&self.core),
             Arc::clone(&self.gates),
+            self.engine.clone(),
             user.to_string(),
             chat.to_string(),
             build,
@@ -393,6 +448,7 @@ async fn off_thread<T: Send + 'static>(
 async fn gated_facts<F: FactsSource>(
     core: Arc<F>,
     gates: Arc<dyn Gates>,
+    engine: Option<Option<Engine>>,
     user: String,
     chat: String,
     build: bool,
@@ -417,6 +473,9 @@ async fn gated_facts<F: FactsSource>(
         b.enabled = builder_on;
         if let Some(model) = model {
             b.model = model;
+        }
+        if let Some(engine) = engine {
+            b.engine = engine;
         }
     }
     Ok(facts)
@@ -624,17 +683,31 @@ pub struct FrontBrain<F> {
 
 impl FrontBrain<Bridge> {
     pub fn new(research: Arc<Research>, data_dir: PathBuf) -> Self {
-        Self::with_facts(Bridge { research }, data_dir, Arc::new(StderrLog))
+        Self::with_facts(
+            Bridge {
+                research,
+                native: &[],
+            },
+            data_dir,
+            Arc::new(StderrLog),
+        )
     }
 }
 
 impl FrontBrain<WithGates<Bridge>> {
-    /// Core's facts with the runner's and the builder's gates answered by `gates` ([`WithGates`]).
-    /// The decision lines go to this process's decision log in the data directory (core's `DATA_DIR`).
+    /// Core's facts with the runner's and the builder's gates answered by `gates` ([`WithGates`]) and the
+    /// engine row by this process's environment ([`default_engine`]). The decision lines go to this
+    /// process's decision log in the data directory (core's `DATA_DIR`).
     pub fn with_gates(research: Arc<Research>, data_dir: PathBuf, gates: Arc<dyn Gates>) -> Self {
         let log = DecisionLog::new(&data_dir);
+        let bridge = Bridge {
+            research,
+            native: &NATIVE_FACTS,
+        };
         Self::with_facts(
-            WithGates::new(Bridge { research }, gates).with_log(log),
+            WithGates::new(bridge, gates)
+                .with_log(log)
+                .with_engine(default_engine()),
             data_dir,
             Arc::new(StderrLog),
         )

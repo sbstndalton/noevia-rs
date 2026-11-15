@@ -42,7 +42,7 @@
 
 use crate::provider_files::{self, CHATGPT_ID, CHATGPT_KIND};
 use crate::provider_test_routes::{
-    default_provider_id, endpoint_approved, http_prefixed, or_empty, origin_of, read_body,
+    endpoint_approved, http_prefixed, or_empty, origin_of, read_body,
     trimmed_address, BodyError,
 };
 use crate::{identity, reply, App};
@@ -311,7 +311,12 @@ struct Deployment {
 }
 
 fn deployment() -> Deployment {
-    let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+    deployment_from(|k| std::env::var(k).ok())
+}
+
+/// [`deployment`] over any environment lookup (an empty value counts as unset, as `||` does in core).
+fn deployment_from(lookup: impl Fn(&str) -> Option<String>) -> Deployment {
+    let env = |k: &str| lookup(k).filter(|v| !v.is_empty());
     let kind = env("MODEL_MANAGER_KIND").unwrap_or_else(|| {
         if env("LEMONADE_BASE_URL").is_some() {
             "lemonade".into()
@@ -320,7 +325,7 @@ fn deployment() -> Deployment {
         }
     });
     Deployment {
-        id: default_provider_id(),
+        id: env("DEFAULT_PROVIDER_ID").unwrap_or_else(|| "default".into()),
         label: env("DEFAULT_PROVIDER_LABEL").unwrap_or_else(|| "Local inference".into()),
         base_url: env("INFERENCE_BASE_URL")
             .or_else(|| env("LEMONADE_BASE_URL"))
@@ -354,6 +359,15 @@ impl Deployment {
         }
         JValue::Obj(items)
     }
+}
+
+/// The deployment's default row as core's workspace puts it first in every merged view (with its key),
+/// and the id core's `DEFAULT_PROVIDER_ID` names. `getProvider(DEFAULT_PROVIDER_ID)` always answers this
+/// row: a shared or account row of that id is dropped from the view (`mergeProviders`).
+pub(crate) fn default_row_from(lookup: impl Fn(&str) -> Option<String>) -> (String, JValue) {
+    let dep = deployment_from(lookup);
+    let row = dep.row();
+    (dep.id, row)
 }
 
 /// One row of the merged view with its key opened.
