@@ -267,7 +267,14 @@ pub struct CasePaths {
     pub owned: PathBuf,
     pub sources: PathBuf,
     pub tests: PathBuf,
+    /// The Rust synthetic command (`code-verify-fixture`); None = core's JS fixture files.
+    pub fixture: Option<PathBuf>,
 }
+
+/// Where a Rust `code-verify-fixture` is mounted in the verifier as the synthetic command.
+pub const FIXTURE_COMMAND: &str = "/qualification/bin/verify-fixture";
+/// What `docker top` shows while core's JS synthetic command runs.
+pub const NODE_COMMAND: &str = "node verify.cjs";
 
 pub fn witnessed(mode: &str) -> bool {
     WITNESSED.contains(&mode)
@@ -303,7 +310,11 @@ pub fn case_compose(
         "copy-deadline" => "1",
         _ => "15000",
     };
-    env.insert("CODE_VERIFY".into(), json!("synthetic|node verify.cjs"));
+    let command = match &paths.fixture {
+        None => NODE_COMMAND.to_owned(),
+        Some(_) => FIXTURE_COMMAND.to_owned(),
+    };
+    env.insert("CODE_VERIFY".into(), json!(format!("synthetic|{command}")));
     env.insert("CODE_VERIFY_WALL_MS".into(), json!(wall));
     env.insert("CODE_VERIFY_TAIL_BYTES".into(), json!("1024"));
     env.insert("VERIFY_MIN_UPTIME_MS".into(), json!("60000"));
@@ -323,12 +334,20 @@ pub fn case_compose(
         volumes.insert("proof".into(), json!({"name": format!("{name}-proof")}));
         mounts.push(json!({"type": "volume", "source": "proof", "target": "/qualification-proof"}));
     }
+    if let Some(bin) = &paths.fixture {
+        mounts.push(json!({"type": "bind", "source": path_str(bin)?, "target": FIXTURE_COMMAND, "read_only": true}));
+    }
     if mode == "copy-descendant" {
         env.insert(
             "PATH".into(),
             json!("/qualification/bin:/usr/local/bin:/usr/bin:/bin"),
         );
-        mounts.push(json!({"type": "bind", "source": path_str(&paths.tests.join("native-verifier-git-wrapper.cjs"))?, "target": "/qualification/bin/git", "read_only": true}));
+        // The same multi-call binary is the Git wrapper when its argv[0] is `git`.
+        let wrapper = match &paths.fixture {
+            None => paths.tests.join("native-verifier-git-wrapper.cjs"),
+            Some(bin) => bin.clone(),
+        };
+        mounts.push(json!({"type": "bind", "source": path_str(&wrapper)?, "target": "/qualification/bin/git", "read_only": true}));
     }
     if mode == "clone" {
         mounts.push(json!({"type": "bind", "source": path_str(&paths.owned.join("clone-fixture"))?, "target": "/qualification/clone-fixture", "read_only": true}));
@@ -391,10 +410,23 @@ pub fn check_inspect(initial: &Value, mode: &str) -> Result<(), Fail> {
     Ok(())
 }
 
+/// With the Rust synthetic command: it is a read-only bind at [`FIXTURE_COMMAND`].
+pub fn check_fixture_mount(initial: &Value) -> Result<(), Fail> {
+    ensure(
+        mount(initial, FIXTURE_COMMAND, "bind").is_some_and(|m| !truthy(m.get("RW"))),
+        "the synthetic command is not a read-only bind",
+    )
+}
+
 /// `docker top` output: whether the synthetic command is running, and the task count
 /// (`tasks.trim().split('\n').length - 1`).
 pub fn read_top(tasks: &str) -> (bool, usize) {
-    let seen = tasks.contains("node verify.cjs");
+    read_top_with(tasks, NODE_COMMAND)
+}
+
+/// [`read_top`] for the synthetic command `command` ([`NODE_COMMAND`] or [`FIXTURE_COMMAND`]).
+pub fn read_top_with(tasks: &str, command: &str) -> (bool, usize) {
+    let seen = tasks.contains(command);
     let lines = tasks.trim_matches(js_space).split('\n').count();
     (seen, lines.saturating_sub(1))
 }
@@ -616,6 +648,11 @@ pub struct Run {
     /// `code-verify-qualify-client` binary (crate code-verify), mounted alone and run as the
     /// client container's entrypoint with the same `MODE HEAD` arguments. See [`Run::with_client`].
     pub client: Option<PathBuf>,
+    /// The synthetic command: None = core's JS files (`native-verifier-command.cjs` copied into
+    /// the repository, run by the image's `node`); Some = a Rust `code-verify-fixture` binary,
+    /// mounted read-only at [`FIXTURE_COMMAND`] (and as the copy-descendant Git wrapper). See
+    /// [`Run::with_fixture`].
+    pub fixture: Option<PathBuf>,
 }
 
 /// The gate and the argument checks; the profile is read and checked before anything starts.
@@ -652,6 +689,7 @@ pub fn prepare(args: &[String], gha: Option<&str>, gate: Option<&str>) -> Result
         run_id,
         owned,
         client: None,
+        fixture: None,
     })
 }
 
@@ -713,6 +751,29 @@ impl Run {
         Ok(self)
     }
 
+    /// `CODE_VERIFY_QUALIFY_FIXTURE`: unset or empty keeps core's JS synthetic command (today's
+    /// run, byte for byte); else the path of a `code-verify-fixture` binary: a regular file that
+    /// everyone may read and execute (the worker runs it as uid 1003, the Git wrapper as 1002), with
+    /// a mount-safe path. It runs in the built image, so it must suit the image's libc.
+    pub fn with_fixture(mut self, fixture: Option<&str>) -> Result<Run, Fail> {
+        let Some(path) = fixture.filter(|p| !p.is_empty()) else {
+            return Ok(self);
+        };
+        let path = std::fs::canonicalize(path).map_err(|e| format!("qualification fixture: {e}"))?;
+        let meta = std::fs::metadata(&path).map_err(|e| format!("qualification fixture: {e}"))?;
+        use std::os::unix::fs::PermissionsExt;
+        ensure(
+            meta.is_file() && meta.permissions().mode() & 0o005 == 0o005,
+            "qualification fixture must be a file everyone may read and execute",
+        )?;
+        ensure(
+            !path_str(&path)?.contains(','),
+            "Docker mount source cannot contain a comma",
+        )?;
+        self.fixture = Some(path);
+        Ok(self)
+    }
+
     /// The client container's arguments after `docker`: today's Node client, or the Rust binary
     /// mounted alone (no core checkout, no JS) as the entrypoint. Same name, limits, user,
     /// environment, socket and witness mounts, image, `MODE HEAD`.
@@ -763,6 +824,7 @@ impl Run {
             owned: self.owned.clone(),
             sources: work.join("workspaces"),
             tests: self.tests.clone(),
+            fixture: self.fixture.clone(),
         }
     }
 
@@ -806,11 +868,13 @@ impl Run {
         let repo = paths.sources.join("synthetic");
         mkdir(&repo, Some(0o755))?;
         git(&repo, &["init", "--quiet", "-b", "main"])?;
-        copy(&self.tests.join("native-verifier-command.cjs"), &repo.join("verify.cjs"))?;
-        copy(
-            &self.tests.join("native-verifier-output.cjs"),
-            &repo.join("native-verifier-output.cjs"),
-        )?;
+        if self.fixture.is_none() {
+            copy(&self.tests.join("native-verifier-command.cjs"), &repo.join("verify.cjs"))?;
+            copy(
+                &self.tests.join("native-verifier-output.cjs"),
+                &repo.join("native-verifier-output.cjs"),
+            )?;
+        }
         std::fs::write(
             repo.join("case.txt"),
             if mode == "copy-deadline" { "pass" } else { mode },
@@ -907,7 +971,11 @@ impl Run {
             .trim_matches(js_space)
             .to_owned();
         ensure(!id.is_empty(), "the verifier container has no id")?;
-        check_inspect(&inspect(&id)?, mode)?;
+        let initial = inspect(&id)?;
+        check_inspect(&initial, mode)?;
+        if self.fixture.is_some() {
+            check_fixture_mount(&initial)?;
+        }
         if mode == "root-gid" {
             ensure(
                 docker(&["wait", &id])?.trim_matches(js_space) == "1",
@@ -967,7 +1035,8 @@ impl Run {
                         }
                     }
                 }
-                let (seen, count) = read_top(&tasks);
+                let command = if self.fixture.is_some() { FIXTURE_COMMAND } else { NODE_COMMAND };
+                let (seen, count) = read_top_with(&tasks, command);
                 worker_seen |= seen;
                 maximum = maximum.max(count);
                 if mode == "disconnect" && worker_seen && !cancel_sent {
@@ -1069,6 +1138,7 @@ mod tests {
             owned: PathBuf::from("/o"),
             sources: PathBuf::from("/o/3/workspaces"),
             tests: PathBuf::from("/c/code-sandbox/tests"),
+            fixture: None,
         }
     }
 
@@ -1186,6 +1256,73 @@ mod tests {
     }
 
     #[test]
+    fn rust_fixture_selector_changes_only_the_command_and_its_mounts() -> Result<(), Fail> {
+        let service = check_profile(&profile()?)?;
+        let at = |v: &Value, p: &str| v.pointer(p).cloned().unwrap_or(Value::Null);
+        let rust = CasePaths { fixture: Some(PathBuf::from("/b/code-verify-fixture")), ..paths() };
+        let bin = json!({"type": "bind", "source": "/b/code-verify-fixture", "target": FIXTURE_COMMAND, "read_only": true});
+        for mode in CASES {
+            let node = case_compose(&service, mode, "img", "R-9", &paths())?;
+            let mut with = case_compose(&service, mode, "img", "R-9", &rust)?;
+            let command = at(&with, "/services/code-verify/environment/CODE_VERIFY");
+            if mode == "admission-early-control" {
+                assert_eq!(command, json!("synthetic|/bin/false"));
+            } else {
+                assert_eq!(command, json!("synthetic|/qualification/bin/verify-fixture"), "{mode}");
+            }
+            let Some(Value::Array(volumes)) = with.pointer_mut("/services/code-verify/volumes") else {
+                return fail("no volumes");
+            };
+            let index = volumes.iter().position(|v| *v == bin).ok_or("fixture is not mounted")?;
+            volumes.remove(index);
+            if mode == "copy-descendant" {
+                // The Git wrapper is the same binary under argv[0] `git`.
+                let git = volumes.iter_mut().find(|v| v.get("target") == Some(&json!("/qualification/bin/git"))).ok_or("no git")?;
+                assert_eq!(git.get("source"), Some(&json!("/b/code-verify-fixture")));
+                *git = json!({"type": "bind", "source": "/c/code-sandbox/tests/native-verifier-git-wrapper.cjs", "target": "/qualification/bin/git", "read_only": true});
+            }
+            if let Some(Value::Object(env)) = with.pointer_mut("/services/code-verify/environment") {
+                env.insert("CODE_VERIFY".into(), at(&node, "/services/code-verify/environment/CODE_VERIFY"));
+            }
+            assert_eq!(with, node, "{mode}: only the command and its mounts differ");
+        }
+        assert_eq!(read_top_with("H\n9 1 1003 /qualification/bin/verify-fixture\n", FIXTURE_COMMAND), (true, 1));
+        // The escaped descendant runs under another argv[0], so it never counts as the command.
+        assert_eq!(read_top_with("H\n9 1 1003 node verify.cjs\n12 1 1003 verify-fixture-hold\n", FIXTURE_COMMAND), (false, 2));
+        let mut good = json!({"Mounts": [{"Destination": FIXTURE_COMMAND, "Type": "bind", "RW": false}]});
+        check_fixture_mount(&good)?;
+        if let Some(rw) = good.pointer_mut("/Mounts/0/RW") {
+            *rw = json!(true);
+        }
+        assert!(check_fixture_mount(&good).is_err());
+        assert!(check_fixture_mount(&json!({"Mounts": []})).is_err());
+        Ok(())
+    }
+
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn with_fixture_checks_the_binary() {
+        use std::os::unix::fs::PermissionsExt;
+        assert!(run_for(None).with_fixture(None).unwrap().fixture.is_none());
+        assert!(run_for(None).with_fixture(Some("")).unwrap().fixture.is_none());
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("code-verify-fixture");
+        std::fs::write(&bin, b"#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let path = bin.to_str().unwrap();
+        assert!(run_for(None).with_fixture(Some(path)).is_err(), "owner-only is not runnable by uid 1003");
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let run = run_for(None).with_fixture(Some(path)).unwrap();
+        assert_eq!(run.fixture, Some(std::fs::canonicalize(&bin).unwrap()));
+        assert!(run_for(None).with_fixture(Some(dir.path().to_str().unwrap())).is_err());
+        assert!(run_for(None).with_fixture(Some("/nonexistent/qa-fixture")).is_err());
+        let comma = dir.path().join("a,b");
+        std::fs::write(&comma, b"x").unwrap();
+        std::fs::set_permissions(&comma, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(run_for(None).with_fixture(Some(comma.to_str().unwrap())).is_err());
+    }
+
+    #[test]
     fn inspect_checks() -> Result<(), Fail> {
         let good = json!({"Config": {"User": "0:0"}, "HostConfig": {"ReadonlyRootfs": true, "NetworkMode": "none",
             "Privileged": false, "CapAdd": ["SETUID", "SETGID"], "CapDrop": ["ALL"], "PortBindings": null,
@@ -1251,6 +1388,7 @@ mod tests {
             run_id: "qa-run".into(),
             owned: PathBuf::from("/qa/owned"),
             client,
+            fixture: None,
         }
     }
 

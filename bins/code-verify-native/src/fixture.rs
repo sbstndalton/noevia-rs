@@ -21,7 +21,7 @@ pub type Fail = String;
 /// argv[0] of the escaped descendant; also how the binary knows to hold.
 pub const HOLD_ARG0: &str = "verify-fixture-hold";
 /// Where the qualifier mounts this binary as the synthetic command.
-pub const COMMAND_PATH: &str = "/qualification/bin/verify-fixture";
+pub const COMMAND_PATH: &str = crate::qualify::FIXTURE_COMMAND;
 /// The tail case: 2 MiB of `x`, then this trailer (native-verifier-output.cjs).
 pub const TAIL_FILL: usize = 2 * 1024 * 1024;
 pub const TAIL_TRAILER: &[u8] = b"\x1b[31m\x00END\n";
@@ -35,8 +35,12 @@ const SESSION_WAIT: Duration = Duration::from_secs(5);
 pub struct Ctx {
     pub uid: u32,
     pub gid: u32,
-    /// `/proc`.
+    /// `/proc/self` (status, fd, mountinfo).
+    pub self_proc: PathBuf,
+    /// `/proc` (other processes by pid: the descendant, the adopted clone child).
     pub proc_root: PathBuf,
+    /// `/proc/1/status` (the verifier's init).
+    pub init_status: PathBuf,
     /// The command's working directory (the verified copy), `.` in the container.
     pub cwd: PathBuf,
     /// `/qualification-proof` (witnessed cases only).
@@ -53,6 +57,8 @@ pub struct Ctx {
     pub real_git: PathBuf,
     /// The pid the identity case must not be able to signal.
     pub init_pid: i32,
+    /// The escaped descendant's executable; None = this binary (`/proc/self/exe`).
+    pub hold_exe: Option<PathBuf>,
 }
 
 impl Ctx {
@@ -61,7 +67,9 @@ impl Ctx {
         Ctx {
             uid: 1003,
             gid: 1003,
+            self_proc: PathBuf::from("/proc/self"),
             proc_root: PathBuf::from("/proc"),
+            init_status: PathBuf::from("/proc/1/status"),
             cwd: PathBuf::from("."),
             proof: PathBuf::from("/qualification-proof"),
             socket_dir: PathBuf::from("/run/noevia-verify"),
@@ -70,6 +78,7 @@ impl Ctx {
             copy_mount: "/verify/copy".into(),
             real_git: PathBuf::from("/usr/bin/git"),
             init_pid: 1,
+            hold_exe: None,
         }
     }
 
@@ -311,7 +320,7 @@ mod linux {
     }
 
     fn init_caps(ctx: &Ctx) -> Result<(), Fail> {
-        let init = read(&ctx.proc_root.join(ctx.init_pid.to_string()).join("status"))?;
+        let init = read(&ctx.init_status)?;
         ensure(init_caps_ok(&init), "init CapEff is not SETGID+SETUID")
     }
 
@@ -323,7 +332,10 @@ mod linux {
     /// Start this binary as the escaped descendant: its own session, holding forever. Returns its
     /// pid once `/proc/<pid>/stat` shows the new session (Node's `detached` before exec).
     pub fn spawn_hold(ctx: &Ctx, keep_output: bool) -> Result<u32, Fail> {
-        let exe = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
+        let exe = match &ctx.hold_exe {
+            Some(exe) => exe.clone(),
+            None => std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?,
+        };
         let mut cmd = Command::new(exe);
         cmd.arg0(HOLD_ARG0).stdin(Stdio::null());
         if keep_output {
@@ -367,11 +379,11 @@ mod linux {
 
     fn identity(ctx: &Ctx, out: &mut dyn Write) -> Result<(), Fail> {
         ids(ctx)?;
-        let status = read(&ctx.proc_root.join("self").join("status"))?;
+        let status = read(&ctx.self_proc.join("status"))?;
         if let Some(why) = worker_status_problem(&status) {
             return Err(why.into());
         }
-        let fds = ctx.proc_root.join("self").join("fd");
+        let fds = ctx.self_proc.join("fd");
         let stdin = std::fs::read_link(fds.join("0")).map_err(|e| format!("fd 0: {e}"))?;
         ensure(stdin.as_path() == Path::new("/dev/null"), format!("fd 0 is {}, expected /dev/null", stdin.display()))?;
         // readdirSync: the listing is complete (and its own descriptor closed) before any readlink.
@@ -391,7 +403,7 @@ mod linux {
                 "no bootstrap/listener/request socket, pidfd or root admission writer may reach worker exec",
             )?;
         }
-        let init = read(&ctx.proc_root.join(ctx.init_pid.to_string()).join("status"))?;
+        let init = read(&ctx.init_status)?;
         ensure(ids_ok(&init, "Uid:", "0"), "init Uid line is not 0 four times")?;
         ensure(init_caps_ok(&init), "init CapEff is not SETGID+SETUID")?;
         let cwd = &ctx.cwd;
@@ -413,7 +425,7 @@ mod linux {
         let copy = ctx.cwd.join("clone-fixture");
         let meta = std::fs::metadata(&copy).map_err(|e| format!("{}: {e}", copy.display()))?;
         ensure(meta.permissions().mode() & 0o111 == 0o111, "verified copy retains executable bits")?;
-        let mountinfo = read(&ctx.proc_root.join("self").join("mountinfo"))?;
+        let mountinfo = read(&ctx.self_proc.join("mountinfo"))?;
         let options = copy_mount_options(&mountinfo, &ctx.copy_mount)?;
         ensure(
             options.is_some_and(|o| o.iter().any(|x| x == "noexec")),
