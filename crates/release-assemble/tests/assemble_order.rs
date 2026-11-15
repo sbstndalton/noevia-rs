@@ -202,10 +202,19 @@ fn labelled(steps: &[String], r: &Result<order::Verdicts, String>) -> bool {
             if last.name == "mcp-discovery-deferred" {
                 return msg.starts_with("MCP discovery ownership pairing");
             }
-            last.labels.iter().any(|l| msg.starts_with(l))
+            // close-out's first three refusals are built from "$label" in get_only_pair (not in its labels).
+            let built: &[&str] = if last.name == "close-out" { CLOSE_OUT_BUILT } else { &[] };
+            last.labels.iter().chain(built).any(|l| msg.starts_with(l))
         }
     }
 }
+
+/// The labels get_only_pair builds for the close-out step (script lines 2803-2805).
+const CLOSE_OUT_BUILT: &[&str] = &[
+    "health check ownership pairing",
+    "auto-roles read ownership pairing",
+    "workspace list ownership pairing",
+];
 
 #[test]
 fn an_empty_tree_is_answered_by_the_step_it_stops_at() {
