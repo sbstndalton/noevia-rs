@@ -151,6 +151,13 @@ jobs:
         run: cargo test --locked -p noevia-laya --test capability
       - name: Compiled native capability and no fallback on engine failure
         run: cargo test --locked -p noevia-laya --features native-laya --test capability
+      - name: Image health probe exits as the production HEALTHCHECK's python urllib probe does
+        env:
+          LAYA_HEALTH_ORACLE_PYTHON: python3
+          LAYA_HEALTH_ORACLE_REQUIRED: "1"
+        run: |
+          cargo test --locked -p urlopen-probe
+          cargo test --locked -p noevia-laya --bins --test healthcheck
 
   docling-native:
     needs: changes
@@ -182,6 +189,9 @@ jobs:
           cargo run --locked -p docling-service --example gen-fixtures -- "$NOEVIA_DOCLING_REFERENCE" /tmp/docling-http.json
           cmp /tmp/docling-http.json crates/docling-service/tests/fixtures/python-http.v1.json
       - name: Native HTTP, frames, cancellation, actual fake-engine worker and the hostile differential against the retired Python server
+        env:
+          DOCLING_HEALTH_ORACLE_PYTHON: python3
+          DOCLING_HEALTH_ORACLE_REQUIRED: "1"
         run: cargo test --locked -p docling-service
       - name: Actual binary refuses omitted compiled capability before spawn, whatever the retired selector says
         run: cargo test --locked -p noevia-docling --test capability
