@@ -76,3 +76,4 @@ pub mod static_marker;
 pub mod tar;
 pub mod tree;
 pub mod web_address_pairings;
+pub mod worker_pairings;

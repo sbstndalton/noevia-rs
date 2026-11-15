@@ -19,7 +19,8 @@
 //! (large-document lock, project source work, source jobs with the source job store) in council p25
 //! ([`source_pairings`]), with the model downloads read pairing ([`downloads_pairing`], its residual
 //! fallback probe answered `no` without node), the chat move pairings ([`chat_move_pairing`]) and the
-//! auto-tune read and runner pairings ([`autotune_pairing`]).
+//! auto-tune read and runner pairings ([`autotune_pairing`]) and the budget watch and calibration worker
+//! pairings ([`worker_pairings`]).
 //! The retention PUT, account deletion, reranker settings and inference machines pairings joined [`ORDER`] in council p22
 //! ([`account_pairings`], [`capability_pairings`]).
 //!
@@ -30,7 +31,7 @@
 //! Inert: nothing in the release path calls it (the `ASSEMBLE_RS_BIN` seam is the root's, p18-1 CONTINUE).
 use crate::{
     account_pairings, autotune_pairing, bridged, capability_pairings, chat_move_pairing, downloads_pairing, facts, features_reader, guard, marker_pairings, model_pairings,
-    route_pairings, source_pairings, web_address_pairings,
+    route_pairings, source_pairings, web_address_pairings, worker_pairings,
 };
 use std::path::Path;
 
@@ -105,6 +106,8 @@ pub const ORDER: &[Step] = &[
         &["calibration start/read ownership pairing"],
     ), // 1416
     step("mcp-discovery", "MCP discovery ownership pairing", &["MCP discovery ownership pairing"]), // 1590
+    step("budget-watch", "budget watch pairing", &["budget watch pairing"]), // 1625
+    step("calibration-worker", "calibration worker pairing", &["calibration worker pairing"]), // 1648
     step(
         "autotune-settings",
         "auto-tune settings ownership pairing",
@@ -332,8 +335,6 @@ pub const NOT_PORTED: &[&str] = &[
     "chat turn pairing",
     "Diary route ownership pairing",
     "diary backup worker pairing",
-    "budget watch pairing",
-    "calibration worker pairing",
     "native chat executor pairing",
     "Code executor pairing",
 ];
@@ -469,6 +470,8 @@ fn run_step(
         "source-jobs" => source_pairings::source_jobs_pairing(t),
         "model-downloads" => downloads_pairing::model_downloads_pairing(t),
         "autotune" => autotune_pairing::autotune_pairing(t),
+        "budget-watch" => worker_pairings::budget_watch_pairing(t),
+        "calibration-worker" => worker_pairings::calibration_worker_pairing(t),
         "chat-move" => chat_move_pairing::chat_move_pairing(t, v.chat_mirror_paired),
         "chat-mirror" => {
             v.chat_mirror_paired = marker_pairings::chat_mirror_pairing(t)?;
