@@ -329,7 +329,7 @@ pub fn text_result(text: &str, is_error: bool) -> JValue {
     JValue::obj(pairs)
 }
 
-fn rpc_error(id: &JValue, code: f64, message: &str) -> JValue {
+pub fn rpc_error(id: &JValue, code: f64, message: &str) -> JValue {
     JValue::obj([
         ("jsonrpc", JValue::from("2.0")),
         ("id", nullish_to_null(id)),
@@ -343,7 +343,7 @@ fn rpc_error(id: &JValue, code: f64, message: &str) -> JValue {
     ])
 }
 
-fn rpc_ok(id: &JValue, result: JValue) -> JValue {
+pub fn rpc_ok(id: &JValue, result: JValue) -> JValue {
     JValue::obj([
         ("jsonrpc", JValue::from("2.0")),
         ("id", nullish_to_null(id)),

@@ -402,6 +402,11 @@ async fn server_main() -> ExitCode {
     let mut stop_wait = stop_rx.clone();
     let backup_stop = stop_tx.clone();
     let diary_backup = noevia_server::diary_backup::spawn(&app, stop_rx.clone());
+    // The in-app MCP server's listener for the project tools (NOEVIA_RUST_INAPP_SERVER, off by
+    // default: nothing binds). It ends with the server.
+    let _inapp_server =
+        noevia_server::inapp_server::spawn(&app, &|k: &str| std::env::var(k).ok(), stop_rx.clone())
+            .await;
     // sbstndalton/noevia#1264: Node's projects.json / free-chats.json writes, loopback only.
     let switch = app.config.rust_projects;
     if let (Some(cfg), Some(data_dir)) = (

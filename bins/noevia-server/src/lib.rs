@@ -57,6 +57,7 @@ pub mod health_routes;
 pub mod identity;
 pub mod idle_unload_read;
 #[cfg(feature = "rust-storage-reads")]
+pub mod inapp_server;
 pub mod inapp_writes;
 pub mod inference_machines;
 pub mod kiwix_tools;

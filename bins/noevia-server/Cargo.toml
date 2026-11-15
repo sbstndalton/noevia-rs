@@ -108,6 +108,7 @@ secret-envelope = { path = "../../crates/secret-envelope" }
 secrets-rotate = { path = "../../crates/secrets-rotate" }
 ssrf-policy = { path = "../../crates/ssrf-policy" }
 mcp-frame = { path = "../../crates/mcp-frame" }
+mcp-internal = { path = "../../crates/mcp-internal" }
 tool-rate-limit = { path = "../../crates/tool-rate-limit" }
 drive-tools = { path = "../../crates/drive-tools" }
 mcp-servers = { path = "../../crates/mcp-servers" }

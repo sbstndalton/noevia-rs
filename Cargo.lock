@@ -2461,6 +2461,7 @@ dependencies = [
  "llamacpp-presets",
  "long-profile",
  "mcp-frame",
+ "mcp-internal",
  "mcp-servers",
  "model-manager-proxy",
  "model-pull",
