@@ -84,6 +84,8 @@ pub mod mcp_egress;
 #[cfg(feature = "rust-storage-reads")]
 pub mod mcp_manifest;
 #[cfg(feature = "rust-storage-reads")]
+pub mod mcp_route;
+#[cfg(feature = "rust-storage-reads")]
 pub mod mcp_routes;
 #[cfg(feature = "rust-storage-reads")]
 pub mod mcp_tools;

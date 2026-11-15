@@ -1,0 +1,495 @@
+//! Which server a tool call goes to, decided by the front (pool item 2, council p26): core
+//! `mcp-wiring.cjs` `routeMcpTool`, `operatorServerFor`, `executeOperatorToolCall` and the head of
+//! `executeMcpToolCall`, over this front's own discovery snapshot, followed by the call itself
+//! ([`mcp_call::execute`], track R5's) and the reducer core runs on a successful result
+//! (`tool-result-reduce.cjs`, ported in `chat-turn`'s `reduce.rs`). With this, Node's
+//! `executeMcpToolCall` is one request, and the native chat loop can run an MCP tool without Node.
+//!
+//! The rules (#865, #891):
+//!
+//! - a call names a tool and, when the model was shown it in a server's box, that server. With a
+//!   server, only that server's offer of the name is taken (`ERROR: unknown tool "x" on MCP server
+//!   "s"` otherwise), even if another server offers the name;
+//! - without one, a name only one server offers goes to it; a name two servers offer is refused,
+//!   never guessed (guessing sends the call, and that server's credential, somewhere the model was
+//!   not shown); a name nobody offers is `ERROR: unknown tool "x"`;
+//! - noevia's own fixed callers (deep research's search and extract) take the one operator server
+//!   offering the name: directory servers neither take the call nor make it ambiguous. With no such
+//!   server, or two, nothing is sent and the caller gets core's thrown `publicMessage`;
+//! - a server the snapshot routes to that is no longer configured, the project-file-edit refusal and
+//!   everything after are [`mcp_call::execute`]'s, unchanged.
+//!
+//! The Nextcloud pass-through is the one credential Node supplies (it holds the storage connection).
+//! Core reads it only for a call routed to an `auth=nextcloud` server with no approved edit target, so a
+//! routed request that did not carry it gets [`Outcome::NeedsNextcloud`] when it routes there: nothing has
+//! been sent, and Node asks again with `nextcloud` (an object, or `null` for none). A request that
+//! carries `nextcloud` (even `null`) is never answered that way.
+//!
+//! Switch: `NOEVIA_RUST_MCP_ROUTE=1`, together with track R5's `NOEVIA_RUST_MCP_CALLS=1` (the routed call
+//! runs R5's executor). Either off, `POST /v1/mcp/call-routed` is a 404 and nothing in core asks it.
+//!
+//! Named differences from core:
+//!
+//! - core routes over the snapshot it last fetched from this front (`mcpState`, refreshed in the
+//!   background at most every few seconds); the front routes over its current one. A snapshot this front
+//!   cannot produce routes as core's cleared state does: nothing is offered.
+//! - core's log lines go to stderr here, in core's words.
+use crate::mcp_call::{execute, Answer, Backend, Request};
+use crate::mcp_discovery_actor::{Entry, ServerSpec, Snapshot};
+use js_json::JValue;
+use std::sync::{Mutex, OnceLock};
+use tool_rate_limit::RateLimit;
+
+/// The switch of the routed call (see the module docs).
+pub const SWITCH: &str = "NOEVIA_RUST_MCP_ROUTE";
+
+/// Whether `NOEVIA_RUST_MCP_ROUTE=1` (read once).
+pub fn enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var(SWITCH).as_deref() == Ok("1"))
+}
+
+/// core `executeOperatorToolCall`'s `publicMessage` when no single operator server offers the name.
+pub const NOT_CONFIGURED: &str = "Web search is not configured on this server.";
+
+/// core `TOOL_RESULT_CAP` (toolboxes.cjs), the executor's `resultCap`.
+pub const RESULT_CAP: usize = 8000;
+
+/// The servers offering one name, as core's `mcpState.offers.get(name)`: a `Map(serverId -> entry)`, so
+/// each server once, in the order it was first seen, with the LAST offer of that server for the name.
+pub fn offered<'a>(snap: &'a Snapshot, name: &str) -> Vec<(&'a str, &'a Entry)> {
+    let mut out: Vec<(&'a str, &'a Entry)> = Vec::new();
+    for e in snap.offers.iter().filter(|e| e.name == name) {
+        match out.iter_mut().find(|(id, _)| *id == e.server.as_str()) {
+            Some(slot) => slot.1 = e,
+            None => out.push((e.server.as_str(), e)),
+        }
+    }
+    out
+}
+
+/// What [`route`] decided.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Routed {
+    /// The server the call goes to (core `known.serverId`).
+    Server(String),
+    /// Refused: the text the model gets, and core's log line when core writes one.
+    Refused { text: String, log: Option<String> },
+}
+
+/// core `routeMcpTool(name, serverId)`. `server` is `None` for core's `undefined`/`null`; an empty
+/// string is a server id like any other (and offers nothing).
+pub fn route(snap: &Snapshot, name: &str, server: Option<&str>) -> Routed {
+    let offers = offered(snap, name);
+    if let Some(id) = server {
+        return match offers.iter().find(|(s, _)| *s == id) {
+            Some((s, _)) => Routed::Server((*s).to_owned()),
+            None => Routed::Refused {
+                text: format!("ERROR: unknown tool \"{name}\" on MCP server \"{id}\""),
+                log: None,
+            },
+        };
+    }
+    if offers.len() > 1 {
+        let ids: Vec<String> = offers.iter().map(|(s, _)| format!("\"{s}\"")).collect();
+        return Routed::Refused {
+            text: format!(
+                "ERROR: tool \"{name}\" is offered by more than one MCP server, so it was not run."
+            ),
+            log: Some(format!(
+                "[mcp] refused a call to \"{name}\" without a server: offered by {}",
+                ids.join(", ")
+            )),
+        };
+    }
+    // `mcpState.tools.get(name)`: the first offer of the name (with one server, that server).
+    match snap.offers.iter().find(|e| e.name == name) {
+        Some(e) => Routed::Server(e.server.clone()),
+        None => Routed::Refused {
+            text: format!("ERROR: unknown tool \"{name}\""),
+            log: None,
+        },
+    }
+}
+
+/// core `MCP_SERVER_BY_ID.get(id)`: of two configured servers with one id, the later (the directory's).
+pub fn server_by_id<'a>(servers: &'a [ServerSpec], id: &str) -> Option<&'a ServerSpec> {
+    servers.iter().rev().find(|s| s.id == id)
+}
+
+/// core `operatorServerFor(name)`: the one operator (non-directory) server offering `name`, or `None`
+/// when none or more than one does. An offer by a server that is no longer configured does not count.
+pub fn operator_server_for(snap: &Snapshot, servers: &[ServerSpec], name: &str) -> Option<String> {
+    let ids: Vec<&str> = offered(snap, name)
+        .into_iter()
+        .map(|(id, _)| id)
+        .filter(|id| server_by_id(servers, id).is_some_and(|s| !s.directory))
+        .collect();
+    match ids.as_slice() {
+        [one] => Some((*one).to_owned()),
+        _ => None,
+    }
+}
+
+/// One routed call, as Node (or the native chat loop) asks for it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Call {
+    /// The call's facts; `request.server` is filled in by routing.
+    pub request: Request,
+    /// The server whose box offered the tool (core `serverId`), if the caller knows it.
+    pub server: Option<String>,
+    /// A fixed caller (core `executeOperatorToolCall`): only the one operator server offering the name.
+    pub operator: bool,
+    /// Whether `nextcloud` was supplied (an object, or `null` for none). When it was not and the call
+    /// routes to a Nextcloud server, [`Outcome::NeedsNextcloud`].
+    pub nextcloud_supplied: bool,
+}
+
+const ROUTED_PLACEHOLDER: &str = "\u{0}routed";
+
+impl Call {
+    /// The body of `POST /v1/mcp/call-routed`: `POST /v1/mcp/call`'s, with `serverId` (string, `null` or
+    /// absent) in place of `server`, and `operator` (boolean, absent = false).
+    pub fn from_json(body: &JValue) -> Result<Call, &'static str> {
+        let JValue::Obj(items) = body else {
+            return Err("invalid call");
+        };
+        if !matches!(body.get("server"), JValue::Undefined) {
+            return Err("invalid call");
+        }
+        let server = match body.get("serverId") {
+            JValue::Str(s) if s.len() <= 256 => Some(s.clone()),
+            JValue::Null | JValue::Undefined => None,
+            _ => return Err("invalid serverId"),
+        };
+        let operator = match body.get("operator") {
+            JValue::Bool(b) => *b,
+            JValue::Undefined => false,
+            _ => return Err("invalid operator"),
+        };
+        let nextcloud_supplied = !matches!(body.get("nextcloud"), JValue::Undefined);
+        // The rest is read exactly as the routed-by-Node call reads it.
+        let mut fields: Vec<(String, JValue)> = items
+            .iter()
+            .filter(|(k, _)| k != "serverId" && k != "operator")
+            .cloned()
+            .collect();
+        fields.push(("server".into(), JValue::Str(ROUTED_PLACEHOLDER.into())));
+        let mut request = Request::from_json(&JValue::Obj(fields))?;
+        request.server = String::new();
+        Ok(Call {
+            request,
+            server,
+            operator,
+            nextcloud_supplied,
+        })
+    }
+}
+
+/// What a routed call answers.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Outcome {
+    /// What the model gets (already reduced).
+    Text(String),
+    /// core throws `Error(publicMessage)` (a fixed caller with no single operator server): nothing sent.
+    Thrown(String),
+    /// The call routes to this Nextcloud server and the pass-through was not supplied: nothing sent.
+    NeedsNextcloud { server: String },
+}
+
+/// JavaScript `String.prototype.length`.
+fn js_len(s: &str) -> usize {
+    s.encode_utf16().count()
+}
+
+/// core's reducer step on a successful result (`reduceToolResult(text, { maxChars: resultCap })`), with
+/// its log line when it shortened the text.
+pub fn reduced(name: &str, answer: Answer, cap: usize) -> (String, Option<String>) {
+    if !answer.reduce {
+        return (answer.text, None);
+    }
+    let r = chat_turn::reduce::reduce_tool_result(&answer.text, cap);
+    let log = r.reduced.then(|| {
+        format!(
+            "[tool-result] {name}: {} \u{2192} {} chars",
+            js_len(&answer.text),
+            js_len(&r.text)
+        )
+    });
+    (r.text, log)
+}
+
+/// core `executeMcpToolCall(name, args, signal, serverId)` (or `executeOperatorToolCall` when
+/// `call.operator`) over `snap`, start to end. `logs` gets core's log lines in order.
+pub async fn run<B: Backend>(
+    b: &B,
+    limits: &Mutex<RateLimit>,
+    snap: &Snapshot,
+    call: &Call,
+    cap: usize,
+    logs: &mut Vec<String>,
+) -> Outcome {
+    let name = call.request.name.as_str();
+    let servers = b.servers().await;
+    let mut server = call.server.clone();
+    if call.operator {
+        // core: the fixed caller's server is chosen first, then the call is routed to it by id.
+        match operator_server_for(snap, &servers, name) {
+            Some(id) => server = Some(id),
+            None => {
+                logs.push(format!("[mcp] refused \"{name}\" for a fixed caller: no single operator MCP server offers it"));
+                return Outcome::Thrown(NOT_CONFIGURED.into());
+            }
+        }
+    }
+    let id = match route(snap, name, server.as_deref()) {
+        Routed::Server(id) => id,
+        Routed::Refused { text, log } => {
+            logs.extend(log);
+            return Outcome::Text(text);
+        }
+    };
+    let editing = call
+        .request
+        .edit_target
+        .as_deref()
+        .is_some_and(|t| !t.is_empty());
+    if !call.nextcloud_supplied
+        && !editing
+        && server_by_id(&servers, &id).is_some_and(|s| s.auth == "nextcloud")
+    {
+        return Outcome::NeedsNextcloud { server: id };
+    }
+    let mut request = call.request.clone();
+    request.server = id;
+    let answer = execute(b, limits, &request).await;
+    let (text, log) = reduced(name, answer, cap);
+    logs.extend(log);
+    Outcome::Text(text)
+}
+
+impl Outcome {
+    /// The wire form: `{ text }`, `{ thrown }` or `{ nextcloud: "needed", server }`.
+    pub fn to_json(&self) -> JValue {
+        match self {
+            Outcome::Text(t) => JValue::obj([("text", JValue::Str(t.clone()))]),
+            Outcome::Thrown(m) => JValue::obj([("thrown", JValue::Str(m.clone()))]),
+            Outcome::NeedsNextcloud { server } => JValue::obj([
+                ("nextcloud", JValue::Str("needed".into())),
+                ("server", JValue::Str(server.clone())),
+            ]),
+        }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn entry(name: &str, server: &str, read_only: Option<bool>) -> Entry {
+        Entry {
+            name: name.into(),
+            server: server.into(),
+            tool: JValue::Null,
+            read_only,
+        }
+    }
+
+    fn spec(id: &str, auth: &str, directory: bool) -> ServerSpec {
+        ServerSpec {
+            id: id.into(),
+            url: format!("http://{id}.lan/mcp"),
+            auth: auth.into(),
+            directory,
+            title: None,
+            added_by: None,
+            token_env: None,
+        }
+    }
+
+    fn snap(offers: &[(&str, &str)]) -> Snapshot {
+        Snapshot {
+            offers: offers.iter().map(|(n, s)| entry(n, s, None)).collect(),
+            ..Snapshot::default()
+        }
+    }
+
+    #[test]
+    fn offers_are_a_map_by_server_first_seen_last_kept() {
+        let s = Snapshot {
+            offers: vec![
+                entry("t", "b", Some(true)),
+                entry("t", "a", None),
+                entry("t", "b", Some(false)),
+                entry("u", "a", None),
+            ],
+            ..Snapshot::default()
+        };
+        let o = offered(&s, "t");
+        assert_eq!(o.iter().map(|(id, _)| *id).collect::<Vec<_>>(), ["b", "a"]);
+        assert_eq!(o[0].1.read_only, Some(false));
+        assert!(offered(&s, "none").is_empty());
+    }
+
+    #[test]
+    fn a_named_server_takes_only_its_own_offer() {
+        let s = snap(&[("t", "a"), ("t", "b"), ("only", "a")]);
+        assert_eq!(route(&s, "t", Some("b")), Routed::Server("b".into()));
+        assert_eq!(route(&s, "only", Some("a")), Routed::Server("a".into()));
+        assert_eq!(
+            route(&s, "only", Some("b")),
+            Routed::Refused {
+                text: "ERROR: unknown tool \"only\" on MCP server \"b\"".into(),
+                log: None
+            }
+        );
+        assert_eq!(
+            route(&s, "t", Some("")),
+            Routed::Refused {
+                text: "ERROR: unknown tool \"t\" on MCP server \"\"".into(),
+                log: None
+            }
+        );
+    }
+
+    #[test]
+    fn without_a_server_two_offers_are_refused_one_is_taken() {
+        let s = snap(&[("t", "a"), ("t", "b"), ("t", "a"), ("one", "c")]);
+        assert_eq!(
+            route(&s, "t", None),
+            Routed::Refused {
+                text: "ERROR: tool \"t\" is offered by more than one MCP server, so it was not run."
+                    .into(),
+                log: Some(
+                    "[mcp] refused a call to \"t\" without a server: offered by \"a\", \"b\"".into()
+                ),
+            }
+        );
+        assert_eq!(route(&s, "one", None), Routed::Server("c".into()));
+        assert_eq!(
+            route(&s, "gone", None),
+            Routed::Refused {
+                text: "ERROR: unknown tool \"gone\"".into(),
+                log: None
+            }
+        );
+        // One server offering a name twice is one server.
+        let twice = snap(&[("t", "a"), ("t", "a")]);
+        assert_eq!(route(&twice, "t", None), Routed::Server("a".into()));
+    }
+
+    #[test]
+    fn a_fixed_caller_takes_the_one_operator_server() {
+        let servers = [
+            spec("search", "bearer", false),
+            spec("second", "bearer", false),
+            spec("dir-x", "none", true),
+            // An operator id a directory entry also took: the later (directory) one is the server.
+            spec("dup", "none", false),
+            spec("dup", "none", true),
+        ];
+        let s = snap(&[
+            ("q", "search"),
+            ("q", "dir-x"),
+            ("two", "search"),
+            ("two", "second"),
+            ("dironly", "dir-x"),
+            ("d", "dup"),
+            ("ghost", "unconfigured"),
+        ]);
+        assert_eq!(
+            operator_server_for(&s, &servers, "q"),
+            Some("search".into())
+        );
+        assert_eq!(operator_server_for(&s, &servers, "two"), None);
+        assert_eq!(operator_server_for(&s, &servers, "dironly"), None);
+        assert_eq!(operator_server_for(&s, &servers, "d"), None);
+        assert_eq!(operator_server_for(&s, &servers, "ghost"), None);
+        assert_eq!(operator_server_for(&s, &servers, "nothing"), None);
+    }
+
+    #[test]
+    fn a_routed_body_is_read_strictly() {
+        let ok = js_json::parse(
+            r#"{"name":"t","serverId":"s","arguments":{"q":1},"user":"u","operator":false}"#,
+        )
+        .unwrap();
+        let c = Call::from_json(&ok).unwrap();
+        assert_eq!(
+            (c.server.as_deref(), c.operator, c.nextcloud_supplied),
+            (Some("s"), false, false)
+        );
+        assert_eq!(c.request.server, "");
+        assert_eq!(c.request.user, "u");
+        let with_none =
+            js_json::parse(r#"{"name":"t","serverId":null,"nextcloud":null,"operator":true}"#)
+                .unwrap();
+        let c = Call::from_json(&with_none).unwrap();
+        assert_eq!(
+            (c.server, c.operator, c.nextcloud_supplied, c.request.nextcloud),
+            (None, true, true, None)
+        );
+        for bad in [
+            r#"{"name":"t","server":"s"}"#,
+            r#"{"name":"t","serverId":5}"#,
+            r#"{"name":"t","operator":"yes"}"#,
+            r#"{"serverId":"s"}"#,
+            r#"{"name":"t","nextcloud":"x"}"#,
+            r#"["name"]"#,
+        ] {
+            assert!(
+                Call::from_json(&js_json::parse(bad).unwrap()).is_err(),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_success_is_reduced_and_logged_in_utf16_units() {
+        let plain = Answer {
+            text: "x".repeat(9000),
+            reduce: false,
+        };
+        assert_eq!(reduced("t", plain, RESULT_CAP), ("x".repeat(9000), None));
+        let long = "😀".repeat(5000);
+        let (text, log) = reduced(
+            "t",
+            Answer {
+                text: long.clone(),
+                reduce: true,
+            },
+            RESULT_CAP,
+        );
+        let want = chat_turn::reduce::reduce_tool_result(&long, RESULT_CAP).text;
+        assert_eq!(text, want);
+        assert_eq!(
+            log,
+            Some(format!(
+                "[tool-result] t: 10000 \u{2192} {} chars",
+                want.encode_utf16().count()
+            ))
+        );
+        let short = Answer {
+            text: "ok".into(),
+            reduce: true,
+        };
+        assert_eq!(reduced("t", short, RESULT_CAP), ("ok".into(), None));
+    }
+
+    #[test]
+    fn the_wire_forms() {
+        let j = |o: Outcome| js_json::stringify(&o.to_json()).unwrap();
+        assert_eq!(j(Outcome::Text("a".into())), r#"{"text":"a"}"#);
+        assert_eq!(
+            j(Outcome::Thrown(NOT_CONFIGURED.into())),
+            r#"{"thrown":"Web search is not configured on this server."}"#
+        );
+        assert_eq!(
+            j(Outcome::NeedsNextcloud {
+                server: "nc".into()
+            }),
+            r#"{"nextcloud":"needed","server":"nc"}"#
+        );
+    }
+}
