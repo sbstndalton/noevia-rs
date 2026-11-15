@@ -4,6 +4,7 @@
 //! with DOCLING_EXTRACT_ORACLE_REQUIRED=1 a missing oracle fails instead of skipping.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
+use docling_extract::raw::{extract_raw, RawConversion, RawPicture};
 use docling_extract::{extract, pystr, worker, ConvertCall, Converted, Engine, Picture, Settings};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -444,4 +445,78 @@ fn worker_frames_match_python() {
     }
     assert_eq!(String::from_utf8_lossy(&got), String::from_utf8_lossy(&want));
     assert_eq!(got, want);
+}
+
+/// The raw reply a worker keeping only the engine would send for the same fake engine.
+fn raw_of(case: &Value) -> RawConversion {
+    use base64::Engine as _;
+    let convert = &case["convert"];
+    let texts = |map: &serde_json::Map<String, Value>| -> BTreeMap<i64, String> {
+        map.iter().map(|(n, spec)| (n.parse().unwrap(), spec_text(spec))).collect()
+    };
+    let native = case["native"].as_object().unwrap();
+    let pictures = case["pictures"].as_array().map(|pictures| {
+        pictures
+            .iter()
+            .map(|p| RawPicture {
+                page: p["page"].as_i64().unwrap(),
+                png: p["image"]
+                    .as_str()
+                    .and_then(|token| case["png"].get(token))
+                    .filter(|spec| spec.get("raise").is_none())
+                    .map(png_bytes)
+                    .filter(|bytes| !bytes.is_empty())
+                    .map(|bytes| base64::engine::general_purpose::STANDARD.encode(bytes)),
+                caption: spec_text(&p["caption"]),
+                text: spec_text(&p["text"]),
+            })
+            .collect()
+    });
+    RawConversion {
+        page_count: if convert.get("bare").is_some() { None } else { convert["page_count"].as_i64() },
+        converted_pages: convert["converted_pages"].as_array().map_or_else(Vec::new, |pages| pages.iter().map(|n| n.as_i64().unwrap()).collect()),
+        grouped: case["grouped"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(n, pieces)| (n.parse().unwrap(), pieces.as_array().unwrap().iter().map(spec_text).collect()))
+            .collect(),
+        native: (!native.contains_key("raise")).then(|| texts(native)),
+        pictures,
+    }
+}
+
+/// No Python needed: the policy over a raw reply answers exactly what it answers over the engine calls
+/// (cases whose fake answers pages it was not asked for are left out: a real text layer never does).
+#[test]
+fn raw_replies_give_the_same_answer() {
+    let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+    let mut cases: Vec<Value> = (0..600).map(|_| extract_case(&mut rng)).collect();
+    cases.extend(cap_cases());
+    let mut compared = 0;
+    for (i, case) in cases.iter().enumerate() {
+        let failing_engine = case["convert"].get("raise").is_some() || case["grouped"].get("raise").is_some();
+        if case["native_all"].as_bool() == Some(true) || failing_engine {
+            continue;
+        }
+        let (direct, _) = rust_answer(case);
+        if !direct["error"].is_null() {
+            continue;
+        }
+        let settings = Settings { native_fallback_min_chars: case["min_chars"].as_i64().unwrap(), ..Settings::default() };
+        let pages = case["pages"].as_array().map(|p| (p[0].as_i64().unwrap(), p[1].as_i64().unwrap()));
+        let raw = extract_raw(
+            raw_of(case),
+            &settings,
+            case["path"].as_str().unwrap(),
+            case["name"].as_str().unwrap(),
+            case["figures"].as_bool().unwrap(),
+            pages,
+        )
+        .unwrap();
+        assert_eq!(serde_json::to_value(&raw).unwrap(), direct["result"], "case {i}: {case}");
+        compared += 1;
+    }
+    assert!(compared > 100, "only {compared} cases compared");
+    eprintln!("{compared} raw replies give the engine-call answer");
 }

@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 
 pub mod pystr;
+pub mod raw;
 pub mod worker;
 
 use base64::Engine as _;
