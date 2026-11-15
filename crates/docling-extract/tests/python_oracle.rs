@@ -520,3 +520,52 @@ fn raw_replies_give_the_same_answer() {
     assert!(compared > 100, "only {compared} cases compared");
     eprintln!("{compared} raw replies give the engine-call answer");
 }
+
+/// The whole chain: services docling/engine_raw.py's `raw` (engine results only) read by `extract_raw`
+/// answers what extract.py's `extract` answers for the same fake engine, text of the frame included.
+/// Needs an oracle directory that has engine_raw.py (services branch council/p25-4-docling-engine-raw).
+#[test]
+fn python_raw_target_matches_python_extract() {
+    let Some(dir) = oracle() else { return };
+    if !std::path::Path::new(&dir).join("engine_raw.py").exists() {
+        assert!(std::env::var("DOCLING_EXTRACT_ORACLE_REQUIRED").as_deref() != Ok("1"), "{dir} has no engine_raw.py");
+        eprintln!("skipped: {dir} has no engine_raw.py");
+        return;
+    }
+    let mut rng = Rng(0x51_7cc1_b727_220a);
+    let mut cases: Vec<Value> = (0..600).map(|_| extract_case(&mut rng)).collect();
+    cases.extend(cap_cases());
+    cases.retain(|case| case["native_all"].as_bool() != Some(true));
+    let raw_cases: Vec<Value> = cases.iter().map(|case| {
+        let mut case = case.clone();
+        case["target"] = json!("raw");
+        case
+    }).collect();
+    let direct = python(&dir, "extract", &Value::Array(cases.clone()));
+    let raw = python(&dir, "extract", &Value::Array(raw_cases));
+    let mut compared = 0;
+    for (i, ((case, want), reply)) in cases.iter().zip(direct.as_array().unwrap()).zip(raw.as_array().unwrap()).enumerate() {
+        assert_eq!(reply["error"], want["error"], "case {i}: {case}");
+        if !want["error"].is_null() {
+            continue;
+        }
+        let parsed: RawConversion = serde_json::from_value(reply["result"].clone()).unwrap();
+        let settings = Settings { native_fallback_min_chars: case["min_chars"].as_i64().unwrap(), ..Settings::default() };
+        let pages = case["pages"].as_array().map(|p| (p[0].as_i64().unwrap(), p[1].as_i64().unwrap()));
+        let got = extract_raw(
+            parsed,
+            &settings,
+            case["path"].as_str().unwrap(),
+            case["name"].as_str().unwrap(),
+            case["figures"].as_bool().unwrap(),
+            pages,
+        )
+        .unwrap();
+        assert_eq!(serde_json::to_value(&got).unwrap(), want["result"], "case {i}: {case}");
+        let framed = worker::ok(&got);
+        assert_eq!(std::str::from_utf8(&framed[4..]).ok(), want["dumps"].as_str(), "case {i}: frame text");
+        compared += 1;
+    }
+    assert!(compared > 100, "only {compared} cases compared");
+    eprintln!("{compared} engine_raw.py replies through extract_raw equal to extract.py");
+}

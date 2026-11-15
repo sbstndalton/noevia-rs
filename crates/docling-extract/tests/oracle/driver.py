@@ -2,7 +2,7 @@
 with the fake engine each case describes, and prints what Python answered.
 
 Usage: python3 -I driver.py <family> <services docling dir>   (cases as one JSON array on stdin)
-Families: extract, convert, env, chars, request. No engine, model or network is touched: every engine call
+Families: extract (a case with "target": "raw" runs engine_raw.raw instead), convert, env, chars, request. No engine, model or network is touched: every engine call
 is a fake (extract.py injects them itself; _convert gets a fake converter).
 """
 import base64
@@ -85,10 +85,14 @@ def run_extract(case):
         return png(spec)
 
     pages = tuple(case["pages"]) if case["pages"] else None
+    target = ex.extract
+    if case.get("target") == "raw":
+        import engine_raw
+        target = engine_raw.raw
     try:
-        result = ex.extract(case["path"], case["name"], convert=convert, pages_from=pages_from,
-                            native_text=native_text, figures=case["figures"], pictures_from=pictures_from,
-                            encode_png=encode_png, pages=pages)
+        result = target(case["path"], case["name"], convert=convert, pages_from=pages_from,
+                        native_text=native_text, figures=case["figures"], pictures_from=pictures_from,
+                        encode_png=encode_png, pages=pages)
     except Engine:
         return {"result": None, "error": "engine", "calls": calls}
     except ValueError as err:
