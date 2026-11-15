@@ -13,7 +13,8 @@
 //!   POST /internal/chat-mirror/brain {user, chatId}           -> 200 {reason}
 //!
 //! A failed transport does not prove Node stopped writing. Brain completion is reconciled
-//! with the same operation identity while the queue remains held. REMAINING: those two executors.
+//! with the same operation identity while the queue remains held. REMAINING: those two executors
+//! (the brain one runs here under `NOEVIA_RUST_CHAT_BRAIN=1`, [`crate::chat_brain_front`]).
 //!
 //! Node's own triggers (a project change, an import, its request starts) reach this schedule on
 //! the project store's loopback listener with the same secret:

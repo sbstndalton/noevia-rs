@@ -55,8 +55,6 @@ const FACTS_DEADLINE: Duration = Duration::from_secs(15);
 const DECISIONS_DEADLINE: Duration = Duration::from_secs(5);
 /// The engine call's own transport bound; the builder's 30 s deadline cuts it first.
 const ENGINE_DEADLINE: Duration = Duration::from_secs(120);
-/// core `readHistory`'s practical bound: a transcript larger than this is not read for a brain.
-const HISTORY_CAP: u64 = 64 * 1024 * 1024;
 
 /// `NOEVIA_RUST_CHAT_BRAIN=1`.
 pub fn selected() -> bool {
@@ -68,12 +66,24 @@ pub fn selected_by(value: Option<&str>) -> bool {
 }
 
 /// The default engine row as core's `getProvider(DEFAULT_PROVIDER_ID)` + `providerHeaders` give it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Engine {
     pub base_url: Option<String>,
     pub json_schema_param: bool,
     /// Header names and values; never logged.
     pub headers: Vec<(String, String)>,
+}
+
+/// Header values carry the provider's credential: `Debug` names the headers only.
+impl std::fmt::Debug for Engine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let names: Vec<&str> = self.headers.iter().map(|(k, _)| k.as_str()).collect();
+        f.debug_struct("Engine")
+            .field("base_url", &self.base_url)
+            .field("json_schema_param", &self.json_schema_param)
+            .field("headers", &names)
+            .finish()
+    }
 }
 
 /// The builder's core-only facts for one build.
@@ -308,7 +318,7 @@ fn read_value(file: &Path) -> Result<Option<JValue>, String> {
 pub fn find_chat(dir: &Path, chat: &str) -> Result<Option<JValue>, String> {
     let hit = |c: &JValue| matches!(c.get("id"), JValue::Str(id) if id == chat);
     if let Some(JValue::Arr(free)) = read_value(&dir.join(FREE_CHATS_FILE))? {
-        if let Some(c) = free.into_iter().find(|c| hit(c)) {
+        if let Some(c) = free.into_iter().find(&hit) {
             return Ok(Some(c));
         }
     }
@@ -344,10 +354,9 @@ pub fn read_tombstones(dir: &Path) -> HashSet<String> {
     let Ok(bytes) = std::fs::read(dir.join(TOMBSTONES_FILE)) else {
         return HashSet::new();
     };
-    let Ok(text) = std::str::from_utf8(&bytes) else {
-        return HashSet::new();
-    };
-    match js_json::parse(text) {
+    // readFileSync(file, 'utf8'): invalid sequences become U+FFFD (never an empty set, which would let a
+    // deleted chat's brain be written back, #811).
+    match js_json::parse(&String::from_utf8_lossy(&bytes)) {
         Ok(JValue::Arr(items)) => items
             .into_iter()
             .filter_map(|x| match x {
@@ -364,10 +373,6 @@ pub fn read_history(dir: &Path, chat: &str) -> JValue {
     let Some(file) = server_export::route::history_file(dir, &JValue::Str(chat.to_string())) else {
         return JValue::Arr(Vec::new());
     };
-    let too_big = std::fs::metadata(&file).map(|m| m.len() > HISTORY_CAP).unwrap_or(true);
-    if too_big {
-        return JValue::Arr(Vec::new());
-    }
     match read_value(&file) {
         // `.history || []`.
         Ok(Some(parsed)) if parsed.get("history").truthy() => parsed.get("history").clone(),

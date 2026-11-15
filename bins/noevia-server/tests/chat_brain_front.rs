@@ -47,6 +47,7 @@ fn facts_replies_are_read_strictly() {
     assert_eq!(e.base_url.as_deref(), Some("http://127.0.0.1:1/v1/"));
     assert!(e.json_schema_param);
     assert_eq!(e.headers, vec![("Authorization".to_string(), "Bearer qa".to_string())]);
+    assert!(!format!("{e:?}").contains("Bearer"), "Debug never prints a header value");
 
     // The re-check reads only the gate.
     assert_eq!(
@@ -123,6 +124,8 @@ fn tombstones_and_history_read_as_core_reads_them() {
     let t = read_tombstones(&dir);
     assert_eq!(t.len(), 2);
     assert!(t.contains("c1") && t.contains("c-2"));
+    std::fs::write(dir.join("deleted-chats.json"), b"[\"c1\",\"x\xff\"]").unwrap();
+    assert!(read_tombstones(&dir).contains("c1"), "invalid UTF-8 is read lossily, as readFileSync does");
     std::fs::write(dir.join("deleted-chats.json"), r#"{"c1":true}"#).unwrap();
     assert!(read_tombstones(&dir).is_empty(), "not an array");
     std::fs::write(dir.join("deleted-chats.json"), "not json").unwrap();

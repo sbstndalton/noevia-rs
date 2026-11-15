@@ -7,8 +7,8 @@
 //! `server_export::markdown::render_as_node` (core's `chatMarkdown`) and the failed-reply rule
 //! `chat_prepare::history::is_failed_turn` (core's `isFailedTurn`).
 //!
-//! Unused on main: the server still hands every brain build to core over the loopback bridge
-//! (`/internal/chat-mirror/brain`). Wiring this in behind an off switch is a later step.
+//! The server runs it only under `NOEVIA_RUST_CHAT_BRAIN=1` (bins/noevia-server `chat_brain_front.rs`); unset,
+//! every brain build still goes to core over the loopback bridge (`/internal/chat-mirror/brain`).
 
 pub mod admit;
 pub mod builder;
