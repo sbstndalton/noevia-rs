@@ -145,11 +145,7 @@ pub fn strict_ids(store: &Store, cap: usize) -> Result<Vec<String>, StrictFault>
 ///
 /// Order: by numeric `createdAt`, newest first (a missing or non-number `createdAt` counts as 0),
 /// ties in id order. jobs.cjs's comparator coerces a string `createdAt`; neither store writes one.
-pub fn list_strict(
-    store: &Store,
-    kind: Option<&str>,
-    cap: usize,
-) -> Result<Vec<Job>, StrictFault> {
+pub fn list_strict(store: &Store, kind: Option<&str>, cap: usize) -> Result<Vec<Job>, StrictFault> {
     let mut out = Vec::new();
     for id in strict_ids(store, cap)? {
         match store.get(&id) {

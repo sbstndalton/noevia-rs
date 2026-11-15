@@ -24,7 +24,10 @@ use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const ORACLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/oracle/release-idle-jobs.cjs");
+const ORACLE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/oracle/release-idle-jobs.cjs"
+);
 
 struct Rng(u64);
 
@@ -223,6 +226,19 @@ fn tree(rng: &mut Rng, root: &Path) -> Vec<PathBuf> {
     locked
 }
 
+/// The directories made unreadable for one tree, given back their mode when dropped (also on a
+/// panic, so the temporary directory can still be removed): outermost first, as users/ was locked
+/// after the jobs directories inside it.
+struct Unlock(Vec<PathBuf>);
+
+impl Drop for Unlock {
+    fn drop(&mut self) {
+        for dir in self.0.iter().rev() {
+            let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o700));
+        }
+    }
+}
+
 struct Answer {
     status: i32,
     stdout: String,
@@ -297,10 +313,12 @@ fn the_binary_answers_as_the_script_does_on_every_generated_tree() {
             args.push("--cap".into());
             args.push(cap.into());
         }
+        let mut guard = Unlock(Vec::new());
         if !root_user {
             for dir in &locked {
                 if dir.is_dir() {
                     fs::set_permissions(dir, fs::Permissions::from_mode(0o000)).unwrap();
+                    guard.0.push(dir.clone());
                 }
             }
         }
@@ -313,12 +331,7 @@ fn the_binary_answers_as_the_script_does_on_every_generated_tree() {
         let mut ours = Command::new(env!("CARGO_BIN_EXE_release-idle-jobs"));
         ours.args(&args);
         let got = answer(ours, &rust_tmp);
-        // Outermost first (users/ was locked last), so every inner directory can be reached.
-        for dir in locked.iter().rev() {
-            if dir.is_dir() {
-                fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).unwrap();
-            }
-        }
+        drop(guard);
         *seen.entry(want.stdout.trim_end().to_string()).or_default() += 1;
         if (want.status, &want.stdout) != (got.status, &got.stdout) {
             failures.push(format!(

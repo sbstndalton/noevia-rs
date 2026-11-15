@@ -122,7 +122,11 @@ fn unreadable(path: &Path) -> bool {
 #[test]
 fn no_jobs_directory_anywhere_is_idle() {
     let w = Work::new();
-    expect(&w.gate(&w.root("empty"), &[]), 0, "jobs_gate=idle accounts=1");
+    expect(
+        &w.gate(&w.root("empty"), &[]),
+        0,
+        "jobs_gate=idle accounts=1",
+    );
 }
 
 #[test]
@@ -219,7 +223,11 @@ fn more_accounts_than_the_cap_is_busy() {
         2,
         "jobs_gate=busy reason=too-many-accounts",
     );
-    expect(&w.gate(&root, &["--cap", "2"]), 0, "jobs_gate=idle accounts=2");
+    expect(
+        &w.gate(&root, &["--cap", "2"]),
+        0,
+        "jobs_gate=idle accounts=2",
+    );
 }
 
 #[test]
@@ -271,7 +279,12 @@ fn only_unfinished_coding_jobs_count_summed_over_every_account() {
     let user = root.join("users").join(USER);
     let other = root.join("users").join(OTHER);
     fs::create_dir_all(&other).unwrap();
-    for end in ["job.completed", "job.failed", "job.cancelled", "job.interrupted"] {
+    for end in [
+        "job.completed",
+        "job.failed",
+        "job.cancelled",
+        "job.interrupted",
+    ] {
         let id = add_job(&user, "code");
         finish(&user, &id, end);
     }
@@ -310,12 +323,20 @@ fn the_state_root_comes_from_the_option_or_ui_data_dir() {
     expect(&r, 3, "jobs_gate=error reason=no-state-root");
     let r = run_with(&[], Some(""), w.tmp.path());
     expect(&r, 3, "jobs_gate=error reason=no-state-root");
-    let r = run_with(&["--state-root", ""], Some(root.to_str().unwrap()), w.tmp.path());
+    let r = run_with(
+        &["--state-root", ""],
+        Some(root.to_str().unwrap()),
+        w.tmp.path(),
+    );
     expect(&r, 3, "jobs_gate=error reason=no-state-root");
     let r = run_with(&[], Some(root.to_str().unwrap()), w.tmp.path());
     expect(&r, 0, "jobs_gate=idle accounts=1");
     // A name with no value after it is not given: the environment's root is used.
-    let r = run_with(&["--state-root"], Some(root.to_str().unwrap()), w.tmp.path());
+    let r = run_with(
+        &["--state-root"],
+        Some(root.to_str().unwrap()),
+        w.tmp.path(),
+    );
     expect(&r, 0, "jobs_gate=idle accounts=1");
     // `-` (node's stdin script marker) is dropped wherever it stands; the first occurrence wins;
     // unknown arguments and --jobs-module are ignored.
@@ -331,14 +352,20 @@ fn the_state_root_comes_from_the_option_or_ui_data_dir() {
         missing.to_str().unwrap(),
         "--verbose",
     ];
-    expect(&run_with(&args, None, w.tmp.path()), 0, "jobs_gate=idle accounts=1");
+    expect(
+        &run_with(&args, None, w.tmp.path()),
+        0,
+        "jobs_gate=idle accounts=1",
+    );
 }
 
 #[test]
 fn the_cap_is_a_whole_number_of_at_least_one() {
     let w = Work::new();
     let root = w.root("cap");
-    for bad in ["0", "-1", "1.5", "abc", "", "Infinity", "NaN", "1e400", "0x", "-0"] {
+    for bad in [
+        "0", "-1", "1.5", "abc", "", "Infinity", "NaN", "1e400", "0x", "-0",
+    ] {
         expect(
             &w.gate(&root, &["--cap", bad]),
             3,
@@ -346,7 +373,11 @@ fn the_cap_is_a_whole_number_of_at_least_one() {
         );
     }
     for good in [" 2 ", "0x2", "1e1", "1.0", "+3", "0b1", "\u{a0}1\u{feff}"] {
-        expect(&w.gate(&root, &["--cap", good]), 0, "jobs_gate=idle accounts=1");
+        expect(
+            &w.gate(&root, &["--cap", good]),
+            0,
+            "jobs_gate=idle accounts=1",
+        );
     }
     // The state root is checked first.
     expect(
@@ -382,7 +413,11 @@ fn state_root_paths_are_joined_as_node_joins_them() {
         format!("{}/", root.display()),
         format!("{}//", root.display()),
     ] {
-        expect(&w.gate(Path::new(&spelled), &[]), 2, "jobs_gate=busy active=1");
+        expect(
+            &w.gate(Path::new(&spelled), &[]),
+            2,
+            "jobs_gate=busy active=1",
+        );
     }
 }
 
@@ -406,7 +441,11 @@ fn difference_3_a_journal_row_that_is_not_an_object_refuses() {
     let root = w.root("rows");
     let jobs = root.join("users").join(USER).join("jobs");
     fs::create_dir_all(&jobs).unwrap();
-    fs::write(jobs.join("33333333-2222-4333-8444-555555555555.jsonl"), b"5\n").unwrap();
+    fs::write(
+        jobs.join("33333333-2222-4333-8444-555555555555.jsonl"),
+        b"5\n",
+    )
+    .unwrap();
     expect(
         &w.gate(&root, &[]),
         2,

@@ -31,8 +31,9 @@
 //!    Node's decoded name (U+FFFD for the bad bytes), a path that does not exist, so that account's
 //!    jobs read as "no jobs directory": idle whatever was running there.
 //! 3. A journal the native reader holds unreadable where jobs.cjs folded it (a row that is not an
-//!    object, a journal over the reader's size cap) is `busy reason=job-state-unknown`; the script
-//!    could count it, or fail with `job-read-failed`. Every such difference refuses.
+//!    object, a journal over the reader's size cap, a value it cannot hold: a number past the
+//!    `f64` range, a character of U+10F800..U+10FFFF) is `busy reason=job-state-unknown`; the
+//!    script could count it, or fail with `job-read-failed`. Every such difference refuses.
 //!
 //! Paths are joined as Node's `path.join` does (lexically normalised), so a state root with `..`
 //! reads the same directories as the script.
@@ -88,9 +89,24 @@ impl Env {
     pub fn from_process() -> Self {
         Env {
             ui_data_dir: std::env::var_os("UI_DATA_DIR").map(|v| v.to_string_lossy().into_owned()),
-            tmp_dir: std::env::temp_dir(),
+            tmp_dir: PathBuf::from(os_tmpdir(&|name| {
+                std::env::var_os(name).map(|v| v.to_string_lossy().into_owned())
+            })),
         }
     }
+}
+
+/// Node's `os.tmpdir()` on POSIX: `TMPDIR`, else `TMP`, else `TEMP` (the first that is set and not
+/// empty), else `/tmp`, with one trailing `/` dropped (not from `/` itself).
+pub fn os_tmpdir(var: &dyn Fn(&str) -> Option<String>) -> String {
+    let mut path = ["TMPDIR", "TMP", "TEMP"]
+        .iter()
+        .find_map(|name| var(name).filter(|v| !v.is_empty()))
+        .unwrap_or_else(|| "/tmp".to_string());
+    if path.len() > 1 && path.ends_with('/') {
+        path.pop();
+    }
+    path
 }
 
 /// The script's `opt(name, fallback)` over its arguments with every `-` dropped.
@@ -125,7 +141,9 @@ pub fn gate(args: &[String], env: &Env) -> Outcome {
         Err(e) => {
             return Outcome {
                 stdout: None,
-                stderr: Some(format!("release-idle-jobs: the strictness probe failed: {e}")),
+                stderr: Some(format!(
+                    "release-idle-jobs: the strictness probe failed: {e}"
+                )),
                 code: 1,
             }
         }
@@ -196,20 +214,22 @@ fn read_sorted(dir: &Path) -> io::Result<Vec<(std::ffi::OsString, bool)>> {
 /// the store did not refuse. The probe directory is removed whatever happens.
 pub fn prove_strict(tmp_dir: &Path) -> io::Result<bool> {
     let probe = make_temp_dir(tmp_dir, "noevia-idle-probe-")?;
-    let result = (|| -> io::Result<bool> {
-        fs::create_dir_all(
-            probe
-                .join("jobs")
-                .join("00000000-0000-4000-8000-000000000000.jsonl"),
-        )?;
-        let store = Store::new(&probe, Options::default());
-        Ok(matches!(
-            strict::list_strict(&store, None, strict::DEFAULT_CAP),
-            Err(StrictFault::Unknown(_))
-        ))
-    })();
+    let result = probe_once(&probe);
     let _ = fs::remove_dir_all(&probe);
     result
+}
+
+fn probe_once(probe: &Path) -> io::Result<bool> {
+    fs::create_dir_all(
+        probe
+            .join("jobs")
+            .join("00000000-0000-4000-8000-000000000000.jsonl"),
+    )?;
+    let store = Store::new(probe, Options::default());
+    Ok(matches!(
+        strict::list_strict(&store, None, strict::DEFAULT_CAP),
+        Err(StrictFault::Unknown(_))
+    ))
 }
 
 /// `fs.mkdtempSync(path.join(dir, prefix))`: a new directory, mode 0700, with six random characters
@@ -229,7 +249,9 @@ fn make_temp_dir(dir: &Path, prefix: &str) -> io::Result<PathBuf> {
             seed ^= seed << 25;
             seed ^= seed >> 27;
             let n = seed.wrapping_mul(0x2545_f491_4f6c_dd1d) >> 58;
-            name.push(char::from(*CHARS.get(n as usize % CHARS.len()).unwrap_or(&b'x')));
+            name.push(char::from(
+                *CHARS.get(n as usize % CHARS.len()).unwrap_or(&b'x'),
+            ));
         }
         let path = dir.join(name);
         match fs::DirBuilder::new().mode(0o700).create(&path) {
@@ -294,21 +316,14 @@ pub fn normalize(path: &str) -> String {
 fn is_js_space(c: char) -> bool {
     matches!(
         c,
-        '\u{9}'
-            | '\u{a}'
-            | '\u{b}'
-            | '\u{c}'
-            | '\u{d}'
-            | ' '
-            | '\u{a0}'
-            | '\u{1680}'
-            | '\u{2000}'..='\u{200a}'
-            | '\u{2028}'
-            | '\u{2029}'
-            | '\u{202f}'
-            | '\u{205f}'
-            | '\u{3000}'
-            | '\u{feff}'
+        '\u{9}' | '\u{a}' | '\u{b}' | '\u{c}' | '\u{d}' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
+            ..='\u{200a}'
+                | '\u{2028}'
+                | '\u{2029}'
+                | '\u{202f}'
+                | '\u{205f}'
+                | '\u{3000}'
+                | '\u{feff}'
     )
 }
 
@@ -459,6 +474,23 @@ mod tests {
     }
 
     #[test]
+    fn tmpdir_is_node_os_tmpdir() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                pairs
+                    .iter()
+                    .find(|(k, _)| *k == name)
+                    .map(|(_, v)| (*v).to_string())
+            }
+        };
+        assert_eq!(os_tmpdir(&env(&[])), "/tmp");
+        assert_eq!(os_tmpdir(&env(&[("TMPDIR", "/x/")])), "/x");
+        assert_eq!(os_tmpdir(&env(&[("TMPDIR", "/")])), "/");
+        assert_eq!(os_tmpdir(&env(&[("TMPDIR", ""), ("TMP", "/t")])), "/t");
+        assert_eq!(os_tmpdir(&env(&[("TEMP", "/e//")])), "/e/");
+    }
+
+    #[test]
     fn number_is_ecmascript_string_to_number() {
         for (input, want) in [
             ("4096", 4096.0),
@@ -476,7 +508,17 @@ mod tests {
         ] {
             assert_eq!(string_to_number(input), want, "{input:?}");
         }
-        for input in ["abc", "1_000", "0x", "--1", "1e", ".", "١٢", "-0x5", "Infinityx"] {
+        for input in [
+            "abc",
+            "1_000",
+            "0x",
+            "--1",
+            "1e",
+            ".",
+            "١٢",
+            "-0x5",
+            "Infinityx",
+        ] {
             assert!(string_to_number(input).is_nan(), "{input:?}");
         }
         assert_eq!(string_to_number("-Infinity"), f64::NEG_INFINITY);

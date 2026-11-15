@@ -18,6 +18,7 @@ use std::path::Path;
 
 const A: &str = "33333333-2222-4333-8444-555555555555";
 const B: &str = "44444444-2222-4333-8444-555555555555";
+const C: &str = "aaaaaaaa-2222-4333-8444-55555555555b";
 
 fn store(dir: &Path) -> Store {
     Store::new(dir, Options::default())
@@ -97,7 +98,8 @@ fn every_terminal_status_has_ended() {
         s.append(&id, end, data).unwrap();
     }
     let waiting = new_job(&s, "code");
-    s.append(&waiting, "job.started", JValue::Undefined).unwrap();
+    s.append(&waiting, "job.started", JValue::Undefined)
+        .unwrap();
     let jobs = list_strict(&s, Some("code"), DEFAULT_CAP).unwrap();
     let statuses: Vec<_> = jobs
         .iter()
@@ -172,7 +174,7 @@ fn journals_that_are_not_regular_files_or_not_ids_are_unknown() {
     );
     // Upper-case hex is not a job id either (jobs.cjs's /^[0-9a-f-]{36}$/).
     fs::remove_file(jobs.join("notes.jsonl")).unwrap();
-    fs::write(jobs.join(format!("{}.jsonl", A.to_uppercase())), b"").unwrap();
+    fs::write(jobs.join(format!("{}.jsonl", C.to_uppercase())), b"").unwrap();
     assert_eq!(
         unknown(list_strict(&store(dir.path()), None, DEFAULT_CAP)),
         "a job journal whose name is not a job id"
@@ -211,7 +213,10 @@ fn the_directory_is_judged_before_any_journal() {
 fn journals_without_events_or_unreadable_are_unknown() {
     for (raw, why) in [
         (&b""[..], "a job journal with no readable events"),
-        (&b"{\"job\":\"torn"[..], "a job journal with no readable events"),
+        (
+            &b"{\"job\":\"torn"[..],
+            "a job journal with no readable events",
+        ),
         (&b"\n\n"[..], "a job journal with no readable events"),
         (&b"not json\n{\"a\":1}\n"[..], "an unreadable job journal"),
         (&b"null\n"[..], "an unreadable job journal"),
@@ -222,7 +227,11 @@ fn journals_without_events_or_unreadable_are_unknown() {
         fs::write(jobs.join(format!("{A}.jsonl")), raw).unwrap();
         let fault = list_strict(&store(dir.path()), Some("code"), DEFAULT_CAP).unwrap_err();
         assert!(fault.is_unknown(), "{raw:?}");
-        assert_eq!(fault.message(), format!("Job state unknown: {why}"), "{raw:?}");
+        assert_eq!(
+            fault.message(),
+            format!("Job state unknown: {why}"),
+            "{raw:?}"
+        );
     }
 }
 
@@ -254,7 +263,11 @@ fn a_broken_hash_chain_is_unknown() {
     let path = dir.path().join("jobs").join(format!("{id}.jsonl"));
     let text = String::from_utf8(fs::read(&path).unwrap()).unwrap();
     assert!(text.contains("\"hash\":\""), "{text}");
-    fs::write(&path, text.replace("qa-synthetic-project", "qa-synthetic-projecu")).unwrap();
+    fs::write(
+        &path,
+        text.replace("qa-synthetic-project", "qa-synthetic-projecu"),
+    )
+    .unwrap();
     // A plain store reads it too: the first row's hash makes the journal chained.
     assert_eq!(
         unknown(list_strict(&store(dir.path()), None, DEFAULT_CAP)),
