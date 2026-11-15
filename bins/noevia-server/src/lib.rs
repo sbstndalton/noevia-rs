@@ -83,6 +83,7 @@ pub mod mcp_discovery_backend;
 pub mod mcp_egress;
 #[cfg(feature = "rust-storage-reads")]
 pub mod mcp_manifest;
+pub mod mcp_nextcloud;
 #[cfg(feature = "rust-storage-reads")]
 pub mod mcp_routes;
 #[cfg(feature = "rust-storage-reads")]
