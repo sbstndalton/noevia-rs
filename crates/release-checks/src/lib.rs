@@ -12,5 +12,6 @@
 
 pub mod egress_profile;
 pub mod egress_ref;
+pub mod mains;
 pub mod services_pins;
 pub mod text;

@@ -5,12 +5,14 @@
 //!                  (the repository is CHECK_EGRESS_REPO, else the current checkout's top level)
 //!   release-checks egress-profile [--project-root DIR] < rendered.json        = check-egress-native-profile.py
 //!                  (DIR defaults to the current checkout's top level)
+//!   release-checks mains-pins <services-dir> <rs-ref> <rs-sha256>              = check-mains-assemble.sh's
+//!                  Services Dockerfile pin rewrite (in place) and its ::notice:: line
 //!
 //! Exit codes are each script's own; 2 is also a usage error or an unreadable input (the scripts' sed under
 //! `set -e`), with a `release-checks: ` line on stderr.
 #![forbid(unsafe_code)]
 
-use release_checks::{egress_profile, egress_ref, services_pins};
+use release_checks::{egress_profile, egress_ref, mains, services_pins};
 use std::io::Read;
 use std::io::Write;
 use std::path::Path;
@@ -32,12 +34,13 @@ fn usage(err: &mut impl Write, text: &str) -> u8 {
 
 fn run(args: &[String], out: &mut impl Write, err: &mut impl Write) -> u8 {
     let Some((cmd, rest)) = args.split_first() else {
-        return usage(err, "usage: release-checks <services-rs-pins|egress-ref|egress-profile|mains-lock> <args...>");
+        return usage(err, "usage: release-checks <services-rs-pins|egress-ref|egress-profile|mains-pins> <args...>");
     };
     match cmd.as_str() {
         "services-rs-pins" => services_rs_pins(rest, out, err),
         "egress-ref" => egress_ref_cmd(rest, out, err),
         "egress-profile" => egress_profile_cmd(rest, out, err),
+        "mains-pins" => mains_pins_cmd(rest, out, err),
         other => usage(err, &format!("unknown check {other}")),
     }
 }
@@ -141,4 +144,30 @@ fn egress_profile_cmd(args: &[String], out: &mut impl Write, err: &mut impl Writ
         let _ = writeln!(err, "{line}");
     }
     code
+}
+
+fn mains_pins_cmd(args: &[String], out: &mut impl Write, err: &mut impl Write) -> u8 {
+    let (Some(dir), Some(rs), Some(sum)) = (args.first(), args.get(1), args.get(2)) else {
+        return usage(
+            err,
+            "usage: release-checks mains-pins <services-dir> <rs-ref> <rs-sha256>",
+        );
+    };
+    if !release_checks::text::is_lower_hex(rs.as_bytes(), 40, 40)
+        || !release_checks::text::is_lower_hex(sum.as_bytes(), 64, 64)
+    {
+        return usage(
+            err,
+            "mains-pins: the rs ref must be 40 hex and its sha256 64 hex",
+        );
+    }
+    match mains::rewrite_tree(Path::new(dir), rs, sum) {
+        Ok(lagging) => {
+            if let Some(line) = mains::notice(&lagging, rs) {
+                let _ = writeln!(out, "{line}");
+            }
+            0
+        }
+        Err(e) => usage(err, &format!("mains-pins: {e}")),
+    }
 }
