@@ -1,0 +1,16 @@
+[package]
+name = "compose-preflight"
+version = "0.1.0"
+description = "Port of noevia deploy/preflight/check.php: refuses a resolved Compose config that exposes the boot directory or device, breaks the model-loader boundary or the native egress profile; warns on env-key drift"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# No dependencies on purpose: the check runs on the Docker host before anything starts, and it reads
+# JSON with PHP's json_decode semantics (ordered arrays, numeric-string keys become integers), which
+# no JSON crate gives.
+[dependencies]
