@@ -15,7 +15,7 @@
 //!   unprovable declaration only after the DAV listener pair (`md_rs_deferred`). [`run`] computes each one
 //!   where the script computes it and hands it on, so no caller has to pass a VERDICTS word.
 //!
-//! The retention PUT, reranker settings and inference machines pairings joined [`ORDER`] in council p22
+//! The retention PUT, account deletion, reranker settings and inference machines pairings joined [`ORDER`] in council p22
 //! ([`account_pairings`], [`capability_pairings`]).
 //!
 //! [`ORDER`] is the table; `tests/assemble_order.rs` checks it against the script (each step's anchor at a
@@ -156,6 +156,11 @@ pub const ORDER: &[Step] = &[
         &["untuned discovery ownership pairing"],
     ), // 2444
     step(
+        "account-deletion",
+        "account deletion ownership pairing",
+        &["account deletion ownership pairing"],
+    ), // 2490
+    step(
         "document-pages",
         "project document page reader ownership pairing",
         &["project document page reader ownership pairing"],
@@ -292,7 +297,6 @@ pub const NOT_PORTED: &[&str] = &[
     "native chat executor pairing",
     "Code executor pairing",
     "model downloads read ownership pairing",
-    "account deletion ownership pairing",
     "web-address GET ownership pairing",
     "large-document lock pairing",
     "project source work ownership pairing",
@@ -425,6 +429,7 @@ fn run_step(
             Ok(())
         }
         "retention-put" => account_pairings::retention_pairing(t),
+        "account-deletion" => account_pairings::account_deletion_pairing(t),
         "reranker" => capability_pairings::reranker_pairing(t),
         "inference-machines" => capability_pairings::machines_pairing(t),
         "chat-mirror" => {
@@ -467,6 +472,7 @@ mod tests {
             assert!(by_name(p.name).is_some(), "marker pairing {} is not in ORDER", p.name);
         }
         assert!(by_name("retention-put").is_some());
+        assert!(by_name("account-deletion").is_some());
         for n in capability_pairings::NAMES {
             assert!(by_name(n).is_some(), "capability pairing {n} is not in ORDER");
         }

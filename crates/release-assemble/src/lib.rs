@@ -43,7 +43,7 @@
 //! - [`rs_capability`] (council p22): `rs_capability_version` (noevia deploy/tools/lib/rs-capability.cjs `detect`
 //!   and the Cargo half of `deriveFeatures`) without node, replayed against the helper's recorded cases; and
 //!   [`capability_pairings`]: the reranker settings and inference machines pairings on it; [`account_pairings`]:
-//!   the retention PUT pairing.
+//!   the retention PUT and account deletion pairings.
 //!
 //! Nothing in the release path calls this crate yet.
 

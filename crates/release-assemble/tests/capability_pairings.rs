@@ -1,7 +1,7 @@
 //! The reranker settings and inference machines pairings (council p22) on assembled trees: each verdict pair,
 //! the moved half of the machines pairing, the retention PUT pairing, and where the ordered driver stops.
 #![allow(clippy::expect_used)]
-use release_assemble::account_pairings::{retention_pairing, CORE_ROW};
+use release_assemble::account_pairings::{account_deletion_pairing, retention_pairing, CORE_ROW};
 use release_assemble::capability_pairings::{machines_pairing, reranker_pairing};
 use release_assemble::order;
 use std::path::Path;
@@ -124,7 +124,8 @@ fn the_driver_runs_them_in_the_script_order() {
     assert!(at("admission") < at("reranker") && at("reranker") < at("chat-mirror"));
     assert_eq!(at("mcp-discovery-deferred") + 1, at("inference-machines"));
     assert!(!order::NOT_PORTED.contains(&R) && !order::NOT_PORTED.contains(&M));
-    assert_eq!(order::NOT_PORTED.len(), 24);
+    assert_eq!(order::NOT_PORTED.len(), 23);
+    assert!(at("autotune-untuned") < at("account-deletion") && at("account-deletion") < at("document-pages"));
     assert!(at("autotune-resume") < at("retention-put") && at("retention-put") < at("autotune-cancel"));
 }
 
@@ -158,4 +159,47 @@ fn retention_pairs() {
     assert_eq!(retention_pairing(t), pair);
     write(&auth, "const OWNED_ROUTES = [];\n");
     assert_eq!(retention_pairing(t), Ok(()));
+}
+
+const AD: &str = "account deletion ownership pairing";
+
+fn deletion_moved(t: &Path) {
+    write(&t.join("core/server/index.cjs"), "const adminUsers = require('./rust-admin-users.cjs');\n");
+    front(t, &["rust-admin-users"]);
+    write(&t.join("rs/contracts/http/routes.toml"), "[[route]]\npath = \"/api/admin/users/{id}\"\nowner = \"rust\"\nmethods = [\"DELETE\"]\n");
+    write(&t.join("core/server/rust-admin-users.cjs"), "'use strict';\nconst OWNED_ROUTES = Object.freeze(new Set([\n  'DELETE /api/admin/users/{id}',\n]));\nmodule.exports = { OWNED_ROUTES };\n");
+    write(&t.join("core/server/auth.cjs"), "function listUsers() {}\n");
+    write(&t.join("core/server/rust-auth.cjs"), "// users is written by the Rust front: refused to every statement\n");
+}
+
+#[test]
+fn account_deletion_pairs() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let t = dir.path();
+    assert_eq!(account_deletion_pairing(t), Ok(()));
+    deletion_moved(t);
+    assert_eq!(account_deletion_pairing(t), Ok(()));
+    let must = Err(format!("{AD}: exactly DELETE /api/admin/users/{{id}} must belong to Rust"));
+    let toml = t.join("rs/contracts/http/routes.toml");
+    write(&toml, "[[route]]\npath = \"/api/admin/users/{id}\"\nowner = \"rust\"\nmethods = [\"GET\", \"DELETE\"]\n");
+    assert_eq!(account_deletion_pairing(t), must);
+    write(&toml, "[[route]]\npath = \"/api/admin/users/{id}\"\nowner = \"rust\"\n");
+    assert_eq!(account_deletion_pairing(t), must);
+    write(&toml, "[[route]]\npath = \"/api/other\"\nowner = \"rust\"\n");
+    assert_eq!(account_deletion_pairing(t), Err(format!("{AD}: incomplete route ownership")));
+    std::fs::remove_file(&toml).expect("rm");
+    assert_eq!(account_deletion_pairing(t), Err(format!("{AD}: missing route contract")));
+    deletion_moved(t);
+    write(&t.join("core/server/rust-admin-users.cjs"), "const OWNED_ROUTES = Object.freeze(new Set([\n  'DELETE /api/admin/users/{id}',\n  'GET /api/admin/users',\n]));\n");
+    assert_eq!(account_deletion_pairing(t), Err(format!("{AD}: Core must refuse exactly DELETE /api/admin/users/{{id}}")));
+    deletion_moved(t);
+    write(&t.join("core/server/auth.cjs"), "const api = {\n  deleteUser (id) {},\n};\n");
+    let still = Err(format!("{AD}: Core can still delete an account (auth.cjs deleteUser, or rust-auth.cjs does not refuse users)"));
+    assert_eq!(account_deletion_pairing(t), still);
+    deletion_moved(t);
+    write(&t.join("core/server/rust-auth.cjs"), "// nothing\n");
+    assert_eq!(account_deletion_pairing(t), still);
+    deletion_moved(t);
+    front(t, &[]);
+    assert_eq!(account_deletion_pairing(t), Err(format!("{AD}: Core and Rust must move together")));
 }
