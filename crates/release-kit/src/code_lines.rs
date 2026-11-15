@@ -200,8 +200,8 @@ fn mod_tail(l: &[u8], name: &[u8]) -> bool {
     let Some(r) = r.strip_prefix(b";") else {
         return false;
     };
-    let r = strip_blanks(r);
-    r.is_empty() || r.starts_with(b"//")
+    // `;([ \t]*//.*)?$`: blanks after the `;` only before a comment
+    r.is_empty() || strip_blanks(r).starts_with(b"//")
 }
 
 /// `kit_rs_test_file <file>`: the Rust file is a module its parent declares under `#[cfg(test)]`
@@ -281,6 +281,7 @@ mod tests {
         assert!(!starts_mod(b"pub(in x) mod y"));
         assert!(!starts_mod(b"module x"));
         assert!(mod_tail(b"mod x ; // c", b"x"));
+        assert!(!mod_tail(b"mod x;  ", b"x"));
         assert!(!mod_tail(b"mod xy;", b"x"));
         assert!(declares_test_mod(b"#[cfg(test)]\n#[path = \"x\"]\n  pub mod t; // t\n", b"t"));
         assert!(!declares_test_mod(b"#[cfg(test)]\nfn f() {}\nmod t;\n", b"t"));

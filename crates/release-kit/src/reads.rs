@@ -184,8 +184,7 @@ pub fn side_reads(tree: &Path, key: &[u8], side: Side) -> bool {
             })
         }
         Side::Core => core_files(tree).into_iter().any(|f| {
-            let full = format!("{t}/{f}");
-            let Ok(text) = std::fs::read(&full) else {
+            let Ok(text) = std::fs::read(format!("{t}/{f}")) else {
                 return false;
             };
             contains(&text, key)

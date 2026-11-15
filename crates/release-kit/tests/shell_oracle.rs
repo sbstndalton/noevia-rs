@@ -201,6 +201,10 @@ const DECL_VOCAB: &[&str] = &[
     "#[cfg(test)] mod xy;",
     "#[cfg(test)] mod x; trailing",
     "#[cfg(test)]\n\nmod x;",
+    "#[cfg(test)] mod y;",
+    "#[cfg(test)]\nmod z; // test",
+    "#[cfg(test)] mod x;  ",
+    "#[cfg(test)] mod lib;",
 ];
 
 #[test]
@@ -298,7 +302,7 @@ fn conf_matches_shell() {
 // ---------------------------------------------------------------- .env helpers
 
 const ENV_VOCAB: &[&str] = &[
-    "A=1", "B=2", "A=3", "# c", "", "C", "AB=1", "A==x", "_X=1", "1A=2", " A=1", "A=", "B=2", "a.b=1",
+    "A=1", "B=2", "A=3", "# c", "", "C", "AB=1", "A==x", "_X=1", "1A=2", " A=1", "A=", "B=2", "a.b=1", "A=-", "B=-",
 ];
 
 #[test]
@@ -694,6 +698,7 @@ fn check_switch_rows_matches_script() {
     }
     let sh = fixtures().join("check-switch-rows.sh").display().to_string();
     let mut rng = Rng(0x5eed_000a);
+    let (mut row_ok, mut code_ok, mut refused) = (0, 0, 0);
     for n in 0..120 {
         let dir = tempfile::tempdir().unwrap();
         let t = dir.path().join("tree");
@@ -724,7 +729,11 @@ fn check_switch_rows_matches_script() {
             .output()
             .unwrap();
         let r = rows::check(&t, &ws, &sc);
-        assert_eq!(show(&joined(&r.lines)), show(&o.stdout), "case {n}:\n{wst}--\n{sct}");
+        let text = show(&joined(&r.lines));
+        row_ok += text.matches("\nrow ok ").count() + usize::from(text.starts_with("row ok "));
+        code_ok += text.matches("code rows ok ").count();
+        refused += usize::from(r.code == 1);
+        assert_eq!(text, show(&o.stdout), "case {n}:\n{wst}--\n{sct}");
         assert_eq!(i32::from(r.code), o.status.code().unwrap_or(-1), "case {n}");
         // and every key's sides directly
         for k in KEYS {
@@ -732,11 +741,13 @@ fn check_switch_rows_matches_script() {
             assert_eq!(format!("{}\n", reads::reads_sides(&t, k.as_bytes()).as_str()), show(&s.out), "case {n} key {k}");
         }
     }
+    // not vacuous: accepted rows, held code rows and refusals all occurred
+    assert!(row_ok >= 10 && code_ok >= 3 && refused >= 10, "row ok {row_ok}, code rows ok {code_ok}, refused {refused}");
 }
 
 #[test]
-fn the_kit_tables_hold_on_a_tree_that_reads_them() {
-    // The bundled tables parse: every row readable, no duplicate (independent of any tree).
+fn the_bundled_web_switches_table_is_well_formed() {
+    // Every row readable, no duplicate, every pattern compiles (no tree involved).
     let ws = std::fs::read(fixtures().join("web-switches.txt")).unwrap();
     let mut keys = Vec::new();
     for l in ws.split(|b| *b == b'\n') {

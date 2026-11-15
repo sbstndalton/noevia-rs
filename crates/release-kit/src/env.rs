@@ -11,7 +11,7 @@ pub fn get(text: &[u8], key: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// `env_put <file> <key> <value|->`: the file with KEY's lines replaced (every one), appended
-/// when there is none (to the bytes as they are: a file without its final newline gets the new
+/// when there is none (or the first one holds `-`, which `env_get` cannot tell from none) (to the bytes as they are: a file without its final newline gets the new
 /// line joined to its last line, as `cat; printf` does), or removed for `None`.
 ///
 /// Named difference: a key or value holding a backslash is refused (`awk -v` would rewrite its
@@ -32,7 +32,8 @@ pub fn put(text: &[u8], key: &[u8], value: Option<&[u8]>) -> Result<Vec<u8>, Str
                 }
             }
         }
-        Some(v) if get(text, key).is_none() => {
+        // env_get prints '-' for a missing key and for a literal `KEY=-` alike: both append
+        Some(v) if get(text, key).is_none_or(|g| g == b"-") => {
             out.extend_from_slice(text);
             out.extend_from_slice(&prefix);
             out.extend_from_slice(v);
@@ -122,6 +123,7 @@ mod tests {
         assert_eq!(put(b"B=2", b"C", Some(b"1")).ok(), Some(b"B=2C=1\n".to_vec()));
         assert_eq!(put(b"B=2", b"B", None).ok(), Some(b"".to_vec()));
         assert!(put(e, b"A", Some(b"a\\tb")).is_err());
+        assert_eq!(put(b"A=-\n", b"A", Some(b"1")).ok(), Some(b"A=-\nA=1\n".to_vec()));
     }
 
     #[test]
