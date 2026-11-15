@@ -262,9 +262,11 @@ async fn lone_surrogates_go_out_escaped_and_come_back_as_content() {
         complete(&e, &r, |_| false).await.unwrap(),
         format!("QA {low} reply")
     );
-    let seen = e.seen.lock().unwrap();
-    assert!(seen[0].1.contains(r#""content":"QA cut \ud83d""#), "{}", seen[0].1);
-    assert!(!seen[0].1.contains(high));
+    {
+        let seen = e.seen.lock().unwrap();
+        assert!(seen[0].1.contains(r#""content":"QA cut \ud83d""#), "{}", seen[0].1);
+        assert!(!seen[0].1.contains(high));
+    }
     // Text holding a character of the mapping's own range: refused, never a guessed reading.
     let reply = Ok(Reply {
         status: 200,

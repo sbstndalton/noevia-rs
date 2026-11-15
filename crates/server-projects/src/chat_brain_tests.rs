@@ -649,7 +649,10 @@ fn slices_keep_the_lone_half_of_a_pair_they_cut() {
             "y".repeat(20)
         )
     );
-    assert_eq!(js_json::wtf16::len(&c), 40 + 40 + 20);
+    assert_eq!(
+        js_json::wtf16::len(&c),
+        40 + js_json::wtf16::len("\n\n[… middle of the chat left out …]\n\n") + 20
+    );
     // A tail that starts inside a pair keeps the low half.
     let s = format!("{}\u{1f600}{}", "x".repeat(200), "y".repeat(19));
     let c = clip_transcript(&s, 100);
