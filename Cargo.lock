@@ -523,6 +523,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "chat-upstream"
+version = "0.1.0"
+dependencies = [
+ "chat-turn",
+ "engine-facts",
+ "hmac",
+ "js-json",
+ "proptest",
+ "sha2",
+ "url",
+]
+
+[[package]]
 name = "chrono"
 version = "0.4.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -769,6 +782,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0369ee1ad671834580515889b80f2ea915f23b8be8d0daa4bbaf2ac5c7590835"
 dependencies = [
  "cipher",
+]
+
+[[package]]
+name = "current-time"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "js-json",
 ]
 
 [[package]]
@@ -2187,6 +2209,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "model-manager-proxy"
+version = "0.1.0"
+dependencies = [
+ "form_urlencoded",
+ "js-json",
+]
+
+[[package]]
+name = "model-pull"
+version = "0.1.0"
+dependencies = [
+ "chat-turn",
+ "js-json",
+]
+
+[[package]]
 name = "model-router"
 version = "0.1.0"
 dependencies = [
@@ -2250,6 +2288,7 @@ dependencies = [
  "diary-corpus-parse",
  "diary-corpus-write",
  "diary-index-transform",
+ "diary-operator",
  "diary-retrieval",
  "diary-storage-backoff",
  "diary-workspace-export",
@@ -2405,6 +2444,7 @@ dependencies = [
  "code-pipeline",
  "code-verify",
  "context-fit",
+ "current-time",
  "dav-parse",
  "drive-tools",
  "edit-target-lookup",
@@ -2428,6 +2468,8 @@ dependencies = [
  "long-profile",
  "mcp-frame",
  "mcp-servers",
+ "model-manager-proxy",
+ "model-pull",
  "model-stream",
  "model-writes",
  "offsite-backup-format",
@@ -3067,6 +3109,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
+name = "release-assemble"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
 name = "replay"
 version = "0.1.0"
 dependencies = [
@@ -3145,6 +3196,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "reviewed-source"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
 name = "rfc6979"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3192,12 +3252,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "route-pins"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "roxmltree"
 version = "0.21.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1964b10c76125c36f8afe190065a4bf9a87bf324842c05701330bba9f1cacbb"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "rs-capability"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde_json",
 ]
 
 [[package]]
@@ -3888,6 +3964,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "signin-transport"
+version = "0.1.0"
+dependencies = [
+ "js-json",
+ "proptest",
+ "sha2",
+ "url",
+]
+
+[[package]]
 name = "simd-adler32"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4245,6 +4331,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06bdbd8cfc056b8d2e2e85f29b56a3bdbecb527cef81eb39e3e7b98af4652770"
 
 [[package]]
+name = "tool-dispatch"
+version = "0.1.0"
+dependencies = [
+ "js-json",
+]
+
+[[package]]
 name = "tool-exchange"
 version = "0.1.0"
 dependencies = [
@@ -4584,6 +4677,15 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+]
+
+[[package]]
+name = "web-supervisor"
+version = "0.1.0"
+dependencies = [
+ "nix",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

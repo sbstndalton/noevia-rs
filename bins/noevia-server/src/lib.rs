@@ -20,6 +20,9 @@ pub mod calibration_routes;
 pub mod chat_activity;
 pub mod chat_admission;
 pub mod chat_edge;
+// Track R14: core's toolbox chat facts built here (NOEVIA_RUST_CHAT_FACTS); part of the MCP discovery.
+#[cfg(feature = "rust-storage-reads")]
+pub mod chat_facts_native;
 pub mod chat_framing_suggest;
 pub mod chat_mirror;
 pub mod chat_native;
@@ -37,6 +40,8 @@ pub mod code_net;
 pub mod code_routes;
 pub mod config;
 pub mod connector_routes;
+// Track R5: the chat's get_current_time in the front (NOEVIA_RUST_CURRENT_TIME).
+pub mod current_time_tool;
 pub mod decision_settings_routes;
 pub mod delete_model;
 pub mod diary_backup;
@@ -52,6 +57,8 @@ pub mod health;
 pub mod health_routes;
 pub mod identity;
 pub mod idle_unload_read;
+#[cfg(feature = "rust-storage-reads")]
+pub mod inapp_writes;
 pub mod inference_machines;
 pub mod kiwix_tools;
 pub mod legacy_proxy;
@@ -85,7 +92,10 @@ pub mod model_assignments;
 pub mod model_downloads_read;
 pub mod model_kind;
 pub mod model_maint;
+pub mod model_manager_routes;
 pub mod model_manager_scan;
+pub mod model_pull_post;
+pub mod model_pull_routes;
 pub mod model_routes;
 pub mod model_sizing;
 pub mod model_state_routes;
@@ -100,6 +110,7 @@ pub mod offsite_settings;
 pub mod offsite_store;
 pub mod plugin_directory_routes;
 pub mod preset_read_routes;
+pub mod project_catalogue;
 pub mod project_config_routes;
 // Track R13: the chat's read_project_file in the front (NOEVIA_RUST_READ_FILE).
 pub mod project_file_read;
@@ -759,6 +770,8 @@ pub struct App {
     pub extraction: Option<Arc<extraction::HttpEngine>>,
     /// GET /api/plugins/directory: its client and hour-long cache (#2190).
     pub plugin_directory: plugin_directory_routes::Directory,
+    /// Track R11 (S11): GET /api/models/mtp-artifact's process-wide check state.
+    pub mtp_artifact: Arc<model_pull_routes::State>,
 }
 
 impl App {
@@ -880,6 +893,7 @@ impl App {
                 config.plugin_directory.clone(),
             ),
             auto_roles: auto_roles_routes::Writer::default(),
+            mtp_artifact: Arc::new(model_pull_routes::State::new(config.model_pull_hub.clone())),
             proxy: legacy_proxy::LegacyProxy::new(config.upstream.clone(), config.trust_proxy),
             statics: static_files::StaticFiles::new(config.dist.clone()),
             version,
@@ -999,11 +1013,21 @@ async fn handle(
             native = Some(routes::Native::Projects);
         }
     }
-    // Track R11: with NOEVIA_RUST_MODEL_WRITES=rust the inference budget and idle unload PUTs are
-    // the models routes' too (model_writes_routes.rs); unset, they stay Node's.
+    // Track R11: with NOEVIA_RUST_MODEL_WRITES=rust the inference budget, idle unload and preset
+    // PUTs, GET /api/models/mtp-artifact and POST /api/models/pull are the models routes' too
+    // (model_writes_routes.rs, model_pull_routes.rs, model_pull_post.rs); unset, they stay Node's.
     if native.is_none() && app.config.model_writes.on {
         let at = whatwg.as_deref().unwrap_or(&path);
         if app.config.model_writes.answers(req.method(), at) {
+            native = Some(routes::Native::Models);
+        }
+    }
+    // Track R11 (S9b): with NOEVIA_RUST_MODEL_MANAGER=rust every method under /api/model-manager/
+    // but the exact scan GET is the models routes' too (model_manager_routes.rs, which relays the
+    // sweep start to Node itself); unset, they stay Node's.
+    if app.config.model_manager.on {
+        let at = whatwg.as_deref().unwrap_or(&path);
+        if app.config.model_manager.answers(req.method(), at) {
             native = Some(routes::Native::Models);
         }
     }
