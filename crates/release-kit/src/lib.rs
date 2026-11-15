@@ -8,8 +8,13 @@
 //! Named differences (stricter than the shell, never looser) are listed on the function that has one.
 
 pub mod clock;
+pub mod code_lines;
 pub mod conf;
+pub mod dry;
 pub mod env;
+pub mod reads;
+pub mod rows;
+pub mod stamp;
 
 /// Splits bytes into awk records: on `\n`, a last line without its newline is a record too, and an
 /// empty input has none.
