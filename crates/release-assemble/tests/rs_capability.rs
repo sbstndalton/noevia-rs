@@ -12,6 +12,7 @@ use std::path::Path;
 const CASES: &str = include_str!("fixtures/rs-capability/cases.json");
 const MARKERS: &str = include_str!("fixtures/rs-capability/branch-markers.json");
 
+#[derive(Clone)]
 struct Case {
     name: String,
     source: String,
@@ -46,28 +47,29 @@ fn cases() -> Vec<Case> {
 fn expanded() -> Vec<Case> {
     let mut all = cases();
     let markers = mini_json::parse(MARKERS).expect("branch-markers.json");
-    let matrix: Vec<(String, String, String, String, Option<BTreeSet<String>>)> = all
+    let matrix: Vec<Case> = all
         .iter()
         .filter(|c| c.origin == "new" && c.name != "new:static-lifetime" && c.name != "new:char-lifetime")
-        .map(|c| (c.name.clone(), c.source.clone(), c.declaration.clone(), c.expected.clone(), c.features.clone()))
+        .cloned()
         .collect();
     for m in markers.arr().expect("an array") {
         let marker = m.str().expect("a string");
         let first = marker.chars().next().expect("non-empty") as u32;
         let rest: String = marker.chars().skip(1).collect();
-        for (name, source, declaration, expected, features) in &matrix {
-            let source = source
+        for c in &matrix {
+            let source = c
+                .source
                 .replace("cap", marker)
                 .replace("c\\x61p", &format!("\\x{first:x}{rest}"))
                 .replace("c\\u{61}p", &format!("\\u{{{first:x}}}{rest}"));
             all.push(Case {
-                name: format!("branch-matrix:{marker}:{name}"),
+                name: format!("branch-matrix:{marker}:{}", c.name),
                 source,
-                declaration: declaration.clone(),
+                declaration: c.declaration.clone(),
                 capability: marker.to_string(),
                 origin: "matrix".to_string(),
-                expected: expected.clone(),
-                features: features.clone(),
+                expected: c.expected.clone(),
+                features: c.features.clone(),
             });
         }
     }

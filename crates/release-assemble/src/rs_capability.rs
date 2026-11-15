@@ -81,14 +81,9 @@ fn ident_char(c: char) -> bool {
 }
 
 fn starts_with(s: &[char], at: usize, lit: &str) -> bool {
-    let mut k = at;
-    for c in lit.chars() {
-        if s.get(k) != Some(&c) {
-            return false;
-        }
-        k += 1;
-    }
-    true
+    lit.chars()
+        .enumerate()
+        .all(|(n, c)| s.get(at + n) == Some(&c))
 }
 
 /// The character at `i`, if any.
@@ -293,7 +288,7 @@ fn tokenize(s: &[char]) -> Result<Vec<Token>, Fail> {
         }
         // /[\x00-\x1f\x7f-\uffff]/ on one UTF-16 unit: every control and every non-ASCII character (an
         // astral character's first surrogate is in the range too).
-        if (c as u32) < 0x20 || (c as u32) >= 0x7f {
+        if !(0x20..0x7f).contains(&(c as u32)) {
             return Err(Fail("unsupported-token"));
         }
         push(&mut tokens, Kind::Punct, c.to_string());
