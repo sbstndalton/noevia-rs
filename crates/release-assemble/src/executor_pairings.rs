@@ -10,15 +10,16 @@
 //! ([`front_named`]), `ex_front_grep` ([`front_grep`]), `ex_core_serves` ([`core_serves`]) and `ex_set_has`
 //! ([`set_has`]), with the `HANDOFF_HEADER`, `VERSION`, `PREPARED_VERSION` and `ENGINE_PATH` sed captures
 //! ([`sed_capture`]) and the `grep -oE '"/internal/(chat|code)/[^"]*"'` literal scan ([`bridge_literals`]).
-//! `code_body` is [`model_pairings::code_body`].
+//! `code_body` is [`crate::model_pairings::code_body`].
 //!
 //! Shell semantics kept: a sed capture prints every matching line, so two declarations give a two-line value
-//! and the `code_has` built from it is two patterns (grep reads a newline in `-e` as a pattern list); the
+//! and the `code_has` built from it is two patterns (grep reads a newline in `-e` as a pattern list; a
+//! fail-open filed as noevia#2885, kept here for parity until the script changes); the
 //! literal lists are `sort -u` in byte order (the oracle pins `LC_ALL=C`); `find` does not follow a link, the
 //! glob `crates/*/src` does; `[ -f ]` follows one. A front file the script's `awk` cannot read is read as
 //! empty (its process substitution's status is lost), but `chat_native.rs` and `code_routes.rs` themselves
 //! are read in a `set -e` assignment, so an unreadable one stops the script silently
-//! ([`source_pairings::sed_abort`]).
+//! ([`crate::source_pairings::sed_abort`]).
 //!
 //! Refusal texts are the script's `die` arguments, without the `assemble-release: ` prefix. Inert: nothing in
 //! the release path calls it.

@@ -178,6 +178,8 @@ fn every_step_label_is_a_refusal_of_the_crate() {
         include_str!("../src/autotune_pairing.rs"),
         include_str!("../src/worker_pairings.rs"),
         include_str!("../src/chat_turn_pairing.rs"),
+        // council p26's two.
+        include_str!("../src/executor_pairings.rs"),
     ]
     .concat();
     for s in ORDER {
