@@ -81,6 +81,12 @@ pub fn text_has(text: &[u8], pattern: &str) -> bool {
 /// `ex_front_named NEEDLE`: `grep -rqsF --include='*.rs' -e NEEDLE "$ex_rs_src"`. The directory itself is
 /// followed when it is a link; links met inside it are skipped, as `grep -r` does. A missing directory is false.
 pub fn front_named(tree: &Path, needle: &str) -> bool {
+    grep_rs_files(&rs_src(tree), needle)
+}
+
+/// `grep -rqsF --include='*.rs' -e NEEDLE DIR` (council p25 shares it): DIR itself is followed when it is a
+/// link, links met inside it are skipped, a missing directory is false.
+pub fn grep_rs_files(dir: &Path, needle: &str) -> bool {
     fn walk(dir: &Path, needle: &[u8]) -> bool {
         let Ok(entries) = fs::read_dir(dir) else {
             return false;
@@ -103,7 +109,7 @@ pub fn front_named(tree: &Path, needle: &str) -> bool {
             rs && meta.is_file() && fs::read(&p).is_ok_and(|b| contains(&b, needle))
         })
     }
-    walk(&rs_src(tree), needle.as_bytes())
+    walk(dir, needle.as_bytes())
 }
 
 fn rs_src(tree: &Path) -> PathBuf {

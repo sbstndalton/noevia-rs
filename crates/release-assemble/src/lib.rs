@@ -53,9 +53,11 @@
 pub mod account_pairings;
 pub mod bridged;
 pub mod capability_pairings;
+pub mod chat_move_pairing;
 pub mod core_marker;
 pub mod core_requires;
 pub mod digest;
+pub mod downloads_pairing;
 pub mod dockerfile_features;
 pub mod facts;
 pub mod features_reader;
