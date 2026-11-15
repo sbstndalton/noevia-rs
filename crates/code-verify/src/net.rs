@@ -58,7 +58,7 @@ pub(crate) enum Target {
 }
 
 /// The Linux errno names Node reports (`error.code`); `None` for any other.
-fn errno_name(code: i32) -> Option<&'static str> {
+pub(crate) fn errno_name(code: i32) -> Option<&'static str> {
     Some(match code {
         1 => "EPERM",
         2 => "ENOENT",

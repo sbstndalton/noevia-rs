@@ -108,6 +108,7 @@
 
 mod adapter;
 mod net;
+pub mod qualify;
 mod text;
 
 pub use adapter::{Adapter, Verifier};
