@@ -1,6 +1,8 @@
 //! Every case of noevia's deploy/tools/test-flags.sh, plus the regex-engine and jq-shape rules, against a fake
 //! docker. The bash + jq comparison is in differential.rs.
 
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+
 use container_flags::{allowed, allowed_in_jq, is_container_name, program, Docker, Run, USAGE};
 use serde_json::json;
 
