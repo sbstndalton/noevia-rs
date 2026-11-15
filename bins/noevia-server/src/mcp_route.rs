@@ -31,13 +31,18 @@
 //! Named differences from core:
 //!
 //! - core routes over the snapshot it last fetched from this front (`mcpState`, refreshed in the
-//!   background at most every few seconds); the front routes over its current one. A snapshot this front
-//!   cannot produce routes as core's cleared state does: nothing is offered.
+//!   background at most every few seconds); the front routes over its current one (`Source::current`,
+//!   no discovery round is waited for, as core waits for none). A front with no discovery routes as
+//!   core's cleared state does: nothing is offered.
 //! - core's log lines go to stderr here, in core's words.
+use crate::mcp_broker::Mcp;
 use crate::mcp_call::{execute, Answer, Backend, Request};
 use crate::mcp_discovery_actor::{Entry, ServerSpec, Snapshot};
+use crate::App;
+use axum::body::Body;
+use axum::http::Response;
 use js_json::JValue;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use tool_rate_limit::RateLimit;
 
 /// The switch of the routed call (see the module docs).
@@ -279,6 +284,44 @@ impl Outcome {
                 ("server", JValue::Str(server.clone())),
             ]),
         }
+    }
+}
+
+/// `POST /v1/mcp/call-routed` (after the store secret): one call routed here (see the module docs) -> 200
+/// with [`Outcome::to_json`]. 404 unless both `NOEVIA_RUST_MCP_CALLS` and `NOEVIA_RUST_MCP_ROUTE` are on;
+/// 400 for a body that is not a routed call; 503 when the front cannot build its clients. As
+/// `POST /v1/mcp/call`, the call runs in its own task: the request going away stops it.
+pub async fn op(app: &Arc<App>, mcp: &Arc<Mcp>, body: &JValue) -> Response<Body> {
+    use crate::mcp_routes::{internal, internal_error};
+    if !app.config.mcp.calls || !enabled() {
+        return internal_error(404, "not found");
+    }
+    let call = match Call::from_json(body) {
+        Ok(c) => c,
+        Err(why) => return internal_error(400, why),
+    };
+    let snap = crate::mcp_discovery_backend::handle(app)
+        .map_or_else(|| Arc::new(Snapshot::default()), |h| h.source.current());
+    let Some((backend, gone)) = crate::mcp_call::app_backend(app, mcp).await else {
+        return internal_error(503, "unavailable");
+    };
+    let task = tokio::spawn(async move {
+        let mut logs = Vec::new();
+        let outcome = run(&backend, backend.limits(), &snap, &call, RESULT_CAP, &mut logs).await;
+        drop(backend);
+        (outcome, logs)
+    });
+    // Held until the answer is in: dropping this handler (the caller went away) drops `gone`.
+    let answer = task.await;
+    drop(gone);
+    match answer {
+        Ok((outcome, logs)) => {
+            for line in logs {
+                eprintln!("noevia-server: {line}");
+            }
+            internal(200, &outcome.to_json())
+        }
+        Err(_) => internal_error(500, "the call failed"),
     }
 }
 

@@ -571,7 +571,7 @@ fn credential<T>(answer: Result<T, Fail>) -> Credential<T> {
 }
 
 /// [`Backend`] over this front: the broker, the directory table, the clients.
-struct AppBackend {
+pub(crate) struct AppBackend {
     app: Arc<App>,
     mcp: Arc<Mcp>,
     calls: Arc<Calls>,
@@ -780,6 +780,34 @@ impl<T> Credential<T> {
     }
 }
 
+/// The backend one call runs over, and the sender whose drop (the caller went away) stops it; `None`
+/// when the front cannot build its clients. Also the routed call's (mcp_route.rs).
+pub(crate) async fn app_backend(
+    app: &Arc<App>,
+    mcp: &Arc<Mcp>,
+) -> Option<(AppBackend, tokio::sync::watch::Sender<bool>)> {
+    let calls = calls_of(app, mcp)?;
+    let servers = crate::mcp_discovery_backend::server_specs(app).await;
+    let (gone, stop) = tokio::sync::watch::channel(false);
+    Some((
+        AppBackend {
+            app: Arc::clone(app),
+            mcp: Arc::clone(mcp),
+            calls,
+            servers,
+            stop,
+        },
+        gone,
+    ))
+}
+
+impl AppBackend {
+    /// The back-off every call of this process shares.
+    pub(crate) fn limits(&self) -> &Mutex<RateLimit> {
+        &self.calls.limits
+    }
+}
+
 /// `POST /v1/mcp/call` (after the store secret): one call (see the module docs) -> 200 `{ text, reduce }`.
 /// 404 while `NOEVIA_RUST_MCP_CALLS` is off (mcp_routes.rs answers that before anything else); 400 for a
 /// body that is not a call; 503 when the front cannot build its clients. The call runs in its own task:
@@ -793,17 +821,8 @@ pub async fn op(app: &Arc<App>, mcp: &Arc<Mcp>, body: &JValue) -> Response<Body>
         Ok(r) => r,
         Err(why) => return internal_error(400, why),
     };
-    let Some(calls) = calls_of(app, mcp) else {
+    let Some((backend, gone)) = app_backend(app, mcp).await else {
         return internal_error(503, "unavailable");
-    };
-    let servers = crate::mcp_discovery_backend::server_specs(app).await;
-    let (gone, stop) = tokio::sync::watch::channel(false);
-    let backend = AppBackend {
-        app: Arc::clone(app),
-        mcp: Arc::clone(mcp),
-        calls,
-        servers,
-        stop,
     };
     let task = tokio::spawn(async move {
         let answer = execute(&backend, &backend.calls.limits, &request).await;

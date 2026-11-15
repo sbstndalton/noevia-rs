@@ -841,6 +841,7 @@ pub fn router_with_app(
         "reseal",
         "discovery",
         "call",
+        "call-routed",
     ] {
         let (store, app) = (store.clone(), app.clone());
         router = router.route(
