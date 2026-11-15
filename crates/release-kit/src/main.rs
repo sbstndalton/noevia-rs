@@ -138,11 +138,14 @@ fn switch_plan(args: &[String]) -> ExitCode {
     let (Some(t), Some(e), Some(o), Some(b)) = (need("--table"), need("--env"), need("--override"), need("--base")) else {
         return usage();
     };
-    let files = (|| Ok::<_, ExitCode>((read_or_exit(&t)?, read_or_exit(&e)?, read_or_exit(&o)?, read_or_exit(&b)?)))();
-    let (table, env_t, ovr_t, base_t) = match files {
-        Ok(f) => f,
-        Err(c) => return c,
-    };
+    let mut files = Vec::with_capacity(4);
+    for p in [&t, &e, &o, &b] {
+        match read_or_exit(p) {
+            Ok(f) => files.push(f),
+            Err(c) => return c,
+        }
+    }
+    let [table, env_t, ovr_t, base_t] = <[Vec<u8>; 4]>::try_from(files).unwrap_or_default();
     let r = std::env::var("ROLLBACK").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "0".into());
     let ak = need("--anchor").filter(|a| !a.is_empty()).unwrap_or_else(|| "NOEVIA_RUST_STATS".into());
     let container = need("--container");
