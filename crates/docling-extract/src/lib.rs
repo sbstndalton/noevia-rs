@@ -162,7 +162,8 @@ pub trait Engine {
     fn convert(&mut self, path: &str, call: &ConvertCall) -> Result<Converted<Self::Document>, Self::Error>;
     /// `pages_from(document)`: per-page pieces in reading order (tables as Markdown).
     fn pages_from(&mut self, document: &Self::Document) -> Result<BTreeMap<i64, Vec<String>>, Self::Error>;
-    /// The numbers of the pages the engine converted (`document.pages`; empty when it has none).
+    /// The numbers of the pages the engine converted (the keys of `document.pages`; empty when it has
+    /// none). Duplicates count once, as dictionary keys do.
     fn converted_pages(&mut self, document: &Self::Document) -> Vec<i64>;
     /// `native_text(path, numbers)`: the PDF's own text layer of those pages (absent ones left out).
     fn native_text(&mut self, path: &str, numbers: &[i64]) -> Result<BTreeMap<i64, String>, Self::Error>;
@@ -289,7 +290,8 @@ pub fn extract<G: Engine>(
                 // A range's converted pages are numbered absolutely (#1864): the highest is the most known.
                 converted_pages.iter().copied().max().unwrap_or(0)
             } else {
-                i64::try_from(converted_pages.len()).unwrap_or(i64::MAX)
+                let distinct: BTreeSet<i64> = converted_pages.into_iter().collect();
+                i64::try_from(distinct.len()).unwrap_or(i64::MAX)
             }
         }
     };

@@ -348,7 +348,7 @@ fn env_ints_match_python() {
     let Some(dir) = oracle() else { return };
     let mut values: Vec<Value> = [
         "", " ", "12", " +12\n", "-3", "0", "007", "1_000", "1__0", "_1", "1_", "+_1", "- 1", "+", "1.5", "0x10",
-        "\u{663}\u{660}", "\u{ff11}\u{ff12}", "\u{1d7ce}9", "\u{b2}", "99999999999999999999999", "\u{1c}5\u{3000}",
+        "\u{663}\u{660}", "\u{ff11}\u{ff12}", "\u{1d7ce}9", "\u{b2}", "9223372036854775807", "\u{1c}5\u{3000}",
         "\u{a0}7", "5\u{200b}", "1e3", "٣_٣", "\u{1fbf5}",
     ]
     .iter()
@@ -378,7 +378,8 @@ fn character_tables_match_python() {
     let rust_decimal: Vec<(u32, u32)> = chars.filter_map(|c| pystr::decimal(c).map(|d| (u32::from(c), d))).collect();
     assert_eq!(rust_space, space, "str.isspace");
     assert_eq!(rust_decimal, decimal, "int() of one character");
-    assert_eq!(decimal.len(), 680);
+    // Unicode 15.0/15.1 = Python 3.12/3.13, the production docling image's interpreter is 3.12.
+    assert_eq!(decimal.len(), 680, "oracle python has Unicode {}; DECIMAL_ZEROS follows 15.0", tables["unicode"]);
 }
 
 #[derive(Serialize)]

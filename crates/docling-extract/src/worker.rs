@@ -8,8 +8,10 @@
 //! byte-for-byte the frame the Python worker sends.
 //!
 //! Named differences from `json.loads` on the request line, none of which the native server ever
-//! writes: NaN/Infinity tokens refuse the line (Python reads them), and a page bound beyond i64 is
-//! not an integer here (Python's is), so the range is ignored.
+//! writes: NaN/Infinity tokens, numbers beyond f64 (`1e400`), lone-surrogate escapes (`"\ud800"`), a
+//! byte-order mark or UTF-16/32 text, and nesting deeper than serde_json's 128 levels refuse the line
+//! (Python reads them); a page bound beyond i64 is not an integer here (Python's is), so the range is
+//! ignored.
 
 use serde::Serialize;
 use serde_json::Value;
@@ -47,7 +49,8 @@ pub fn parse_request(line: &[u8]) -> Option<Request> {
 
 /// A reply frame: 4-byte big-endian length, then Python-`json.dumps`-shaped JSON.
 pub fn frame(json: &str) -> Vec<u8> {
-    let length = u32::try_from(json.len()).unwrap_or(u32::MAX);
+    // Python's struct.pack refuses such a length and the worker sends the error frame instead.
+    let Ok(length) = u32::try_from(json.len()) else { return error() };
     let mut out = Vec::with_capacity(json.len() + 4);
     out.extend_from_slice(&length.to_be_bytes());
     out.extend_from_slice(json.as_bytes());

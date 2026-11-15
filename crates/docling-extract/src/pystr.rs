@@ -70,6 +70,9 @@ pub fn decimal(c: char) -> Option<u32> {
         .map(|zero| code - zero)
 }
 
+/// `sys.int_info.default_max_str_digits`.
+pub const INT_MAX_STR_DIGITS: usize = 4300;
+
 /// Python's `int(text)` (base 10) for a string: surrounding whitespace, one optional sign, decimal digits
 /// of any script with single underscores between them. `None` where Python raises ValueError. Values
 /// beyond i64 saturate (every caller only compares the value or asks whether it is positive).
@@ -82,6 +85,7 @@ pub fn int(text: &str) -> Option<i64> {
     };
     let mut value: i64 = 0;
     let mut seen = false;
+    let mut count = 0usize;
     let mut underscore = false;
     for c in digits.chars() {
         if c == '_' {
@@ -93,11 +97,13 @@ pub fn int(text: &str) -> Option<i64> {
             continue;
         }
         let digit = decimal(c)?;
+        count += 1;
         value = value.saturating_mul(10).saturating_add(i64::from(digit));
         seen = true;
         underscore = false;
     }
-    if !seen || underscore {
+    // Python 3.12's default int_max_str_digits: longer decimal strings raise ValueError.
+    if !seen || underscore || count > INT_MAX_STR_DIGITS {
         return None;
     }
     Some(if negative { value.saturating_neg() } else { value })
@@ -160,6 +166,8 @@ mod tests {
             ("\u{b2}", None),
             ("99999999999999999999999", Some(i64::MAX)),
         ];
+        assert_eq!(int(&"1".repeat(4300)), Some(i64::MAX));
+        assert_eq!(int(&"1".repeat(4301)), None);
         for (text, want) in cases {
             assert_eq!(int(text), want, "{text:?}");
         }

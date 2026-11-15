@@ -146,7 +146,8 @@ def run_chars():
             decimal.append([code, int(c)])
         except ValueError:
             pass
-    return {"space": space, "decimal": decimal}
+    import unicodedata
+    return {"space": space, "decimal": decimal, "unicode": unicodedata.unidata_version}
 
 
 ECHO = '''
