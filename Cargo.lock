@@ -473,6 +473,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "chat-brain-run"
+version = "0.1.0"
+dependencies = [
+ "chat-mirror-sched",
+ "chat-prepare",
+ "js-json",
+ "prompt-framing",
+ "server-export",
+ "server-projects",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "chat-mirror-sched"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,30 @@
+[package]
+name = "chat-brain-run"
+version = "0.1.0"
+description = "One chat's brain build (the reasoner call, its deadline and fallbacks, the up-to-date and deletion checks), ported from noevia-core chat-brain.cjs createBrainBuilder and createBrainRunner, as a chat-mirror-sched BrainExecutor"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The scheduler's executor trait (workspace crate).
+chat-mirror-sched = { path = "../chat-mirror-sched" }
+# chat-sources.cjs isFailedTurn (workspace crate).
+chat-prepare = { path = "../chat-prepare" }
+js-json = { path = "../js-json" }
+# prompt-framing.cjs frameUntrusted (workspace crate).
+prompt-framing = { path = "../prompt-framing" }
+# chat-export.cjs chatMarkdown (workspace crate).
+server-export = { path = "../server-export" }
+# chat-brain.cjs's pure half: parse/validate, record storage, clipTranscript (workspace crate).
+server-projects = { path = "../server-projects" }
+# The deadline (already in Cargo.lock).
+tokio = { version = "1", features = ["time", "sync", "rt", "macros"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["time", "sync", "rt", "rt-multi-thread", "macros", "test-util"] }
