@@ -1,0 +1,4 @@
+release-idle-jobs.cjs: verbatim copy of sbstndalton/noevia deploy/tools/release-idle-jobs.cjs at ad9329a60fda6a215a297fdb9baeb2079c12855c
+sha256 faf2d773ba2d1c1b90aa8c1b90adb585a71fd1e1d25e35b4942ceba0419b7501
+The core it was written against: release/versions.lock NOEVIA_CORE_REF=55e007dad23b612dbe4a26b8a7467eac062e82c2 (server/jobs.cjs list strict).
+tests/node_oracle.rs runs it with node against a core checkout (RELEASE_IDLE_JOBS_CORE).
