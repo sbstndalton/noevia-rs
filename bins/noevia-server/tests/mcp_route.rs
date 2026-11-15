@@ -37,7 +37,10 @@ fn serve_tools(up: &Upstream) {
             );
             return (Duration::ZERO, reply_text);
         }
-        mcp_reply(r, None).unwrap_or_else(|| reply("404 Not Found", ""))
+        // The shared handshake answers only at /mcp; these servers sit at /a, /b and /nc.
+        let mut at_mcp = r.clone();
+        at_mcp.path = "/mcp".into();
+        mcp_reply(&at_mcp, None).unwrap_or_else(|| reply("404 Not Found", ""))
     });
 }
 
@@ -225,7 +228,8 @@ async fn a_nextcloud_call_asks_for_the_pass_through_before_sending() {
         .collect();
     assert_eq!(calls.len(), 1);
     assert_eq!(
+        // `headers` is lower-cased whole (values too).
         calls[0].header("authorization").as_deref(),
-        Some("Basic cWE6cWE=")
+        Some("basic cwe6cwe=")
     );
 }

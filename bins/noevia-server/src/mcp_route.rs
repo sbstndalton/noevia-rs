@@ -34,7 +34,8 @@
 //!   background at most every few seconds); the front routes over its current one (`Source::current`,
 //!   no discovery round is waited for, as core waits for none). A front with no discovery routes as
 //!   core's cleared state does: nothing is offered.
-//! - core's log lines go to stderr here, in core's words.
+//! - core's routing, fixed-caller and reducer log lines go to stderr here, in core's words; the executor's
+//!   own lines (edit-target refusal, rate limits) are R5's `execute`'s, which writes fewer of them.
 use crate::mcp_broker::Mcp;
 use crate::mcp_call::{execute, Answer, Backend, Request};
 use crate::mcp_discovery_actor::{Entry, ServerSpec, Snapshot};
