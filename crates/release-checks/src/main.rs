@@ -1,12 +1,14 @@
 //! `release-checks <check> <args…>`: the check scripts' command lines, outputs and exit codes.
 //!
 //!   release-checks services-rs-pins <assembled-tree> <lock> [<base-lock>]    = check-services-rs-pins.sh
+//!   release-checks egress-ref [--rs-ref|--noevia] <EGRESS_RS_VERSION> <cand>  = check-egress-ref.sh
+//!                  (the repository is CHECK_EGRESS_REPO, else the current checkout's top level)
 //!
 //! Exit codes are each script's own; 2 is also a usage error or an unreadable input (the scripts' sed under
 //! `set -e`), with a `release-checks: ` line on stderr.
 #![forbid(unsafe_code)]
 
-use release_checks::services_pins;
+use release_checks::{egress_ref, services_pins};
 use std::io::Write;
 use std::path::Path;
 use std::process::ExitCode;
@@ -27,10 +29,11 @@ fn usage(err: &mut impl Write, text: &str) -> u8 {
 
 fn run(args: &[String], out: &mut impl Write, err: &mut impl Write) -> u8 {
     let Some((cmd, rest)) = args.split_first() else {
-        return usage(err, "usage: release-checks <services-rs-pins> <args...>");
+        return usage(err, "usage: release-checks <services-rs-pins|egress-ref|egress-profile|mains-lock> <args...>");
     };
     match cmd.as_str() {
         "services-rs-pins" => services_rs_pins(rest, out, err),
+        "egress-ref" => egress_ref_cmd(rest, out, err),
         other => usage(err, &format!("unknown check {other}")),
     }
 }
@@ -51,4 +54,40 @@ fn services_rs_pins(args: &[String], out: &mut impl Write, err: &mut impl Write)
         }
         Err(services_pins::Error::Io(p)) => usage(err, &format!("cannot read {}", p.display())),
     }
+}
+
+fn egress_ref_cmd(args: &[String], out: &mut impl Write, err: &mut impl Write) -> u8 {
+    let answer = match egress_ref::parse_args(args) {
+        Err(a) => a,
+        Ok((mode, built, cand)) => {
+            let repo = match std::env::var_os("CHECK_EGRESS_REPO").filter(|r| !r.is_empty()) {
+                Some(r) => Some(std::path::PathBuf::from(r)),
+                None => toplevel(),
+            };
+            let Some(repo) = repo else {
+                let _ = writeln!(err, "check-egress-ref: not inside a git checkout (set CHECK_EGRESS_REPO)");
+                return 1;
+            };
+            egress_ref::check(&egress_ref::ProcessGit { repo }, mode, built, cand)
+        }
+    };
+    if !answer.stdout.is_empty() {
+        let _ = writeln!(out, "{}", answer.stdout);
+    }
+    if !answer.stderr.is_empty() {
+        let _ = writeln!(err, "{}", answer.stderr);
+    }
+    answer.code
+}
+
+/// `git rev-parse --show-toplevel` of the working directory.
+fn toplevel() -> Option<std::path::PathBuf> {
+    let o = std::process::Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    let text = String::from_utf8(o.stdout).ok()?;
+    let line = text.trim_end_matches('\n');
+    (o.status.success() && !line.is_empty()).then(|| std::path::PathBuf::from(line))
 }
