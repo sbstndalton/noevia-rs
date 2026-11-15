@@ -1,0 +1,20 @@
+[package]
+name = "candidate-boot"
+version = "0.1.0"
+description = "Synthetic candidate boot of a web image before a release (port of noevia deploy/tools/candidate-boot.sh; not wired)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "candidate-boot"
+path = "src/main.rs"
+
+[dependencies]
+
+[dev-dependencies]
+tempfile = "3"
