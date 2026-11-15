@@ -134,8 +134,15 @@ fn replays_cores_in_app_search_answers() {
         "inapp_search_oracle COUNTS: {} cases, {answered} answered as core, {searched} searched, {left_query} left (query), {left_split} left (split pair)",
         cases.len()
     );
-    assert!(answered > 0 && searched > 0 && left_query > 0 && left_split > 0);
     assert_eq!(answered + left_query + left_split, cases.len());
+    // By reading the recorder (27 argument shapes x 13 hit sets x retrieval on/off x project/none): every
+    // call without a project is the project refusal (702); with one, 6 query shapes are core's (156), 14 are
+    // the empty-query refusal (364) and 7 search: 91 with retrieval off, 91 searched, of which the cut
+    // through a surrogate pair (one hit set) is core's (7).
+    assert_eq!(
+        (cases.len(), answered, searched, left_query, left_split),
+        (1404, 1241, 91, 156, 7)
+    );
 }
 
 #[test]
