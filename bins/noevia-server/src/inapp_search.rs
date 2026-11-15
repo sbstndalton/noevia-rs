@@ -180,7 +180,7 @@ async fn search(
             .await
             .ok()
             .flatten();
-    let held = || app.config.maint.authority.held();
+    let held = || app.config.maint.maintenance_held();
     app.config
         .retrieval
         .retrieve(Inputs {

@@ -43,8 +43,8 @@
 //!   front's embedding background started.
 //! - an embedding configuration that cannot be read is `degraded` here (Node holds the last good
 //!   configuration in memory and probes that).
-//! - the maintenance hold is the lease authority's (`maint.authority.held()`, as the native search
-//!   asks it); a hold only an inference gate in front of the engine knows of is not seen, and no
+//! - the maintenance hold is chat admission's view (`maint.maintenance_held()`: a lease, or with
+//!   Node's coverage a recovery still owed, #2641), as the native search asks it; a hold only an inference gate in front of the engine knows of is not seen, and no
 //!   in-flight slot is registered for the model list (Node's `enterInference` registers one).
 //! - Node answers `degraded` when it has no inference address; the front always has one (core's
 //!   default address).
@@ -418,7 +418,7 @@ pub async fn for_app(app: &crate::App, data_dir: &Path) -> (bool, Word) {
     let get = |k: &str| std::env::var(k).ok();
     let seed = runtime::seed(get).ok();
     let service_url = get("EMBEDDING_SERVICE_URL");
-    let held = || app.config.maint.authority.held();
+    let held = || app.config.maint.maintenance_held();
     let status = process();
     // The vector extension is registered (process-wide) only once the owner runs: a shadow read
     // with an idle background changes nothing in this process's SQLite connections.

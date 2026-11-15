@@ -350,7 +350,7 @@ pub async fn answer_images(app: Arc<crate::App>, body: &Body) -> (Native, Option
                 .await
                 .ok()
                 .flatten();
-        let held = || app.config.maint.authority.held();
+        let held = || app.config.maint.maintenance_held();
         let run = app.config.retrieval.retrieve_images(
             Inputs {
                 data_dir: &data_dir,
