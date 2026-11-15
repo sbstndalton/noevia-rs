@@ -643,3 +643,30 @@ async fn a_whole_build_with_gates_here_rechecks_without_core() {
     assert_eq!(BrainExecutor::run(&brain, U, "c1").await, "off");
     assert!(core.calls.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn with_a_decision_log_the_lines_are_written_here_not_sent_to_core() {
+    let root = tempfile::tempdir().unwrap();
+    let core = FakeCore::new(Ok(build_facts("http://127.0.0.1:1/v1/", true)), vec![]);
+    let log = chat_brain_run::decision_log::DecisionLog::with(
+        root.path(),
+        chat_brain_run::decision_log::FILE,
+        chat_brain_run::decision_log::MAX_BYTES,
+        Box::new(|| 0.0),
+        None,
+    );
+    let with = WithGates::new(Shared(Arc::clone(&core)), TableGates::new(vec![], Ok(true))).with_log(log);
+    with.decisions(vec![
+        parse(r#"{"event":"brain.built","ms":3}"#),
+        parse("7"),
+        parse(r#"["qa"]"#),
+    ])
+    .await;
+    assert!(core.lines.lock().unwrap().is_empty());
+    let text = std::fs::read_to_string(root.path().join("system-one-decisions.jsonl")).unwrap();
+    assert_eq!(
+        text,
+        "{\"at\":\"1970-01-01T00:00:00.000Z\",\"kind\":\"chat-brain\",\"event\":\"brain.built\",\"ms\":3}\n",
+        "objects only, as core's /brain-decisions records them"
+    );
+}

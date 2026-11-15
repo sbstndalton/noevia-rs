@@ -12,6 +12,7 @@
 
 pub mod admit;
 pub mod builder;
+pub mod decision_log;
 pub mod engine;
 pub mod runner;
 pub mod wired;

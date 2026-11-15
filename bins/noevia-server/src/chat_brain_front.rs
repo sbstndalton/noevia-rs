@@ -31,8 +31,16 @@
 //! Named differences from core: (1) the keep list and the load guard are read before the build starts
 //! (core reads them inside admission, a few milliseconds later); (2) the decision lines reach core's log
 //! after the build, not as each is made; (3) the re-check reads the flags once more over the bridge.
+//!
+//! Council p26-1: with [`AccountGates`] (what the server wires, [`FrontBrain::with_gates`]) the runner's
+//! gate, the builder's gate and the reasoner model setting are read here over the account store
+//! ([`WithGates`]): the re-check never calls core, a build whose gate is off makes no facts call, core's
+//! `enabled`, `builder.enabled` and `builder.model` are replaced by this process's, and the decision lines
+//! are written to the data directory's decision log by this process (`chat_brain_run::decision_log`).
+//! Core still answers `loadedModel`, the keep list, the load guard and the provider row.
 
 use crate::research_routes::Research;
+use chat_brain_run::decision_log::DecisionLog;
 use chat_brain_run::engine::{EngineRow, Post, Reply, MAX_REPLY_BYTES};
 use chat_brain_run::wired::Wired;
 use chat_brain_run::{Build, Builder, DirStore, Fallback, Runner, Source};
@@ -50,6 +58,8 @@ use std::time::Duration;
 pub const SWITCH: &str = "NOEVIA_RUST_CHAT_BRAIN";
 pub const FACTS_PATH: &str = "/internal/chat-mirror/brain-facts";
 pub const DECISIONS_PATH: &str = "/internal/chat-mirror/brain-decisions";
+/// `recordDecision('chat-brain', entry)`'s kind.
+pub const DECISION_KIND: &str = "chat-brain";
 /// One facts read: settings and a model-manager check, nothing slow.
 const FACTS_DEADLINE: Duration = Duration::from_secs(15);
 const DECISIONS_DEADLINE: Duration = Duration::from_secs(5);
@@ -320,6 +330,8 @@ impl Gates for AccountGates {
 pub struct WithGates<F> {
     core: Arc<F>,
     gates: Arc<dyn Gates>,
+    /// Where the decision lines go: this process's own decision log, or (`None`) core's over the bridge.
+    log: Option<Arc<DecisionLog>>,
 }
 
 impl<F: FactsSource> WithGates<F> {
@@ -327,7 +339,15 @@ impl<F: FactsSource> WithGates<F> {
         WithGates {
             core: Arc::new(core),
             gates,
+            log: None,
         }
+    }
+
+    /// The decision lines written here (`recordDecision('chat-brain', entry)` for each object, as core's
+    /// `/brain-decisions` does), not sent to core.
+    pub fn with_log(mut self, log: DecisionLog) -> Self {
+        self.log = Some(Arc::new(log));
+        self
     }
 }
 
@@ -343,7 +363,20 @@ impl<F: FactsSource> FactsSource for WithGates<F> {
     }
 
     fn decisions(&self, lines: Vec<JValue>) -> BoxFut<()> {
-        self.core.decisions(lines)
+        let Some(log) = self.log.as_ref().map(Arc::clone) else {
+            return self.core.decisions(lines);
+        };
+        Box::pin(async move {
+            if lines.is_empty() {
+                return;
+            }
+            let _ = tokio::task::spawn_blocking(move || {
+                for entry in lines.iter().filter(|e| matches!(e, JValue::Obj(_))) {
+                    log.record(DECISION_KIND, entry);
+                }
+            })
+            .await;
+        })
     }
 }
 
@@ -597,9 +630,11 @@ impl FrontBrain<Bridge> {
 
 impl FrontBrain<WithGates<Bridge>> {
     /// Core's facts with the runner's and the builder's gates answered by `gates` ([`WithGates`]).
+    /// The decision lines go to this process's decision log in the data directory (core's `DATA_DIR`).
     pub fn with_gates(research: Arc<Research>, data_dir: PathBuf, gates: Arc<dyn Gates>) -> Self {
+        let log = DecisionLog::new(&data_dir);
         Self::with_facts(
-            WithGates::new(Bridge { research }, gates),
+            WithGates::new(Bridge { research }, gates).with_log(log),
             data_dir,
             Arc::new(StderrLog),
         )
