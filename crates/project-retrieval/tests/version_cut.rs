@@ -341,3 +341,71 @@ fn an_unversioned_index_is_never_current_for_a_wanted_version() {
             .collect::<Vec<_>>()
     );
 }
+
+/// Exact score ties ordered by (file, body) on both sides: Node returns ties in vec0 scan order,
+/// the native search in chunk id order (the tie-order named difference of `search`).
+fn tie_sorted(mut hits: Vec<(String, String, f64)>) -> Vec<(String, String, f64)> {
+    for run in hits.chunk_by_mut(|a, b| a.2 == b.2) {
+        run.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+    }
+    hits
+}
+
+/// The Node oracle (`generate_version_cut_fixtures.cjs`, core rag.cjs with the switch): every
+/// recorded search, unset and with `NOEVIA_SEARCH_VERSIONS_IN_SQL=1`, against the native search's
+/// two cuts over the same index and the same pending versions. Skipped while the fixture is not
+/// recorded, unless `VERSION_CUT_ORACLE_REQUIRED=1`.
+#[test]
+fn node_recorded_cut_matches() {
+    let path = format!(
+        "{}/tests/fixtures/version-cut.v1.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let Ok(raw) = std::fs::read_to_string(&path) else {
+        assert_ne!(
+            std::env::var("VERSION_CUT_ORACLE_REQUIRED").as_deref(),
+            Ok("1"),
+            "{path} is not recorded"
+        );
+        eprintln!("skipped: {path} is not recorded (generate_version_cut_fixtures.cjs)");
+        return;
+    };
+    let f: Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(f["TOP_K"], TOP_K);
+    let dir = tempfile::tempdir().unwrap();
+    let conn = open(dir.path(), "cut", &f["snapshot"]);
+    let target = Target {
+        profile: f["target"]["profile"].as_str().unwrap(),
+        model: f["target"]["model"].as_str().unwrap(),
+    };
+    let node = |v: &Value| -> Vec<(String, String, f64)> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|h| {
+                (
+                    h["file"].as_str().unwrap().to_owned(),
+                    h["body"].as_str().unwrap().to_owned(),
+                    h["score"].as_f64().unwrap(),
+                )
+            })
+            .collect()
+    };
+    let mut differ = 0;
+    let searches = f["searches"].as_array().unwrap();
+    assert!(!searches.is_empty());
+    for s in searches {
+        let q = s["query"].as_str().unwrap();
+        let v = versions(&s["versions"]);
+        assert!(!v.is_empty(), "{q}: the recording has pending versions");
+        let query = query_of(s);
+        for (key, cut) in [("today", VersionCut::AfterLimit), ("in_sql", VersionCut::InSql)] {
+            let got = triples(search_cut(&conn, target, &query, TOP_K, &v, cut).unwrap());
+            assert_eq!(tie_sorted(got), tie_sorted(node(&s[key])), "{q}/{key}");
+        }
+        if s["today"] != s["in_sql"] {
+            differ += 1;
+        }
+    }
+    assert!(differ > 0, "the recording shows noevia#2518 at least once");
+}
