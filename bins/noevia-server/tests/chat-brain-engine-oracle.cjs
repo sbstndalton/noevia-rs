@@ -25,7 +25,7 @@ const path = require('node:path');
 const [core, out] = process.argv.slice(2);
 if (!core || !out) throw new Error('Usage: node chat-brain-engine-oracle.cjs <core-checkout> <out.json>');
 const server = path.join(path.resolve(core), 'server');
-const SOURCES = ['index.cjs', 'providers.cjs', 'plan-constrained-decoding.cjs', 'workspace.cjs'];
+const SOURCES = ['index.cjs', 'providers.cjs', 'plan-constrained-decoding.cjs', 'sampling-recommendation.cjs', 'sampling-presets.cjs', 'workspace.cjs'];
 const req = (m) => require(path.join(server, m));
 const { createProviderRegistry } = req('providers.cjs');
 const { supportsJsonSchema } = req('plan-constrained-decoding.cjs');
