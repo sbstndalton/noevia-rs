@@ -200,8 +200,8 @@ fn acceptance_gates_match_hand_verdicts_and_node() {
     fs::write(&file, wtf16::stringify(&list).unwrap()).unwrap();
     let out = Command::new("node")
         .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/qualify-assertions-oracle.cjs"))
-        .arg(&core)
-        .arg(&file)
+        .arg(core)
+        .arg(file)
         .output()
         .expect("node");
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
@@ -457,7 +457,7 @@ fn measured_receipt_must_be_the_verifiers() {
                 let real = t.dir.path().join("real.json");
                 fs::write(&real, receipt_text(&measured_nonce(), "true", "1")).unwrap();
                 fs::set_permissions(&real, fs::Permissions::from_mode(0o600)).unwrap();
-                std::os::unix::fs::symlink(&real, &t.paths.receipt).unwrap();
+                std::os::unix::fs::symlink(real, &t.paths.receipt).unwrap();
             }
             2 => {
                 good_receipt(&t.paths, 1);
@@ -506,6 +506,17 @@ fn measured_report_must_exist_and_match() {
     let (r, _) = run_case(&t, "pass", no_stdin());
     server.join().unwrap();
     assert!(r.is_err());
+
+    // An answered exit code of -0: Verify counts it as passed (`=== 0`), the client's strict
+    // `assert.equal(exitCode, 0)` does not.
+    let t = tree();
+    good_receipt(&t.paths, 1);
+    let server = verifier(&t.paths.socket, |req, s| {
+        s.write_all(passed(&req, &[("exitCode", "-0")]).as_bytes()).unwrap();
+    });
+    let (r, _) = run_case(&t, "pass", no_stdin());
+    server.join().unwrap();
+    assert_eq!(r.unwrap_err().message, "passing exit code");
 
     // identity without its marker.
     let t = tree();

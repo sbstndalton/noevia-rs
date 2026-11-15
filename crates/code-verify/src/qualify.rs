@@ -28,7 +28,10 @@
 //!    `fstat` is refused, Node read it whole.
 //! 3. Answer bytes on the raw socket are kept as bytes and decoded once (lossily) for the
 //!    diagnostic, Node decoded each chunk; a raw answer over 2 MiB is a failure of the case (Node
-//!    crashed the process with an uncaught assertion: exit 1 either way).
+//!    crashed the process with an uncaught assertion: exit 1 either way; noevia#2871).
+//! 5. The receipt and proof files are read with [`js_json::wtf16::parse`], which refuses a few texts
+//!    `JSON.parse` reads (a number past the `f64` range, a character in the range it maps lone
+//!    surrogates to, nesting past about 128 levels): a `SyntaxError` here.
 //! 4. Failure texts are not Node's assertion texts (the host reads only the exit status and the
 //!    last stdout line); the explicit messages of the assertion modules are kept.
 
@@ -414,6 +417,8 @@ pub fn raw(
     }
     // Outside Node's try: a connect failure is not explained with protocol bytes.
     let stream = connect(&paths.socket)?;
+    // Node's writes are asynchronous under its 20 s timer; a blocking write gets the same bound.
+    let _ = stream.set_write_timeout(Some(SOCKET_DEADLINE));
     let bytes = Arc::new(Mutex::new(Vec::new()));
     let result = raw_exchange(mode, head, paths, &stream, Arc::clone(&bytes), stdin, out);
     let _ = stream.shutdown(std::net::Shutdown::Both);
@@ -621,7 +626,13 @@ fn judge(
             "report measured for another binding",
         )?;
     }
-    let exit = |code: f64| report.exit_code() == Some(code);
+    // `assert.equal(report.exitCode, n)` is `Object.is`: an answered -0 is not 0 (Verify counts it
+    // as passed, as Node's `=== 0` does).
+    let exit = |code: f64| {
+        report
+            .exit_code()
+            .is_some_and(|v| v == code && v.is_sign_negative() == code.is_sign_negative())
+    };
     match mode {
         "admission-early-control" => {
             ensure(outcome.status == Status::Failed, "early control must fail")?;
