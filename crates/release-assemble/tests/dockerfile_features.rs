@@ -437,18 +437,25 @@ fn the_production_feature_cases_answer_as_the_helper() {
     assert_eq!(cases.len(), 22, "the helper's featureCases count");
 }
 
-/// ECMAScript `.` without the `u` flag is one UTF-16 unit: a character outside the BMP in the one unescaped
-/// `.` of the production grammar (`Cargo.toml`) does not match, so the program is refused, as the helper does.
+/// The `Cargo.toml` dot of the production program is literal here (noevia#2872: the helper leaves it unescaped
+/// and proves a build whose `[ -f ]` test names another file). Never looser: an astral character, which the
+/// helper refuses too (two UTF-16 units), and a BMP one, which it accepts, are both refused.
 #[test]
-fn an_astral_character_never_matches_the_one_dot() {
-    for odd in ["Cargo\u{1F600}toml", "Cargo\u{10000}toml"] {
+fn the_cargo_toml_dot_is_literal() {
+    for odd in ["Cargo\u{1F600}toml", "Cargo\u{10000}toml", "Cargo\u{e9}toml", "CargoXtoml"] {
         let text = ACTUAL.replacen("bins/noevia-server/Cargo.toml ]", &format!("bins/noevia-server/{odd} ]"), 1);
         assert_ne!(text, ACTUAL);
         assert!(prove_features(&text, PRODUCTION_CARGO).is_err(), "{odd}");
     }
-    // A BMP character is one unit and does match.
-    let text = ACTUAL.replacen("bins/noevia-server/Cargo.toml ]", "bins/noevia-server/Cargo\u{e9}toml ]", 1);
-    assert!(prove_features(&text, PRODUCTION_CARGO).is_ok());
+}
+
+/// The named difference of the differential: we refuse, the helper proves, and the build file's
+/// `[ -f ]` test does not name `bins/noevia-server/Cargo.toml` (noevia#2872).
+fn named_difference(build: &str, got: &Option<Vec<String>>, want: &Option<Vec<String>>) -> bool {
+    got.is_none()
+        && want.is_some()
+        && build.contains("if [ -f bins/noevia-server/Cargo")
+        && !build.contains("if [ -f bins/noevia-server/Cargo.toml ]")
 }
 
 #[test]
@@ -492,7 +499,7 @@ fn mutations(text: &str) -> Vec<String> {
             ("/out/", "/out"),
             ("AS ", "as "),
             ("= ", "="),
-            // One UTF-16 unit versus two in the one unescaped `.` (review finding, council p23).
+            // The `Cargo.toml` dot: two UTF-16 units (the helper refuses too) and one (noevia#2872).
             ("Cargo.toml ]", "Cargo\u{1F600}toml ]"),
             ("Cargo.toml ]", "Cargo\u{e9}toml ]"),
         ] {
@@ -558,7 +565,7 @@ fn derive_features_matches_the_helper_under_node() {
     let answers = answers.arr().expect("an array");
     assert_eq!(answers.len(), corpus.len());
     let mut differ = Vec::new();
-    let (mut proven, mut refused) = (0usize, 0usize);
+    let (mut proven, mut refused, mut named) = (0usize, 0usize, 0usize);
     for ((build, manifest), want) in corpus.iter().zip(answers) {
         let want: Option<Vec<String>> =
             want.arr().map(|a| a.iter().filter_map(|x| x.str().map(str::to_string)).collect());
@@ -568,11 +575,19 @@ fn derive_features_matches_the_helper_under_node() {
         } else {
             refused += 1;
         }
-        if got != want {
+        if got != want && named_difference(build, &got, &want) {
+            named += 1;
+        } else if got != want {
             differ.push(format!("want {want:?} got {got:?}\n--- build\n{build}\n--- cargo\n{manifest}"));
         }
     }
-    eprintln!("COUNTS dockerfile features oracle: {} cases, {proven} proven, {refused} refused", corpus.len());
+    eprintln!(
+        "COUNTS dockerfile features oracle: {} cases, {proven} proven, {refused} refused, {named} named (noevia#2872)",
+        corpus.len()
+    );
+    // The BMP mutation of the dot is the one named difference each real Dockerfile produces (x 3 manifests,
+    // where the helper proves it).
+    assert!(named > 0, "the named difference is exercised");
     assert!(proven > 0 && refused > 0, "the corpus exercises both answers");
     assert!(differ.is_empty(), "{} of {} differ from the helper:\n{}", differ.len(), corpus.len(), differ.join("\n"));
 }

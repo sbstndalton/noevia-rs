@@ -22,6 +22,10 @@
 //! terminators, `/i` matches ASCII letters only (no non-ASCII case folding without the `u` flag), `\d` and `\b`
 //! are ASCII. Paths follow `path.posix` (`normalize`, `join`, `basename`). JS strings are UTF-16; every rule here
 //! compares or cuts at ASCII characters only, so reading by `char` gives the same words.
+//!
+//! One difference, stricter (never `Ok` where the helper throws): the production program's `if [ -f
+//! bins/noevia-server/Cargo.toml ]` is read with a literal dot. The helper's pattern leaves it unescaped, so it
+//! also proves `CargoXtoml`, a file the shell never finds (it then builds no front at all): noevia#2872.
 use regex::Regex;
 use std::fmt;
 use std::sync::LazyLock;
@@ -89,10 +93,8 @@ pub fn js_ws(c: char) -> bool {
     )
 }
 
-/// The same set as a regex class, and ECMAScript `.` (no `s` flag), for the patterns below. Without the `u`
-/// flag `.` is one UTF-16 code unit, so a character outside the BMP (two units) never matches it alone.
+/// The same set as a regex class, for the patterns below.
 const WS: &str = r"[\t\n\x0B\x0C\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]";
-const DOT: &str = r"[^\n\r\x{2028}\x{2029}\x{10000}-\x{10FFFF}]";
 
 fn js_trim(s: &str) -> &str {
     s.trim_matches(js_ws)
@@ -723,7 +725,7 @@ fn pattern(p: &LazyLock<Result<Regex, regex::Error>>) -> Result<&Regex, Fail> {
 
 static PREFIX: LazyLock<Result<Regex, regex::Error>> = LazyLock::new(|| {
     Regex::new(&format!(
-        r"^set -e;{WS}*mkdir -p /out;{WS}*if \[ -f bins/noevia-server/Cargo{DOT}toml \]; then{WS}*features=([A-Za-z0-9_,-]+);{WS}*"
+        r"^set -e;{WS}*mkdir -p /out;{WS}*if \[ -f bins/noevia-server/Cargo\.toml \]; then{WS}*features=([A-Za-z0-9_,-]+);{WS}*"
     ))
 });
 static SELECTOR: LazyLock<Result<Regex, regex::Error>> = LazyLock::new(|| {
