@@ -7,7 +7,8 @@
 //! converted document into per-page pieces, the PDF text layer, the pictures and PNG encoding. That is
 //! exactly the set extract.py itself injects (`convert`, `pages_from`, `native_text`, `pictures_from`,
 //! `encode_png`), so a later worker can hand the engine's raw results to this crate and keep only the
-//! engine in Python. Nothing uses this crate yet: production still runs extract.py in the worker.
+//! engine in Python. crates/docling-service uses it only with NOEVIA_DOCLING_POLICY=rust (off by
+//! default); production runs extract.py in the worker.
 //!
 //! Output contract (the page list core's documents reader builds):
 //! `{"number", "text", "status", "method", "truncated", "reason"?, "ocr"?}` per page, then `total`,
