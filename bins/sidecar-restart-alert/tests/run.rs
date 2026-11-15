@@ -6,6 +6,9 @@ use std::path::{Path, PathBuf};
 
 use sidecar_restart_alert::{program, Env, Host, Probe};
 
+/// One container: name, id, started, restart count, image, exit code, status.
+type Row = (&'static str, &'static str, &'static str, &'static str, &'static str, &'static str, &'static str);
+
 #[derive(Default)]
 struct Fake {
     names: Option<Vec<u8>>,
@@ -20,13 +23,13 @@ struct Fake {
 }
 
 impl Fake {
-    fn up(containers: &[(&str, &str, &str, &str, &str, &str, &str)]) -> Fake {
+    fn up(containers: &[Row]) -> Fake {
         let mut f = Fake { names: Some(Vec::new()), ..Fake::default() };
         f.set(containers);
         f
     }
 
-    fn set(&mut self, containers: &[(&str, &str, &str, &str, &str, &str, &str)]) {
+    fn set(&mut self, containers: &[Row]) {
         let mut names = Vec::new();
         self.inspect.clear();
         for (n, id, st, c, img, ex, status) in containers {
@@ -104,7 +107,7 @@ impl Dir {
     }
 }
 
-const WEB: (&str, &str, &str, &str, &str, &str, &str) =
+const WEB: Row =
     ("cowork-web-1", "aaa111222333444555", "T1", "0", "img:1", "0", "running");
 
 #[test]
