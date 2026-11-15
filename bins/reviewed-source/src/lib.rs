@@ -8,6 +8,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod image;
 mod json;
 pub mod tar;
 
@@ -295,7 +296,7 @@ fn digest_of(entries: &BTreeMap<String, Entry>) -> String {
     hex(&hasher.finalize())
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
@@ -336,7 +337,7 @@ pub fn extract(
     Ok(inspected.digest)
 }
 
-fn write_tree(entries: &BTreeMap<String, Entry>, destination: &Path) -> std::io::Result<()> {
+pub(crate) fn write_tree(entries: &BTreeMap<String, Entry>, destination: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     std::fs::DirBuilder::new().mode(0o700).create(destination)?;
     let mut order: Vec<&String> = entries.keys().collect();
