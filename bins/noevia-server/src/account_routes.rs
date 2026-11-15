@@ -34,7 +34,7 @@ impl AccountLayer {
         }
     }
 
-    fn account(&self, app: &App, now: i64) -> Option<Arc<Account>> {
+    pub(crate) fn account(&self, app: &App, now: i64) -> Option<Arc<Account>> {
         let mut slot = self.slot.lock().ok()?;
         if let Some(a) = slot.as_ref() {
             return Some(Arc::clone(a));

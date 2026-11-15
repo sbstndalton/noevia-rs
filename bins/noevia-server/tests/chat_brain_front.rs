@@ -6,7 +6,7 @@ use chat_mirror_sched::{BoxFut, BrainExecutor, Log};
 use js_json::JValue;
 use noevia_server::chat_brain_front::{
     find_chat, parse_facts, read_history, read_tombstones, BuilderFacts, Engine,
-    Facts, FactsSource, FrontBrain, Switch,
+    Facts, FactsSource, FrontBrain, Gates, Switch, WithGates,
 };
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -486,4 +486,129 @@ async fn a_reasoner_off_the_keep_list_is_refused_by_budget_before_any_call() {
     let core = FakeCore::new(Ok(facts), vec![]);
     let (brain, _) = front(&core, fresh.path());
     assert_eq!(BrainExecutor::run(&brain, U, "c1").await, "error");
+}
+
+/// Council p26-1: gates answered by a table (the account store in tests/chat_brain_gates.rs).
+struct TableGates {
+    runner: Mutex<Vec<Result<bool, String>>>,
+    builder: Result<bool, String>,
+    asked: Mutex<Vec<&'static str>>,
+}
+
+impl TableGates {
+    fn new(runner: Vec<Result<bool, String>>, builder: Result<bool, String>) -> Arc<TableGates> {
+        Arc::new(TableGates {
+            runner: Mutex::new(runner),
+            builder,
+            asked: Mutex::new(Vec::new()),
+        })
+    }
+}
+
+impl Gates for TableGates {
+    fn runner(&self, _user: &str) -> Result<bool, String> {
+        self.asked.lock().unwrap().push("runner");
+        self.runner.lock().unwrap().remove(0)
+    }
+    fn builder(&self) -> Result<bool, String> {
+        self.asked.lock().unwrap().push("builder");
+        self.builder.clone()
+    }
+}
+
+#[tokio::test]
+async fn gates_answered_here_ask_core_only_for_an_open_build() {
+    let core = FakeCore::new(Ok(build_facts("http://127.0.0.1:1/v1/", true)), vec![]);
+    // Re-check: the runner's gate alone, never core.
+    let gates = TableGates::new(vec![Ok(true), Ok(false), Ok(false)], Ok(true));
+    let with = WithGates::new(Shared(Arc::clone(&core)), gates.clone());
+    let f = with.facts(U, "c1", false).await.unwrap();
+    assert_eq!((f.enabled, f.builder.is_none()), (true, true));
+    let f = with.facts(U, "c1", false).await.unwrap();
+    assert!(!f.enabled);
+    // A build whose gate is off: no core call, no builder facts.
+    let f = with.facts(U, "c1", true).await.unwrap();
+    assert_eq!((f.enabled, f.builder.is_none()), (false, true));
+    assert!(core.calls.lock().unwrap().is_empty());
+    assert_eq!(*gates.asked.lock().unwrap(), vec!["runner"; 3]);
+
+    // An open build asks core once and puts this process's flags over core's (a stale core says off).
+    let mut stale = build_facts("http://127.0.0.1:1/v1/", true);
+    stale.enabled = false;
+    if let Some(b) = stale.builder.as_mut() {
+        b.enabled = true;
+    }
+    let core = FakeCore::new(Ok(stale), vec![]);
+    let gates = TableGates::new(vec![Ok(true)], Ok(false));
+    let with = WithGates::new(Shared(Arc::clone(&core)), gates.clone());
+    let f = with.facts(U, "c1", true).await.unwrap();
+    assert!(f.enabled);
+    let b = f.builder.unwrap();
+    assert!(!b.enabled, "the builder's gate is this process's");
+    assert_eq!(b.model, "qa-reasoner", "the rest is core's");
+    assert_eq!(*core.calls.lock().unwrap(), vec![format!("build {U} c1")]);
+    assert_eq!(*gates.asked.lock().unwrap(), vec!["runner", "builder"]);
+
+    // A gate that throws is the facts read's error (the build reports `error`); core is not asked.
+    let core = FakeCore::new(Ok(build_facts("http://127.0.0.1:1/v1/", true)), vec![]);
+    let with = WithGates::new(
+        Shared(Arc::clone(&core)),
+        TableGates::new(vec![Err("feature context".into())], Ok(true)),
+    );
+    assert_eq!(with.facts(U, "c1", true).await.unwrap_err(), "feature context");
+    assert!(core.calls.lock().unwrap().is_empty());
+    let with = WithGates::new(
+        Shared(Arc::clone(&core)),
+        TableGates::new(vec![Ok(true)], Err("feature context".into())),
+    );
+    assert_eq!(with.facts(U, "c1", true).await.unwrap_err(), "feature context");
+
+    // Decision lines still go to core.
+    with.decisions(vec![parse(r#"{"event":"qa"}"#)]).await;
+    assert_eq!(core.lines.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_whole_build_with_gates_here_rechecks_without_core() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = account(root.path());
+    let (url, seen) = engine(200, completion_body()).await;
+    let core = FakeCore::new(Ok(build_facts(&url, true)), vec![]);
+    let gates = TableGates::new(vec![Ok(true), Ok(true)], Ok(true));
+    let log = Arc::new(Lines::default());
+    let brain = FrontBrain::with_facts(
+        WithGates::new(Shared(Arc::clone(&core)), gates.clone()),
+        root.path().to_path_buf(),
+        log,
+    );
+    assert_eq!(BrainExecutor::run(&brain, U, "c1").await, "built");
+    assert!(server_projects::chat_brain::read_brain(&dir, "c1").is_some());
+    assert_eq!(*core.calls.lock().unwrap(), vec![format!("build {U} c1")], "no recheck call");
+    assert_eq!(*gates.asked.lock().unwrap(), vec!["runner", "builder", "runner"]);
+    assert_eq!(seen.lock().unwrap().len(), 1);
+    assert_eq!(core.lines.lock().unwrap().len(), 1, "the decision line reached core");
+
+    // The gate turned off while the model answered: nothing written.
+    let root = tempfile::tempdir().unwrap();
+    let dir = account(root.path());
+    let (url, _seen) = engine(200, completion_body()).await;
+    let core = FakeCore::new(Ok(build_facts(&url, true)), vec![]);
+    let gates = TableGates::new(vec![Ok(true), Ok(false)], Ok(true));
+    let brain = FrontBrain::with_facts(
+        WithGates::new(Shared(Arc::clone(&core)), gates),
+        root.path().to_path_buf(),
+        Arc::new(Lines::default()),
+    );
+    assert_eq!(BrainExecutor::run(&brain, U, "c1").await, "off");
+    assert!(server_projects::chat_brain::read_brain(&dir, "c1").is_none());
+
+    // Off from the start: "off", core never asked.
+    let core = FakeCore::new(Ok(build_facts(&url, true)), vec![]);
+    let brain = FrontBrain::with_facts(
+        WithGates::new(Shared(Arc::clone(&core)), TableGates::new(vec![Ok(false)], Ok(true))),
+        root.path().to_path_buf(),
+        Arc::new(Lines::default()),
+    );
+    assert_eq!(BrainExecutor::run(&brain, U, "c1").await, "off");
+    assert!(core.calls.lock().unwrap().is_empty());
 }

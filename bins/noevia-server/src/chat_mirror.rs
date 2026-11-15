@@ -80,18 +80,22 @@ pub struct ChatMirror {
 
 impl ChatMirror {
     /// Builds the schedule and starts its timer. `None` without a data directory.
+    /// `gates`: the brain's flags answered over this process's account store
+    /// ([`crate::chat_brain_front::WithGates`]) when the front builds brains; `None` asks core for them.
     pub fn start(
         research: Arc<Research>,
         data_dir: Option<PathBuf>,
         front_brain: crate::chat_brain_front::Switch,
+        gates: Option<Arc<dyn crate::chat_brain_front::Gates>>,
     ) -> Option<Arc<ChatMirror>> {
-        Self::start_with(
+        Self::start_gated(
             research,
             data_dir,
             Options {
                 front_brain,
                 ..Options::default()
             },
+            gates,
         )
     }
 
@@ -100,19 +104,32 @@ impl ChatMirror {
         data_dir: Option<PathBuf>,
         options: Options,
     ) -> Option<Arc<ChatMirror>> {
+        Self::start_gated(research, data_dir, options, None)
+    }
+
+    pub fn start_gated(
+        research: Arc<Research>,
+        data_dir: Option<PathBuf>,
+        options: Options,
+        gates: Option<Arc<dyn crate::chat_brain_front::Gates>>,
+    ) -> Option<Arc<ChatMirror>> {
         let data_dir = data_dir?;
         let log: Arc<dyn Log> = Arc::new(StderrLog);
         let work = Arc::new(NodeWork { research });
         let mirror = Mirror::new(work.clone(), Arc::clone(&log), options.mirror);
         let built_mirror = mirror.clone();
         // NOEVIA_RUST_CHAT_BRAIN=1: the brain build runs here (crate chat-brain-run); unset, core's.
-        let brain_work: Arc<dyn BrainExecutor> = if options.front_brain.on() {
-            Arc::new(crate::chat_brain_front::FrontBrain::new(
+        let brain_work: Arc<dyn BrainExecutor> = match (options.front_brain.on(), gates) {
+            (true, Some(gates)) => Arc::new(crate::chat_brain_front::FrontBrain::with_gates(
                 Arc::clone(&work.research),
                 data_dir.clone(),
-            ))
-        } else {
-            work
+                gates,
+            )),
+            (true, None) => Arc::new(crate::chat_brain_front::FrontBrain::new(
+                Arc::clone(&work.research),
+                data_dir.clone(),
+            )),
+            (false, _) => work,
         };
         let brains = Brains::new(
             brain_work,

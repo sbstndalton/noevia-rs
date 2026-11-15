@@ -260,6 +260,119 @@ impl FactsSource for Bridge {
     }
 }
 
+/// The flags this process answers itself (council p26-1, p25-1 CONTINUE 5): core's index.cjs gates over
+/// this process's own account store, so the re-check never asks core and an account whose gate is off
+/// costs no facts call at all.
+pub trait Gates: Send + Sync + 'static {
+    /// The runner's `enabled(userId)`: `features.enabled('framingReasoner') && vaultMirrorAvailable(userId)
+    /// && readPreferences(dir).enabled`.
+    fn runner(&self, user: &str) -> Result<bool, String>;
+    /// The builder's `enabled()`: `features.enabled('framingReasoner') && features.enabled('chatFraming')`.
+    fn builder(&self) -> Result<bool, String>;
+}
+
+/// [`Gates`] over the account store ([`server_account::Account`]); `Err` while it cannot be opened or
+/// the feature runtime context is unavailable (core's throw from `features.enabled`).
+pub struct AccountGates {
+    app: std::sync::Weak<crate::App>,
+}
+
+impl AccountGates {
+    pub fn new(app: &Arc<crate::App>) -> Self {
+        AccountGates {
+            app: Arc::downgrade(app),
+        }
+    }
+
+    fn account(&self) -> Result<Arc<server_account::Account>, String> {
+        let app = self.app.upgrade().ok_or("server stopping")?;
+        app.accounts
+            .account(&app, crate::identity::now_ms())
+            .ok_or_else(|| "account store unavailable".to_string())
+    }
+}
+
+impl Gates for AccountGates {
+    fn runner(&self, user: &str) -> Result<bool, String> {
+        self.account()?
+            .brain_runner_enabled(user)
+            .map_err(|e| e.to_string())
+    }
+
+    fn builder(&self) -> Result<bool, String> {
+        self.account()?
+            .brain_builder_enabled()
+            .map_err(|e| e.to_string())
+    }
+}
+
+/// Core's facts with the gates answered here: the re-check is the runner's gate alone; a build reads the
+/// runner's gate first and asks core only when it is on, then puts this process's two flags over core's.
+/// The gates are SQLite reads, so they run on the blocking pool.
+pub struct WithGates<F> {
+    core: Arc<F>,
+    gates: Arc<dyn Gates>,
+}
+
+impl<F: FactsSource> WithGates<F> {
+    pub fn new(core: F, gates: Arc<dyn Gates>) -> Self {
+        WithGates {
+            core: Arc::new(core),
+            gates,
+        }
+    }
+}
+
+impl<F: FactsSource> FactsSource for WithGates<F> {
+    fn facts(&self, user: &str, chat: &str, build: bool) -> BoxFut<Result<Facts, String>> {
+        Box::pin(gated_facts(
+            Arc::clone(&self.core),
+            Arc::clone(&self.gates),
+            user.to_string(),
+            chat.to_string(),
+            build,
+        ))
+    }
+
+    fn decisions(&self, lines: Vec<JValue>) -> BoxFut<()> {
+        self.core.decisions(lines)
+    }
+}
+
+async fn gate_off_thread(
+    gates: Arc<dyn Gates>,
+    read: impl FnOnce(&dyn Gates) -> Result<bool, String> + Send + 'static,
+) -> Result<bool, String> {
+    match tokio::task::spawn_blocking(move || read(&*gates)).await {
+        Ok(answer) => answer,
+        Err(_) => Err("brain gate failed".to_string()),
+    }
+}
+
+async fn gated_facts<F: FactsSource>(
+    core: Arc<F>,
+    gates: Arc<dyn Gates>,
+    user: String,
+    chat: String,
+    build: bool,
+) -> Result<Facts, String> {
+    let u = user.clone();
+    let enabled = gate_off_thread(Arc::clone(&gates), move |g| g.runner(&u)).await?;
+    if !build || !enabled {
+        return Ok(Facts {
+            enabled,
+            builder: None,
+        });
+    }
+    let mut facts = core.facts(&user, &chat, true).await?;
+    let builder_on = gate_off_thread(gates, |g| g.builder()).await?;
+    facts.enabled = enabled;
+    if let Some(b) = facts.builder.as_mut() {
+        b.enabled = builder_on;
+    }
+    Ok(facts)
+}
+
 /// The engine transport: `fetch(url, {method: 'POST', headers, body})`, no proxy, no redirect.
 pub struct EnginePost {
     client: reqwest::Client,
@@ -463,6 +576,17 @@ pub struct FrontBrain<F> {
 impl FrontBrain<Bridge> {
     pub fn new(research: Arc<Research>, data_dir: PathBuf) -> Self {
         Self::with_facts(Bridge { research }, data_dir, Arc::new(StderrLog))
+    }
+}
+
+impl FrontBrain<WithGates<Bridge>> {
+    /// Core's facts with the runner's and the builder's gates answered by `gates` ([`WithGates`]).
+    pub fn with_gates(research: Arc<Research>, data_dir: PathBuf, gates: Arc<dyn Gates>) -> Self {
+        Self::with_facts(
+            WithGates::new(Bridge { research }, gates),
+            data_dir,
+            Arc::new(StderrLog),
+        )
     }
 }
 

@@ -73,6 +73,46 @@ fn available(acct: &Account, reader: &Reader<'_>, user: &str) -> Result<bool, St
         .is_some_and(|v| v != 0))
 }
 
+/// `features.enabled(name)` as Node's read-only features answer it; `Err` is its throw while the
+/// feature runtime context is unavailable.
+fn feature_on(acct: &Account, reader: &Reader<'_>, feature: Feature) -> Result<bool, StoreError> {
+    let Some(controller) = acct.feature_context.as_ref() else {
+        return Err(StoreError::NotReady("feature context".into()));
+    };
+    let view = controller.view(reader)?;
+    Ok(crate::features::evaluate(reader, &view, feature)?.enabled)
+}
+
+/// The chat brain's gates (#742) as core's index.cjs composes them for `createBrainRunner` and
+/// `createBrainBuilder`, for the brain build the front runs (bins/noevia-server chat_brain_front.rs,
+/// council p26-1). Each is one read transaction; `Err` is core's throw from `features.enabled`.
+impl Account {
+    /// The runner's `enabled(userId)`: `features.enabled('framingReasoner') &&
+    /// vaultMirrorAvailable(userId) && readPreferences(dir).enabled`, in that order (each `&&` stops
+    /// at the first false, as in core).
+    pub fn brain_runner_enabled(&self, user: &str) -> Result<bool, StoreError> {
+        self.writer.read(|reader| {
+            if !feature_on(self, reader, Feature::FramingReasoner)? {
+                return Ok(false);
+            }
+            if !available(self, reader, user)? {
+                return Ok(false);
+            }
+            let dir = files::user_dir(self, user)
+                .map_err(|_| StoreError::NotReady("account directory".into()))?;
+            Ok(read(&dir))
+        })
+    }
+
+    /// The builder's `enabled()`: `features.enabled('framingReasoner') && features.enabled('chatFraming')`.
+    pub fn brain_builder_enabled(&self) -> Result<bool, StoreError> {
+        self.writer.read(|reader| {
+            Ok(feature_on(self, reader, Feature::FramingReasoner)?
+                && feature_on(self, reader, Feature::ChatFraming)?)
+        })
+    }
+}
+
 fn context_unavailable() -> Outcome {
     Reply::error(503, "Feature runtime context is unavailable.").into()
 }
