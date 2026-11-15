@@ -73,6 +73,10 @@ pub fn routes_rs(routes: &[Route]) -> BTreeSet<Vec<u8>> {
             out.insert(cat(&[b"invalid ".as_slice(), path.as_slice()]));
             continue;
         }
+        // awk `split("", m, ",")` has no element: an empty field prints nothing.
+        if methods.is_empty() {
+            continue;
+        }
         for m in methods.split(|c| *c == b',') {
             let m: Vec<u8> = m.iter().copied().filter(|c| *c != b' ' && *c != b'\t').collect();
             if m != b"GET" && m != b"POST" {
@@ -148,17 +152,24 @@ fn prefixed(method: &[u8], paths: Vec<Vec<u8>>) -> impl Iterator<Item = Vec<u8>>
     paths.into_iter().map(move |p| cat(&[method, b" ".as_slice(), p.as_slice()]))
 }
 
+/// The script's silent exit: `web_core="$(web_address_routes_core)"` under `set -e -o pipefail` when the
+/// read-only branch's last pipeline (`sed … | grep -oE …`) finds no GET path (grep status 1, no `die` text).
+pub const CORE_ABORT: &str =
+    "exit 1 without a message: web_address_routes_core read no OWNED_GET_PATHS entry (set -e, pipefail)";
+
 /// `web_address_routes_core`: nothing when Core has no `rust-web-address.cjs`; one `invalid-…` token at the
 /// first exact line missing; else the GET lines (and on a writer-capable Core the POST lines) read from the
-/// `OWNED_GET_PATHS`/`OWNED_POST_PATHS` arrays.
-pub fn routes_core(tree: &Path) -> BTreeSet<Vec<u8>> {
+/// `OWNED_GET_PATHS`/`OWNED_POST_PATHS` arrays. `Err(())` is the read-only branch with no GET path, where the
+/// function's status is grep's 1 and the script exits ([`CORE_ABORT`]). The writer branch ends in the POST
+/// pipeline, which always matches once its exact `OWNED_POST_PATHS` line is there.
+pub fn routes_core(tree: &Path) -> Result<BTreeSet<Vec<u8>>, ()> {
     let source = tree.join("core/server/rust-web-address.cjs");
     let index = tree.join("core/server/index.cjs");
     let auth = tree.join("core/server/rust-auth.cjs");
-    let token = |t: &str| BTreeSet::from([t.as_bytes().to_vec()]);
+    let token = |t: &str| Ok(BTreeSet::from([t.as_bytes().to_vec()]));
     // [ -f "$source" ] || return 0
     if !source.is_file() {
-        return BTreeSet::new();
+        return Ok(BTreeSet::new());
     }
     let text = std::fs::read(&source).unwrap_or_default();
     let has = |line: &str| lines(&text).any(|l| l == line.as_bytes());
@@ -187,7 +198,7 @@ pub fn routes_core(tree: &Path) -> BTreeSet<Vec<u8>> {
             return token("invalid-write-guard");
         }
         let posts = prefixed(b"POST", quoted(&sed_range(&text, b"const OWNED_POST_PATHS = "), &POST_ALTS));
-        gets.chain(posts).collect()
+        Ok(gets.chain(posts).collect())
     } else {
         if !has(READ_EXPORT) {
             return token("invalid-export");
@@ -195,16 +206,24 @@ pub fn routes_core(tree: &Path) -> BTreeSet<Vec<u8>> {
         if !has_line(&index, READ_WIRING) {
             return token("invalid-wiring");
         }
-        gets.collect()
+        let gets: BTreeSet<Vec<u8>> = gets.collect();
+        if gets.is_empty() {
+            return Err(());
+        }
+        Ok(gets)
     }
 }
 
 /// Lines 3397-3400: with no `rs/contracts/http/routes.toml`, a Core that prints anything is refused.
 pub fn web_address_no_routes_pairing(tree: &Path) -> Result<(), String> {
-    if tree.join("rs/contracts/http/routes.toml").is_file() || routes_core(tree).is_empty() {
+    if tree.join("rs/contracts/http/routes.toml").is_file() {
         return Ok(());
     }
-    Err(format!("{GET_PAIR}: core refuses GETs but Rust routes.toml is missing"))
+    match routes_core(tree) {
+        Err(()) => Err(CORE_ABORT.to_string()),
+        Ok(core) if core.is_empty() => Ok(()),
+        Ok(_) => Err(format!("{GET_PAIR}: core refuses GETs but Rust routes.toml is missing")),
+    }
 }
 
 /// Lines 4182-4201 (the caller has a `routes.toml`; the script has already died at 4174 on a table that
@@ -222,12 +241,14 @@ pub fn web_address_pairing(tree: &Path) -> Result<(), String> {
         ));
     }
     let rs = routes_rs(&rt.routes);
-    let core = routes_core(tree);
+    let core = routes_core(tree).map_err(|()| CORE_ABORT.to_string())?;
     if rs.is_empty() && core.is_empty() {
         return Ok(());
     }
     let (get, write) = (expected_get(), expected_write());
-    if !((rs == get && core == get) || (rs == write && core == write)) {
+    let get_pair = rs == get && core == get;
+    let write_pair = rs == write && core == write;
+    if !get_pair && !write_pair {
         return Err(format!(
             "{PAIR}: Rust and Node must agree on three GETs and both POST writers together; preserve HEAD/other methods"
         ));
@@ -253,7 +274,7 @@ pub fn web_address_pairing(tree: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::indexing_slicing)]
+    #![allow(clippy::indexing_slicing, clippy::expect_used)]
     use super::*;
 
     #[test]
@@ -277,6 +298,39 @@ mod tests {
         // address from the next line on).
         let text = b"const OWNED_GET_PATHS = Object.freeze(['/api/instance']);\n'/api/admin/web-address'\n]);\nz\n";
         assert_eq!(sed_range(text, b"const OWNED_GET_PATHS = ").len(), 3);
+    }
+
+    #[test]
+    fn a_read_only_core_with_no_get_path_aborts() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let t = dir.path();
+        let w = |rel: &str, text: &str| {
+            let p = t.join(rel);
+            if let Some(d) = p.parent() {
+                std::fs::create_dir_all(d).ok();
+            }
+            std::fs::write(p, text).ok();
+        };
+        let lines = |get_paths: &str| {
+            format!("{READ_OWNER}\nconst OWNED_GET_PATHS = Object.freeze([{get_paths}]);\n{GET_METHOD}\n{READ_EXPORT}\n")
+        };
+        w("core/server/index.cjs", &format!("{READ_WIRING}\n"));
+        w("core/server/rust-web-address.cjs", &lines(""));
+        assert_eq!(routes_core(t), Err(()));
+        assert_eq!(web_address_no_routes_pairing(t), Err(CORE_ABORT.to_string()));
+        // With the three paths the no-routes pairing refuses with its own text.
+        w(
+            "core/server/rust-web-address.cjs",
+            &lines("'/api/instance', '/api/admin/web-address', '/.well-known/webauthn'"),
+        );
+        assert_eq!(routes_core(t), Ok(expected_get()));
+        assert_eq!(
+            web_address_no_routes_pairing(t),
+            Err(format!("{GET_PAIR}: core refuses GETs but Rust routes.toml is missing"))
+        );
+        // No Core module at all: nothing to pair.
+        std::fs::remove_file(t.join("core/server/rust-web-address.cjs")).ok();
+        assert_eq!(web_address_no_routes_pairing(t), Ok(()));
     }
 
     fn route(path: &str, owner: &str, switch: &str, methods: &str) -> Route {
