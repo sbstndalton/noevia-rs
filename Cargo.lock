@@ -3120,6 +3120,7 @@ dependencies = [
 name = "release-idle-jobs"
 version = "0.1.0"
 dependencies = [
+ "js-json",
  "server-projects",
  "sha2",
  "tempfile",
