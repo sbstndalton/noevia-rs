@@ -5,8 +5,8 @@
 use chat_mirror_sched::{BoxFut, BrainExecutor, Log};
 use js_json::JValue;
 use noevia_server::chat_brain_front::{
-    find_chat, parse_facts, read_history, read_tombstones, selected_by, BuilderFacts, Engine,
-    Facts, FactsSource, FrontBrain,
+    find_chat, parse_facts, read_history, read_tombstones, BuilderFacts, Engine,
+    Facts, FactsSource, FrontBrain, Switch,
 };
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -26,11 +26,16 @@ fn user_dir(root: &Path) -> PathBuf {
 }
 
 #[test]
-fn the_switch_is_on_for_exactly_one() {
-    assert!(selected_by(Some("1")));
-    for v in [None, Some(""), Some("0"), Some("true"), Some(" 1"), Some("on")] {
-        assert!(!selected_by(v), "{v:?}");
+fn the_switch_is_on_for_exactly_one_and_refuses_what_it_cannot_read() {
+    assert_eq!(Switch::parse(Some("1")), Ok(Switch::On));
+    assert_eq!(Switch::parse(Some(" 1")), Ok(Switch::On));
+    for v in [None, Some(""), Some("0")] {
+        assert_eq!(Switch::parse(v), Ok(Switch::Off), "{v:?}");
     }
+    for v in ["true", "on", "yes", "01"] {
+        assert!(Switch::parse(Some(v)).unwrap_err().contains("NOEVIA_RUST_CHAT_BRAIN"), "{v:?}");
+    }
+    assert!(!Switch::default().on());
 }
 
 #[test]

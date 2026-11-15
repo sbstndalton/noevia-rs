@@ -56,6 +56,9 @@ pub struct Options {
     pub interval: Duration,
     /// How long after a user's last request their journal keeps being read.
     pub active: Duration,
+    /// `NOEVIA_RUST_CHAT_BRAIN` (config.rs): on, the brain build runs here (crate chat-brain-run);
+    /// off (the default), core's.
+    pub front_brain: crate::chat_brain_front::Switch,
 }
 
 impl Default for Options {
@@ -65,6 +68,7 @@ impl Default for Options {
             brain: brain::Timings::default(),
             interval: journal::INTERVAL,
             active: journal::ACTIVE,
+            front_brain: crate::chat_brain_front::Switch::Off,
         }
     }
 }
@@ -76,8 +80,19 @@ pub struct ChatMirror {
 
 impl ChatMirror {
     /// Builds the schedule and starts its timer. `None` without a data directory.
-    pub fn start(research: Arc<Research>, data_dir: Option<PathBuf>) -> Option<Arc<ChatMirror>> {
-        Self::start_with(research, data_dir, Options::default())
+    pub fn start(
+        research: Arc<Research>,
+        data_dir: Option<PathBuf>,
+        front_brain: crate::chat_brain_front::Switch,
+    ) -> Option<Arc<ChatMirror>> {
+        Self::start_with(
+            research,
+            data_dir,
+            Options {
+                front_brain,
+                ..Options::default()
+            },
+        )
     }
 
     pub fn start_with(
@@ -91,7 +106,7 @@ impl ChatMirror {
         let mirror = Mirror::new(work.clone(), Arc::clone(&log), options.mirror);
         let built_mirror = mirror.clone();
         // NOEVIA_RUST_CHAT_BRAIN=1: the brain build runs here (crate chat-brain-run); unset, core's.
-        let brain_work: Arc<dyn BrainExecutor> = if crate::chat_brain_front::selected() {
+        let brain_work: Arc<dyn BrainExecutor> = if options.front_brain.on() {
             Arc::new(crate::chat_brain_front::FrontBrain::new(
                 Arc::clone(&work.research),
                 data_dir.clone(),

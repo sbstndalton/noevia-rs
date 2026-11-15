@@ -148,6 +148,9 @@ pub struct Config {
     /// routing-modes turn its router kept local (`NOEVIA_RUST_CHAT_ROUTED_LOCAL`, chat_native.rs); off by default.
     /// A value it cannot read refuses startup.
     pub chat_routed_local: crate::chat_native::RoutedLocal,
+    /// Council p25-1/p26-1: whether the chat brain build (#742) runs in this process
+    /// (`NOEVIA_RUST_CHAT_BRAIN`, chat_brain_front.rs); off by default. A value it cannot read refuses startup.
+    pub chat_brain: crate::chat_brain_front::Switch,
     /// GET /api/providers/chatgpt (M6, sbstndalton/noevia#1373). An invalid
     /// NOEVIA_FEATURE_CHATGPT_OAUTH refuses startup (Node does not start with one either).
     pub rust_chatgpt_status: Option<ChatgptStatus>,
@@ -434,6 +437,9 @@ impl Config {
         let chat_routed_local = crate::chat_native::RoutedLocal::parse(
             get("NOEVIA_RUST_CHAT_ROUTED_LOCAL").as_deref(),
         )?;
+        let chat_brain = crate::chat_brain_front::Switch::parse(
+            get(crate::chat_brain_front::SWITCH).as_deref(),
+        )?;
         let research = std::sync::Arc::new(crate::research_routes::Research::new(
             crate::research_routes::Settings::from_lookup(
                 &get,
@@ -446,6 +452,7 @@ impl Config {
             chat_executor,
             chat_prepare,
             chat_routed_local,
+            chat_brain,
             host,
             port,
             trust_proxy: get("TRUST_PROXY").as_deref() == Some("true"),
@@ -800,6 +807,30 @@ mod front_routes_tests {
                 err.contains("NOEVIA_RUST_CHAT_ROUTED_LOCAL"),
                 "{v:?}: {err}"
             );
+        }
+    }
+
+    /// Council p26-1: `NOEVIA_RUST_CHAT_BRAIN` is off unless it says 1, and a value it cannot read refuses
+    /// startup; it changes no other switch.
+    #[test]
+    fn chat_brain_is_off_by_default_and_a_bad_value_refuses_startup() {
+        use crate::chat_brain_front::Switch;
+        let off = lookup(&[UP, DATA]).unwrap();
+        assert_eq!(off.chat_brain, Switch::Off);
+        for (v, want) in [
+            ("", Switch::Off),
+            ("0", Switch::Off),
+            (" 0 ", Switch::Off),
+            ("1", Switch::On),
+        ] {
+            let c = lookup(&[UP, DATA, ("NOEVIA_RUST_CHAT_BRAIN", v)]).unwrap();
+            assert_eq!(c.chat_brain, want, "{v:?}");
+            assert_eq!(c.chat_routed_local, off.chat_routed_local, "{v:?}");
+            assert_eq!(c.switches(), off.switches(), "{v:?}");
+        }
+        for v in ["true", "on", "native", "2"] {
+            let err = lookup(&[UP, DATA, ("NOEVIA_RUST_CHAT_BRAIN", v)]).unwrap_err();
+            assert!(err.contains("NOEVIA_RUST_CHAT_BRAIN"), "{v:?}: {err}");
         }
     }
 

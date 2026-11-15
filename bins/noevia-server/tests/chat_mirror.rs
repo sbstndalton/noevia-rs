@@ -141,6 +141,7 @@ fn quick() -> Options {
         },
         interval: Duration::from_millis(25),
         active: Duration::from_secs(60),
+        ..Options::default()
     }
 }
 

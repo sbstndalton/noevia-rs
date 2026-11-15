@@ -56,13 +56,28 @@ const DECISIONS_DEADLINE: Duration = Duration::from_secs(5);
 /// The engine call's own transport bound; the builder's 30 s deadline cuts it first.
 const ENGINE_DEADLINE: Duration = Duration::from_secs(120);
 
-/// `NOEVIA_RUST_CHAT_BRAIN=1`.
-pub fn selected() -> bool {
-    selected_by(std::env::var(SWITCH).ok().as_deref())
+/// `NOEVIA_RUST_CHAT_BRAIN`, read once at startup by [`crate::config`]: unset, empty or `0` is off
+/// (core answers every build, as before); `1` is on; anything else refuses startup, as
+/// `NOEVIA_RUST_CHAT_ROUTED_LOCAL` does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Switch {
+    #[default]
+    Off,
+    On,
 }
 
-pub fn selected_by(value: Option<&str>) -> bool {
-    value == Some("1")
+impl Switch {
+    pub fn parse(value: Option<&str>) -> Result<Switch, String> {
+        match value.map(str::trim).unwrap_or("") {
+            "" | "0" => Ok(Switch::Off),
+            "1" => Ok(Switch::On),
+            _ => Err(format!("{SWITCH} must be unset, 0 or 1")),
+        }
+    }
+
+    pub fn on(self) -> bool {
+        self == Switch::On
+    }
 }
 
 /// The default engine row as core's `getProvider(DEFAULT_PROVIDER_ID)` + `providerHeaders` give it.

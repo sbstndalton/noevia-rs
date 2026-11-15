@@ -455,6 +455,7 @@ async fn server_main() -> ExitCode {
     if let Some(mirror) = noevia_server::chat_mirror::ChatMirror::start(
         std::sync::Arc::clone(&app.config.research),
         app.config.data_dir.clone(),
+        app.config.chat_brain,
     ) {
         mirror.install_nudge_hook();
         let _ = app.chat_mirror.set(mirror);
