@@ -1,5 +1,5 @@
 //! decision-log.cjs `createDecisionLog` record(kind, entry): the line's bytes, the spread's key order, the
-//! rotation rule (bytes + UTF-16 units against maxBytes), the file mode and the echo.
+//! rotation rule (the file's bytes + the line's bytes against maxBytes, noevia#2887), the file mode and the echo.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use chat_brain_run::decision_log::{line, DecisionLog, FILE, MAX_BYTES};
