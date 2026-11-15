@@ -557,3 +557,107 @@ const make = (token) => createClient({{ env: {{ NOEVIA_RUST_RETRIEVAL: 'on' }}, 
     );
     assert_eq!(v["shared"], Value::Null, "the shared index: deferred");
 }
+
+/// Council p19: `POST /v1/retrieval/files-context` with `images: true` (a multimodal chat turn): the
+/// front's `filesContext` runs `searchProjectWithImages` over Node's F14 index and answers, for
+/// `onImages`, Node's recorded image hits and indexed rows of the request's own files only; the
+/// text half is placed as excerpts of the large file, in Node's order, with Node's scores.
+#[tokio::test]
+async fn files_context_images_are_nodes_recorded_rows_of_the_requests_files() {
+    let f: Value = serde_json::from_str(IMAGES).unwrap();
+    let q = f["settings"][0]["searches"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|q| q["query"] == "alpha echo")
+        .unwrap();
+    let r = rig_on(
+        "on",
+        &[],
+        &f["snapshots"][q["index"].as_str().unwrap()],
+        "qa-proj-img",
+        "qa-embed-mm",
+        &q["query_vector"],
+        Vec::new(),
+        false,
+    )
+    .await;
+    let named = ["qa-twin-a.png", "qa-notes.md", "qa-photos.pdf"];
+    let files: Vec<Value> = named
+        .iter()
+        .map(|n| {
+            let content = if *n == "qa-notes.md" {
+                "qa filler line. ".repeat(200)
+            } else {
+                String::new()
+            };
+            json!({ "name": n, "content": content })
+        })
+        .collect();
+    let body = |user: Value| {
+        json!({ "user": user, "projectId": "qa-proj-img", "query": "alpha echo", "files": files,
+            "external": [false, false, false], "attached": false, "images": true, "versions": {} })
+        .to_string()
+    };
+    let post = |token: Option<&'static str>, text: String| {
+        let mut req = Request::builder()
+            .method("POST")
+            .uri("/v1/retrieval/files-context")
+            .header("content-type", "application/json");
+        if let Some(t) = token {
+            req = req.header(TOKEN_HEADER, t);
+        }
+        let router = r.router.clone();
+        async move {
+            let res = router
+                .oneshot(req.body(Body::from(text)).unwrap())
+                .await
+                .unwrap();
+            let status = res.status().as_u16();
+            let bytes = res.into_body().collect().await.unwrap().to_bytes();
+            (status, serde_json::from_slice::<Value>(&bytes).unwrap_or(Value::Null))
+        }
+    };
+    assert_eq!(post(None, body(json!(USER))).await.0, 401);
+    let (status, got) = post(Some(TOKEN), body(json!(USER))).await;
+    assert_eq!(status, 200, "{got}");
+    let out = &q["out"];
+    let keep = |rows: &Value| -> Value {
+        Value::Array(
+            rows.as_array()
+                .unwrap()
+                .iter()
+                .filter(|h| named.contains(&h["file"].as_str().unwrap()))
+                .cloned()
+                .collect(),
+        )
+    };
+    assert_eq!(norm(&got["images"]["hits"]), norm(&keep(&out["images"])));
+    assert_eq!(norm(&got["images"]["indexed"]), norm(&keep(&out["indexed"])));
+    assert!(!got["images"]["hits"].as_array().unwrap().is_empty());
+    assert!(got["images"]["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|h| h["file"] != "qa-twin-b.png"));
+    let excerpts: Vec<Value> = out["text"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|h| named.contains(&h["file"].as_str().unwrap()))
+        .map(|h| json!({ "file": h["file"], "body": h["body"], "score": h["score"], "kind": "excerpt" }))
+        .collect();
+    assert!(!excerpts.is_empty());
+    let placed: Vec<Value> = got["placed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] == "excerpt")
+        .cloned()
+        .collect();
+    assert_eq!(norm(&Value::Array(placed)), norm(&Value::Array(excerpts)));
+    assert_eq!(r.embeds.load(Ordering::SeqCst), 1, "one query embed for both halves");
+    // No account: the shared index is Node's.
+    let (status, got) = post(Some(TOKEN), body(Value::Null)).await;
+    assert_eq!((status, got), (200, json!({ "defer": "shared index" })));
+}

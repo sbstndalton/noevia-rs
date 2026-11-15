@@ -99,6 +99,7 @@ pub mod model_routes;
 pub mod model_sizing;
 pub mod model_state_routes;
 pub mod model_writes_routes;
+pub mod native_files_context;
 pub mod native_retrieval;
 #[cfg(feature = "rust-storage-reads")]
 pub mod nextcloud_routes;
@@ -518,6 +519,9 @@ pub const FEATURES: &[&str] = &[
     "rust-research",
     // Rust port track R4: POST /v1/retrieval/search on the store listener (native_retrieval.rs).
     "rust-retrieval-v1",
+    // Council p19: POST /v1/retrieval/files-context (native_files_context/route.rs): rag.cjs
+    // filesContext answered (on) or compared (shadow) by the front.
+    "rust-files-context-v1",
     "rust-task-reads",
     "rust-tool-approvals",
     // Port contract 2026-11-04 S9: the pending approvals and chat grants are the front's

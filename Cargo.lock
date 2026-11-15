@@ -2445,6 +2445,7 @@ dependencies = [
  "context-fit",
  "current-time",
  "dav-parse",
+ "document-read",
  "drive-tools",
  "edit-target-lookup",
  "egress",
