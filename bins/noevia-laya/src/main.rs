@@ -1,6 +1,17 @@
 #![forbid(unsafe_code)]
+mod health;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // `healthcheck [URL]` is the image HEALTHCHECK probe; any other start serves as before.
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    if let Some(code) = health::dispatch(&args, &mut std::io::stderr()) {
+        std::process::exit(code);
+    }
+    serve()
+}
+
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     match std::env::var("NOEVIA_LAYA_IMPL") {
         Ok(value) if value == "rust" => {}
         Err(std::env::VarError::NotPresent) => {}

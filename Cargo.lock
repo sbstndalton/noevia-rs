@@ -2374,6 +2374,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "tokio",
+ "urlopen-probe",
 ]
 
 [[package]]

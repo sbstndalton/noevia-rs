@@ -12,6 +12,7 @@ native-laya = []
 workspace = true
 [dependencies]
 sensitivity-service = { path = "../../crates/sensitivity-service" }
+urlopen-probe = { path = "../../crates/urlopen-probe" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal"] }
 [dev-dependencies]
 tempfile = "3"

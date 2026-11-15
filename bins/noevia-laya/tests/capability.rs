@@ -67,6 +67,12 @@ fn actual_compiled_front_serves_with_merged_synthetic_engine_and_stops() {
         std::thread::sleep(std::time::Duration::from_millis(10));
     };
     assert_eq!(ready["body"], serde_json::json!({"ready":true}));
+    // The image HEALTHCHECK probe answers healthy against the ready front on its default URL.
+    let probe = Command::new(env!("CARGO_BIN_EXE_noevia-laya"))
+        .arg("healthcheck")
+        .output()
+        .unwrap();
+    assert_eq!(probe.status.code(), Some(0), "{probe:?}");
     let body = oracle::body("ok");
     let response = oracle::exchange(
         8040,
@@ -119,6 +125,12 @@ fn actual_compiled_front_serves_with_merged_synthetic_engine_and_stops() {
         assert!(start.elapsed() < std::time::Duration::from_secs(2));
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
+    // During engine startup nothing listens yet: the probe reports unhealthy, as urlopen raised.
+    let probe = Command::new(env!("CARGO_BIN_EXE_noevia-laya"))
+        .arg("healthcheck")
+        .output()
+        .unwrap();
+    assert_eq!(probe.status.code(), Some(1), "{probe:?}");
     nix::sys::signal::kill(
         nix::unistd::Pid::from_raw(i32::try_from(startup_child.0.id()).unwrap()),
         nix::sys::signal::Signal::SIGTERM,
