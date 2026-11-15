@@ -31,7 +31,14 @@
 //!
 //! Precondition, as with Node's own rotation: restart after swapping the key files, then rotate. Node
 //! reads `secrets.key` once at its start; this rotation seals under the key on disk now, so a Node that
-//! still holds the old key can no longer open what was re-sealed until it restarts.
+//! still holds the old key can no longer open what was re-sealed until it restarts. So the rotation is
+//! refused (409) while the current key on disk is not the one this front read at its start
+//! ([`remember_start_keys`], noevia#2791); Node's own rotation was then a no-op.
+//!
+//! A provider sign-in token row (`chatgpt_oauth_tokens`) is re-sealed under that account's refresh
+//! lock (noevia#2790, as the MCP pass does): a refresh in flight ends first and its new tokens win (the
+//! compare-and-swap then reports the row as changed), instead of the refresh finding its row re-sealed
+//! and keeping the old, possibly spent, tokens.
 //!
 //! Rollback (switch unset again): everything written here is in the formats Node writes and reads
 //! (`enc:v2:` bound to the account under the current `secrets.key`, the same audit row), so Node's
@@ -56,6 +63,46 @@ use zeroize::Zeroizing;
 pub const ROUTE: &str = "/api/admin/secrets/rotate";
 /// The deployment switch.
 pub const SWITCH: &str = "NOEVIA_RUST_SECRETS_ROTATE";
+
+/// noevia#2791: per data folder, a digest of the current key this process read at its start; `None`
+/// where none could be read then (a key Node made after the front started is not checked).
+static START_KEYS: std::sync::Mutex<Vec<StartKey>> = std::sync::Mutex::new(Vec::new());
+
+/// A data folder and the digest of its current key at the start.
+type StartKey = (PathBuf, Option<[u8; 32]>);
+
+fn current_digest(keys: &SecretKeys) -> [u8; 32] {
+    use sha2::Digest;
+    keys.derive_with(|k| {
+        let mut out = [0u8; 32];
+        out.copy_from_slice(&sha2::Sha256::digest(k));
+        out
+    })
+    .0
+}
+
+/// Remembers the current key of `data_dir` as this process starts (main.rs, before it serves).
+pub fn remember_start_keys(data_dir: &Path) {
+    let digest = crate::provider_routes::load_keys(data_dir).map(|k| current_digest(&k));
+    let mut started = START_KEYS.lock().unwrap_or_else(|e| e.into_inner());
+    if !started.iter().any(|(d, _)| d == data_dir) {
+        started.push((data_dir.to_path_buf(), digest));
+    }
+}
+
+/// Whether the current key on disk is known to differ from the one this process started with.
+fn swapped_since_start(data_dir: &Path, now: &SecretKeys) -> bool {
+    let started = START_KEYS.lock().unwrap_or_else(|e| e.into_inner());
+    started
+        .iter()
+        .find(|(d, _)| d == data_dir)
+        .and_then(|(_, at)| *at)
+        .is_some_and(|at| at != current_digest(now))
+}
+
+/// The 409 of a rotation after a key swap without a restart.
+pub const RESTART_FIRST: &str =
+    "the secrets key on disk is not the one noevia started with; restart noevia, then rotate";
 
 /// One rotation at a time (a second waits for the first).
 static RUNNING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -219,6 +266,11 @@ impl Table for SqlTable<'_> {
             .writer()
             .map_err(|_| "the database could not be opened".to_string())?;
         let user = row.user.as_deref().unwrap_or_default();
+        // noevia#2790: a sign-in token row under the account's refresh lock (a blocking thread: step 4
+        // runs in spawn_blocking), so a refresh in flight ends first and its tokens win.
+        let tokens = self.table != "storage_connections";
+        let refresh = tokens.then(|| refresh_lock(self.app, user)).flatten();
+        let _refreshing = refresh.as_ref().map(|l| l.blocking_lock());
         let changed = writer.write(|tx| match self.table {
             "storage_connections" => tx.reseal_storage_connection(
                 server_store::RustStorageIntegrations::owned(),
@@ -234,11 +286,36 @@ impl Table for SqlTable<'_> {
             ),
         });
         match changed {
-            Ok(n) => Ok(n > 0),
+            Ok(n) => {
+                if tokens && n > 0 {
+                    token_rows_changed(self.app);
+                }
+                Ok(n > 0)
+            }
             Err(_) => Err("the row could not be written".to_string()),
         }
     }
 }
+
+/// noevia#2790: the account's sign-in refresh lock, in a build with the token broker.
+#[cfg(feature = "rust-chatgpt-status")]
+fn refresh_lock(app: &App, user: &str) -> Option<Arc<tokio::sync::Mutex<()>>> {
+    app.chatgpt_oauth.as_ref().map(|b| b.refresh_lock(user))
+}
+#[cfg(not(feature = "rust-chatgpt-status"))]
+fn refresh_lock(_: &App, _: &str) -> Option<Arc<tokio::sync::Mutex<()>>> {
+    None
+}
+
+/// The token broker's signal to Node after a re-sealed token row.
+#[cfg(feature = "rust-chatgpt-status")]
+fn token_rows_changed(app: &App) {
+    if let Some(b) = app.chatgpt_oauth.as_ref() {
+        b.rows_changed();
+    }
+}
+#[cfg(not(feature = "rust-chatgpt-status"))]
+fn token_rows_changed(_: &App) {}
 
 /// secrets-rotate.cjs `googleDriveUserFiles`: every `*.sealed` file in `google-drive-users`, in
 /// `Array#sort` order, checked to open under the current key; never written.
@@ -326,6 +403,16 @@ async fn run(app: Arc<App>, actor: String) -> Response<Body> {
         return internal("the Rust front's MCP credential re-seal is not available");
     };
     let _one = RUNNING.lock().await;
+    // noevia#2791: nothing is re-sealed under a key the running processes do not hold.
+    let dir = data_dir.clone();
+    let swapped = tokio::task::spawn_blocking(move || {
+        crate::provider_routes::load_keys(&dir).is_some_and(|k| swapped_since_start(&dir, &k))
+    })
+    .await
+    .unwrap_or(false);
+    if swapped {
+        return error(StatusCode::CONFLICT, RESTART_FIRST);
+    }
     // 1. The provider keys.
     let dir = data_dir.clone();
     let providers = tokio::task::spawn_blocking(move || {

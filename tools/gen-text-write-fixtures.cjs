@@ -78,6 +78,8 @@ add('create-remote', [alpha()], DAV, stored(), { project: 'qa-alpha', name: 'new
 add('create-remote-no-folder', [bare()], DAV, { files: {}, dirs: [], fail: {} }, { project: 'qa-bare', name: 'new.md', text: 'QA new text', options: {} });
 add('create-remote-reserved', [bare((p) => { p.reservedFolder = `${ROOT}/QA Reserved`; })], DAV, { files: {}, dirs: [ROOT], fail: {} }, { project: 'qa-bare', name: 'new.md', text: 'QA', options: {} });
 add('create-remote-write-fails', [alpha()], DAV, stored({ fail: { write: { [`${F}/Text/new.md`]: err(502, 'storage returned 500', { upstream: 500 }) } } }), { project: 'qa-alpha', name: 'new.md', text: 'QA', options: {} });
+// noevia#2799: a file of the name already in storage, not synced yet: a create is create-only (record at a core with the fix).
+add('create-over-unsynced', [alpha()], DAV, stored({ files: { [`${F}/Text/notes.md`]: { text: NOTE, etag: '"qa-etag-a"' }, [`${F}/Text/new.md`]: { text: 'QA the user\'s own file', etag: '"qa-etag-b"' } } }), { project: 'qa-alpha', name: 'new.md', text: 'QA', options: {} });
 add('create-bad-name', [bare()], null, null, { project: 'qa-bare', name: 'bad.exe', text: 'QA', options: {} });
 add('create-empty-name', [bare()], null, null, { project: 'qa-bare', name: '', text: 'QA', options: {} });
 add('create-surrogates', [bare()], null, null, { project: 'qa-bare', name: 'emoji.md', text: 'QA \u{1f600} lone \ud800 end', options: {} });
