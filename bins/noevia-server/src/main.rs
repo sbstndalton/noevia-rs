@@ -403,7 +403,9 @@ async fn server_main() -> ExitCode {
     let backup_stop = stop_tx.clone();
     let diary_backup = noevia_server::diary_backup::spawn(&app, stop_rx.clone());
     // The in-app MCP server's listener for the project tools (NOEVIA_RUST_INAPP_SERVER, off by
-    // default: nothing binds). It ends with the server.
+    // default: nothing binds). It ends with the server. It answers the in-app writes, which need the
+    // storage reads (as inapp_writes does).
+    #[cfg(feature = "rust-storage-reads")]
     let _inapp_server =
         noevia_server::inapp_server::spawn(&app, &|k: &str| std::env::var(k).ok(), stop_rx.clone())
             .await;

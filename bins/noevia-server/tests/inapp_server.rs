@@ -1,6 +1,7 @@
 //! The front-hosted in-app MCP listener (inapp_server.rs) over real sockets: a fake core listener that
 //! records what reaches it, fake answers for the project tools, tokens minted as core mints them.
 //! Every wait has a deadline.
+#![cfg(feature = "rust-storage-reads")]
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
