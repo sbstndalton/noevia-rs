@@ -119,7 +119,11 @@ fn differential_against_the_scripts_loop() {
         assert!(rewritten.is_ok(), "rewrite_tree failed: {rewritten:?}");
         let lagging = rewritten.unwrap_or_default();
         let theirs = String::from_utf8_lossy(&out.stdout).into_owned();
-        let ours: String = lagging.iter().map(|s| format!(" {s}")).collect();
+        let mut ours = String::new();
+        for s in &lagging {
+            ours.push(' ');
+            ours.push_str(s);
+        }
         assert_eq!(ours, theirs, "shift {shift}");
         assert_eq!(read_tree(&rs_dir), read_tree(&sh_dir), "shift {shift}");
         n += 1;

@@ -74,7 +74,11 @@ pub fn notice(lagging: &[&str], rs: &str) -> Option<String> {
     if lagging.is_empty() {
         return None;
     }
-    let names: String = lagging.iter().map(|s| format!(" {s}")).collect();
+    let mut names = String::new();
+    for s in lagging {
+        names.push(' ');
+        names.push_str(s);
+    }
     Some(format!(
         "::notice::the Services pin lags noevia-rs main (Dockerfiles of{names} pin another rs ref than {rs}): assembled as if a pin-only Services pull request had landed"
     ))
@@ -108,7 +112,16 @@ pub fn sha256_file(path: &Path) -> std::io::Result<String> {
         }
         h.update(chunk);
     }
-    Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(64);
+    for b in h.finalize() {
+        for nibble in [b >> 4, b & 0x0f] {
+            out.push(char::from(
+                HEX.get(usize::from(nibble)).copied().unwrap_or(b'0'),
+            ));
+        }
+    }
+    Ok(out)
 }
 
 /// The script's options: each `--rs|--core|--web|--services` takes the next argument (missing: the script's
@@ -212,5 +225,17 @@ mod tests {
         assert!(parse_args(&v(&["-x"])).is_err());
         assert!(parse_args(&v(&["--core", "abc"])).is_err());
         assert_eq!(parse_args(&v(&["--web", ""])).map(|a| a.web), Ok(None));
+    }
+
+    #[test]
+    fn sha256_of_a_file() {
+        let Ok(d) = tempfile::tempdir() else { return };
+        let p = d.path().join("f");
+        std::fs::write(&p, b"abc").ok();
+        assert_eq!(
+            sha256_file(&p).ok().as_deref(),
+            Some("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        );
+        assert!(sha256_file(&d.path().join("missing")).is_err());
     }
 }
