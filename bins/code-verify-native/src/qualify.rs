@@ -611,6 +611,11 @@ pub struct Run {
     pub tests: PathBuf,
     pub run_id: String,
     pub owned: PathBuf,
+    /// The measured caller: None = core's Node client (`native-verifier-client.cjs` beside the
+    /// reviewed core `server/`, run by the image's `node`); Some = a Rust
+    /// `code-verify-qualify-client` binary (crate code-verify), mounted alone and run as the
+    /// client container's entrypoint with the same `MODE HEAD` arguments. See [`Run::with_client`].
+    pub client: Option<PathBuf>,
 }
 
 /// The gate and the argument checks; the profile is read and checked before anything starts.
@@ -646,6 +651,7 @@ pub fn prepare(args: &[String], gha: Option<&str>, gate: Option<&str>) -> Result
         fixture_image: fixture.clone(),
         run_id,
         owned,
+        client: None,
     })
 }
 
@@ -684,6 +690,74 @@ fn text_of(buf: &Arc<Mutex<(Vec<u8>, bool)>>) -> (String, bool) {
 }
 
 impl Run {
+    /// `CODE_VERIFY_QUALIFY_CLIENT`: unset or empty keeps core's Node client (today's run, byte for
+    /// byte); else the path of a `code-verify-qualify-client` binary, which must be a regular file
+    /// with an exec bit and a mount-safe path (no comma). The binary runs in the built image, so it
+    /// must suit the image's libc (build it in the image's base or statically).
+    pub fn with_client(mut self, client: Option<&str>) -> Result<Run, Fail> {
+        let Some(path) = client.filter(|p| !p.is_empty()) else {
+            return Ok(self);
+        };
+        let path = std::fs::canonicalize(path).map_err(|e| format!("qualification client: {e}"))?;
+        let meta = std::fs::metadata(&path).map_err(|e| format!("qualification client: {e}"))?;
+        use std::os::unix::fs::PermissionsExt;
+        ensure(
+            meta.is_file() && meta.permissions().mode() & 0o111 != 0,
+            "qualification client must be an executable file",
+        )?;
+        ensure(
+            !path_str(&path)?.contains(','),
+            "Docker mount source cannot contain a comma",
+        )?;
+        self.client = Some(path);
+        Ok(self)
+    }
+
+    /// The client container's arguments after `docker`: today's Node client, or the Rust binary
+    /// mounted alone (no core checkout, no JS) as the entrypoint. Same name, limits, user,
+    /// environment, socket and witness mounts, image, `MODE HEAD`.
+    fn client_args(&self, client_name: &str, socket: &str, proof: &str, mode: &str, head: &str) -> Result<Vec<String>, Fail> {
+        let socket_mount = format!("type=volume,src={socket},dst=/run/noevia-verify,readonly");
+        let mut args: Vec<String> = [
+            "run", "--interactive", "--rm", "--name", client_name, "--pull", "never", "--read-only", "--network", "none", "--user", "0:0",
+            "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--pids-limit", "128", "--memory", "512m", "--cpus", "1",
+            "--env", "NOEVIA_NATIVE_VERIFIER_QUALIFICATION=1",
+            "--mount", socket_mount.as_str(),
+        ]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
+        let entrypoint = match &self.client {
+            None => {
+                let tests = |f: &str| path_str(&self.tests.join(f));
+                args.push("--mount".into());
+                args.push(format!("type=bind,src={},dst=/reviewed-core/server,readonly", path_str(&self.core.join("server"))?));
+                for (file, dst) in [
+                    ("native-verifier-client.cjs", "client.cjs"),
+                    ("native-verifier-assertions.cjs", "native-verifier-assertions.cjs"),
+                    ("native-verifier-cancel.cjs", "native-verifier-cancel.cjs"),
+                ] {
+                    args.push("--mount".into());
+                    args.push(format!("type=bind,src={},dst=/qualification/{dst},readonly", tests(file)?));
+                }
+                vec!["--entrypoint".to_owned(), "node".to_owned(), self.image.clone(), "/qualification/client.cjs".to_owned()]
+            }
+            Some(bin) => {
+                args.push("--mount".into());
+                args.push(format!("type=bind,src={},dst=/qualification/client,readonly", path_str(bin)?));
+                vec!["--entrypoint".to_owned(), "/qualification/client".to_owned(), self.image.clone()]
+            }
+        };
+        if witnessed(mode) {
+            args.push("--mount".into());
+            args.push(format!("type=volume,src={proof},dst=/qualification-proof,readonly"));
+        }
+        args.extend(entrypoint);
+        args.push(mode.to_owned());
+        args.push(head.to_owned());
+        Ok(args)
+    }
+
     fn case_paths(&self, work: &Path) -> CasePaths {
         CasePaths {
             owned: self.owned.clone(),
@@ -847,33 +921,8 @@ impl Run {
             ])?;
             ensure(absent.is_empty(), "the refused verifier left a socket")?;
         } else {
-            let tests = |f: &str| path_str(&self.tests.join(f));
             let client_name = format!("{name}-client");
-            let socket_mount = format!("type=volume,src={socket},dst=/run/noevia-verify,readonly");
-            let core_mount = format!("type=bind,src={},dst=/reviewed-core/server,readonly", path_str(&self.core.join("server"))?);
-            let client_mount = format!("type=bind,src={},dst=/qualification/client.cjs,readonly", tests("native-verifier-client.cjs")?);
-            let assertions_mount = format!("type=bind,src={},dst=/qualification/native-verifier-assertions.cjs,readonly", tests("native-verifier-assertions.cjs")?);
-            let cancel_mount = format!("type=bind,src={},dst=/qualification/native-verifier-cancel.cjs,readonly", tests("native-verifier-cancel.cjs")?);
-            let mut args: Vec<String> = [
-                "run", "--interactive", "--rm", "--name", client_name.as_str(), "--pull", "never", "--read-only", "--network", "none", "--user", "0:0",
-                "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--pids-limit", "128", "--memory", "512m", "--cpus", "1",
-                "--env", "NOEVIA_NATIVE_VERIFIER_QUALIFICATION=1",
-                "--mount", socket_mount.as_str(),
-                "--mount", core_mount.as_str(),
-                "--mount", client_mount.as_str(),
-                "--mount", assertions_mount.as_str(),
-                "--mount", cancel_mount.as_str(),
-            ]
-            .iter()
-            .map(|s| (*s).to_owned())
-            .collect();
-            if witnessed(mode) {
-                args.push("--mount".into());
-                args.push(format!("type=volume,src={proof},dst=/qualification-proof,readonly"));
-            }
-            for a in ["--entrypoint", "node", self.image.as_str(), "/qualification/client.cjs", mode, head] {
-                args.push(a.to_owned());
-            }
+            let args = self.client_args(&client_name, &socket, &proof, mode, head)?;
             *client_created = true;
             let mut child = Command::new("docker")
                 .args(&args)
@@ -1190,5 +1239,77 @@ mod tests {
                 Some("owned isolated GitHub Linux qualification required")
             );
         }
+    }
+
+    fn run_for(client: Option<PathBuf>) -> Run {
+        Run {
+            service: Value::Null,
+            image: "qa-image".into(),
+            core: PathBuf::from("/qa/core"),
+            fixture_image: "qa-fixture".into(),
+            tests: PathBuf::from("/qa/core/code-sandbox/tests"),
+            run_id: "qa-run".into(),
+            owned: PathBuf::from("/qa/owned"),
+            client,
+        }
+    }
+
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn client_args_node_default_and_rust_selector() {
+        let base = [
+            "run", "--interactive", "--rm", "--name", "n-client", "--pull", "never", "--read-only", "--network", "none", "--user", "0:0",
+            "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--pids-limit", "128", "--memory", "512m", "--cpus", "1",
+            "--env", "NOEVIA_NATIVE_VERIFIER_QUALIFICATION=1",
+            "--mount", "type=volume,src=n-socket,dst=/run/noevia-verify,readonly",
+        ];
+        // Unset: today's Node client, in the order the Node qualifier writes it.
+        let node = run_for(None).client_args("n-client", "n-socket", "n-proof", "copy-deadline", "abc").unwrap();
+        let mut want: Vec<&str> = base.to_vec();
+        want.extend([
+            "--mount", "type=bind,src=/qa/core/server,dst=/reviewed-core/server,readonly",
+            "--mount", "type=bind,src=/qa/core/code-sandbox/tests/native-verifier-client.cjs,dst=/qualification/client.cjs,readonly",
+            "--mount", "type=bind,src=/qa/core/code-sandbox/tests/native-verifier-assertions.cjs,dst=/qualification/native-verifier-assertions.cjs,readonly",
+            "--mount", "type=bind,src=/qa/core/code-sandbox/tests/native-verifier-cancel.cjs,dst=/qualification/native-verifier-cancel.cjs,readonly",
+            "--mount", "type=volume,src=n-proof,dst=/qualification-proof,readonly",
+            "--entrypoint", "node", "qa-image", "/qualification/client.cjs", "copy-deadline", "abc",
+        ]);
+        assert_eq!(node, want);
+        // The Rust client: mounted alone, no core checkout or JS, run as the entrypoint.
+        let rust = run_for(Some(PathBuf::from("/qa/bin/code-verify-qualify-client")))
+            .client_args("n-client", "n-socket", "n-proof", "pass", "abc")
+            .unwrap();
+        let mut want: Vec<&str> = base.to_vec();
+        want.extend([
+            "--mount", "type=bind,src=/qa/bin/code-verify-qualify-client,dst=/qualification/client,readonly",
+            "--entrypoint", "/qualification/client", "qa-image", "pass", "abc",
+        ]);
+        assert_eq!(rust, want);
+    }
+
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn with_client_checks_the_binary() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        assert!(run_for(None).with_client(None).unwrap().client.is_none());
+        assert!(run_for(None).with_client(Some("")).unwrap().client.is_none());
+        let bin = dir.path().join("client");
+        std::fs::write(&bin, "x").unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let bin_text = bin.to_str().unwrap();
+        assert!(run_for(None).with_client(Some(bin_text)).is_err());
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let chosen = run_for(None).with_client(Some(bin_text)).unwrap().client.unwrap();
+        assert_eq!(chosen, std::fs::canonicalize(&bin).unwrap());
+        assert!(run_for(None).with_client(Some(dir.path().to_str().unwrap())).is_err());
+        assert!(run_for(None).with_client(Some("/qa/missing/client")).is_err());
+        let comma = dir.path().join("a,b");
+        std::fs::write(&comma, "x").unwrap();
+        std::fs::set_permissions(&comma, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(
+            run_for(None).with_client(Some(comma.to_str().unwrap())).err().unwrap(),
+            "Docker mount source cannot contain a comma"
+        );
     }
 }

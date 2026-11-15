@@ -9,7 +9,10 @@ fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let gha = std::env::var("GITHUB_ACTIONS").ok();
     let gate = std::env::var("NOEVIA_NATIVE_VERIFIER_QUALIFICATION").ok();
+    // CODE_VERIFY_QUALIFY_CLIENT (unset: core's Node client) selects the Rust measured caller.
+    let client = std::env::var("CODE_VERIFY_QUALIFY_CLIENT").ok();
     let result = qualify::prepare(&args, gha.as_deref(), gate.as_deref())
+        .and_then(|run| run.with_client(client.as_deref()))
         .and_then(|run| run.qualify(&mut std::io::stdout()));
     match result {
         Ok(_) => std::process::ExitCode::SUCCESS,
