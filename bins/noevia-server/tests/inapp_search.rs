@@ -412,3 +412,21 @@ async fn the_route_needs_the_tool_and_cores_versions() {
     assert_eq!(text(&got), (worded(&r.want, &["qa-dup-1.md"]), false));
     assert_eq!(r.embeds.load(Ordering::SeqCst), 1);
 }
+
+/// Council p24 (review): a project the front deleted (an outbox tombstone while it is still listed)
+/// has no hits, as core's `searchProjectNow` guard answers it: core's "Nothing matched" text, and
+/// nothing embedded.
+#[tokio::test]
+async fn a_tombstoned_project_matches_nothing_without_an_embed() {
+    let r = rig("on", &["qa-dup-1.md"], false).await;
+    let user_dir = r._dir.path().join("users").join(USER);
+    server_projects::outbox::tombstone(&user_dir, PROJECT, None, 1).unwrap();
+    let got = inapp_search::answer_for(&r.app, USER, Some(PROJECT), &args("echo echo echo"), &none())
+        .await
+        .expect("answered by the front");
+    assert_eq!(
+        text(&got),
+        ("Nothing in this project matched \"echo echo echo\".".into(), false)
+    );
+    assert_eq!(r.embeds.load(Ordering::SeqCst), 0, "nothing embedded");
+}

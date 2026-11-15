@@ -174,6 +174,16 @@ async fn search(
     query: &str,
     versions: Versions,
 ) -> Outcome {
+    // `searchProjectNow`'s guards before a native search: a removed account or a project the
+    // front deleted (an outbox tombstone, the project still listed while its delete runs) has no
+    // hits, as native_files_context.rs's route asks them.
+    let (d, u, p) = (data_dir.to_path_buf(), user.to_owned(), project.to_owned());
+    let open = tokio::task::spawn_blocking(move || crate::native_files_context::searchable(&d, &u, &p))
+        .await
+        .unwrap_or(false);
+    if !open {
+        return Outcome::Hits(Vec::new());
+    }
     let a = Arc::clone(app);
     let rerank_env =
         tokio::task::spawn_blocking(move || crate::reranker_routes::effective_env(&a).ok())
