@@ -89,9 +89,10 @@ pub fn js_ws(c: char) -> bool {
     )
 }
 
-/// The same set as a regex class, and ECMAScript `.` (no `s` flag), for the patterns below.
+/// The same set as a regex class, and ECMAScript `.` (no `s` flag), for the patterns below. Without the `u`
+/// flag `.` is one UTF-16 code unit, so a character outside the BMP (two units) never matches it alone.
 const WS: &str = r"[\t\n\x0B\x0C\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]";
-const DOT: &str = r"[^\n\r\x{2028}\x{2029}]";
+const DOT: &str = r"[^\n\r\x{2028}\x{2029}\x{10000}-\x{10FFFF}]";
 
 fn js_trim(s: &str) -> &str {
     s.trim_matches(js_ws)

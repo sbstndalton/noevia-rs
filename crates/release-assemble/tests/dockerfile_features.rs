@@ -437,6 +437,20 @@ fn the_production_feature_cases_answer_as_the_helper() {
     assert_eq!(cases.len(), 22, "the helper's featureCases count");
 }
 
+/// ECMAScript `.` without the `u` flag is one UTF-16 unit: a character outside the BMP in the one unescaped
+/// `.` of the production grammar (`Cargo.toml`) does not match, so the program is refused, as the helper does.
+#[test]
+fn an_astral_character_never_matches_the_one_dot() {
+    for odd in ["Cargo\u{1F600}toml", "Cargo\u{10000}toml"] {
+        let text = ACTUAL.replacen("bins/noevia-server/Cargo.toml ]", &format!("bins/noevia-server/{odd} ]"), 1);
+        assert_ne!(text, ACTUAL);
+        assert!(prove_features(&text, PRODUCTION_CARGO).is_err(), "{odd}");
+    }
+    // A BMP character is one unit and does match.
+    let text = ACTUAL.replacen("bins/noevia-server/Cargo.toml ]", "bins/noevia-server/Cargo\u{e9}toml ]", 1);
+    assert!(prove_features(&text, PRODUCTION_CARGO).is_ok());
+}
+
 #[test]
 fn the_real_dockerfiles_prove_their_front_stage() {
     for (name, text) in [("production.Dockerfile", ACTUAL), ("web.Dockerfile", WEB)] {
@@ -478,6 +492,9 @@ fn mutations(text: &str) -> Vec<String> {
             ("/out/", "/out"),
             ("AS ", "as "),
             ("= ", "="),
+            // One UTF-16 unit versus two in the one unescaped `.` (review finding, council p23).
+            ("Cargo.toml ]", "Cargo\u{1F600}toml ]"),
+            ("Cargo.toml ]", "Cargo\u{e9}toml ]"),
         ] {
             if lines[k].contains(from) {
                 let mut v: Vec<String> = lines.iter().map(|l| l.to_string()).collect();

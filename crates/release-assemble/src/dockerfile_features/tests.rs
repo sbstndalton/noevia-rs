@@ -51,7 +51,9 @@ fn copy_write_test() {
     // A file copy to a sibling path does not; a directory form with the same basename does.
     assert!(!writes(&s(&["noevia-server"]), "/usr/local/binx", BIN));
     assert!(writes(&s(&["/x/noevia-server", "/y/z"]), "/usr/local/bin", BIN));
-    assert!(!writes(&s(&["/x/noevia-server"]), "/usr/local/bin", BIN));
+    // A destination that is the binary's directory writes it whatever the source (the prefix rule comes
+    // before the directory-form test).
+    assert!(writes(&s(&["/x/other"]), "/usr/local/bin", BIN));
 }
 
 #[test]

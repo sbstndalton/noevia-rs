@@ -46,7 +46,7 @@
 //!   the retention PUT and account deletion pairings.
 //! - [`dockerfile_features`] (council p23): `proveFeatures` (noevia deploy/tools/lib/dockerfile-rs-features.cjs)
 //!   without node, so `deriveFeatures` is whole and a capability literal under `#[cfg(feature)]` is read as the
-//!   shipped front has it.
+//!   shipped front has it; [`web_address_pairings`]: the web-address GET/POST pairings (not in `ORDER` yet).
 //!
 //! Nothing in the release path calls this crate yet.
 
@@ -71,3 +71,4 @@ pub mod source;
 pub mod static_marker;
 pub mod tar;
 pub mod tree;
+pub mod web_address_pairings;
