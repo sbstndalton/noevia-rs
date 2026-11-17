@@ -408,6 +408,8 @@ struct Section {
     options: Vec<(&'static str, String)>,
 }
 
+pub type OwnedOptions = Vec<(&'static str, String)>;
+
 /// A section's canonical options, in insertion order.
 pub(crate) type Options = [(&'static str, String)];
 
@@ -506,6 +508,19 @@ impl Presets {
     pub(crate) fn span(&self, name: &str) -> Option<(usize, usize, &Options)> {
         self.section(name)
             .map(|s| (s.start, s.end, s.options.as_slice()))
+    }
+
+    /// `get(model)` without `model` and `fields`: whether the section exists, its canonical options and
+    /// the `[*]` defaults, each in insertion order.
+    pub fn profile(&self, model: &str) -> (bool, OwnedOptions, OwnedOptions) {
+        let own = self.section(model);
+        (
+            own.is_some(),
+            own.map(|s| s.options.clone()).unwrap_or_default(),
+            self.section("*")
+                .map(|s| s.options.clone())
+                .unwrap_or_default(),
+        )
     }
 
     /// `get(model).fields`: every editable field name, in `fields` order.

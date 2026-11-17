@@ -1,9 +1,11 @@
 //! Preset GET uses the same parsed snapshot and revision as Node's conditional writer.
+use std::path::Path;
 use std::time::Duration;
 
 use axum::{body::Body, http::StatusCode, response::Response};
 use js_json::JValue;
 
+use crate::model_sizing::{read_presets, Presets};
 use crate::{reply, App};
 
 pub const PATH: &str = "/api/models/preset";
@@ -18,6 +20,92 @@ fn unavailable() -> Response<Body> {
     )
 }
 
+/// `NOEVIA_RUST_PRESET_MACHINE_FACTS=1`, read once: preset facts are computed here, not by core's
+/// `/internal/preset-read/facts` bridge. Unset keeps that bridge.
+pub fn native() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("NOEVIA_RUST_PRESET_MACHINE_FACTS").is_ok_and(|v| v == "1"))
+}
+
+fn pairs(list: Vec<(&'static str, String)>) -> JValue {
+    JValue::obj(list.into_iter().map(|(k, v)| (k, JValue::Str(v))))
+}
+
+/// core server/rust-preset-read-bridge.cjs `handle` over llamacpp-presets.cjs `get`, answer for answer.
+/// Blocking: reads the preset file.
+pub fn native_facts(kind: server_stats::Kind, file: Option<&Path>, model: &str) -> JValue {
+    let kind_only = |k: &str| JValue::obj([("kind", JValue::Str(k.into()))]);
+    if kind != server_stats::Kind::LlamaCpp {
+        return kind_only("unavailable");
+    }
+    let Some(file) = file else {
+        return kind_only("unconfigured");
+    };
+    let presets = match read_presets(file) {
+        Ok(p) => p,
+        Err(e) => {
+            return kind_only(match (e.status, e.message.as_str()) {
+                (Some(409), "Preset path must be a regular file") => "nonregular",
+                (Some(409), "Duplicate preset sections require operator repair") => "duplicate",
+                (Some(413), "Preset file exceeds the editor limit") => "oversized",
+                _ => "read-failed",
+            })
+        }
+    };
+    let (exists, options, defaults) = presets.profile(model);
+    let answer = JValue::obj([
+        ("kind", JValue::Str("preset".into())),
+        ("revision", JValue::Str(presets.revision.clone())),
+        ("exists", JValue::Bool(exists)),
+        ("options", pairs(options)),
+        ("defaults", pairs(defaults)),
+        (
+            "fields",
+            JValue::Arr(
+                Presets::field_names()
+                    .into_iter()
+                    .map(|f| JValue::Str(f.into()))
+                    .collect(),
+            ),
+        ),
+    ]);
+    match js_json::stringify(&answer) {
+        Some(text) if text.len() <= MAX_FACTS_BYTES => answer,
+        _ => kind_only("read-failed"),
+    }
+}
+
+async fn facts_of(app: &App, model: &str) -> Option<JValue> {
+    if native() {
+        let (kind, file, model) = (
+            app.config.sizing.kind(),
+            app.config.sizing.presets_path().map(Path::to_path_buf),
+            model.to_owned(),
+        );
+        return tokio::task::spawn_blocking(move || native_facts(kind, file.as_deref(), &model))
+            .await
+            .ok();
+    }
+    let (200, bytes) = app
+        .config
+        .research
+        .node_call(
+            FACTS,
+            &serde_json::json!({ "model": model }),
+            Duration::from_secs(5),
+        )
+        .await?
+    else {
+        return None;
+    };
+    if bytes.len() > MAX_FACTS_BYTES {
+        return None;
+    }
+    std::str::from_utf8(&bytes)
+        .ok()
+        .and_then(|s| js_json::parse(s).ok())
+}
+
 pub async fn serve(app: &App, admin: bool, model: Option<String>) -> Response<Body> {
     if !admin {
         return reply::error(
@@ -27,25 +115,7 @@ pub async fn serve(app: &App, admin: bool, model: Option<String>) -> Response<Bo
         );
     }
     let model = model.unwrap_or_default();
-    let Some((200, bytes)) = app
-        .config
-        .research
-        .node_call(
-            FACTS,
-            &serde_json::json!({ "model": model }),
-            Duration::from_secs(5),
-        )
-        .await
-    else {
-        return unavailable();
-    };
-    if bytes.len() > MAX_FACTS_BYTES {
-        return unavailable();
-    }
-    let Some(facts) = std::str::from_utf8(&bytes)
-        .ok()
-        .and_then(|s| js_json::parse(s).ok())
-    else {
+    let Some(facts) = facts_of(app, &model).await else {
         return unavailable();
     };
     let (status, reason) = match facts.get("kind").as_str() {

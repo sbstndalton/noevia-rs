@@ -1,0 +1,391 @@
+[
+ {
+  "name": "plain",
+  "setup": "file",
+  "text": "[*]\nparallel=2\n[m]\nc=4096\nmodel=/private/synthetic.gguf\n",
+  "model": "m",
+  "answer": {
+   "status": 200,
+   "body": {
+    "kind": "preset",
+    "revision": "32770951335faaae712b135e6a74078c6a1be4b6b6256864eadedc04a9b8b36e",
+    "exists": true,
+    "options": {
+     "ctx-size": "4096"
+    },
+    "defaults": {
+     "parallel": "2"
+    },
+    "fields": [
+     "ctx-size",
+     "parallel",
+     "n-gpu-layers",
+     "cache-type-k",
+     "cache-type-v",
+     "flash-attn",
+     "batch-size",
+     "ubatch-size",
+     "cache-ram",
+     "image-max-tokens",
+     "spec-type",
+     "spec-draft-n-max",
+     "spec-draft-p-min",
+     "temp",
+     "top-p",
+     "top-k",
+     "min-p",
+     "repeat-penalty"
+    ]
+   }
+  }
+ },
+ {
+  "name": "missing-section",
+  "setup": "file",
+  "text": "[*]\nparallel=2\n[m]\nc=4096\n",
+  "model": "other",
+  "answer": {
+   "status": 200,
+   "body": {
+    "kind": "preset",
+    "revision": "04a686165c9880daed27f1d4d9b3f377458bed61b3e7637058dad20100e03464",
+    "exists": false,
+    "options": {},
+    "defaults": {
+     "parallel": "2"
+    },
+    "fields": [
+     "ctx-size",
+     "parallel",
+     "n-gpu-layers",
+     "cache-type-k",
+     "cache-type-v",
+     "flash-attn",
+     "batch-size",
+     "ubatch-size",
+     "cache-ram",
+     "image-max-tokens",
+     "spec-type",
+     "spec-draft-n-max",
+     "spec-draft-p-min",
+     "temp",
+     "top-p",
+     "top-k",
+     "min-p",
+     "repeat-penalty"
+    ]
+   }
+  }
+ },
+ {
+  "name": "aliases-and-spacing",
+  "setup": "file",
+  "text": "  [qa-a] ; note\n ngl = 99 \nctk=q8_0\nunknown-key=1\nLLAMA_ARG_CTX_SIZE=8192\nc=2048\n[*]\nnp=3\n",
+  "model": "qa-a",
+  "answer": {
+   "status": 200,
+   "body": {
+    "kind": "preset",
+    "revision": "3a899e63ea32e727c8dfa265add5d94e98f9e7926300dba21354bd9088566b55",
+    "exists": true,
+    "options": {
+     "n-gpu-layers": "99",
+     "cache-type-k": "q8_0",
+     "ctx-size": "2048"
+    },
+    "defaults": {
+     "parallel": "3"
+    },
+    "fields": [
+     "ctx-size",
+     "parallel",
+     "n-gpu-layers",
+     "cache-type-k",
+     "cache-type-v",
+     "flash-attn",
+     "batch-size",
+     "ubatch-size",
+     "cache-ram",
+     "image-max-tokens",
+     "spec-type",
+     "spec-draft-n-max",
+     "spec-draft-p-min",
+     "temp",
+     "top-p",
+     "top-k",
+     "min-p",
+     "repeat-penalty"
+    ]
+   }
+  }
+ },
+ {
+  "name": "no-defaults",
+  "setup": "file",
+  "text": "[m]\nc=1\n",
+  "model": "m",
+  "answer": {
+   "status": 200,
+   "body": {
+    "kind": "preset",
+    "revision": "37fce97822e513674b0acd46e7eba368d7a72e375bd85d6f61d77fe1b7c5c582",
+    "exists": true,
+    "options": {
+     "ctx-size": "1"
+    },
+    "defaults": {},
+    "fields": [
+     "ctx-size",
+     "parallel",
+     "n-gpu-layers",
+     "cache-type-k",
+     "cache-type-v",
+     "flash-attn",
+     "batch-size",
+     "ubatch-size",
+     "cache-ram",
+     "image-max-tokens",
+     "spec-type",
+     "spec-draft-n-max",
+     "spec-draft-p-min",
+     "temp",
+     "top-p",
+     "top-k",
+     "min-p",
+     "repeat-penalty"
+    ]
+   }
+  }
+ },
+ {
+  "name": "crlf",
+  "setup": "file",
+  "text": "[*]\r\nparallel=2\r\n[m]\r\nc=4096\r\n",
+  "model": "m",
+  "answer": {
+   "status": 200,
+   "body": {
+    "kind": "preset",
+    "revision": "f3c8146b5354d54eb73f2bafb059e7f12de13b2446c451bee2359dfbf41d406c",
+    "exists": true,
+    "options": {
+     "ctx-size": "4096"
+    },
+    "defaults": {
+     "parallel": "2"
+    },
+    "fields": [
+     "ctx-size",
+     "parallel",
+     "n-gpu-layers",
+     "cache-type-k",
+     "cache-type-v",
+     "flash-attn",
+     "batch-size",
+     "ubatch-size",
+     "cache-ram",
+     "image-max-tokens",
+     "spec-type",
+     "spec-draft-n-max",
+     "spec-draft-p-min",
+     "temp",
+     "top-p",
+     "top-k",
+     "min-p",
+     "repeat-penalty"
+    ]
+   }
+  }
+ },
+ {
+  "name": "empty-file",
+  "setup": "file",
+  "text": "",
+  "model": "m",
+  "answer": {
+   "status": 200,
+   "body": {
+    "kind": "preset",
+    "revision": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exists": false,
+    "options": {},
+    "defaults": {},
+    "fields": [
+     "ctx-size",
+     "parallel",
+     "n-gpu-layers",
+     "cache-type-k",
+     "cache-type-v",
+     "flash-attn",
+     "batch-size",
+     "ubatch-size",
+     "cache-ram",
+     "image-max-tokens",
+     "spec-type",
+     "spec-draft-n-max",
+     "spec-draft-p-min",
+     "temp",
+     "top-p",
+     "top-k",
+     "min-p",
+     "repeat-penalty"
+    ]
+   }
+  }
+ },
+ {
+  "name": "empty-model",
+  "setup": "file",
+  "text": "[*]\nparallel=2\n",
+  "model": "",
+  "answer": {
+   "status": 200,
+   "body": {
+    "kind": "preset",
+    "revision": "f6f4c56e8028d73dea27b63a5b82c33e7cee08743c35a2efefc4cd09c8d9e9b6",
+    "exists": false,
+    "options": {},
+    "defaults": {
+     "parallel": "2"
+    },
+    "fields": [
+     "ctx-size",
+     "parallel",
+     "n-gpu-layers",
+     "cache-type-k",
+     "cache-type-v",
+     "flash-attn",
+     "batch-size",
+     "ubatch-size",
+     "cache-ram",
+     "image-max-tokens",
+     "spec-type",
+     "spec-draft-n-max",
+     "spec-draft-p-min",
+     "temp",
+     "top-p",
+     "top-k",
+     "min-p",
+     "repeat-penalty"
+    ]
+   }
+  }
+ },
+ {
+  "name": "unicode-lossy",
+  "setup": "file",
+  "text": "[m]\nmodel=/sy\u00e9nthetic.gguf\nc=7\n",
+  "model": "m",
+  "answer": {
+   "status": 200,
+   "body": {
+    "kind": "preset",
+    "revision": "41f4899a530bfc7dd2580c980d56ba8ed23daa98060e4298377b6f448afb02c2",
+    "exists": true,
+    "options": {
+     "ctx-size": "7"
+    },
+    "defaults": {},
+    "fields": [
+     "ctx-size",
+     "parallel",
+     "n-gpu-layers",
+     "cache-type-k",
+     "cache-type-v",
+     "flash-attn",
+     "batch-size",
+     "ubatch-size",
+     "cache-ram",
+     "image-max-tokens",
+     "spec-type",
+     "spec-draft-n-max",
+     "spec-draft-p-min",
+     "temp",
+     "top-p",
+     "top-k",
+     "min-p",
+     "repeat-penalty"
+    ]
+   }
+  }
+ },
+ {
+  "name": "duplicate-section",
+  "setup": "file",
+  "text": "[m]\nc=1\n[m]\nc=2\n",
+  "model": "m",
+  "answer": {
+   "status": 200,
+   "body": {
+    "kind": "duplicate"
+   }
+  }
+ },
+ {
+  "name": "oversized",
+  "setup": "file",
+  "text": null,
+  "model": "m",
+  "answer": {
+   "status": 200,
+   "body": {
+    "kind": "oversized"
+   }
+  }
+ },
+ {
+  "name": "nonregular-directory",
+  "setup": "directory",
+  "model": "m",
+  "answer": {
+   "status": 200,
+   "body": {
+    "kind": "nonregular"
+   }
+  }
+ },
+ {
+  "name": "nonregular-symlink",
+  "setup": "symlink",
+  "model": "m",
+  "answer": {
+   "status": 200,
+   "body": {
+    "kind": "nonregular"
+   }
+  }
+ },
+ {
+  "name": "read-failed-absent-file",
+  "setup": "absent",
+  "model": "m",
+  "answer": {
+   "status": 200,
+   "body": {
+    "kind": "read-failed"
+   }
+  }
+ },
+ {
+  "name": "unconfigured",
+  "setup": "unconfigured",
+  "model": "m",
+  "answer": {
+   "status": 200,
+   "body": {
+    "kind": "unconfigured"
+   }
+  }
+ },
+ {
+  "name": "unavailable",
+  "setup": "unavailable",
+  "model": "m",
+  "answer": {
+   "status": 200,
+   "body": {
+    "kind": "unavailable"
+   }
+  }
+ }
+]
