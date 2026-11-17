@@ -193,10 +193,15 @@ async fn rig_on(
 ) -> Rig {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().to_path_buf();
-    Connection::open(server_store::db_path(&data))
-        .unwrap()
-        .execute_batch(SCHEMA)
-        .unwrap();
+    let db = Connection::open(server_store::db_path(&data)).unwrap();
+    db.execute_batch(SCHEMA).unwrap();
+    // The files context searches only for an account with a `users` row (core's `userActive`).
+    db.execute(
+        "INSERT INTO users (id, username, username_norm, display_name, role, password_hash, webauthn_user_id, disabled_at, created_at, updated_at) VALUES (?1, 'qa-user', 'qa-user', 'QA user', 'member', 'qa-hash', 'qa-webauthn', NULL, 1, 1)",
+        rusqlite::params![USER],
+    )
+    .unwrap();
+    drop(db);
     rebuild(
         &data
             .join("users")

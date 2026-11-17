@@ -1,6 +1,7 @@
 'use strict';
 // Council p9 (retrieval): records core rag.cjs `filesContext` for tests/files_context_parity.rs.
-// Usage (on the N5, through n5run): node bins/noevia-server/tests/record_files_context.cjs <core checkout>
+// Usage (on the N5, through n5run; core's pinned dav-parse.wasm built or named by DAV_PARSE_WASM):
+//   node bins/noevia-server/tests/record_files_context.cjs <core checkout>
 // Writes bins/noevia-server/tests/fixtures/files-context.v1.json. The function body is sliced out of
 // rag.cjs and run in a vm context, as core's own filesContext tests do (unreadable-sources.test.cjs),
 // with the real frameUntrusted, quoteName/quotedNames and document-sources.cjs notice, and a search
@@ -72,7 +73,9 @@ async function record(c) {
       reported = { placed: JSON.parse(JSON.stringify(placed)), injected: JSON.parse(JSON.stringify(injected)) };
     }, { attached: c.attached === true });
     return { block, reported, searched, threw: false };
-  } catch {
+  } catch (e) {
+    // A fault of the recording environment (no dav-parse.wasm for the framing) is not core's answer.
+    if (e && e.name === 'DavParseError') throw e;
     return { block: null, reported, searched, threw: true };
   }
 }
