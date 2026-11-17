@@ -29,6 +29,24 @@ fn have(tool: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// The local jq's exit status for unparsable input: 2 from jq 1.7 on (what the binary answers), 4 in jq 1.6.
+fn jq_parse_status() -> Option<i32> {
+    use std::io::Write;
+    use std::process::Stdio;
+    static STATUS: std::sync::OnceLock<Option<i32>> = std::sync::OnceLock::new();
+    *STATUS.get_or_init(|| {
+        let mut jq = Command::new("jq")
+            .arg(".")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .ok()?;
+        jq.stdin.take()?.write_all(b"{").ok()?;
+        jq.wait().ok()?.code()
+    })
+}
+
 fn required() -> bool {
     std::env::var("FLAGS_ORACLE_REQUIRED").as_deref() == Ok("1")
 }
@@ -84,7 +102,12 @@ impl Rig {
         let want = self.run(script, body, &args);
         let got = self.run(Command::new(BIN), body, &args);
         let ctx = format!("args {args:?} body {}", String::from_utf8_lossy(body));
-        assert_eq!(got.status.code(), want.status.code(), "status: {ctx}");
+        // An older jq's parse-error status is the one named difference in statuses (lib.rs).
+        let want_status = match want.status.code() {
+            code if code == jq_parse_status() && code != Some(5) => Some(2),
+            code => code,
+        };
+        assert_eq!(got.status.code(), want_status, "status: {ctx}");
         assert_eq!(
             String::from_utf8_lossy(&got.stdout),
             String::from_utf8_lossy(&want.stdout),

@@ -18,7 +18,8 @@
 //! - jq is not needed, so "jq is required" cannot happen;
 //! - `sort` is byte order here; the script's `sort` follows the caller's locale (equal under `LC_ALL=C`);
 //! - jq's own error texts (exit 2 parse error, exit 5 runtime error) are this program's own, the statuses and the
-//!   lines printed before the error are the same;
+//!   lines printed before the error are the same; jq 1.6 answers a parse error with 4, this program always with
+//!   2 (jq 1.7 and later);
 //! - serde_json refuses what jq reads: a lone surrogate escape (jq: U+FFFD) and nesting over 128 levels (jq:
 //!   10000), reported as jq's parse error (exit 2).
 
