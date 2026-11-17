@@ -1,0 +1,3304 @@
+{
+ "version": 1,
+ "source": "noevia-core server/code-machine.cjs createEngineRelay + server/chat-machines.cjs (ready, contextTokens, connectError, modelIds, propsFactsOf) + server/machine-health.cjs; recorded by crates/code-engine-relay/tools/record-relay.cjs",
+ "targets": {
+  "t1": {
+   "machine": {
+    "id": "qa-m",
+    "name": "QA machine"
+   },
+   "baseUrl": "http://qa-machine.invalid:8080",
+   "model": "synthetic-coder",
+   "port": 8080,
+   "role": "code"
+  },
+  "t2": {
+   "machine": {
+    "id": "qa-m2",
+    "name": "QA machine two"
+   },
+   "baseUrl": "http://qa-machine-2.invalid:8080",
+   "model": "synthetic-coder",
+   "port": 8080,
+   "role": "code"
+  },
+  "t1b": {
+   "machine": {
+    "id": "qa-m",
+    "name": "QA machine"
+   },
+   "baseUrl": "http://qa-machine.invalid:8080",
+   "model": "synthetic-coder-b",
+   "port": 8080,
+   "role": "code"
+  },
+  "none": null
+ },
+ "readies": {
+  "ok": {
+   "ok": true
+  },
+  "down": {
+   "ok": false,
+   "code": "machineUnreachable",
+   "error": "QA: the machine is not answering."
+  },
+  "wrong": {
+   "ok": false,
+   "code": "machineWrongModel",
+   "error": "QA: the machine serves another model."
+  },
+  "noCode": {
+   "ok": false,
+   "error": "QA: not ready, no code."
+  },
+  "noError": {
+   "ok": false,
+   "code": "machineUnreachable"
+  }
+ },
+ "upstreams": {
+  "json": {
+   "status": 200,
+   "contentType": "application/json",
+   "chunks": [
+    "{\"id\":\"qa-1\",\"choices\":[{\"message\":{\"content\":\"QA\"}}]}"
+   ]
+  },
+  "sse": {
+   "status": 200,
+   "contentType": "text/event-stream",
+   "chunks": [
+    "data: {\"choices\":[{\"delta\":{\"content\":\"QA\"}}]}\n\n",
+    "data: [DONE]\n\n"
+   ]
+  },
+  "noType": {
+   "status": 200,
+   "contentType": null,
+   "chunks": [
+    "{\"ok\":true}"
+   ]
+  },
+  "status500": {
+   "status": 500,
+   "contentType": "application/json",
+   "chunks": [
+    "{\"error\":{\"message\":\"QA upstream failure\"}}"
+   ]
+  },
+  "status429": {
+   "status": 429,
+   "contentType": "text/plain",
+   "chunks": [
+    "QA busy"
+   ]
+  },
+  "empty": {
+   "status": 204,
+   "contentType": "application/json",
+   "chunks": []
+  },
+  "hold": {
+   "status": 200,
+   "contentType": "text/event-stream",
+   "chunks": [
+    "data: {\"choices\":[{\"delta\":{\"content\":\"QA\"}}]}\n\n"
+   ],
+   "hold": true
+  },
+  "refused": {
+   "fail": {
+    "code": "ECONNREFUSED",
+    "message": "fetch failed"
+   }
+  },
+  "publicAddr": {
+   "fail": {
+    "code": "EPUBLICADDR",
+    "message": "not on this network"
+   }
+  },
+  "redirect": {
+   "fail": {
+    "message": "unexpected redirect"
+   }
+  },
+  "hang": {
+   "hang": true
+  }
+ },
+ "relay": [
+  {
+   "name": "open_and_list_the_model",
+   "options": {},
+   "target": "t1",
+   "ready": "ok",
+   "context": 32768,
+   "upstream": "json",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-1"
+     }
+    },
+    {
+     "active": true
+    },
+    {
+     "request": {
+      "method": "GET",
+      "path": "/v1/models",
+      "auth": "lease"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "path": "/models?x=1",
+      "auth": "lease"
+     }
+    },
+    {
+     "close": 0
+    },
+    {
+     "active": true
+    },
+    {
+     "request": {
+      "method": "GET",
+      "path": "/v1/models",
+      "auth": "lease"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": 32768,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "active": 1
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"object\":\"list\",\"data\":[{\"id\":\"synthetic-coder\",\"object\":\"model\",\"owned_by\":\"noevia\"}]}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"object\":\"list\",\"data\":[{\"id\":\"synthetic-coder\",\"object\":\"model\",\"owned_by\":\"noevia\"}]}"
+     },
+     "forwarded": []
+    },
+    {
+     "close": 0
+    },
+    {
+     "active": 0
+    },
+    {
+     "request": {
+      "status": 401,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"No running Code task holds this token.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-1",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-1"
+    }
+   ],
+   "turns": [],
+   "readyCalls": [
+    "qa-m"
+   ]
+  },
+  {
+   "name": "open_refusals",
+   "options": {},
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "json",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-2",
+      "model": "synthetic-coder-other"
+     }
+    },
+    {
+     "open": {
+      "taskId": "qa-task-2",
+      "expect": "t2"
+     }
+    },
+    {
+     "open": {
+      "taskId": "qa-task-2",
+      "expect": "none"
+     }
+    },
+    {
+     "open": {
+      "taskId": "qa-task-2",
+      "expect": "t1",
+      "model": "synthetic-coder"
+     }
+    },
+    {
+     "active": true
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": false,
+      "code": "model_mismatch",
+      "message": "This task names synthetic-coder-other, but the Code role runs synthetic-coder on QA machine. One task runs on one model."
+     }
+    },
+    {
+     "open": {
+      "ok": false,
+      "code": "model_mismatch",
+      "message": "The Code role moved to another machine or model during this task, and one task runs on one model. Start the task again."
+     }
+    },
+    {
+     "open": {
+      "ok": false,
+      "code": "model_mismatch",
+      "message": "The Code role moved to another machine or model during this task, and one task runs on one model. Start the task again."
+     }
+    },
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "active": 1
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-2",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-2"
+    }
+   ],
+   "turns": [],
+   "readyCalls": [
+    "qa-m"
+   ]
+  },
+  {
+   "name": "open_with_no_target",
+   "options": {},
+   "target": "none",
+   "ready": "ok",
+   "context": null,
+   "upstream": "json",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-3"
+     }
+    },
+    {
+     "active": true
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": false,
+      "code": "model_mismatch",
+      "message": "The Code role moved back to this machine while the task was starting, and one task runs on one model. Start the task again."
+     }
+    },
+    {
+     "active": 0
+    }
+   ],
+   "log": [],
+   "turns": [],
+   "readyCalls": []
+  },
+  {
+   "name": "open_with_no_relay_url",
+   "options": {
+    "url": null
+   },
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "json",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-4"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": false,
+      "code": "machineRelayOff",
+      "message": "The Code role runs on QA machine, but the sandbox has no route to it: web needs CODE_ENGINE_RELAY_PORT (see the code-sandbox override). The task was not started."
+     }
+    }
+   ],
+   "log": [],
+   "turns": [],
+   "readyCalls": []
+  },
+  {
+   "name": "open_machine_not_ready",
+   "options": {},
+   "target": "t1",
+   "ready": [
+    "down",
+    "wrong",
+    "noCode",
+    "noError",
+    "ok"
+   ],
+   "context": "throw",
+   "upstream": "json",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-5"
+     }
+    },
+    {
+     "open": {
+      "taskId": "qa-task-5"
+     }
+    },
+    {
+     "open": {
+      "taskId": "qa-task-5"
+     }
+    },
+    {
+     "open": {
+      "taskId": "qa-task-5"
+     }
+    },
+    {
+     "open": {
+      "taskId": "qa-task-5"
+     }
+    },
+    {
+     "active": true
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": false,
+      "code": "machineUnreachable",
+      "message": "QA: the machine is not answering."
+     }
+    },
+    {
+     "open": {
+      "ok": false,
+      "code": "machineWrongModel",
+      "message": "QA: the machine serves another model."
+     }
+    },
+    {
+     "open": {
+      "ok": false,
+      "code": "machineUnreachable",
+      "message": "QA: not ready, no code."
+     }
+    },
+    {
+     "open": {
+      "ok": false,
+      "code": "machineUnreachable",
+      "message": ""
+     }
+    },
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "active": 1
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-5",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-5"
+    }
+   ],
+   "turns": [],
+   "readyCalls": [
+    "qa-m",
+    "qa-m",
+    "qa-m",
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "tokens_and_paths",
+   "options": {},
+   "target": "t1",
+   "ready": "ok",
+   "context": 4096,
+   "upstream": "json",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-6"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "path": "/v1/models",
+      "auth": "none"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "path": "/v1/models",
+      "auth": "stale"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "path": "/v1/models",
+      "auth": "basic"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "path": "/v1/models",
+      "auth": "lowercase"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "path": "/v1/models",
+      "auth": "tab"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/models",
+      "auth": "lease",
+      "body": "{}"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "path": "/v1/chat/completions",
+      "auth": "lease"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/completions",
+      "auth": "lease",
+      "body": "{}"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/embeddings",
+      "auth": "lease",
+      "body": "{}"
+     }
+    },
+    {
+     "request": {
+      "method": "DELETE",
+      "path": "/v1/chat/completions",
+      "auth": "lease"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions/",
+      "auth": "lease",
+      "body": "{}"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": 4096,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "request": {
+      "status": 401,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"No running Code task holds this token.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 401,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"No running Code task holds this token.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 401,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"No running Code task holds this token.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"object\":\"list\",\"data\":[{\"id\":\"synthetic-coder\",\"object\":\"model\",\"owned_by\":\"noevia\"}]}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"object\":\"list\",\"data\":[{\"id\":\"synthetic-coder\",\"object\":\"model\",\"owned_by\":\"noevia\"}]}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 404,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"Only chat completions are relayed.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 404,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"Only chat completions are relayed.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 404,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"Only chat completions are relayed.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 404,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"Only chat completions are relayed.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 404,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"Only chat completions are relayed.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 404,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"Only chat completions are relayed.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-6",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-6"
+    }
+   ],
+   "turns": [],
+   "readyCalls": [
+    "qa-m"
+   ]
+  },
+  {
+   "name": "bodies",
+   "options": {
+    "bodyCap": 64
+   },
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "json",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-7"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "not json"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": ""
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "[1,2]"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "null"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "\"text\""
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "7"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": null,
+      "bodyBytes": 65
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": null,
+      "bodyBytes": 64
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"messages\":[]}"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "request": {
+      "status": 400,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"The request is not JSON.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 400,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"The request is not JSON.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 400,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"The request is not a JSON object.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 400,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"The request is not a JSON object.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 400,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"The request is not a JSON object.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 400,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"The request is not a JSON object.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 413,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"The request is too large.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 400,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"The request is not JSON.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"id\":\"qa-1\",\"choices\":[{\"message\":{\"content\":\"QA\"}}]}"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"messages\":[],\"model\":\"synthetic-coder\"}"
+      }
+     ]
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-7",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-7"
+    }
+   ],
+   "turns": [
+    "begin:qa-m",
+    "end:qa-m"
+   ],
+   "readyCalls": [
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "forward_forces_the_model",
+   "options": {},
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "json",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-8"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}",
+      "accept": "text/event-stream"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"messages\":[],\"temperature\":0.2}"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":null,\"messages\":[]}",
+      "accept": "application/json, xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/chat/completions?stream=1",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"id\":\"qa-1\",\"choices\":[{\"message\":{\"content\":\"QA\"}}]}"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "text/event-stream",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"id\":\"qa-1\",\"choices\":[{\"message\":{\"content\":\"QA\"}}]}"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"messages\":[],\"temperature\":0.2,\"model\":\"synthetic-coder\"}"
+      }
+     ]
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"id\":\"qa-1\",\"choices\":[{\"message\":{\"content\":\"QA\"}}]}"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json, xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "body": "{\"model\":\"synthetic-coder\",\"messages\":[]}"
+      }
+     ]
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"id\":\"qa-1\",\"choices\":[{\"message\":{\"content\":\"QA\"}}]}"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-8",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-8"
+    }
+   ],
+   "turns": [
+    "begin:qa-m",
+    "end:qa-m",
+    "begin:qa-m",
+    "end:qa-m",
+    "begin:qa-m",
+    "end:qa-m",
+    "begin:qa-m",
+    "end:qa-m"
+   ],
+   "readyCalls": [
+    "qa-m",
+    "qa-m",
+    "qa-m",
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "upstream_sse",
+   "options": {},
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "sse",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-9"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}",
+      "accept": "text/event-stream"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "text/event-stream",
+      "cacheControl": "no-store",
+      "body": "data: {\"choices\":[{\"delta\":{\"content\":\"QA\"}}]}\n\ndata: [DONE]\n\n"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "text/event-stream",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-9",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-9"
+    }
+   ],
+   "turns": [
+    "begin:qa-m",
+    "end:qa-m"
+   ],
+   "readyCalls": [
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "upstream_no_content_type",
+   "options": {},
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "noType",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-10"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"ok\":true}"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-10",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-10"
+    }
+   ],
+   "turns": [
+    "begin:qa-m",
+    "end:qa-m"
+   ],
+   "readyCalls": [
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "upstream_error_statuses_pass_through",
+   "options": {},
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "status500",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-11"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "request": {
+      "status": 500,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"QA upstream failure\"}}"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-11",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-11"
+    }
+   ],
+   "turns": [
+    "begin:qa-m",
+    "end:qa-m"
+   ],
+   "readyCalls": [
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "upstream_429_text",
+   "options": {},
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "status429",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-12"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "request": {
+      "status": 429,
+      "contentType": "text/plain",
+      "cacheControl": "no-store",
+      "body": "QA busy"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-12",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-12"
+    }
+   ],
+   "turns": [
+    "begin:qa-m",
+    "end:qa-m"
+   ],
+   "readyCalls": [
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "upstream_empty_204",
+   "options": {},
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "empty",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-13"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "request": {
+      "status": 204,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": ""
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-13",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-13"
+    }
+   ],
+   "turns": [
+    "begin:qa-m",
+    "end:qa-m"
+   ],
+   "readyCalls": [
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "upstream_refused",
+   "options": {},
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "refused",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-14"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "request": {
+      "status": 502,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"QA connect: ECONNREFUSED on qa-m\",\"type\":\"relay_error\",\"code\":\"machineUnreachable\"}}"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-14",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.unreachable",
+     "taskId": "qa-task-14"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-14"
+    }
+   ],
+   "turns": [
+    "begin:qa-m",
+    "end:qa-m"
+   ],
+   "readyCalls": [
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "upstream_public_address",
+   "options": {},
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "publicAddr",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-15"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "request": {
+      "status": 502,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"QA connect: EPUBLICADDR on qa-m\",\"type\":\"relay_error\",\"code\":\"machineUnreachable\"}}"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-15",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.unreachable",
+     "taskId": "qa-task-15"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-15"
+    }
+   ],
+   "turns": [
+    "begin:qa-m",
+    "end:qa-m"
+   ],
+   "readyCalls": [
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "upstream_redirect",
+   "options": {},
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "redirect",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-16"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "request": {
+      "status": 502,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"QA connect: error on qa-m\",\"type\":\"relay_error\",\"code\":\"machineUnreachable\"}}"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-16",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.unreachable",
+     "taskId": "qa-task-16"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-16"
+    }
+   ],
+   "turns": [
+    "begin:qa-m",
+    "end:qa-m"
+   ],
+   "readyCalls": [
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "upstream_times_out",
+   "options": {
+    "requestTimeoutMs": 150
+   },
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "hang",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-17"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "request": {
+      "status": 502,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"QA connect: timeout on qa-m\",\"type\":\"relay_error\",\"code\":\"machineUnreachable\"}}"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-17",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.unreachable",
+     "taskId": "qa-task-17"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-17"
+    }
+   ],
+   "turns": [
+    "begin:qa-m",
+    "end:qa-m"
+   ],
+   "readyCalls": [
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "role_moved_during_the_task",
+   "options": {},
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "json",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-18"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    },
+    {
+     "move": "t2"
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "path": "/v1/models",
+      "auth": "lease"
+     }
+    },
+    {
+     "move": "t1b"
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    },
+    {
+     "move": "none"
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    },
+    {
+     "move": "t1"
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"id\":\"qa-1\",\"choices\":[{\"message\":{\"content\":\"QA\"}}]}"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    },
+    {
+     "move": "t2"
+    },
+    {
+     "request": {
+      "status": 409,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"The Code role moved to another machine or model during this task; one task runs on one model.\",\"type\":\"relay_error\",\"code\":\"model_mismatch\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"object\":\"list\",\"data\":[{\"id\":\"synthetic-coder\",\"object\":\"model\",\"owned_by\":\"noevia\"}]}"
+     },
+     "forwarded": []
+    },
+    {
+     "move": "t1b"
+    },
+    {
+     "request": {
+      "status": 409,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"The Code role moved to another machine or model during this task; one task runs on one model.\",\"type\":\"relay_error\",\"code\":\"model_mismatch\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "move": "none"
+    },
+    {
+     "request": {
+      "status": 409,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"The Code role moved to another machine or model during this task; one task runs on one model.\",\"type\":\"relay_error\",\"code\":\"model_mismatch\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "move": "t1"
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"id\":\"qa-1\",\"choices\":[{\"message\":{\"content\":\"QA\"}}]}"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-18",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.refused",
+     "taskId": "qa-task-18",
+     "code": "model_mismatch"
+    },
+    {
+     "event": "relay.refused",
+     "taskId": "qa-task-18",
+     "code": "model_mismatch"
+    },
+    {
+     "event": "relay.refused",
+     "taskId": "qa-task-18",
+     "code": "model_mismatch"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-18"
+    }
+   ],
+   "turns": [
+    "begin:qa-m",
+    "end:qa-m",
+    "begin:qa-m",
+    "end:qa-m"
+   ],
+   "readyCalls": [
+    "qa-m",
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "machine_stops_being_ready",
+   "options": {},
+   "target": "t1",
+   "ready": [
+    "ok",
+    "ok",
+    "down",
+    "noError",
+    "ok"
+   ],
+   "context": null,
+   "upstream": "json",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-19"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"id\":\"qa-1\",\"choices\":[{\"message\":{\"content\":\"QA\"}}]}"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    },
+    {
+     "request": {
+      "status": 502,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"QA: the machine is not answering.\",\"type\":\"relay_error\",\"code\":\"machineUnreachable\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 502,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"type\":\"relay_error\",\"code\":\"machineUnreachable\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"id\":\"qa-1\",\"choices\":[{\"message\":{\"content\":\"QA\"}}]}"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-19",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.refused",
+     "taskId": "qa-task-19",
+     "code": "machineUnreachable"
+    },
+    {
+     "event": "relay.refused",
+     "taskId": "qa-task-19",
+     "code": "machineUnreachable"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-19"
+    }
+   ],
+   "turns": [
+    "begin:qa-m",
+    "end:qa-m",
+    "begin:qa-m",
+    "end:qa-m"
+   ],
+   "readyCalls": [
+    "qa-m",
+    "qa-m",
+    "qa-m",
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "four_at_once_then_429",
+   "options": {},
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "hold",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-20"
+     }
+    },
+    {
+     "hold": 4
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "path": "/v1/models",
+      "auth": "lease"
+     }
+    },
+    {
+     "release": true
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "hold": {
+      "forwarded": 4
+     }
+    },
+    {
+     "request": {
+      "status": 429,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"Too many model requests from this task at once.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"object\":\"list\",\"data\":[{\"id\":\"synthetic-coder\",\"object\":\"model\",\"owned_by\":\"noevia\"}]}"
+     },
+     "forwarded": []
+    },
+    {
+     "release": [
+      {
+       "status": 200,
+       "contentType": "text/event-stream",
+       "cacheControl": "no-store",
+       "body": "data: {\"choices\":[{\"delta\":{\"content\":\"QA\"}}]}\n\n"
+      },
+      {
+       "status": 200,
+       "contentType": "text/event-stream",
+       "cacheControl": "no-store",
+       "body": "data: {\"choices\":[{\"delta\":{\"content\":\"QA\"}}]}\n\n"
+      },
+      {
+       "status": 200,
+       "contentType": "text/event-stream",
+       "cacheControl": "no-store",
+       "body": "data: {\"choices\":[{\"delta\":{\"content\":\"QA\"}}]}\n\n"
+      },
+      {
+       "status": 200,
+       "contentType": "text/event-stream",
+       "cacheControl": "no-store",
+       "body": "data: {\"choices\":[{\"delta\":{\"content\":\"QA\"}}]}\n\n"
+      }
+     ]
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "text/event-stream",
+      "cacheControl": "no-store",
+      "body": "data: {\"choices\":[{\"delta\":{\"content\":\"QA\"}}]}\n\n"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-20",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-20"
+    }
+   ],
+   "turns": [
+    "begin:qa-m",
+    "begin:qa-m",
+    "begin:qa-m",
+    "begin:qa-m",
+    "end:qa-m",
+    "end:qa-m",
+    "end:qa-m",
+    "end:qa-m",
+    "begin:qa-m",
+    "end:qa-m"
+   ],
+   "readyCalls": [
+    "qa-m",
+    "qa-m",
+    "qa-m",
+    "qa-m",
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "max_concurrent_one",
+   "options": {
+    "maxConcurrent": 1
+   },
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "hold",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-21"
+     }
+    },
+    {
+     "hold": 1
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    },
+    {
+     "release": true
+    },
+    {
+     "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "auth": "lease",
+      "body": "{\"model\":\"whatever-the-harness-says\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+     }
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "hold": {
+      "forwarded": 1
+     }
+    },
+    {
+     "request": {
+      "status": 429,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"Too many model requests from this task at once.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "release": [
+      {
+       "status": 200,
+       "contentType": "text/event-stream",
+       "cacheControl": "no-store",
+       "body": "data: {\"choices\":[{\"delta\":{\"content\":\"QA\"}}]}\n\n"
+      }
+     ]
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "text/event-stream",
+      "cacheControl": "no-store",
+      "body": "data: {\"choices\":[{\"delta\":{\"content\":\"QA\"}}]}\n\n"
+     },
+     "forwarded": [
+      {
+       "url": "http://qa-machine.invalid:8080/v1/chat/completions",
+       "method": "POST",
+       "contentType": "application/json",
+       "accept": "application/json",
+       "body": "{\"model\":\"synthetic-coder\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"QA hello\"}]}"
+      }
+     ]
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-21",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-21"
+    }
+   ],
+   "turns": [
+    "begin:qa-m",
+    "end:qa-m",
+    "begin:qa-m",
+    "end:qa-m"
+   ],
+   "readyCalls": [
+    "qa-m",
+    "qa-m",
+    "qa-m"
+   ]
+  },
+  {
+   "name": "two_leases_one_closed",
+   "options": {},
+   "target": "t1",
+   "ready": "ok",
+   "context": null,
+   "upstream": "json",
+   "steps": [
+    {
+     "open": {
+      "taskId": "qa-task-22a"
+     }
+    },
+    {
+     "open": {
+      "taskId": "qa-task-22b"
+     }
+    },
+    {
+     "active": true
+    },
+    {
+     "close": 0
+    },
+    {
+     "active": true
+    },
+    {
+     "request": {
+      "method": "GET",
+      "path": "/v1/models",
+      "auth": "lease:0"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "path": "/v1/models",
+      "auth": "lease:1"
+     }
+    },
+    {
+     "close": 0
+    },
+    {
+     "close": 1
+    },
+    {
+     "active": true
+    }
+   ],
+   "outcomes": [
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "open": {
+      "ok": true,
+      "baseUrl": "http://qa-relay.invalid:8095/v1",
+      "model": "synthetic-coder",
+      "contextTokens": null,
+      "machine": "qa-m",
+      "tokenShape": true
+     }
+    },
+    {
+     "active": 2
+    },
+    {
+     "close": 0
+    },
+    {
+     "active": 1
+    },
+    {
+     "request": {
+      "status": 401,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"error\":{\"message\":\"No running Code task holds this token.\",\"type\":\"relay_error\"}}"
+     },
+     "forwarded": []
+    },
+    {
+     "request": {
+      "status": 200,
+      "contentType": "application/json",
+      "cacheControl": "no-store",
+      "body": "{\"object\":\"list\",\"data\":[{\"id\":\"synthetic-coder\",\"object\":\"model\",\"owned_by\":\"noevia\"}]}"
+     },
+     "forwarded": []
+    },
+    {
+     "close": 0
+    },
+    {
+     "close": 1
+    },
+    {
+     "active": 0
+    }
+   ],
+   "log": [
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-22a",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.opened",
+     "taskId": "qa-task-22b",
+     "machine": "qa-m"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-22a"
+    },
+    {
+     "event": "relay.closed",
+     "taskId": "qa-task-22b"
+    }
+   ],
+   "turns": [],
+   "readyCalls": [
+    "qa-m",
+    "qa-m"
+   ]
+  }
+ ],
+ "machines": {
+  "target": {
+   "role": "code",
+   "machine": {
+    "id": "qa-box",
+    "name": "QA Box"
+   },
+   "model": "qa-coder"
+  },
+  "scenarios": [
+   {
+    "name": "up_and_serving",
+    "health": 200,
+    "models": {
+     "status": 200,
+     "body": "{\"data\":[{\"id\":\"qa-coder\"},{\"id\":\"qa-other\"}]}"
+    },
+    "props": {
+     "status": 200,
+     "body": "{\"default_generation_settings\":{\"n_ctx\":65536}}"
+    },
+    "ready": {
+     "ok": true
+    },
+    "contextTokens": 65536,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   },
+   {
+    "name": "up_needs_auth",
+    "health": 401,
+    "models": {
+     "status": 200,
+     "body": "{\"data\":[{\"id\":\"qa-coder\"}]}"
+    },
+    "props": {
+     "status": 404,
+     "body": ""
+    },
+    "ready": {
+     "ok": true
+    },
+    "contextTokens": 8192,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   },
+   {
+    "name": "up_forbidden",
+    "health": 403,
+    "models": {
+     "status": 200,
+     "body": "{\"data\":[\"qa-coder\"]}"
+    },
+    "props": {
+     "status": 200,
+     "body": "{}"
+    },
+    "ready": {
+     "ok": true
+    },
+    "contextTokens": 8192,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   },
+   {
+    "name": "down_503",
+    "health": 503,
+    "models": {
+     "status": 200,
+     "body": "{\"data\":[{\"id\":\"qa-coder\"}]}"
+    },
+    "props": {
+     "status": 200,
+     "body": "{}"
+    },
+    "ready": {
+     "ok": false,
+     "code": "machineUnreachable",
+     "error": "Code model’s machine (QA Box) is unreachable: it answered HTTP 503. Check that it is on and serving qa-coder on port {port}, or move the Code role back to this machine in Settings → Inference machines."
+    },
+    "contextTokens": 8192,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   },
+   {
+    "name": "down_404",
+    "health": 404,
+    "models": {
+     "status": 200,
+     "body": "{\"data\":[{\"id\":\"qa-coder\"}]}"
+    },
+    "props": {
+     "status": 200,
+     "body": "{}"
+    },
+    "ready": {
+     "ok": false,
+     "code": "machineUnreachable",
+     "error": "Code model’s machine (QA Box) is unreachable: it answered HTTP 404. Check that it is on and serving qa-coder on port {port}, or move the Code role back to this machine in Settings → Inference machines."
+    },
+    "contextTokens": 8192,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   },
+   {
+    "name": "down_500",
+    "health": 500,
+    "models": {
+     "status": 500,
+     "body": ""
+    },
+    "props": {
+     "status": 500,
+     "body": ""
+    },
+    "ready": {
+     "ok": false,
+     "code": "machineUnreachable",
+     "error": "Code model’s machine (QA Box) is unreachable: it answered HTTP 500. Check that it is on and serving qa-coder on port {port}, or move the Code role back to this machine in Settings → Inference machines."
+    },
+    "contextTokens": 8192,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   },
+   {
+    "name": "wrong_model",
+    "health": 200,
+    "models": {
+     "status": 200,
+     "body": "{\"data\":[{\"id\":\"qa-a\"},{\"id\":\"qa-b\"}]}"
+    },
+    "props": {
+     "status": 200,
+     "body": "{}"
+    },
+    "ready": {
+     "ok": false,
+     "code": "machineWrongModel",
+     "error": "The Code machine (QA Box) serves qa-a, qa-b, not qa-coder. Start qa-coder on port {port}, or choose the model it serves for the Code role in Settings → Inference machines."
+    },
+    "contextTokens": 8192,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   },
+   {
+    "name": "wrong_model_many",
+    "health": 200,
+    "models": {
+     "status": 200,
+     "body": "{\"data\":[{\"id\":\"qa-a\"},{\"id\":\"qa-b\"},{\"id\":\"qa-c\"},{\"id\":\"qa-d\"}]}"
+    },
+    "props": {
+     "status": 200,
+     "body": "{}"
+    },
+    "ready": {
+     "ok": false,
+     "code": "machineWrongModel",
+     "error": "The Code machine (QA Box) serves qa-a, qa-b, qa-c and more, not qa-coder. Start qa-coder on port {port}, or choose the model it serves for the Code role in Settings → Inference machines."
+    },
+    "contextTokens": 8192,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   },
+   {
+    "name": "wrong_model_none_served",
+    "health": 200,
+    "models": {
+     "status": 200,
+     "body": "{\"data\":[]}"
+    },
+    "props": {
+     "status": 200,
+     "body": "{}"
+    },
+    "ready": {
+     "ok": false,
+     "code": "machineWrongModel",
+     "error": "The Code machine (QA Box) serves no model, not qa-coder. Start qa-coder on port {port}, or choose the model it serves for the Code role in Settings → Inference machines."
+    },
+    "contextTokens": 8192,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   },
+   {
+    "name": "models_unreadable_blames_nothing",
+    "health": 200,
+    "models": {
+     "status": 500,
+     "body": ""
+    },
+    "props": {
+     "status": 200,
+     "body": "{\"default_generation_settings\":{\"n_ctx\":4096}}"
+    },
+    "ready": {
+     "ok": true
+    },
+    "contextTokens": 4096,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   },
+   {
+    "name": "models_not_json",
+    "health": 200,
+    "models": {
+     "status": 200,
+     "body": "QA not json"
+    },
+    "props": {
+     "status": 200,
+     "body": "QA not json"
+    },
+    "ready": {
+     "ok": true
+    },
+    "contextTokens": 8192,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   },
+   {
+    "name": "models_older_shape",
+    "health": 200,
+    "models": {
+     "status": 200,
+     "body": "{\"models\":[{\"name\":\"qa-coder\"},{\"model\":\"qa-x\"}]}"
+    },
+    "props": {
+     "status": 200,
+     "body": "{\"default_generation_settings\":{\"n_ctx\":\"8192\"}}"
+    },
+    "ready": {
+     "ok": true
+    },
+    "contextTokens": 8192,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   },
+   {
+    "name": "context_out_of_range",
+    "health": 200,
+    "models": {
+     "status": 200,
+     "body": "{\"data\":[{\"id\":\"qa-coder\"}]}"
+    },
+    "props": {
+     "status": 200,
+     "body": "{\"default_generation_settings\":{\"n_ctx\":1024}}"
+    },
+    "ready": {
+     "ok": true
+    },
+    "contextTokens": 8192,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   },
+   {
+    "name": "context_fraction",
+    "health": 200,
+    "models": {
+     "status": 200,
+     "body": "{\"data\":[{\"id\":\"qa-coder\"}]}"
+    },
+    "props": {
+     "status": 200,
+     "body": "{\"default_generation_settings\":{\"n_ctx\":4096.5}}"
+    },
+    "ready": {
+     "ok": true
+    },
+    "contextTokens": 8192,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   },
+   {
+    "name": "context_hex_text",
+    "health": 200,
+    "models": {
+     "status": 200,
+     "body": "{\"data\":[{\"id\":\"qa-coder\"}]}"
+    },
+    "props": {
+     "status": 200,
+     "body": "{\"default_generation_settings\":{\"n_ctx\":\"0x4000\"}}"
+    },
+    "ready": {
+     "ok": true
+    },
+    "contextTokens": 16384,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   },
+   {
+    "name": "context_one_element_array",
+    "health": 200,
+    "models": {
+     "status": 200,
+     "body": "{\"data\":[{\"id\":\"qa-coder\"}]}"
+    },
+    "props": {
+     "status": 200,
+     "body": "{\"default_generation_settings\":{\"n_ctx\":[16384]}}"
+    },
+    "ready": {
+     "ok": true
+    },
+    "contextTokens": 16384,
+    "paths": [
+     "GET /health",
+     "GET /props",
+     "GET /v1/models"
+    ]
+   }
+  ]
+ },
+ "connectErrors": {
+  "target": {
+   "role": "code",
+   "machine": {
+    "id": "qa-box",
+    "name": "QA Box"
+   },
+   "model": "qa-coder",
+   "port": 8080,
+   "baseUrl": "http://10.0.0.5:8080"
+  },
+  "cases": [
+   {
+    "name": "public_address",
+    "err": {
+     "code": "EPUBLICADDR",
+     "message": "not on this network"
+    },
+    "text": "Code model’s machine (QA Box) is unreachable: its address is not on this network. Check that it is on and serving qa-coder on port 8080, or move the Code role back to this machine in Settings → Inference machines."
+   },
+   {
+    "name": "redirect",
+    "err": {
+     "message": "unexpected redirect"
+    },
+    "text": "Code model’s machine (QA Box) is unreachable: it answered with a redirect, which is never followed. Check that it is on and serving qa-coder on port 8080, or move the Code role back to this machine in Settings → Inference machines."
+   },
+   {
+    "name": "redirect_upper",
+    "err": {
+     "message": "REDIRECT refused"
+    },
+    "text": "Code model’s machine (QA Box) is unreachable: it answered with a redirect, which is never followed. Check that it is on and serving qa-coder on port 8080, or move the Code role back to this machine in Settings → Inference machines."
+   },
+   {
+    "name": "timeout",
+    "err": {
+     "name": "TimeoutError",
+     "message": "The operation was aborted due to timeout"
+    },
+    "text": "Code model’s machine (QA Box) is unreachable: no answer in time. Check that it is on and serving qa-coder on port 8080, or move the Code role back to this machine in Settings → Inference machines."
+   },
+   {
+    "name": "refused",
+    "err": {
+     "code": "ECONNREFUSED",
+     "message": "fetch failed"
+    },
+    "text": "Code model’s machine (QA Box) is unreachable. Check that it is on and serving qa-coder on port 8080, or move the Code role back to this machine in Settings → Inference machines."
+   },
+   {
+    "name": "none",
+    "err": null,
+    "text": "Code model’s machine (QA Box) is unreachable. Check that it is on and serving qa-coder on port 8080, or move the Code role back to this machine in Settings → Inference machines."
+   }
+  ]
+ },
+ "modelIds": [
+  {
+   "body": "{\"data\":[{\"id\":\"qa-a\"},{\"id\":\"qa-b\"}]}",
+   "ids": [
+    "qa-a",
+    "qa-b"
+   ]
+  },
+  {
+   "body": "{\"data\":[\"qa-a\",\"qa-a\",\"qa-b\"]}",
+   "ids": [
+    "qa-a",
+    "qa-b"
+   ]
+  },
+  {
+   "body": "{\"models\":[{\"name\":\"qa-n\"},{\"model\":\"qa-m\"},{\"id\":\"qa-i\",\"name\":\"qa-x\"}]}",
+   "ids": [
+    "qa-n",
+    "qa-m",
+    "qa-i"
+   ]
+  },
+  {
+   "body": "{\"data\":{\"id\":\"qa-a\"},\"models\":[{\"name\":\"qa-fallback\"}]}",
+   "ids": [
+    "qa-fallback"
+   ]
+  },
+  {
+   "body": "{\"data\":[{\"id\":null,\"model\":\"qa-m\"},{\"id\":5},{\"id\":\"\"},{\"id\":\"  \"}]}",
+   "ids": [
+    "qa-m"
+   ]
+  },
+  {
+   "body": "{\"data\":[{\"id\":\"qa\\u0001ctl\"},{\"id\":\"qa\\u007fdel\"},{\"id\":\"qa-ok\"}]}",
+   "ids": [
+    "qa-ok"
+   ]
+  },
+  {
+   "body": "{\"data\":[{\"id\":\"\\ufeff\"},{\"id\":\"\\u00a0\"},{\"id\":\"qa\\u2028ls\"}]}",
+   "ids": [
+    "qa ls"
+   ]
+  },
+  {
+   "body": "{\"data\":[{\"id\":\"qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\"},{\"id\":\"qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\"}]}",
+   "ids": [
+    "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+   ]
+  },
+  {
+   "body": "[]",
+   "ids": []
+  },
+  {
+   "body": "null",
+   "ids": []
+  },
+  {
+   "body": "\"qa\"",
+   "ids": []
+  },
+  {
+   "body": "{\"data\":[[1],{\"id\":[\"qa\"]}]}",
+   "ids": []
+  },
+  {
+   "body": "{\"data\":[\"qa-0\",\"qa-1\",\"qa-2\",\"qa-3\",\"qa-4\",\"qa-5\",\"qa-6\",\"qa-7\",\"qa-8\",\"qa-9\",\"qa-10\",\"qa-11\",\"qa-12\",\"qa-13\",\"qa-14\",\"qa-15\",\"qa-16\",\"qa-17\",\"qa-18\",\"qa-19\",\"qa-20\",\"qa-21\",\"qa-22\",\"qa-23\",\"qa-24\",\"qa-25\",\"qa-26\",\"qa-27\",\"qa-28\",\"qa-29\",\"qa-30\",\"qa-31\",\"qa-32\",\"qa-33\",\"qa-34\",\"qa-35\",\"qa-36\",\"qa-37\",\"qa-38\",\"qa-39\",\"qa-40\",\"qa-41\",\"qa-42\",\"qa-43\",\"qa-44\",\"qa-45\",\"qa-46\",\"qa-47\",\"qa-48\",\"qa-49\",\"qa-50\",\"qa-51\",\"qa-52\",\"qa-53\",\"qa-54\",\"qa-55\",\"qa-56\",\"qa-57\",\"qa-58\",\"qa-59\",\"qa-60\",\"qa-61\",\"qa-62\",\"qa-63\",\"qa-64\",\"qa-65\",\"qa-66\",\"qa-67\",\"qa-68\",\"qa-69\",\"qa-70\",\"qa-71\",\"qa-72\",\"qa-73\",\"qa-74\",\"qa-75\",\"qa-76\",\"qa-77\",\"qa-78\",\"qa-79\",\"qa-80\",\"qa-81\",\"qa-82\",\"qa-83\",\"qa-84\",\"qa-85\",\"qa-86\",\"qa-87\",\"qa-88\",\"qa-89\",\"qa-90\",\"qa-91\",\"qa-92\",\"qa-93\",\"qa-94\",\"qa-95\",\"qa-96\",\"qa-97\",\"qa-98\",\"qa-99\",\"qa-100\",\"qa-101\",\"qa-102\",\"qa-103\",\"qa-104\",\"qa-105\",\"qa-106\",\"qa-107\",\"qa-108\",\"qa-109\",\"qa-110\",\"qa-111\",\"qa-112\",\"qa-113\",\"qa-114\",\"qa-115\",\"qa-116\",\"qa-117\",\"qa-118\",\"qa-119\",\"qa-120\",\"qa-121\",\"qa-122\",\"qa-123\",\"qa-124\",\"qa-125\",\"qa-126\",\"qa-127\",\"qa-128\",\"qa-129\",\"qa-130\",\"qa-131\",\"qa-132\",\"qa-133\",\"qa-134\",\"qa-135\",\"qa-136\",\"qa-137\",\"qa-138\",\"qa-139\",\"qa-140\",\"qa-141\",\"qa-142\",\"qa-143\",\"qa-144\",\"qa-145\",\"qa-146\",\"qa-147\",\"qa-148\",\"qa-149\",\"qa-150\",\"qa-151\",\"qa-152\",\"qa-153\",\"qa-154\",\"qa-155\",\"qa-156\",\"qa-157\",\"qa-158\",\"qa-159\",\"qa-160\",\"qa-161\",\"qa-162\",\"qa-163\",\"qa-164\",\"qa-165\",\"qa-166\",\"qa-167\",\"qa-168\",\"qa-169\",\"qa-170\",\"qa-171\",\"qa-172\",\"qa-173\",\"qa-174\",\"qa-175\",\"qa-176\",\"qa-177\",\"qa-178\",\"qa-179\",\"qa-180\",\"qa-181\",\"qa-182\",\"qa-183\",\"qa-184\",\"qa-185\",\"qa-186\",\"qa-187\",\"qa-188\",\"qa-189\",\"qa-190\",\"qa-191\",\"qa-192\",\"qa-193\",\"qa-194\",\"qa-195\",\"qa-196\",\"qa-197\",\"qa-198\",\"qa-199\",\"qa-200\",\"qa-201\",\"qa-202\",\"qa-203\",\"qa-204\"]}",
+   "ids": [
+    "qa-0",
+    "qa-1",
+    "qa-2",
+    "qa-3",
+    "qa-4",
+    "qa-5",
+    "qa-6",
+    "qa-7",
+    "qa-8",
+    "qa-9",
+    "qa-10",
+    "qa-11",
+    "qa-12",
+    "qa-13",
+    "qa-14",
+    "qa-15",
+    "qa-16",
+    "qa-17",
+    "qa-18",
+    "qa-19",
+    "qa-20",
+    "qa-21",
+    "qa-22",
+    "qa-23",
+    "qa-24",
+    "qa-25",
+    "qa-26",
+    "qa-27",
+    "qa-28",
+    "qa-29",
+    "qa-30",
+    "qa-31",
+    "qa-32",
+    "qa-33",
+    "qa-34",
+    "qa-35",
+    "qa-36",
+    "qa-37",
+    "qa-38",
+    "qa-39",
+    "qa-40",
+    "qa-41",
+    "qa-42",
+    "qa-43",
+    "qa-44",
+    "qa-45",
+    "qa-46",
+    "qa-47",
+    "qa-48",
+    "qa-49",
+    "qa-50",
+    "qa-51",
+    "qa-52",
+    "qa-53",
+    "qa-54",
+    "qa-55",
+    "qa-56",
+    "qa-57",
+    "qa-58",
+    "qa-59",
+    "qa-60",
+    "qa-61",
+    "qa-62",
+    "qa-63",
+    "qa-64",
+    "qa-65",
+    "qa-66",
+    "qa-67",
+    "qa-68",
+    "qa-69",
+    "qa-70",
+    "qa-71",
+    "qa-72",
+    "qa-73",
+    "qa-74",
+    "qa-75",
+    "qa-76",
+    "qa-77",
+    "qa-78",
+    "qa-79",
+    "qa-80",
+    "qa-81",
+    "qa-82",
+    "qa-83",
+    "qa-84",
+    "qa-85",
+    "qa-86",
+    "qa-87",
+    "qa-88",
+    "qa-89",
+    "qa-90",
+    "qa-91",
+    "qa-92",
+    "qa-93",
+    "qa-94",
+    "qa-95",
+    "qa-96",
+    "qa-97",
+    "qa-98",
+    "qa-99",
+    "qa-100",
+    "qa-101",
+    "qa-102",
+    "qa-103",
+    "qa-104",
+    "qa-105",
+    "qa-106",
+    "qa-107",
+    "qa-108",
+    "qa-109",
+    "qa-110",
+    "qa-111",
+    "qa-112",
+    "qa-113",
+    "qa-114",
+    "qa-115",
+    "qa-116",
+    "qa-117",
+    "qa-118",
+    "qa-119",
+    "qa-120",
+    "qa-121",
+    "qa-122",
+    "qa-123",
+    "qa-124",
+    "qa-125",
+    "qa-126",
+    "qa-127",
+    "qa-128",
+    "qa-129",
+    "qa-130",
+    "qa-131",
+    "qa-132",
+    "qa-133",
+    "qa-134",
+    "qa-135",
+    "qa-136",
+    "qa-137",
+    "qa-138",
+    "qa-139",
+    "qa-140",
+    "qa-141",
+    "qa-142",
+    "qa-143",
+    "qa-144",
+    "qa-145",
+    "qa-146",
+    "qa-147",
+    "qa-148",
+    "qa-149",
+    "qa-150",
+    "qa-151",
+    "qa-152",
+    "qa-153",
+    "qa-154",
+    "qa-155",
+    "qa-156",
+    "qa-157",
+    "qa-158",
+    "qa-159",
+    "qa-160",
+    "qa-161",
+    "qa-162",
+    "qa-163",
+    "qa-164",
+    "qa-165",
+    "qa-166",
+    "qa-167",
+    "qa-168",
+    "qa-169",
+    "qa-170",
+    "qa-171",
+    "qa-172",
+    "qa-173",
+    "qa-174",
+    "qa-175",
+    "qa-176",
+    "qa-177",
+    "qa-178",
+    "qa-179",
+    "qa-180",
+    "qa-181",
+    "qa-182",
+    "qa-183",
+    "qa-184",
+    "qa-185",
+    "qa-186",
+    "qa-187",
+    "qa-188",
+    "qa-189",
+    "qa-190",
+    "qa-191",
+    "qa-192",
+    "qa-193",
+    "qa-194",
+    "qa-195",
+    "qa-196",
+    "qa-197",
+    "qa-198",
+    "qa-199"
+   ]
+  }
+ ],
+ "propsContext": [
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":4096}}",
+   "contextTokens": 4096
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":2048}}",
+   "contextTokens": 2048
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":2047}}",
+   "contextTokens": null
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":2000000}}",
+   "contextTokens": 2000000
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":2000001}}",
+   "contextTokens": null
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":\"8192\"}}",
+   "contextTokens": 8192
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":\" 8192 \"}}",
+   "contextTokens": 8192
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":\"0x4000\"}}",
+   "contextTokens": 16384
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":\"0b100000000000\"}}",
+   "contextTokens": 2048
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":\"0o20000\"}}",
+   "contextTokens": 8192
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":\"8e3\"}}",
+   "contextTokens": 8000
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":\"+4096\"}}",
+   "contextTokens": 4096
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":\"4096.\"}}",
+   "contextTokens": 4096
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":\"4_096\"}}",
+   "contextTokens": null
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":[16384]}}",
+   "contextTokens": 16384
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":[\"16384\"]}}",
+   "contextTokens": 16384
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":[16384,1]}}",
+   "contextTokens": null
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":true}}",
+   "contextTokens": null
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":null}}",
+   "contextTokens": null
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":4096.5}}",
+   "contextTokens": null
+  },
+  {
+   "body": "{\"default_generation_settings\":{}}",
+   "contextTokens": null
+  },
+  {
+   "body": "{}",
+   "contextTokens": null
+  },
+  {
+   "body": "null",
+   "contextTokens": null
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":\"Infinity\"}}",
+   "contextTokens": null
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":\"\\u00a04096\\ufeff\"}}",
+   "contextTokens": 4096
+  },
+  {
+   "body": "{\"default_generation_settings\":{\"n_ctx\":{\"v\":1}}}",
+   "contextTokens": null
+  }
+ ]
+}
