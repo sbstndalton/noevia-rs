@@ -425,7 +425,8 @@ fn last_line(out: &str) -> JValue {
 
 #[test]
 fn measured_pass_fail_and_timeout() {
-    let cases: [(&str, &[(&str, &str)], &str); 4] = [
+    type Case<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a str);
+    let cases: [Case; 4] = [
         ("pass", &[], "passed"),
         (
             "identity",
