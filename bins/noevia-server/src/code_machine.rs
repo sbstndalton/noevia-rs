@@ -661,7 +661,8 @@ pub fn relay_over(
 ) -> RelayState {
     let m = Arc::clone(&machines);
     let reader: TargetReader = Arc::new(move |user: &str| {
-        let t = target_for(&app.upgrade()?, user)?;
+        let app = app.upgrade()?;
+        let t = target_for(&app, user)?;
         m.remember(&t);
         Some(t.machine)
     });
