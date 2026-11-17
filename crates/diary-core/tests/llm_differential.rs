@@ -230,20 +230,6 @@ impl Transport for Fake {
     }
 }
 
-/// #2940: a streamed case whose first reply is one the stream now retries. The recording
-/// (pinned Python, before the retry) sent it once; these cases are covered by the #2940 tests
-/// until the fixtures are recorded again.
-fn stream_retry_changed(case: &Value) -> bool {
-    let first = &case["responses"][0];
-    case["mode"] == json!("stream")
-        && case["retries"].as_i64().unwrap_or(0) > 1
-        && (first[0]
-            .as_u64()
-            .is_some_and(|s| s >= 500 && first[1] != json!("raise"))
-            || (first[1] == json!("raise")
-                && matches!(first[2].as_str(), Some("ConnectError" | "ConnectTimeout"))))
-}
-
 fn message_matches(rust: &str, python: &str) -> bool {
     // httpx exception text (URLs, reason phrases) is not reproduced: compare up to the colon.
     match python.split_once(" attempts: ") {
@@ -260,9 +246,6 @@ fn completions_match_python() -> TestResult {
     let messages = json!([{"role": "user", "content": "QA question"}]);
     for case in cases {
         let name = case["name"].as_str().unwrap_or("?");
-        if stream_retry_changed(case) {
-            continue;
-        }
         let mode = match case["mode"].as_str() {
             Some("stream") => Mode::Stream,
             Some("cancellable") => Mode::Cancellable,

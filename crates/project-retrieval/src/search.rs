@@ -21,6 +21,12 @@
 //! Copied on purpose for parity (finding sbstndalton/noevia#2518): the version filter runs after
 //! the SQL `LIMIT`, so a file being re-indexed whose stale chunks fill the whole `pool × 4` window
 //! leaves fewer than `pool` hits, or none, although other files have matching chunks.
+//! [`VersionCut::InSql`] is the fix, off by default: the wanted versions go into the SQL as one
+//! JSON parameter and a non-current chunk never takes a place in the window, so the answer is the
+//! first `pool` current hits in score order (what the after-the-limit filter gives with an
+//! unbounded window). Node's `textHitsConfigured` takes the same switch
+//! (`NOEVIA_SEARCH_VERSIONS_IN_SQL=1`, [`VersionCut::from_env`]), so a shadow comparison stays clean
+//! when both sides read it.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -78,6 +84,52 @@ pub enum Fault {
 /// text with sha256 `v` is requested and not finished, `None` while a delete is not finished.
 /// A file without an entry has nothing requested, so every chunk of it is current.
 pub type Versions = HashMap<String, Option<String>>;
+
+/// Where the version filter runs (noevia#2518). [`VersionCut::AfterLimit`] is Node's rule today.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum VersionCut {
+    /// After the SQL `LIMIT pool × 4` (`rows.filter(isCurrentVersion)`): copied for parity.
+    #[default]
+    AfterLimit,
+    /// In the SQL, before the `LIMIT`: a non-current chunk never takes a place in the window.
+    InSql,
+}
+
+/// The switch both sides read: only the exact value `1` turns the fix on.
+pub const VERSION_CUT_ENV: &str = "NOEVIA_SEARCH_VERSIONS_IN_SQL";
+
+impl VersionCut {
+    /// `NOEVIA_SEARCH_VERSIONS_IN_SQL`: `1` is [`VersionCut::InSql`]; unset, empty or anything else
+    /// is [`VersionCut::AfterLimit`] (Node: `process.env.NOEVIA_SEARCH_VERSIONS_IN_SQL === '1'`).
+    pub fn from_env(value: Option<&str>) -> VersionCut {
+        match value {
+            Some("1") => VersionCut::InSql,
+            _ => VersionCut::AfterLimit,
+        }
+    }
+}
+
+/// The SQL form of [`is_current`] over `c.file` / `c.version` with the wanted versions as a JSON
+/// object in parameter `?4`: a file listed with `null` (a delete not finished) is never current, a
+/// file listed with a version is current only for that version (an unversioned chunk never is),
+/// an unlisted file always is. `IS NOT` keeps a NULL `c.version` on the not-current side.
+const CURRENT_SQL: &str = " AND NOT EXISTS (SELECT 1 FROM json_each(?4) w WHERE w.key = c.file \
+     AND (w.type = 'null' OR w.value IS NOT c.version))";
+
+/// The wanted versions as the JSON object [`CURRENT_SQL`] reads (`null` for a pending delete).
+fn versions_json(versions: &Versions) -> String {
+    let map: serde_json::Map<String, Value> = versions
+        .iter()
+        .map(|(file, want)| {
+            (
+                file.clone(),
+                want.as_ref()
+                    .map_or(Value::Null, |v| Value::String(v.clone())),
+            )
+        })
+        .collect();
+    Value::Object(map).to_string()
+}
 
 /// `isCurrentVersion` (`rag.cjs:866-871`).
 pub fn is_current(versions: &Versions, file: &str, version: Option<&str>) -> bool {
@@ -192,6 +244,13 @@ fn round3(score: f64) -> f64 {
     js_round(score * 1000.0) / 1000.0
 }
 
+/// One text row: file, body, version, cosine score.
+type TextRow = (String, String, Option<String>, f64);
+
+fn text_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TextRow> {
+    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+}
+
 /// `textHitsConfigured` without the reranker (`rag.cjs:909-922`): at most `pool` text hits.
 fn text_hits(
     conn: &Connection,
@@ -199,35 +258,45 @@ fn text_hits(
     query: &[f32],
     pool: usize,
     versions: &Versions,
+    cut: VersionCut,
 ) -> Result<Vec<Hit>, Fault> {
     let cols = columns(conn)?;
     let has = |c: &str| cols.iter().any(|n| n == c);
     // Node adds these columns (NULL) before it reads; a missing one reads as NULL here.
     let version = if has("version") { "c.version" } else { "NULL" };
     let kind = if has("kind") { "c.kind" } else { "NULL" };
+    let current = match cut {
+        VersionCut::AfterLimit => String::new(),
+        VersionCut::InSql => CURRENT_SQL.replace("c.version", version),
+    };
     let sql = format!(
         "SELECT c.file, c.body, {version}, 1.0 - vec_distance_cosine(v.embedding, ?1) AS score
          FROM {}
-         WHERE 1.0 - vec_distance_cosine(v.embedding, ?1) >= ?2 AND COALESCE({kind}, 'text') = 'text'
+         WHERE 1.0 - vec_distance_cosine(v.embedding, ?1) >= ?2 AND COALESCE({kind}, 'text') = 'text'{current}
          ORDER BY score DESC, c.id ASC
          LIMIT ?3",
         join_sql(slot)
     );
     let limit = i64::try_from(pool.saturating_mul(4)).unwrap_or(i64::MAX);
     let mut stmt = conn.prepare(&sql).map_err(|_| Fault::Query)?;
-    let rows = stmt
-        .query_map(rusqlite::params![f32_blob(query), MIN_SCORE, limit], |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, Option<String>>(2)?,
-                r.get::<_, f64>(3)?,
-            ))
-        })
-        .map_err(|_| Fault::Query)?;
+    let blob = f32_blob(query);
+    let rows: Vec<TextRow> = match cut {
+        VersionCut::AfterLimit => stmt
+            .query_map(rusqlite::params![blob, MIN_SCORE, limit], text_row)
+            .map_err(|_| Fault::Query)?
+            .collect::<Result<_, _>>(),
+        VersionCut::InSql => stmt
+            .query_map(
+                rusqlite::params![blob, MIN_SCORE, limit, versions_json(versions)],
+                text_row,
+            )
+            .map_err(|_| Fault::Query)?
+            .collect::<Result<_, _>>(),
+    }
+    .map_err(|_| Fault::Query)?;
     let mut hits = Vec::new();
-    for row in rows {
-        let (file, body, version, score) = row.map_err(|_| Fault::Query)?;
+    for (file, body, version, score) in rows {
+        // Under [`VersionCut::InSql`] every row is already current: the check is a no-op there.
         if hits.len() < pool && is_current(versions, &file, version.as_deref()) {
             hits.push(Hit {
                 file,
@@ -240,7 +309,8 @@ fn text_hits(
 }
 
 /// `searchProjectNow` after the query is embedded: no slot for the active target, or a query
-/// vector of another width, gives no hits (never another model's vectors).
+/// vector of another width, gives no hits (never another model's vectors). Node's rule today
+/// ([`VersionCut::AfterLimit`]); [`search_cut`] takes the cut.
 pub fn search(
     conn: &Connection,
     target: Target,
@@ -248,13 +318,25 @@ pub fn search(
     pool: usize,
     versions: &Versions,
 ) -> Result<Vec<Hit>, Fault> {
+    search_cut(conn, target, query, pool, versions, VersionCut::AfterLimit)
+}
+
+/// [`search`] with the version filter where `cut` says (noevia#2518).
+pub fn search_cut(
+    conn: &Connection,
+    target: Target,
+    query: &[f32],
+    pool: usize,
+    versions: &Versions,
+    cut: VersionCut,
+) -> Result<Vec<Hit>, Fault> {
     let Some(slot) = find_slot(conn, target)? else {
         return Ok(Vec::new());
     };
     if query.len() != slot.dim {
         return Ok(Vec::new());
     }
-    text_hits(conn, &slot, query, pool, versions)
+    text_hits(conn, &slot, query, pool, versions, cut)
 }
 
 /// Opens an existing index for reading; `Ok(None)` when the file does not exist (#1776: a read
@@ -514,13 +596,35 @@ pub fn search_with_images(
     versions: &Versions,
     settings: ImageSettings,
 ) -> Result<WithImages, Fault> {
+    search_with_images_cut(
+        conn,
+        target,
+        query,
+        pool,
+        versions,
+        settings,
+        VersionCut::AfterLimit,
+    )
+}
+
+/// [`search_with_images`] with the text half's version filter where `cut` says (noevia#2518);
+/// the image half has no version filter either way.
+pub fn search_with_images_cut(
+    conn: &Connection,
+    target: Target,
+    query: &[f32],
+    pool: usize,
+    versions: &Versions,
+    settings: ImageSettings,
+    cut: VersionCut,
+) -> Result<WithImages, Fault> {
     let Some(slot) = find_slot(conn, target)? else {
         return Ok(WithImages::default());
     };
     if query.len() != slot.dim {
         return Ok(WithImages::default());
     }
-    let text = text_hits(conn, &slot, query, pool, versions)?;
+    let text = text_hits(conn, &slot, query, pool, versions, cut)?;
     let (images, indexed) = image_hits(conn, &slot, query, settings)?;
     Ok(WithImages {
         text,
@@ -532,7 +636,8 @@ pub fn search_with_images(
 #[cfg(test)]
 mod tests {
     use super::{
-        is_current, js_number, js_parse_int, round3, safe, slot_id, ImageSettings, Target, Versions,
+        is_current, js_number, js_parse_int, round3, safe, slot_id, versions_json, ImageSettings,
+        Target, VersionCut, Versions,
     };
     use serde_json::json;
 
@@ -546,6 +651,35 @@ mod tests {
             }),
             "3c52bf61bb4b407a"
         );
+    }
+
+    #[test]
+    fn version_cut_switch_is_exactly_one() {
+        assert_eq!(VersionCut::from_env(Some("1")), VersionCut::InSql);
+        for off in [
+            None,
+            Some(""),
+            Some("0"),
+            Some("true"),
+            Some(" 1"),
+            Some("1 "),
+            Some("on"),
+        ] {
+            assert_eq!(VersionCut::from_env(off), VersionCut::AfterLimit, "{off:?}");
+        }
+        assert_eq!(VersionCut::default(), VersionCut::AfterLimit);
+    }
+
+    #[test]
+    fn versions_go_to_sql_as_one_json_object() {
+        let v: Versions = [
+            ("a \"b\".md".to_owned(), Some("x".to_owned())),
+            ("gone.md".to_owned(), None),
+        ]
+        .into();
+        let parsed = serde_json::from_str::<serde_json::Value>(&versions_json(&v)).ok();
+        assert_eq!(parsed, Some(json!({"a \"b\".md": "x", "gone.md": null})));
+        assert_eq!(versions_json(&Versions::new()), "{}");
     }
 
     #[test]

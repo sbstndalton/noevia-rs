@@ -1,0 +1,78 @@
+name: Recorded chat upstream
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/chat-upstream/**'
+      - 'crates/server-projects/src/chat_brain.rs'
+      - 'crates/server-projects/tests/record_chat_brain.cjs'
+      - 'crates/server-projects/tests/node_chat_brain.rs'
+      - 'crates/server-projects/tests/fixtures/node-chat-brain.*'
+      - '.github/workflows/chat-upstream.yml'
+  pull_request:
+    paths:
+      - 'crates/chat-upstream/**'
+      - 'crates/server-projects/src/chat_brain.rs'
+      - 'crates/server-projects/tests/record_chat_brain.cjs'
+      - 'crates/server-projects/tests/node_chat_brain.rs'
+      - 'crates/server-projects/tests/fixtures/node-chat-brain.*'
+      - '.github/workflows/chat-upstream.yml'
+permissions:
+  contents: read
+jobs:
+  chat-upstream-recording:
+    name: Provider call path, routed-local hand-off and chat brains recorded from core reproduce
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the recordings' core pins
+        id: oracle
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < crates/chat-upstream/tests/oracle-core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+          brain=$(tr -d ' \n' < crates/server-projects/tests/fixtures/node-chat-brain.core-ref)
+          [[ "$brain" =~ ^[0-9a-f]{40}$ ]]
+          echo "brain=$brain" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          ref: ${{ steps.oracle.outputs.sha }}
+          path: oracle-core
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          ref: ${{ steps.oracle.outputs.brain }}
+          path: oracle-core-brain
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - name: The core's own provider call path reproduces the committed recording
+        # Synthetic QA rows, origins and facts through chat.cjs's own lines, ssrf.cjs, providers.cjs, chat-machines.cjs and rust-chat-native.cjs refusal(); needs no wasm, no network.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/chat-upstream/tests/record_upstream.cjs --check crates/chat-upstream/tests/fixtures/node-upstream.v1.json
+      - name: The core's own runtime limit of a provider-row turn reproduces the committed recording
+        # Synthetic QA rows through chat-context.cjs resolveRuntimeLimit; needs no wasm, no network.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/chat-upstream/tests/record_hosted_limit.cjs --check crates/chat-upstream/tests/fixtures/node-hosted-limit.v1.json
+      - name: The core's own routed-local hand-off reproduces the committed recording
+        # Synthetic QA route targets, caps headers and provider rows through rust-chat-native.cjs createHandoff, routeTargetKept and refusal(); needs no wasm, no network.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/chat-upstream/tests/record_routed_local.cjs --check crates/chat-upstream/tests/fixtures/node-routed-local.v1.json
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91 # 1.99.0
+        with:
+          targets: wasm32-unknown-unknown
+      # The brain's retrieval block frames untrusted text through prompt-framing.cjs, which is the Rust port in dav-parse.wasm.
+      - name: Build dav-parse.wasm at the core's pinned noevia-rs ref
+        working-directory: oracle-core-brain
+        run: |
+          set -euo pipefail
+          eval "$(grep -E '^(NOEVIA_RS_REF|NOEVIA_RS_SHA256|DAV_PARSE_WASM_SHA256)=[0-9a-f]+$' server/dav-parse.lock)"
+          [[ "$NOEVIA_RS_REF" =~ ^[0-9a-f]{40}$ ]]
+          curl -fsSL "https://codeload.github.com/sbstndalton/noevia-rs/tar.gz/$NOEVIA_RS_REF" -o "$RUNNER_TEMP/rs.tgz"
+          echo "$NOEVIA_RS_SHA256  $RUNNER_TEMP/rs.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/rs-pin" && tar -xzf "$RUNNER_TEMP/rs.tgz" --strip-components=1 -C "$RUNNER_TEMP/rs-pin"
+          "$RUNNER_TEMP/rs-pin/tools/build-dav-parse-wasm.sh" "$PWD/server/wasm/dav-parse.wasm"
+          echo "$DAV_PARSE_WASM_SHA256  server/wasm/dav-parse.wasm" | sha256sum -c -
+      - name: The core's own chat brains reproduce the committed recording
+        # Synthetic QA brains, model outputs, retrieval and linked blocks and clips through chat-brain.cjs and prompt-framing.cjs (dav-parse.wasm); no network.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core-brain" node crates/server-projects/tests/record_chat_brain.cjs --check crates/server-projects/tests/fixtures/node-chat-brain.v1.json

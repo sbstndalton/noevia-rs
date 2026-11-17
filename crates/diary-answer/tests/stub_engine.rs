@@ -81,15 +81,6 @@ fn message_matches(rust: &str, python: &str) -> bool {
     }
 }
 
-/// #2940: a streamed case whose first reply the stream now retries; the pinned recording sent it
-/// once. Covered by `stream_retries_a_cold_start_failure_over_http` until the fixtures are recorded again.
-fn stream_retry_changed(case: &Value) -> bool {
-    let first = &case["responses"][0];
-    case["mode"] == json!("stream")
-        && case["retries"].as_i64().unwrap_or(0) > 1
-        && first[0].as_u64().is_some_and(|s| s >= 500)
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn recorded_completions_over_http() -> TestResult {
     let fx: Value = serde_json::from_str(include_str!("../../diary-core/tests/llm-fixtures.json"))?;
@@ -107,7 +98,6 @@ async fn recorded_completions_over_http() -> TestResult {
             .iter()
             .any(|r| r[1] == json!("raise") || r[0] == json!(204) || r[0] == json!(304))
             || !case["abandon_after"].is_null()
-            || stream_retry_changed(case)
         {
             continue;
         }

@@ -61,6 +61,7 @@
 
 pub mod assets;
 pub mod autotune_settings;
+pub mod chat_brain;
 pub mod chat_delete;
 pub mod chat_download;
 pub mod chat_move;
@@ -82,6 +83,7 @@ pub mod history;
 pub mod history_sanitize;
 pub mod import;
 pub mod in_progress;
+pub mod inapp_search;
 pub mod instruction_skills;
 pub mod journal;
 pub mod js;

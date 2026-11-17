@@ -232,6 +232,7 @@ fn read_skill(
     skill: &instruction_skills::Skill,
     text: &str,
     offset: &JValue,
+    safe: bool,
 ) -> Option<String> {
     let name = file.get("name").as_str()?;
     let latest = instruction_skills::list(view).ok()?;
@@ -297,6 +298,9 @@ fn read_skill(
         return Some("ERROR: Skill metadata exceeds the tool output limit.".into());
     }
     let end = len.min(offset.saturating_add(available as usize));
+    // noevia#2907: with the switch, the piece never ends on a halved pair; the offset it names is
+    // where it ended, so the next part starts with the pair.
+    let end = document_read::pair_safe_end(&u, offset, end, safe);
     let full = offset == 0 && end == len;
     let mut out = String::from(if full {
         "Loaded instruction skill "
@@ -315,13 +319,26 @@ fn read_skill(
 /// (`None`: a call without a project). `dir` is the account's directory (`users/<id>`), where the
 /// sources' text files and the documents' stored results are.
 pub fn read_project_file(dir: &Path, project: Option<&JValue>, args: &JValue) -> Outcome {
-    match read(dir, project, args) {
+    read_project_file_with(dir, project, args, clip_safe())
+}
+
+/// [`read_project_file`] with the cut chosen by `safe` ([`CLIP_SAFE_ENV`]; core toolboxes.cjs
+/// `read_project_file` reads the same switch): with `safe`, none of the three reads (a skill's
+/// part, a document's pages, a file's first [`TOOL_RESULT_CAP`] units) ends on the first half of
+/// a surrogate pair, and the offset a part names is where it ended (noevia#2907).
+pub fn read_project_file_with(
+    dir: &Path,
+    project: Option<&JValue>,
+    args: &JValue,
+    safe: bool,
+) -> Outcome {
+    match read(dir, project, args, safe) {
         Some(o) => o,
         None => Outcome::Core,
     }
 }
 
-fn read(dir: &Path, project: Option<&JValue>, args: &JValue) -> Option<Outcome> {
+fn read(dir: &Path, project: Option<&JValue>, args: &JValue, safe: bool) -> Option<Outcome> {
     let empty = JValue::Null;
     let p = project.unwrap_or(&empty);
     let files: Vec<&JValue> = match p.get("files") {
@@ -361,7 +378,10 @@ fn read(dir: &Path, project: Option<&JValue>, args: &JValue) -> Option<Outcome> 
             v => v,
         };
         let text = content(dir, project_id, f)?;
-        return Some(done(read_skill(view, f, &skill, &text, offset)?, false));
+        return Some(done(
+            read_skill(view, f, &skill, &text, offset, safe)?,
+            false,
+        ));
     }
     let attachment = f.get("attachment");
     if attachment.get("state").as_str() == Some("stored") {
@@ -400,9 +420,15 @@ fn read(dir: &Path, project: Option<&JValue>, args: &JValue) -> Option<Outcome> 
             v => v,
         };
         return Some(
-            match document_read::read_pages(f, start, end, offset, TOOL_RESULT_CAP, |v| {
-                document_read::stored_result(dir, project_id, v)
-            }) {
+            match document_read::read_pages_with(
+                f,
+                start,
+                end,
+                offset,
+                TOOL_RESULT_CAP,
+                safe,
+                |v| document_read::stored_result(dir, project_id, v),
+            ) {
                 Ok(out) => done(
                     format!(
                         "{}\n{}{}",
@@ -432,7 +458,8 @@ fn read(dir: &Path, project: Option<&JValue>, args: &JValue) -> Option<Outcome> 
         out.push('\n');
     }
     out.push_str(&format!("File \"{name}\" ({} chars):\n\n", u.len()));
-    out.push_str(&slice(&u, 0, u.len().min(TOOL_RESULT_CAP)));
+    let cut = document_read::pair_safe_end(&u, 0, u.len().min(TOOL_RESULT_CAP), safe);
+    out.push_str(&slice(&u, 0, cut));
     if u.len() > TOOL_RESULT_CAP {
         out.push_str("\n…[truncated]");
     }
@@ -440,7 +467,7 @@ fn read(dir: &Path, project: Option<&JValue>, args: &JValue) -> Option<Outcome> 
 }
 
 /// core mcp-internal.cjs `textResult(text, isError)`: the in-app server's tool result.
-fn text_result(text: String, is_error: bool) -> JValue {
+pub(crate) fn text_result(text: String, is_error: bool) -> JValue {
     let mut items = vec![(
         "content".to_string(),
         JValue::Arr(vec![JValue::obj([
@@ -455,13 +482,42 @@ fn text_result(text: String, is_error: bool) -> JValue {
 }
 
 /// mcp-internal-tools.cjs `requireProject`'s refusal, as the in-app server answers a throw.
-const NO_PROJECT: &str = "ERROR: this chat is not in a project, so there are no project files";
+pub(crate) const NO_PROJECT: &str =
+    "ERROR: this chat is not in a project, so there are no project files";
 
-/// mcp-internal-tools.cjs `clip`: at most [`TOOL_RESULT_CAP`] UTF-16 units, then a mark.
-fn clip(text: &str) -> String {
+/// The switch both sides read for the in-app project tools' clip (noevia#2853/#2854): only `1`
+/// turns the fix on; core mcp-internal-tools.cjs `clipProject` reads the same variable.
+pub const CLIP_SAFE_ENV: &str = "NOEVIA_INAPP_CLIP_SAFE";
+
+/// Whether `value` (the switch's value, `None` when unset) turns the safe clip on: exactly `1`.
+pub fn clip_safe_from(value: Option<&str>) -> bool {
+    value == Some("1")
+}
+
+/// [`CLIP_SAFE_ENV`] of this process, read once.
+pub fn clip_safe() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| clip_safe_from(std::env::var(CLIP_SAFE_ENV).ok().as_deref()))
+}
+
+/// mcp-internal-tools.cjs `clip` (or `clipProject` under [`CLIP_SAFE_ENV`]): at most
+/// [`TOOL_RESULT_CAP`] UTF-16 units, then a mark.
+pub(crate) fn clip(text: &str) -> String {
+    clip_with(text, clip_safe())
+}
+
+/// [`clip`] with the switch given. `safe`: a cut whose last unit is a high surrogate ends one unit
+/// earlier, so it never leaves the first half of a pair alone (noevia#2854), as core's `clipProject`
+/// does (`charCodeAt(cap - 1)`, also for a high half that was lone already). A lone surrogate
+/// elsewhere in the text is not touched ([`deliverable`] still leaves that to core).
+pub(crate) fn clip_with(text: &str, safe: bool) -> String {
     let u = units(text);
     if u.len() > TOOL_RESULT_CAP {
-        format!("{}\n…[truncated]", slice(&u, 0, TOOL_RESULT_CAP))
+        let end = match u.get(TOOL_RESULT_CAP - 1) {
+            Some(c) if safe && (0xD800..=0xDBFF).contains(c) => TOOL_RESULT_CAP - 1,
+            _ => TOOL_RESULT_CAP,
+        };
+        format!("{}\n…[truncated]", slice(&u, 0, end))
     } else {
         text.to_string()
     }
@@ -483,7 +539,13 @@ pub fn inapp_result(
     if reserved_in(arguments) {
         return None;
     }
-    let result = inapp_answer(dir, project, name, arguments)?;
+    deliverable(inapp_answer(dir, project, name, arguments)?)
+}
+
+/// An in-app result the front may hand on as core's server would, or `None` (core's): no lone
+/// surrogate in its texts and within the front's MCP reply cap. Shared by the search tool
+/// ([`crate::inapp_search`]).
+pub(crate) fn deliverable(result: JValue) -> Option<JValue> {
     // A lone surrogate in the text (a cut through an astral character, or one stored in a name or a
     // text): core's server sends it as `\udxxx`, which the front's MCP client refuses ("could not be
     // checked"); answering it here would hand on a different text, so core answers it.
@@ -502,7 +564,7 @@ pub fn inapp_result(
 }
 
 /// Whether a string anywhere in `v` holds a character of U+10F800..=U+10FFFF.
-fn reserved_in(v: &JValue) -> bool {
+pub(crate) fn reserved_in(v: &JValue) -> bool {
     let reserved = |s: &str| s.chars().any(|c| u32::from(c) >= wtf16::LONE_BASE);
     match v {
         JValue::Str(s) => reserved(s),
@@ -605,7 +667,7 @@ fn list_files(dir: &Path, project: &JValue) -> Option<String> {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 mod tests {
     use super::*;
 
@@ -678,5 +740,254 @@ mod tests {
             })
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// noevia#2907: a file's first 8 000 units halving an emoji. Unset (and `read_project_file`
+    /// with the switch unset) ends on the lone high half, as core does today; safe ends before the
+    /// pair; a text that fits is read whole either way.
+    #[test]
+    fn the_safe_file_read_never_ends_on_a_halved_pair() {
+        let dir = std::env::temp_dir().join(format!("qa-file-read-2907-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = |name: &str, text: String| {
+            JValue::obj([
+                ("name", JValue::Str(name.into())),
+                ("content", JValue::Str(text)),
+            ])
+        };
+        let project = JValue::obj([
+            ("id", JValue::Str("qa-p".into())),
+            (
+                "files",
+                JValue::Arr(vec![
+                    file(
+                        "QA-cut.md",
+                        format!("{}\u{1F600}y", "x".repeat(TOOL_RESULT_CAP - 1)),
+                    ),
+                    file(
+                        "QA-fit.md",
+                        format!("{}\u{1F600}", "x".repeat(TOOL_RESULT_CAP - 2)),
+                    ),
+                ]),
+            ),
+        ]);
+        let args = |name: &str| JValue::obj([("name", JValue::Str(name.into()))]);
+        let text = |o: Outcome| match o {
+            Outcome::Done(r) => r.text,
+            other => panic!("not answered here: {other:?}"),
+        };
+        let head = format!("File \"QA-cut.md\" ({} chars):\n\n", TOOL_RESULT_CAP + 2);
+        let today = text(read_project_file_with(
+            &dir,
+            Some(&project),
+            &args("QA-cut.md"),
+            false,
+        ));
+        assert_eq!(
+            units(&today)[units(&head).len() + TOOL_RESULT_CAP - 1],
+            0xD83D
+        );
+        assert_eq!(
+            text(read_project_file(&dir, Some(&project), &args("QA-cut.md"))),
+            today,
+            "the switch is unset in tests: today's cut"
+        );
+        assert_eq!(
+            text(read_project_file_with(
+                &dir,
+                Some(&project),
+                &args("QA-cut.md"),
+                true
+            )),
+            format!("{head}{}\n…[truncated]", "x".repeat(TOOL_RESULT_CAP - 1))
+        );
+        for safe in [false, true] {
+            assert_eq!(
+                text(read_project_file_with(
+                    &dir,
+                    Some(&project),
+                    &args("QA-fit.md"),
+                    safe
+                )),
+                format!(
+                    "File \"QA-fit.md\" ({TOOL_RESULT_CAP} chars):\n\n{}\u{1F600}",
+                    "x".repeat(TOOL_RESULT_CAP - 2)
+                )
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// noevia#2907 (review): an instruction skill's part and a document's pages through
+    /// `read_project_file_with`. Unset ends on the high half and names the next unit; safe ends
+    /// before the pair, names that offset, and the next part starts with the pair.
+    #[test]
+    fn the_safe_skill_part_and_page_read_name_the_pair_offset() {
+        let dir = std::env::temp_dir().join(format!("qa-file-read-2907b-{}", std::process::id()));
+        let head = "---\nname: Review\ndescription: Review the notes\nversion: 1\n---\n";
+        let skill = |at: Option<usize>| {
+            let mut body: Vec<u16> = "x".repeat(9000).encode_utf16().collect();
+            if let Some(at) = at {
+                let i = at - units(head).len();
+                body.splice(i..i + 2, "\u{1F600}".encode_utf16());
+            }
+            format!("{head}{}", String::from_utf16(&body).unwrap())
+        };
+        let project = |content: String| {
+            JValue::obj([
+                ("id", JValue::Str("qa-p".into())),
+                ("toolboxes", JValue::Arr(vec![JValue::Str("core".into())])),
+                (
+                    "instructionSkills",
+                    JValue::obj([(
+                        "review.md",
+                        JValue::obj([
+                            ("enabled", JValue::Bool(true)),
+                            (
+                                "reviewedHash",
+                                JValue::Str(instruction_skills::hash(&content)),
+                            ),
+                            ("reviewedAt", JValue::Num(1.0)),
+                        ]),
+                    )]),
+                ),
+                (
+                    "files",
+                    JValue::Arr(vec![JValue::obj([
+                        ("name", JValue::Str("review.md".into())),
+                        ("content", JValue::Str(content)),
+                    ])]),
+                ),
+            ])
+        };
+        let text = |o: Outcome| match o {
+            Outcome::Done(r) => r.text,
+            other => panic!("not answered here: {other:?}"),
+        };
+        let at = |offset: usize| {
+            JValue::obj([
+                ("name", JValue::Str("review.md".into())),
+                ("offset", JValue::Num(offset as f64)),
+            ])
+        };
+        let end_of = |out: &str| -> usize {
+            let tail = out.rsplit("Continue with offset ").next().unwrap();
+            tail.trim_end_matches('.').parse().unwrap()
+        };
+        let probe = project(skill(None));
+        let end = end_of(&text(read_project_file_with(
+            &dir,
+            Some(&probe),
+            &at(0),
+            false,
+        )));
+        assert!(
+            end > units(head).len() + 2 && end < 8000,
+            "the cut lands in the body ({end})"
+        );
+        let p = project(skill(Some(end - 1)));
+        let today = text(read_project_file_with(&dir, Some(&p), &at(0), false));
+        assert_eq!(end_of(&today), end);
+        assert_eq!(
+            text(read_project_file(&dir, Some(&p), &at(0))),
+            today,
+            "the switch is unset in tests"
+        );
+        let safe = text(read_project_file_with(&dir, Some(&p), &at(0), true));
+        assert_eq!(end_of(&safe), end - 1);
+        assert!(safe.contains("x\nSkill is not loaded in full."), "{safe}");
+        let next = text(read_project_file_with(&dir, Some(&p), &at(end - 1), true));
+        assert!(
+            next.contains("\n\n\u{1F600}x"),
+            "the next part starts with the pair"
+        );
+
+        // A stored page whose 8 000-unit piece halves an emoji ("[Page 1; ok]\n" is 13 units).
+        let version = "e".repeat(64);
+        let docs = document_read::documents_dir(&dir, "qa-p");
+        std::fs::create_dir_all(&docs).unwrap();
+        let page = format!("{}\u{1F600}y", "x".repeat(TOOL_RESULT_CAP - 14));
+        std::fs::write(
+            docs.join(format!("{version}.json")),
+            format!(r#"{{"pages":1,"pageTexts":[{{"number":1,"status":"ok","text":"{page}"}}]}}"#),
+        )
+        .unwrap();
+        let pdf = JValue::obj([
+            ("id", JValue::Str("qa-p".into())),
+            (
+                "files",
+                JValue::Arr(vec![JValue::obj([
+                    ("name", JValue::Str("QA.pdf".into())),
+                    (
+                        "document",
+                        JValue::obj([("availableVersion", JValue::Str(version))]),
+                    ),
+                ])]),
+            ),
+        ]);
+        let pages = JValue::obj([
+            ("name", JValue::Str("QA.pdf".into())),
+            ("startPage", JValue::Num(1.0)),
+        ]);
+        let today = text(read_project_file_with(&dir, Some(&pdf), &pages, false));
+        assert!(
+            today.ends_with(&format!("\nContinue with offset {TOOL_RESULT_CAP}")),
+            "{today}"
+        );
+        let safe = text(read_project_file_with(&dir, Some(&pdf), &pages, true));
+        assert!(
+            safe.ends_with(&format!("x\nContinue with offset {}", TOOL_RESULT_CAP - 1)),
+            "{safe}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// noevia#2854: `clip_with` unset is today's cut; safe never ends on a high surrogate (core
+    /// mcp-internal-tools.cjs `clipProject`, the same cases as mcp-internal-clip-2853-2854.test.cjs).
+    #[test]
+    fn the_safe_clip_never_ends_on_a_high_surrogate() {
+        const MARK: &str = "\n…[truncated]";
+        let halved = format!("{}\u{1F600}b", "a".repeat(TOOL_RESULT_CAP - 1));
+        let today = clip_with(&halved, false);
+        assert_eq!(units(&today).len(), TOOL_RESULT_CAP + units(MARK).len());
+        assert_eq!(
+            units(&today)[TOOL_RESULT_CAP - 1],
+            0xD83D,
+            "today's lone high half"
+        );
+        assert_eq!(
+            clip_with(&halved, true),
+            format!("{}{MARK}", "a".repeat(TOOL_RESULT_CAP - 1))
+        );
+        // An exact fit is not cut in either mode; a pair ending at the cap stays whole.
+        let fit = format!("{}\u{1F600}", "a".repeat(TOOL_RESULT_CAP - 2));
+        for safe in [false, true] {
+            assert_eq!(clip_with(&fit, safe), fit);
+            assert_eq!(clip_with(&format!("{fit}c"), safe), format!("{fit}{MARK}"));
+        }
+        // A lone low half at the cap (or a lone high half before it) is not the cut's: unchanged.
+        let low = format!(
+            "{}{}z",
+            "a".repeat(TOOL_RESULT_CAP - 1),
+            wtf16::lone_char(0xDC00).unwrap()
+        );
+        assert_eq!(clip_with(&low, true), clip_with(&low, false));
+        let early = format!(
+            "{}{}",
+            wtf16::lone_char(0xD800).unwrap(),
+            "a".repeat(TOOL_RESULT_CAP)
+        );
+        assert_eq!(clip_with(&early, true), clip_with(&early, false));
+        assert!(clip_with(&early, true).starts_with(wtf16::lone_char(0xD800).unwrap()));
+        // A lone high half exactly at the cap goes too, as `charCodeAt(cap - 1)` decides in core.
+        let lone_at_cap = format!(
+            "{}{}z",
+            "a".repeat(TOOL_RESULT_CAP - 1),
+            wtf16::lone_char(0xD800).unwrap()
+        );
+        assert_eq!(
+            clip_with(&lone_at_cap, true),
+            format!("{}{MARK}", "a".repeat(TOOL_RESULT_CAP - 1))
+        );
     }
 }

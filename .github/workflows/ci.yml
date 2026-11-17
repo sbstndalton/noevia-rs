@@ -98,6 +98,12 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: cargo test
         if: steps.pkgs.outputs.any == 'true'
+        # The retrieval train's Node recordings are committed: a missing one fails here instead of
+        # being skipped (noevia#2891 item 2).
+        env:
+          IMAGE_ANSWER_ORACLE_REQUIRED: "1"
+          VERSION_CUT_ORACLE_REQUIRED: "1"
+          INAPP_SEARCH_ORACLE_REQUIRED: "1"
         run: cargo test --locked --workspace
       - name: Optimized code-actions performance qualification (#1328)
         run: cargo test --locked --release -p code-actions --test deep_find --test properties -- --test-threads=1

@@ -19,7 +19,8 @@
 //! Switch: `NOEVIA_CHAT_EXECUTOR` (config.rs): unset or `node` is today's relay; `native:<user id>,...`
 //! names accounts; `native` is everyone. The turn's cards use this front's approval registry (chat port S9,
 //! [`approvals`]); its chat-wide grants are core's to check, redeem and revoke (the tool bridges, D17).
-//! A Diary space and a Cowork start are never handed off (chat_turn.rs only calls here for a turn).
+//! The Diary space itself (`spaceId: 'diary'`, the companion's own exchange) and a Cowork start are never handed off
+//! (chat_turn.rs only calls here for a turn); Diary extras and Diary project turns are (track R16).
 //!
 //! What the turn needs of this process, and where it comes from:
 //! - the client's stream: NDJSON lines into the response body ([`Wire`]), which chat_wire.rs frames (its
@@ -37,7 +38,7 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
@@ -404,15 +405,63 @@ pub(crate) fn strip_client_header(headers: &mut axum::http::HeaderMap) {
 
 /// Adds the hand-off header to what chat_turn.rs sends core.
 /// The headers that ask core for the hand-off: the secret, and what this executor runs (core keeps a turn
-/// needing anything it does not name, such as instruction skills, in Node).
-pub(crate) fn handoff_headers(token: HeaderValue) -> [(&'static str, HeaderValue); 2] {
+/// needing anything it does not name, such as instruction skills, in Node). With [`RoutedLocal::On`] the caps
+/// also name [`ROUTED_LOCAL_CAP`].
+pub(crate) fn handoff_headers(
+    token: HeaderValue,
+    routed_local: RoutedLocal,
+) -> [(&'static str, HeaderValue); 2] {
     [
         (HANDOFF_HEADER, token),
         (
             chat_turn::handoff::HANDOFF_CAPS_HEADER,
-            HeaderValue::from_static(chat_turn::handoff::HANDOFF_CAPS),
+            HeaderValue::from_static(routed_local.caps()),
         ),
     ]
+}
+
+/// The caps token for a turn routing modes kept local (core rust-chat-native.cjs `ROUTED_LOCAL_CAP`;
+/// chat-upstream `refusal::ROUTED_LOCAL_CAP` predicts core's answer with it).
+pub const ROUTED_LOCAL_CAP: &str = "routed-local";
+
+/// [`chat_turn::handoff::HANDOFF_CAPS`] (whatever it lists) and then [`ROUTED_LOCAL_CAP`], last.
+static HANDOFF_CAPS_ROUTED_LOCAL: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| format!("{},{ROUTED_LOCAL_CAP}", chat_turn::handoff::HANDOFF_CAPS));
+
+/// Whether the hand-off names [`ROUTED_LOCAL_CAP`] (`NOEVIA_RUST_CHAT_ROUTED_LOCAL`, config.rs; council p21-1).
+///
+/// A routing-modes (#778) Automatic turn whose router kept it local runs on the default provider row; core
+/// keeps every turn with a route target ('provider'), so today such a turn always runs in Node. Named, core
+/// hands off a local route with no cloud row (`routeTargetKept`), which this executor runs as any default-row
+/// turn: after core's cut chat.cjs reads the route only to ask whether it is a cloud route (the cloud hold, the
+/// title rule, the off-box checks), and the `routing` meta line is core's, sent before the cut. A cloud route
+/// stays in Node whatever is named. An older core does not know the token and keeps the turn, as before.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RoutedLocal {
+    /// Not named (the default): a routed turn stays in Node.
+    #[default]
+    Off,
+    /// Named.
+    On,
+}
+
+impl RoutedLocal {
+    /// `NOEVIA_RUST_CHAT_ROUTED_LOCAL`: unset, empty or `0` is off; `1` is on; anything else refuses startup.
+    pub fn parse(value: Option<&str>) -> Result<RoutedLocal, String> {
+        match value.map(str::trim).unwrap_or("") {
+            "" | "0" => Ok(RoutedLocal::Off),
+            "1" => Ok(RoutedLocal::On),
+            _ => Err("NOEVIA_RUST_CHAT_ROUTED_LOCAL must be unset, 0 or 1".into()),
+        }
+    }
+
+    /// The caps header's value.
+    pub fn caps(self) -> &'static str {
+        match self {
+            RoutedLocal::Off => chat_turn::handoff::HANDOFF_CAPS,
+            RoutedLocal::On => HANDOFF_CAPS_ROUTED_LOCAL.as_str(),
+        }
+    }
 }
 
 async fn drive(
@@ -433,7 +482,10 @@ async fn drive(
         // quiet: dropping core's stream here ends its turn, as the relay of a Node turn does (#679).
         let next = tokio::select! {
             f = core.frame() => f,
-            () = tx.closed() => return,
+            () = tx.closed() => {
+                journal_after_left(&app, &user, &mut frames, &mut core).await;
+                return;
+            }
         };
         let Some(frame) = next else {
             break None;
@@ -443,18 +495,28 @@ async fn drive(
             continue;
         };
         let mut handed = None;
+        let mut gone = false;
         for piece in frames.feed(&data) {
+            if gone {
+                // The client left (below): a frame already in this chunk handed a Diary journal over, which is
+                // finished here (track R16).
+                if let Piece::Prepared(p) = piece {
+                    Journal::finish_with(&app, &user, journal_handle(&p), Vec::new());
+                }
+                continue;
+            }
             match piece {
                 Piece::Forward(bytes) => {
                     lines.feed(&bytes);
-                    if !push(&tx, &queued, Bytes::from(bytes)) || !room(&tx, &queued).await {
-                        // The client left: closing core's stream ends its turn, which keeps it (#679).
-                        return;
-                    }
+                    // The client left: closing core's stream ends its turn, which keeps it (#679).
+                    gone = !push(&tx, &queued, Bytes::from(bytes)) || !room(&tx, &queued).await;
                 }
                 Piece::Prepared(p) => handed = Some(Some(p)),
                 Piece::Unreadable => handed = Some(None),
             }
+        }
+        if gone {
+            return;
         }
         if let Some(h) = handed {
             break h;
@@ -485,13 +547,16 @@ async fn drive(
         Ok(p) => p,
         Err(e) => {
             eprintln!("chat native: {}", e.0);
+            Journal::fail(&app, &user, journal_handle(&frame));
             return failed(&tx);
         }
     };
     let Some(data_dir) = app.config.data_dir.clone() else {
+        Journal::fail(&app, &user, p.diary_journal.clone());
         return failed(&tx);
     };
     let Ok(user_dir) = server_projects::store::user_dir(&data_dir, &user) else {
+        Journal::fail(&app, &user, p.diary_journal.clone());
         return failed(&tx);
     };
     // Track R8 P7a: the same turn prepared natively beside core's frame, compared and logged only.
@@ -525,6 +590,7 @@ async fn drive(
         queued,
         saving: Mutex::new(Saving::new(TurnRecord::new(crate::identity::now_ms))),
         partial: PartialGate::default(),
+        journal: OnceLock::new(),
         lease: Mutex::new(None),
         lease_token: Mutex::new(None),
         approvals,
@@ -545,6 +611,11 @@ async fn drive(
         // What core's saver left at the cut; the 4 s saver below goes on (noevia#2750: this once ended it).
         clear_partial(&host.user_dir, &chat_turn::after::safe_chat_id(c));
     }
+    // Track R16: a Diary extras preparation's recovery journal, fed every event from here on.
+    if let Some(handle) = &p.diary_journal {
+        let journal = Journal::start(Arc::clone(&host.app), host.user.clone(), handle.clone());
+        let _ = host.journal.set(journal);
+    }
     let ticks = tokio::spawn(ticks(Arc::clone(&host), chat.clone()));
     // Node's `close` handler gives the lease back the moment the client leaves, before the turn's
     // own end (the audit, the tool-use count and the save come after it).
@@ -562,6 +633,10 @@ async fn drive(
     // A tick already writing may outlive the abort: the gate holds the turn's end until it is done (review F1).
     let _ = ticks.await;
     watcher.abort();
+    // handleChatTurn's finally finishes the Diary journal first (track R16).
+    if let Some(journal) = host.journal.get() {
+        journal.finish().await;
+    }
     let left = matches!(ended, native::Ended::Left) || host.left();
     let keep = Arc::clone(&host);
     let message = p.message.clone();
@@ -720,6 +795,163 @@ impl PartialGate {
     }
 }
 
+/// core's diary-journal op (rust-chat-native.cjs, track R16).
+const JOURNAL_PATH: &str = "/internal/chat/native/diary-journal";
+/// The most events one journal call carries (core takes up to 10000; a tool result is at most 8000 units).
+const JOURNAL_BATCH: usize = 256;
+/// How long the turn's end waits for the journal's last call.
+const JOURNAL_FINISH: Duration = Duration::from_secs(3);
+/// How long a client gone before the hand-off leaves core's stream open for a frame already on the way.
+const JOURNAL_LEFT: Duration = Duration::from_millis(100);
+
+enum JournalItem {
+    Event(JValue),
+    Finish,
+}
+
+/// Track R16: a Diary extras preparation's recovery journal (core diary-jobs.cjs), held by core under the frame's
+/// handle (rust-chat-journal.cjs). Every event the turn sends goes to it in order, as chat.cjs `send` feeds it, through
+/// core's diary-journal op: one call at a time, each with what came while the last one ran. The turn's end finishes
+/// it. A call that fails stops the feeding, and the finish is still sent (without the events since): a record whose
+/// events were lost reads `uncertain` (diary-jobs.cjs finish).
+struct Journal {
+    tx: mpsc::UnboundedSender<JournalItem>,
+    task: Mutex<Option<tokio::task::JoinHandle<()>>>,
+}
+
+impl Journal {
+    fn start(app: Arc<App>, user: String, handle: String) -> Journal {
+        let (tx, mut rx) = mpsc::unbounded_channel::<JournalItem>();
+        let task = tokio::spawn(async move {
+            let mut live = true;
+            while let Some(first) = rx.recv().await {
+                let mut events = Vec::new();
+                let mut finish = false;
+                let mut next = Some(first);
+                while let Some(item) = next.take() {
+                    match item {
+                        JournalItem::Event(e) => events.push(e),
+                        JournalItem::Finish => finish = true,
+                    }
+                    if !finish && events.len() < JOURNAL_BATCH {
+                        next = rx.try_recv().ok();
+                    }
+                }
+                if !live && finish {
+                    events.clear();
+                }
+                if live || finish {
+                    let body = js::obj([
+                        ("user", js::s(user.clone())),
+                        ("handle", js::s(handle.clone())),
+                        ("events", JValue::Arr(events)),
+                        ("finish", JValue::Bool(finish)),
+                    ]);
+                    let answer = app
+                        .config
+                        .research
+                        .node_call_text(JOURNAL_PATH, js::stringify(&body), BRIDGE_TIMEOUT)
+                        .await;
+                    if !matches!(answer, Some((204, _))) {
+                        eprintln!(
+                            "chat native: the Diary journal stopped (status {:?})",
+                            answer.map(|(s, _)| s)
+                        );
+                        live = false;
+                    }
+                }
+                if finish {
+                    break;
+                }
+            }
+        });
+        Journal {
+            tx,
+            task: Mutex::new(Some(task)),
+        }
+    }
+
+    fn event(&self, event: &JValue) {
+        let _ = self.tx.send(JournalItem::Event(event.clone()));
+    }
+
+    /// A turn that ends before it runs (the frame unreadable, no account folder): the client got the failure text,
+    /// so the journal gets it too and is finished, as chat.cjs would journal its own error.
+    fn fail(app: &Arc<App>, user: &str, handle: Option<String>) {
+        let error = js::obj([
+            ("type", js::s("error")),
+            ("text", js::s(native::FAILED_TEXT)),
+        ]);
+        Journal::finish_with(app, user, handle, vec![error]);
+    }
+
+    /// One call: `events`, then the journal's finish (a turn that never ran here). Its answer is not waited for.
+    fn finish_with(app: &Arc<App>, user: &str, handle: Option<String>, events: Vec<JValue>) {
+        let Some(handle) = handle else { return };
+        let body = js::obj([
+            ("user", js::s(user)),
+            ("handle", js::s(handle)),
+            ("events", JValue::Arr(events)),
+            ("finish", JValue::Bool(true)),
+        ]);
+        let app = Arc::clone(app);
+        tokio::spawn(async move {
+            let _ = app
+                .config
+                .research
+                .node_call_text(JOURNAL_PATH, js::stringify(&body), BRIDGE_TIMEOUT)
+                .await;
+        });
+    }
+
+    /// The turn's end: what is left, then the journal's finish (waited for, at most [`JOURNAL_FINISH`]).
+    async fn finish(&self) {
+        let _ = self.tx.send(JournalItem::Finish);
+        let task = self.task.lock().ok().and_then(|mut t| t.take());
+        if let Some(task) = task {
+            let _ = tokio::time::timeout(JOURNAL_FINISH, task).await;
+        }
+    }
+}
+
+/// The client left while core was still preparing (#679: dropping core's stream ends its turn). Core may have
+/// handed the turn off just then, a Diary journal with it (its frame already on the way): what core sent within a
+/// moment is read for that frame, and its journal is finished, as Node's turn would end it (track R16).
+async fn journal_after_left(app: &Arc<App>, user: &str, frames: &mut Frames, core: &mut Body) {
+    use http_body_util::BodyExt;
+    let deadline = tokio::time::sleep(JOURNAL_LEFT);
+    tokio::pin!(deadline);
+    loop {
+        let next = tokio::select! {
+            f = core.frame() => f,
+            () = &mut deadline => return,
+        };
+        let Some(Ok(frame)) = next else { return };
+        let Ok(data) = frame.into_data() else {
+            continue;
+        };
+        for piece in frames.feed(&data) {
+            match piece {
+                Piece::Prepared(p) => {
+                    return Journal::finish_with(app, user, journal_handle(&p), Vec::new());
+                }
+                Piece::Unreadable => return,
+                Piece::Forward(_) => {}
+            }
+        }
+    }
+}
+
+/// The journal handle of a frame [`Prepared::read`] refused, when it names one.
+fn journal_handle(frame: &JValue) -> Option<String> {
+    frame
+        .get("turn")
+        .get("diaryJournal")
+        .as_str()
+        .filter(|h| h.len() == 32 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
+        .map(str::to_string)
+}
+
 /// chat-partial.cjs endPartial (sbstndalton/noevia#2146): a finished reply's partial is removed; one that cannot be
 /// removed loses its `running` marker instead, so the history route does not take it for a reply still running here
 /// (now that the 4 s saver writes that marker again, noevia#2750).
@@ -781,6 +1013,8 @@ pub(crate) struct FrontHost {
     saving: Mutex<Saving>,
     /// Closed by the turn's end: a partial tick that comes later writes nothing (review F1).
     partial: PartialGate,
+    /// A Diary extras preparation's recovery journal (track R16), set once at the turn's start.
+    journal: OnceLock<Journal>,
     lease: Mutex<Option<engine_admission::Lease>>,
     /// The turn's `x-noevia-lease` value, as [`Host::lease`] returned it (the load bridge carries it).
     lease_token: Mutex<Option<String>>,
@@ -1029,6 +1263,10 @@ impl Host for FrontHost {
 
     fn emit(&self, event: &JValue) {
         let left = self.left();
+        // chat.cjs `send` journals every event, the client gone or not.
+        if let Some(journal) = self.journal.get() {
+            journal.event(event);
+        }
         self.observe(event, left);
         if event.get("type").as_str() == Some("tool_pending") {
             if let Some(id) = event.get("id").as_str() {
@@ -1961,6 +2199,46 @@ fn uuid_v4() -> String {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn routed_local_reads_unset_0_and_1_and_names_the_token_only_when_on() {
+        assert_eq!(RoutedLocal::parse(None), Ok(RoutedLocal::Off));
+        assert_eq!(RoutedLocal::parse(Some("")), Ok(RoutedLocal::Off));
+        assert_eq!(RoutedLocal::parse(Some(" 0 ")), Ok(RoutedLocal::Off));
+        assert_eq!(RoutedLocal::parse(Some("1")), Ok(RoutedLocal::On));
+        for bad in ["true", "on", "yes", "2", "rust", "1,1", "routed-local"] {
+            assert!(RoutedLocal::parse(Some(bad)).is_err(), "{bad}");
+        }
+        assert_eq!(RoutedLocal::default(), RoutedLocal::Off);
+        // Off is today's header, byte for byte.
+        assert_eq!(RoutedLocal::Off.caps(), chat_turn::handoff::HANDOFF_CAPS);
+        // On is today's tokens and one more, last.
+        assert_eq!(
+            RoutedLocal::On.caps(),
+            format!("{},{ROUTED_LOCAL_CAP}", chat_turn::handoff::HANDOFF_CAPS)
+        );
+        let tokens: Vec<&str> = RoutedLocal::On.caps().split(',').collect();
+        assert_eq!(
+            tokens.iter().filter(|t| **t == ROUTED_LOCAL_CAP).count(),
+            1,
+            "named once"
+        );
+        assert!(!chat_turn::handoff::HANDOFF_CAPS
+            .split(',')
+            .any(|t| t == ROUTED_LOCAL_CAP));
+        let token = HeaderValue::from_static("qa-secret");
+        for (switch, caps) in [
+            (RoutedLocal::Off, chat_turn::handoff::HANDOFF_CAPS),
+            (RoutedLocal::On, HANDOFF_CAPS_ROUTED_LOCAL.as_str()),
+        ] {
+            let [(secret_name, secret), (caps_name, value)] =
+                handoff_headers(token.clone(), switch);
+            assert_eq!(secret_name, HANDOFF_HEADER);
+            assert_eq!(secret, token);
+            assert_eq!(caps_name, chat_turn::handoff::HANDOFF_CAPS_HEADER);
+            assert_eq!(value.to_str().unwrap(), caps);
+        }
+    }
 
     #[test]
     fn concurrent_starts_leave_the_last_installed_mark_newest() {

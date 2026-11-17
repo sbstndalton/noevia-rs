@@ -9,8 +9,8 @@
 )]
 
 use document_read::{
-    documents_dir, note_text, notes, notice, problem, problem_notes, read_pages, stored_result,
-    ReadError, Thrown, Unreadable, READ_CAP,
+    documents_dir, note_text, notes, notice, pair_safe_end, problem, problem_notes, read_pages,
+    read_pages_with, stored_result, ReadError, Thrown, Unreadable, READ_CAP,
 };
 use js_json::{wtf16, JValue};
 use std::path::PathBuf;
@@ -229,4 +229,164 @@ fn stored_result_refuses_a_symlink_and_a_bad_version() {
         Ok(JValue::obj([("pages", JValue::Num(1.0))]))
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The UTF-16 units of a recorded string (a lone surrogate is kept as its unit).
+fn units16(s: &str) -> Vec<u16> {
+    let mut out = Vec::new();
+    for c in s.chars() {
+        match wtf16::lone_unit(c) {
+            Some(u) => out.push(u),
+            None => {
+                let mut b = [0u16; 2];
+                out.extend_from_slice(c.encode_utf16(&mut b));
+            }
+        }
+    }
+    out
+}
+
+/// A string from UTF-16 units, a lone half as the port maps it.
+fn from16(u: &[u16]) -> String {
+    char::decode_utf16(u.iter().copied())
+        .map(|r| r.unwrap_or_else(|e| wtf16::lone_char(e.unpaired_surrogate()).unwrap()))
+        .collect()
+}
+
+/// noevia#2907: the pair-safe cut answers every recorded readPages case as core did, except a
+/// piece that core ended on the first half of a pair before the end: that one is one unit shorter
+/// and its nextOffset one less (the pair is read whole on the next page of the read).
+#[test]
+fn the_safe_page_cut_is_cores_answer_except_at_a_halved_pair() {
+    let f = fixture();
+    let dir = data_dir(&f);
+    let project = f.get("project").as_str().unwrap();
+    let mut fails = Failures(Vec::new());
+    let cases = items(&f, "pages");
+    let mut halved = 0;
+    for case in cases {
+        let file = case.get("file");
+        let args = case.get("args");
+        let cap = args.get("cap").as_num().map_or(READ_CAP, |c| c as usize);
+        let got = read_pages_with(
+            file,
+            args.get("start"),
+            args.get("end"),
+            args.get("offset"),
+            cap,
+            true,
+            |version| stored_result(&dir, project, version),
+        );
+        let mut want = case.get("result").clone();
+        let ok = want.get("ok").clone();
+        if let (JValue::Str(text), JValue::Num(next)) = (ok.get("text"), ok.get("nextOffset")) {
+            let u = units16(text);
+            if u.len() >= 2 && matches!(u.last().copied(), Some(0xD800..=0xDBFF)) {
+                halved += 1;
+                let shorter = JValue::Str(from16(&u[..u.len() - 1]));
+                let mut pages = ok.clone();
+                if let JValue::Obj(fields) = &mut pages {
+                    for (k, v) in fields.iter_mut() {
+                        match k.as_str() {
+                            "text" => *v = shorter.clone(),
+                            "nextOffset" => *v = JValue::Num(next - 1.0),
+                            _ => {}
+                        }
+                    }
+                }
+                want = JValue::obj([("ok", pages)]);
+            }
+        }
+        let input = JValue::obj([("file", file.clone()), ("args", args.clone())]);
+        fails.check("readPages (safe)", &input, &want, &read_recorded(got));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    eprintln!(
+        "{halved} of {} recorded pieces end on a halved pair",
+        cases.len()
+    );
+    fails.finish(cases.len());
+}
+
+/// One stored page with an astral character across the cut: today's read ends on its high half and
+/// the next read (core's nextOffset) starts on its low half; the safe read ends before the pair and
+/// the next read starts with it, so the two pieces join to the page text.
+#[test]
+fn the_safe_page_cut_pages_through_a_pair_whole() {
+    let f = fixture();
+    let file = items(&f, "pages")
+        .iter()
+        .find(|c| c.get("result").get("ok").truthy())
+        .map(|c| c.get("file").clone())
+        .expect("a recorded readable document");
+    let page = JValue::obj([
+        ("pages", JValue::Num(1.0)),
+        (
+            "pageTexts",
+            JValue::Arr(vec![JValue::obj([
+                ("number", JValue::Num(1.0)),
+                ("status", JValue::Str("ok".into())),
+                ("text", JValue::Str("ab\u{1F600}cd".into())),
+            ])]),
+        ),
+    ]);
+    let block = "[Page 1; ok]\nab\u{1F600}cd";
+    let one = JValue::Num(1.0);
+    // "[Page 1; ok]\n" is 13 units, "ab" 2: unit 15 is the high half.
+    let read = |offset: f64, safe: bool| {
+        read_pages_with(&file, &one, &one, &JValue::Num(offset), 16, safe, |_| {
+            Ok(page.clone())
+        })
+        .unwrap()
+    };
+    let today = read(0.0, false);
+    assert_eq!(today.next_offset, Some(16.0));
+    assert_eq!(
+        units16(&today.text).last(),
+        Some(&0xD83D),
+        "today's lone high half"
+    );
+    assert_eq!(
+        read(16.0, false).text.chars().count(),
+        3,
+        "lone low half + cd"
+    );
+    let first = read(0.0, true);
+    assert_eq!(first.text, "[Page 1; ok]\nab");
+    assert_eq!(first.next_offset, Some(15.0));
+    let second = read(15.0, true);
+    assert_eq!(second.text, "\u{1F600}cd");
+    assert_eq!(second.next_offset, None);
+    assert_eq!(format!("{}{}", first.text, second.text), block);
+    // The same read without the switch is read_pages, byte for byte.
+    assert_eq!(
+        read_pages(&file, &one, &one, &JValue::Num(0.0), 16, |_| Ok(
+            page.clone()
+        ))
+        .unwrap(),
+        today
+    );
+}
+
+#[test]
+fn the_pair_safe_end_rule() {
+    let s: Vec<u16> = "a\u{1F600}b".encode_utf16().collect(); // a, high, low, b
+    assert_eq!(pair_safe_end(&s, 0, 2, true), 1, "ends before the pair");
+    assert_eq!(pair_safe_end(&s, 0, 2, false), 2, "off: today's cut");
+    assert_eq!(pair_safe_end(&s, 0, 3, true), 3, "after the pair");
+    assert_eq!(pair_safe_end(&s, 1, 2, true), 2, "never an empty piece");
+    assert_eq!(pair_safe_end(&s, 0, 4, true), 4, "the end of the text");
+    let lone: Vec<u16> = vec![0x61, 0xD83D];
+    assert_eq!(
+        pair_safe_end(&lone, 0, 2, true),
+        2,
+        "a text ending on a lone half is kept"
+    );
+    let early: Vec<u16> = vec![0x61, 0xD83D, 0x62];
+    assert_eq!(
+        pair_safe_end(&early, 0, 2, true),
+        1,
+        "core's rule: any high half, as charCodeAt"
+    );
+    assert_eq!(pair_safe_end(&s, 0, 0, true), 0);
 }

@@ -4,7 +4,7 @@ Usage (CPython 3.12, the Diary image's interpreter, with the Diary requirements 
 
     <venv>/bin/python -I crates/diary-core/tests/generate_llm_fixtures.py <noevia-services>/diary
 
-Refuses any source whose sha256 is not pinned below (noevia-services origin/main 6d0ba0e). No model
+Refuses any source whose sha256 is not pinned below (noevia-services origin/main bb216a7). No model
 or network is involved: the real `LLMClient` talks to an `httpx.MockTransport` that answers with
 synthetic bodies (seeded generator), and the text helpers run on synthetic strings. Each case
 records what the client sent, every event it emitted and what it returned or raised.
@@ -20,7 +20,7 @@ import sys
 sys.dont_write_bytecode = True
 
 PINNED = {
-    "agent/llm.py": "cd18536747b405221b6a3a2dba67412ee1dec172d304f9cb5bde846b36d1b3a2",
+    "agent/llm.py": "6f9ea191529525e5ab5fd1a365d02654ce7b81deac37d9d079cfa335f1098fb6",
     "agent/util.py": "f1cfedf68937724331989b9083e2fff661b0c8b09db86659f32e41803ea4dfe9",
 }
 OUT = pathlib.Path(__file__).with_name("llm-fixtures.json")

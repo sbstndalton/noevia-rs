@@ -168,6 +168,7 @@ fn every_recorded_refusal() {
             sign_in: f.get("chatgpt").truthy(),
             route_target: f.get("routeTarget").truthy(),
             authorized: f.get("authorized").truthy(),
+            route_local: f.get("routeLocal").truthy(),
         };
         let want = r.get("node").as_str();
         assert_eq!(refusal::node_reason(&facts), want, "{f:?}");

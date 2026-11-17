@@ -60,12 +60,15 @@ pub fn get(ctx: Ctx<'_>, raw: &str, query: Option<&str>) -> Reply {
     let start = number("startPage", 1.0);
     let end = number("endPage", start);
     let offset = number("offset", 0.0);
-    let read = document_read::read_pages(
+    // noevia#2907: core readPages (the only twin left, used by read_project_file) reads
+    // NOEVIA_INAPP_CLIP_SAFE itself, so this page read follows the same switch.
+    let read = document_read::read_pages_with(
         file,
         &JValue::Num(start),
         &JValue::Num(end),
         &JValue::Num(offset),
         document_read::READ_CAP,
+        crate::file_read::clip_safe(),
         |version| document_read::stored_result(&dir, &id, version),
     );
     match read.map(|pages| wtf16::stringify(&pages.to_json())) {

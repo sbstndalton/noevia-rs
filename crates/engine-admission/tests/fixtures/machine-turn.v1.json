@@ -1,0 +1,1521 @@
+{
+ "version": 1,
+ "sources": {
+  "server/chat-machines.cjs": "f2dd2ae13892279f6d9f09acb5b977effc1bc6bbfae4ce4114698ad247a17855",
+  "server/machine-health.cjs": "e6969c5d3fe4733a52e7ebcae99a2c133faa72517dfcd59516844ecdfef40cb0"
+ },
+ "props": [
+  {
+   "body": {},
+   "facts": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null
+   }
+  },
+  {
+   "body": null,
+   "facts": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "default_generation_settings": {
+     "n_ctx": 32768
+    }
+   },
+   "facts": {
+    "contextTokens": 32768,
+    "thinking": null,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "default_generation_settings": {
+     "n_ctx": "8192"
+    }
+   },
+   "facts": {
+    "contextTokens": 8192,
+    "thinking": null,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "default_generation_settings": {
+     "n_ctx": " 0x2000 "
+    }
+   },
+   "facts": {
+    "contextTokens": 8192,
+    "thinking": null,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "default_generation_settings": {
+     "n_ctx": 2047
+    }
+   },
+   "facts": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "default_generation_settings": {
+     "n_ctx": 2000000
+    }
+   },
+   "facts": {
+    "contextTokens": 2000000,
+    "thinking": null,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "default_generation_settings": {
+     "n_ctx": 2000001
+    }
+   },
+   "facts": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "default_generation_settings": {
+     "n_ctx": 4096.5
+    }
+   },
+   "facts": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "default_generation_settings": {
+     "n_ctx": [
+      4096
+     ]
+    }
+   },
+   "facts": {
+    "contextTokens": 4096,
+    "thinking": null,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "default_generation_settings": {
+     "n_ctx": true
+    }
+   },
+   "facts": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "chat_template": "enable_thinking"
+   },
+   "facts": {
+    "contextTokens": null,
+    "thinking": true,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "chat_template": "my_enable_thinking"
+   },
+   "facts": {
+    "contextTokens": null,
+    "thinking": false,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "chat_template": "enable_thinking2"
+   },
+   "facts": {
+    "contextTokens": null,
+    "thinking": false,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "chat_template": "é-enable_thinking-é"
+   },
+   "facts": {
+    "contextTokens": null,
+    "thinking": true,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "chat_template": ""
+   },
+   "facts": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "chat_template": 7
+   },
+   "facts": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "modalities": {
+     "vision": true
+    }
+   },
+   "facts": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": true
+   }
+  },
+  {
+   "body": {
+    "modalities": {
+     "vision": "yes"
+    }
+   },
+   "facts": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null
+   }
+  },
+  {
+   "body": {
+    "modalities": null
+   },
+   "facts": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null
+   }
+  }
+ ],
+ "models": [
+  {
+   "body": {
+    "data": [
+     {
+      "id": "qa-a"
+     },
+     "qa-b",
+     {
+      "id": "qa-a"
+     },
+     {
+      "id": " "
+     },
+     {
+      "id": "qa-c\u0001"
+     },
+     {
+      "id": null,
+      "model": "qa-d"
+     },
+     {
+      "id": 5,
+      "model": "qa-e"
+     },
+     {
+      "name": "qa-f"
+     },
+     null
+    ]
+   },
+   "ids": [
+    "qa-a",
+    "qa-b",
+    "qa-d",
+    "qa-f"
+   ]
+  },
+  {
+   "body": {
+    "data": {},
+    "models": [
+     {
+      "name": "qa-x"
+     }
+    ]
+   },
+   "ids": [
+    "qa-x"
+   ]
+  },
+  {
+   "body": {
+    "data": "no"
+   },
+   "ids": []
+  },
+  {
+   "body": null,
+   "ids": []
+  },
+  {
+   "body": {
+    "models": [
+     "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀"
+    ]
+   },
+   "ids": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  },
+  {
+   "body": {
+    "data": [
+     "qa-m0",
+     "qa-m1",
+     "qa-m2",
+     "qa-m3",
+     "qa-m4",
+     "qa-m5",
+     "qa-m6",
+     "qa-m7",
+     "qa-m8",
+     "qa-m9",
+     "qa-m10",
+     "qa-m11",
+     "qa-m12",
+     "qa-m13",
+     "qa-m14",
+     "qa-m15",
+     "qa-m16",
+     "qa-m17",
+     "qa-m18",
+     "qa-m19",
+     "qa-m20",
+     "qa-m21",
+     "qa-m22",
+     "qa-m23",
+     "qa-m24",
+     "qa-m25",
+     "qa-m26",
+     "qa-m27",
+     "qa-m28",
+     "qa-m29",
+     "qa-m30",
+     "qa-m31",
+     "qa-m32",
+     "qa-m33",
+     "qa-m34",
+     "qa-m35",
+     "qa-m36",
+     "qa-m37",
+     "qa-m38",
+     "qa-m39",
+     "qa-m40",
+     "qa-m41",
+     "qa-m42",
+     "qa-m43",
+     "qa-m44",
+     "qa-m45",
+     "qa-m46",
+     "qa-m47",
+     "qa-m48",
+     "qa-m49",
+     "qa-m50",
+     "qa-m51",
+     "qa-m52",
+     "qa-m53",
+     "qa-m54",
+     "qa-m55",
+     "qa-m56",
+     "qa-m57",
+     "qa-m58",
+     "qa-m59",
+     "qa-m60",
+     "qa-m61",
+     "qa-m62",
+     "qa-m63",
+     "qa-m64",
+     "qa-m65",
+     "qa-m66",
+     "qa-m67",
+     "qa-m68",
+     "qa-m69",
+     "qa-m70",
+     "qa-m71",
+     "qa-m72",
+     "qa-m73",
+     "qa-m74",
+     "qa-m75",
+     "qa-m76",
+     "qa-m77",
+     "qa-m78",
+     "qa-m79",
+     "qa-m80",
+     "qa-m81",
+     "qa-m82",
+     "qa-m83",
+     "qa-m84",
+     "qa-m85",
+     "qa-m86",
+     "qa-m87",
+     "qa-m88",
+     "qa-m89",
+     "qa-m90",
+     "qa-m91",
+     "qa-m92",
+     "qa-m93",
+     "qa-m94",
+     "qa-m95",
+     "qa-m96",
+     "qa-m97",
+     "qa-m98",
+     "qa-m99",
+     "qa-m100",
+     "qa-m101",
+     "qa-m102",
+     "qa-m103",
+     "qa-m104",
+     "qa-m105",
+     "qa-m106",
+     "qa-m107",
+     "qa-m108",
+     "qa-m109",
+     "qa-m110",
+     "qa-m111",
+     "qa-m112",
+     "qa-m113",
+     "qa-m114",
+     "qa-m115",
+     "qa-m116",
+     "qa-m117",
+     "qa-m118",
+     "qa-m119",
+     "qa-m120",
+     "qa-m121",
+     "qa-m122",
+     "qa-m123",
+     "qa-m124",
+     "qa-m125",
+     "qa-m126",
+     "qa-m127",
+     "qa-m128",
+     "qa-m129",
+     "qa-m130",
+     "qa-m131",
+     "qa-m132",
+     "qa-m133",
+     "qa-m134",
+     "qa-m135",
+     "qa-m136",
+     "qa-m137",
+     "qa-m138",
+     "qa-m139",
+     "qa-m140",
+     "qa-m141",
+     "qa-m142",
+     "qa-m143",
+     "qa-m144",
+     "qa-m145",
+     "qa-m146",
+     "qa-m147",
+     "qa-m148",
+     "qa-m149",
+     "qa-m150",
+     "qa-m151",
+     "qa-m152",
+     "qa-m153",
+     "qa-m154",
+     "qa-m155",
+     "qa-m156",
+     "qa-m157",
+     "qa-m158",
+     "qa-m159",
+     "qa-m160",
+     "qa-m161",
+     "qa-m162",
+     "qa-m163",
+     "qa-m164",
+     "qa-m165",
+     "qa-m166",
+     "qa-m167",
+     "qa-m168",
+     "qa-m169",
+     "qa-m170",
+     "qa-m171",
+     "qa-m172",
+     "qa-m173",
+     "qa-m174",
+     "qa-m175",
+     "qa-m176",
+     "qa-m177",
+     "qa-m178",
+     "qa-m179",
+     "qa-m180",
+     "qa-m181",
+     "qa-m182",
+     "qa-m183",
+     "qa-m184",
+     "qa-m185",
+     "qa-m186",
+     "qa-m187",
+     "qa-m188",
+     "qa-m189",
+     "qa-m190",
+     "qa-m191",
+     "qa-m192",
+     "qa-m193",
+     "qa-m194",
+     "qa-m195",
+     "qa-m196",
+     "qa-m197",
+     "qa-m198",
+     "qa-m199",
+     "qa-m200",
+     "qa-m201",
+     "qa-m202",
+     "qa-m203",
+     "qa-m204",
+     "qa-m205",
+     "qa-m206",
+     "qa-m207",
+     "qa-m208",
+     "qa-m209",
+     "qa-m210",
+     "qa-m211",
+     "qa-m212",
+     "qa-m213",
+     "qa-m214",
+     "qa-m215",
+     "qa-m216",
+     "qa-m217",
+     "qa-m218",
+     "qa-m219",
+     "qa-m220",
+     "qa-m221",
+     "qa-m222",
+     "qa-m223",
+     "qa-m224",
+     "qa-m225",
+     "qa-m226",
+     "qa-m227",
+     "qa-m228",
+     "qa-m229",
+     "qa-m230",
+     "qa-m231",
+     "qa-m232",
+     "qa-m233",
+     "qa-m234",
+     "qa-m235",
+     "qa-m236",
+     "qa-m237",
+     "qa-m238",
+     "qa-m239",
+     "qa-m240",
+     "qa-m241",
+     "qa-m242",
+     "qa-m243",
+     "qa-m244",
+     "qa-m245",
+     "qa-m246",
+     "qa-m247",
+     "qa-m248",
+     "qa-m249"
+    ]
+   },
+   "ids": [
+    "qa-m0",
+    "qa-m1",
+    "qa-m2",
+    "qa-m3",
+    "qa-m4",
+    "qa-m5",
+    "qa-m6",
+    "qa-m7",
+    "qa-m8",
+    "qa-m9",
+    "qa-m10",
+    "qa-m11",
+    "qa-m12",
+    "qa-m13",
+    "qa-m14",
+    "qa-m15",
+    "qa-m16",
+    "qa-m17",
+    "qa-m18",
+    "qa-m19",
+    "qa-m20",
+    "qa-m21",
+    "qa-m22",
+    "qa-m23",
+    "qa-m24",
+    "qa-m25",
+    "qa-m26",
+    "qa-m27",
+    "qa-m28",
+    "qa-m29",
+    "qa-m30",
+    "qa-m31",
+    "qa-m32",
+    "qa-m33",
+    "qa-m34",
+    "qa-m35",
+    "qa-m36",
+    "qa-m37",
+    "qa-m38",
+    "qa-m39",
+    "qa-m40",
+    "qa-m41",
+    "qa-m42",
+    "qa-m43",
+    "qa-m44",
+    "qa-m45",
+    "qa-m46",
+    "qa-m47",
+    "qa-m48",
+    "qa-m49",
+    "qa-m50",
+    "qa-m51",
+    "qa-m52",
+    "qa-m53",
+    "qa-m54",
+    "qa-m55",
+    "qa-m56",
+    "qa-m57",
+    "qa-m58",
+    "qa-m59",
+    "qa-m60",
+    "qa-m61",
+    "qa-m62",
+    "qa-m63",
+    "qa-m64",
+    "qa-m65",
+    "qa-m66",
+    "qa-m67",
+    "qa-m68",
+    "qa-m69",
+    "qa-m70",
+    "qa-m71",
+    "qa-m72",
+    "qa-m73",
+    "qa-m74",
+    "qa-m75",
+    "qa-m76",
+    "qa-m77",
+    "qa-m78",
+    "qa-m79",
+    "qa-m80",
+    "qa-m81",
+    "qa-m82",
+    "qa-m83",
+    "qa-m84",
+    "qa-m85",
+    "qa-m86",
+    "qa-m87",
+    "qa-m88",
+    "qa-m89",
+    "qa-m90",
+    "qa-m91",
+    "qa-m92",
+    "qa-m93",
+    "qa-m94",
+    "qa-m95",
+    "qa-m96",
+    "qa-m97",
+    "qa-m98",
+    "qa-m99",
+    "qa-m100",
+    "qa-m101",
+    "qa-m102",
+    "qa-m103",
+    "qa-m104",
+    "qa-m105",
+    "qa-m106",
+    "qa-m107",
+    "qa-m108",
+    "qa-m109",
+    "qa-m110",
+    "qa-m111",
+    "qa-m112",
+    "qa-m113",
+    "qa-m114",
+    "qa-m115",
+    "qa-m116",
+    "qa-m117",
+    "qa-m118",
+    "qa-m119",
+    "qa-m120",
+    "qa-m121",
+    "qa-m122",
+    "qa-m123",
+    "qa-m124",
+    "qa-m125",
+    "qa-m126",
+    "qa-m127",
+    "qa-m128",
+    "qa-m129",
+    "qa-m130",
+    "qa-m131",
+    "qa-m132",
+    "qa-m133",
+    "qa-m134",
+    "qa-m135",
+    "qa-m136",
+    "qa-m137",
+    "qa-m138",
+    "qa-m139",
+    "qa-m140",
+    "qa-m141",
+    "qa-m142",
+    "qa-m143",
+    "qa-m144",
+    "qa-m145",
+    "qa-m146",
+    "qa-m147",
+    "qa-m148",
+    "qa-m149",
+    "qa-m150",
+    "qa-m151",
+    "qa-m152",
+    "qa-m153",
+    "qa-m154",
+    "qa-m155",
+    "qa-m156",
+    "qa-m157",
+    "qa-m158",
+    "qa-m159",
+    "qa-m160",
+    "qa-m161",
+    "qa-m162",
+    "qa-m163",
+    "qa-m164",
+    "qa-m165",
+    "qa-m166",
+    "qa-m167",
+    "qa-m168",
+    "qa-m169",
+    "qa-m170",
+    "qa-m171",
+    "qa-m172",
+    "qa-m173",
+    "qa-m174",
+    "qa-m175",
+    "qa-m176",
+    "qa-m177",
+    "qa-m178",
+    "qa-m179",
+    "qa-m180",
+    "qa-m181",
+    "qa-m182",
+    "qa-m183",
+    "qa-m184",
+    "qa-m185",
+    "qa-m186",
+    "qa-m187",
+    "qa-m188",
+    "qa-m189",
+    "qa-m190",
+    "qa-m191",
+    "qa-m192",
+    "qa-m193",
+    "qa-m194",
+    "qa-m195",
+    "qa-m196",
+    "qa-m197",
+    "qa-m198",
+    "qa-m199"
+   ]
+  }
+ ],
+ "urls": [
+  {
+   "base": " http://QA-Pi.LAN:8080/v1/x?y ",
+   "path": "/health",
+   "url": "http://qa-pi.lan:8080/health"
+  },
+  {
+   "base": "https://qa-pi.lan:443",
+   "path": "/health",
+   "url": "https://qa-pi.lan/health"
+  },
+  {
+   "base": "http://[fd00::1]:9/",
+   "path": "/v1/models",
+   "url": "http://[fd00::1]:9/v1/models"
+  },
+  {
+   "base": "ftp://qa-pi.lan",
+   "path": "/health",
+   "url": null
+  },
+  {
+   "base": "not a url",
+   "path": "/health",
+   "url": null
+  }
+ ],
+ "ready": [
+  {
+   "name": "up and serving",
+   "answers": {
+    "http://qa-pi.lan:8080/health": {
+     "status": 200
+    },
+    "http://qa-pi.lan:8080/v1/models": {
+     "status": 200,
+     "body": "{\"data\":[{\"id\":\"qa-remote\"}]}"
+    },
+    "http://qa-pi.lan:8080/props?model=qa-remote": {
+     "status": 200,
+     "body": "{\"default_generation_settings\":{\"n_ctx\":16384},\"chat_template\":\"{% if enable_thinking %}{% endif %}\",\"modalities\":{\"vision\":false}}"
+    }
+   },
+   "ready": {
+    "ok": true
+   },
+   "row": {
+    "id": "machine:qa-m1",
+    "label": "Smart model’s machine (QA Pi)",
+    "baseUrl": "http://qa-pi.lan:8080/v1",
+    "apiKey": "",
+    "shared": true,
+    "contextTokens": 16384,
+    "machine": {
+     "id": "qa-m1",
+     "name": "QA Pi",
+     "role": "smart",
+     "port": 8080,
+     "model": "qa-remote",
+     "thinkingSwitch": true
+    }
+   },
+   "measured": {
+    "contextTokens": 16384,
+    "thinking": true,
+    "vision": false,
+    "notMeasured": [
+     "autotune",
+     "speculativeDecoding",
+     "longContextProfile",
+     "presets"
+    ]
+   },
+   "calls": [
+    "http://qa-pi.lan:8080/health",
+    "http://qa-pi.lan:8080/v1/models",
+    "http://qa-pi.lan:8080/props?model=qa-remote"
+   ]
+  },
+  {
+   "name": "needs auth is up",
+   "answers": {
+    "http://qa-pi.lan:8080/health": {
+     "status": 401
+    },
+    "http://qa-pi.lan:8080/v1/models": {
+     "status": 200,
+     "body": "{\"data\":[\"qa-remote\"]}"
+    }
+   },
+   "ready": {
+    "ok": true
+   },
+   "row": {
+    "id": "machine:qa-m1",
+    "label": "Smart model’s machine (QA Pi)",
+    "baseUrl": "http://qa-pi.lan:8080/v1",
+    "apiKey": "",
+    "shared": true,
+    "contextTokens": 8192,
+    "machine": {
+     "id": "qa-m1",
+     "name": "QA Pi",
+     "role": "smart",
+     "port": 8080,
+     "model": "qa-remote"
+    }
+   },
+   "measured": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null,
+    "notMeasured": [
+     "autotune",
+     "speculativeDecoding",
+     "longContextProfile",
+     "presets"
+    ]
+   },
+   "calls": [
+    "http://qa-pi.lan:8080/health",
+    "http://qa-pi.lan:8080/v1/models",
+    "http://qa-pi.lan:8080/props?model=qa-remote"
+   ]
+  },
+  {
+   "name": "wrong model",
+   "answers": {
+    "http://qa-pi.lan:8080/health": {
+     "status": 200
+    },
+    "http://qa-pi.lan:8080/v1/models": {
+     "status": 200,
+     "body": "{\"data\":[\"qa-other-1\",\"qa-other-2\",\"qa-other-3\",\"qa-other-4\"]}"
+    }
+   },
+   "ready": {
+    "ok": false,
+    "state": "wrongModel",
+    "code": "machineWrongModel",
+    "error": "The Smart machine (QA Pi) serves qa-other-1, qa-other-2, qa-other-3 and more, not qa-remote. Start qa-remote on port 8080, or choose the model it serves for the Smart role in Settings → Inference machines."
+   },
+   "row": {
+    "id": "machine:qa-m1",
+    "label": "Smart model’s machine (QA Pi)",
+    "baseUrl": "http://qa-pi.lan:8080/v1",
+    "apiKey": "",
+    "shared": true,
+    "contextTokens": 8192,
+    "machine": {
+     "id": "qa-m1",
+     "name": "QA Pi",
+     "role": "smart",
+     "port": 8080,
+     "model": "qa-remote"
+    }
+   },
+   "measured": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null,
+    "notMeasured": [
+     "autotune",
+     "speculativeDecoding",
+     "longContextProfile",
+     "presets"
+    ]
+   },
+   "calls": [
+    "http://qa-pi.lan:8080/health",
+    "http://qa-pi.lan:8080/v1/models",
+    "http://qa-pi.lan:8080/props?model=qa-remote"
+   ]
+  },
+  {
+   "name": "serves nothing",
+   "answers": {
+    "http://qa-pi.lan:8080/health": {
+     "status": 200
+    },
+    "http://qa-pi.lan:8080/v1/models": {
+     "status": 200,
+     "body": "{\"data\":[]}"
+    }
+   },
+   "ready": {
+    "ok": false,
+    "state": "wrongModel",
+    "code": "machineWrongModel",
+    "error": "The Smart machine (QA Pi) serves no model, not qa-remote. Start qa-remote on port 8080, or choose the model it serves for the Smart role in Settings → Inference machines."
+   },
+   "row": {
+    "id": "machine:qa-m1",
+    "label": "Smart model’s machine (QA Pi)",
+    "baseUrl": "http://qa-pi.lan:8080/v1",
+    "apiKey": "",
+    "shared": true,
+    "contextTokens": 8192,
+    "machine": {
+     "id": "qa-m1",
+     "name": "QA Pi",
+     "role": "smart",
+     "port": 8080,
+     "model": "qa-remote"
+    }
+   },
+   "measured": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null,
+    "notMeasured": [
+     "autotune",
+     "speculativeDecoding",
+     "longContextProfile",
+     "presets"
+    ]
+   },
+   "calls": [
+    "http://qa-pi.lan:8080/health",
+    "http://qa-pi.lan:8080/v1/models",
+    "http://qa-pi.lan:8080/props?model=qa-remote"
+   ]
+  },
+  {
+   "name": "models unreadable",
+   "answers": {
+    "http://qa-pi.lan:8080/health": {
+     "status": 200
+    },
+    "http://qa-pi.lan:8080/v1/models": {
+     "status": 200,
+     "body": "not json"
+    }
+   },
+   "ready": {
+    "ok": true
+   },
+   "row": {
+    "id": "machine:qa-m1",
+    "label": "Smart model’s machine (QA Pi)",
+    "baseUrl": "http://qa-pi.lan:8080/v1",
+    "apiKey": "",
+    "shared": true,
+    "contextTokens": 8192,
+    "machine": {
+     "id": "qa-m1",
+     "name": "QA Pi",
+     "role": "smart",
+     "port": 8080,
+     "model": "qa-remote"
+    }
+   },
+   "measured": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null,
+    "notMeasured": [
+     "autotune",
+     "speculativeDecoding",
+     "longContextProfile",
+     "presets"
+    ]
+   },
+   "calls": [
+    "http://qa-pi.lan:8080/health",
+    "http://qa-pi.lan:8080/v1/models",
+    "http://qa-pi.lan:8080/props?model=qa-remote"
+   ]
+  },
+  {
+   "name": "models http 500",
+   "answers": {
+    "http://qa-pi.lan:8080/health": {
+     "status": 200
+    },
+    "http://qa-pi.lan:8080/v1/models": {
+     "status": 500
+    }
+   },
+   "ready": {
+    "ok": true
+   },
+   "row": {
+    "id": "machine:qa-m1",
+    "label": "Smart model’s machine (QA Pi)",
+    "baseUrl": "http://qa-pi.lan:8080/v1",
+    "apiKey": "",
+    "shared": true,
+    "contextTokens": 8192,
+    "machine": {
+     "id": "qa-m1",
+     "name": "QA Pi",
+     "role": "smart",
+     "port": 8080,
+     "model": "qa-remote"
+    }
+   },
+   "measured": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null,
+    "notMeasured": [
+     "autotune",
+     "speculativeDecoding",
+     "longContextProfile",
+     "presets"
+    ]
+   },
+   "calls": [
+    "http://qa-pi.lan:8080/health",
+    "http://qa-pi.lan:8080/v1/models",
+    "http://qa-pi.lan:8080/props?model=qa-remote"
+   ]
+  },
+  {
+   "name": "down 503",
+   "answers": {
+    "http://qa-pi.lan:8080/health": {
+     "status": 503
+    }
+   },
+   "ready": {
+    "ok": false,
+    "state": "down",
+    "code": "machineUnreachable",
+    "error": "Smart model’s machine (QA Pi) is unreachable: it answered HTTP 503. Check that it is on and serving qa-remote on port 8080, or move the Smart role back to this machine in Settings → Inference machines."
+   },
+   "row": {
+    "id": "machine:qa-m1",
+    "label": "Smart model’s machine (QA Pi)",
+    "baseUrl": "http://qa-pi.lan:8080/v1",
+    "apiKey": "",
+    "shared": true,
+    "contextTokens": 8192,
+    "machine": {
+     "id": "qa-m1",
+     "name": "QA Pi",
+     "role": "smart",
+     "port": 8080,
+     "model": "qa-remote"
+    }
+   },
+   "measured": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null,
+    "notMeasured": [
+     "autotune",
+     "speculativeDecoding",
+     "longContextProfile",
+     "presets"
+    ]
+   },
+   "calls": [
+    "http://qa-pi.lan:8080/health",
+    "http://qa-pi.lan:8080/v1/models",
+    "http://qa-pi.lan:8080/props?model=qa-remote"
+   ]
+  },
+  {
+   "name": "timeout",
+   "answers": {
+    "http://qa-pi.lan:8080/health": {
+     "error": "TimeoutError"
+    }
+   },
+   "ready": {
+    "ok": false,
+    "state": "unreachable",
+    "code": "machineUnreachable",
+    "error": "Smart model’s machine (QA Pi) is unreachable: no answer in time. Check that it is on and serving qa-remote on port 8080, or move the Smart role back to this machine in Settings → Inference machines."
+   },
+   "row": {
+    "id": "machine:qa-m1",
+    "label": "Smart model’s machine (QA Pi)",
+    "baseUrl": "http://qa-pi.lan:8080/v1",
+    "apiKey": "",
+    "shared": true,
+    "contextTokens": 8192,
+    "machine": {
+     "id": "qa-m1",
+     "name": "QA Pi",
+     "role": "smart",
+     "port": 8080,
+     "model": "qa-remote"
+    }
+   },
+   "measured": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null,
+    "notMeasured": [
+     "autotune",
+     "speculativeDecoding",
+     "longContextProfile",
+     "presets"
+    ]
+   },
+   "calls": [
+    "http://qa-pi.lan:8080/health",
+    "http://qa-pi.lan:8080/v1/models",
+    "http://qa-pi.lan:8080/props?model=qa-remote"
+   ]
+  },
+  {
+   "name": "not on this network",
+   "answers": {
+    "http://qa-pi.lan:8080/health": {
+     "error": "EPUBLICADDR"
+    }
+   },
+   "ready": {
+    "ok": false,
+    "state": "unreachable",
+    "code": "machineUnreachable",
+    "error": "Smart model’s machine (QA Pi) is unreachable: its address is not on this network. Check that it is on and serving qa-remote on port 8080, or move the Smart role back to this machine in Settings → Inference machines."
+   },
+   "row": {
+    "id": "machine:qa-m1",
+    "label": "Smart model’s machine (QA Pi)",
+    "baseUrl": "http://qa-pi.lan:8080/v1",
+    "apiKey": "",
+    "shared": true,
+    "contextTokens": 8192,
+    "machine": {
+     "id": "qa-m1",
+     "name": "QA Pi",
+     "role": "smart",
+     "port": 8080,
+     "model": "qa-remote"
+    }
+   },
+   "measured": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null,
+    "notMeasured": [
+     "autotune",
+     "speculativeDecoding",
+     "longContextProfile",
+     "presets"
+    ]
+   },
+   "calls": [
+    "http://qa-pi.lan:8080/health",
+    "http://qa-pi.lan:8080/v1/models",
+    "http://qa-pi.lan:8080/props?model=qa-remote"
+   ]
+  },
+  {
+   "name": "refused",
+   "answers": {
+    "http://qa-pi.lan:8080/health": {
+     "error": "ECONNREFUSED"
+    }
+   },
+   "ready": {
+    "ok": false,
+    "state": "unreachable",
+    "code": "machineUnreachable",
+    "error": "Smart model’s machine (QA Pi) is unreachable. Check that it is on and serving qa-remote on port 8080, or move the Smart role back to this machine in Settings → Inference machines."
+   },
+   "row": {
+    "id": "machine:qa-m1",
+    "label": "Smart model’s machine (QA Pi)",
+    "baseUrl": "http://qa-pi.lan:8080/v1",
+    "apiKey": "",
+    "shared": true,
+    "contextTokens": 8192,
+    "machine": {
+     "id": "qa-m1",
+     "name": "QA Pi",
+     "role": "smart",
+     "port": 8080,
+     "model": "qa-remote"
+    }
+   },
+   "measured": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null,
+    "notMeasured": [
+     "autotune",
+     "speculativeDecoding",
+     "longContextProfile",
+     "presets"
+    ]
+   },
+   "calls": [
+    "http://qa-pi.lan:8080/health",
+    "http://qa-pi.lan:8080/v1/models",
+    "http://qa-pi.lan:8080/props?model=qa-remote"
+   ]
+  },
+  {
+   "name": "not found",
+   "answers": {
+    "http://qa-pi.lan:8080/health": {
+     "error": "ENOTFOUND"
+    }
+   },
+   "ready": {
+    "ok": false,
+    "state": "unreachable",
+    "code": "machineUnreachable",
+    "error": "Smart model’s machine (QA Pi) is unreachable. Check that it is on and serving qa-remote on port 8080, or move the Smart role back to this machine in Settings → Inference machines."
+   },
+   "row": {
+    "id": "machine:qa-m1",
+    "label": "Smart model’s machine (QA Pi)",
+    "baseUrl": "http://qa-pi.lan:8080/v1",
+    "apiKey": "",
+    "shared": true,
+    "contextTokens": 8192,
+    "machine": {
+     "id": "qa-m1",
+     "name": "QA Pi",
+     "role": "smart",
+     "port": 8080,
+     "model": "qa-remote"
+    }
+   },
+   "measured": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null,
+    "notMeasured": [
+     "autotune",
+     "speculativeDecoding",
+     "longContextProfile",
+     "presets"
+    ]
+   },
+   "calls": [
+    "http://qa-pi.lan:8080/health",
+    "http://qa-pi.lan:8080/v1/models",
+    "http://qa-pi.lan:8080/props?model=qa-remote"
+   ]
+  },
+  {
+   "name": "redirect",
+   "answers": {
+    "http://qa-pi.lan:8080/health": {
+     "error": "redirect"
+    }
+   },
+   "ready": {
+    "ok": false,
+    "state": "unreachable",
+    "code": "machineUnreachable",
+    "error": "Smart model’s machine (QA Pi) is unreachable. Check that it is on and serving qa-remote on port 8080, or move the Smart role back to this machine in Settings → Inference machines."
+   },
+   "row": {
+    "id": "machine:qa-m1",
+    "label": "Smart model’s machine (QA Pi)",
+    "baseUrl": "http://qa-pi.lan:8080/v1",
+    "apiKey": "",
+    "shared": true,
+    "contextTokens": 8192,
+    "machine": {
+     "id": "qa-m1",
+     "name": "QA Pi",
+     "role": "smart",
+     "port": 8080,
+     "model": "qa-remote"
+    }
+   },
+   "measured": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null,
+    "notMeasured": [
+     "autotune",
+     "speculativeDecoding",
+     "longContextProfile",
+     "presets"
+    ]
+   },
+   "calls": [
+    "http://qa-pi.lan:8080/health",
+    "http://qa-pi.lan:8080/v1/models",
+    "http://qa-pi.lan:8080/props?model=qa-remote"
+   ]
+  },
+  {
+   "name": "props http 404",
+   "answers": {
+    "http://qa-pi.lan:8080/health": {
+     "status": 200
+    },
+    "http://qa-pi.lan:8080/v1/models": {
+     "status": 200,
+     "body": "{\"data\":[\"qa-remote\"]}"
+    },
+    "http://qa-pi.lan:8080/props?model=qa-remote": {
+     "status": 404
+    }
+   },
+   "ready": {
+    "ok": true
+   },
+   "row": {
+    "id": "machine:qa-m1",
+    "label": "Smart model’s machine (QA Pi)",
+    "baseUrl": "http://qa-pi.lan:8080/v1",
+    "apiKey": "",
+    "shared": true,
+    "contextTokens": 8192,
+    "machine": {
+     "id": "qa-m1",
+     "name": "QA Pi",
+     "role": "smart",
+     "port": 8080,
+     "model": "qa-remote"
+    }
+   },
+   "measured": {
+    "contextTokens": null,
+    "thinking": null,
+    "vision": null,
+    "notMeasured": [
+     "autotune",
+     "speculativeDecoding",
+     "longContextProfile",
+     "presets"
+    ]
+   },
+   "calls": [
+    "http://qa-pi.lan:8080/health",
+    "http://qa-pi.lan:8080/v1/models",
+    "http://qa-pi.lan:8080/props?model=qa-remote"
+   ]
+  }
+ ],
+ "connect": [
+  {
+   "kind": "EPUBLICADDR",
+   "text": "Code model’s machine (QA Pi) is unreachable: its address is not on this network. Check that it is on and serving qa-code on port 8080, or move the Code role back to this machine in Settings → Inference machines."
+  },
+  {
+   "kind": "redirect",
+   "text": "Code model’s machine (QA Pi) is unreachable: it answered with a redirect, which is never followed. Check that it is on and serving qa-code on port 8080, or move the Code role back to this machine in Settings → Inference machines."
+  },
+  {
+   "kind": "TimeoutError",
+   "text": "Code model’s machine (QA Pi) is unreachable: no answer in time. Check that it is on and serving qa-code on port 8080, or move the Code role back to this machine in Settings → Inference machines."
+  },
+  {
+   "kind": "other",
+   "text": "Code model’s machine (QA Pi) is unreachable. Check that it is on and serving qa-code on port 8080, or move the Code role back to this machine in Settings → Inference machines."
+  }
+ ],
+ "manual": [
+  {
+   "model": "qa-remote-a",
+   "catalogue": [
+    {
+     "name": "qa-local-s"
+    }
+   ],
+   "role": "smart",
+   "reads": 1
+  },
+  {
+   "model": "qa-remote-a",
+   "catalogue": [
+    {
+     "name": "qa-remote-a"
+    }
+   ],
+   "role": null,
+   "reads": 1
+  },
+  {
+   "model": "qa-remote-a",
+   "catalogue": null,
+   "role": "smart",
+   "reads": 1
+  },
+  {
+   "model": "qa-remote-v",
+   "catalogue": [],
+   "role": "vision",
+   "reads": 1
+  },
+  {
+   "model": "qa-local-s",
+   "catalogue": [],
+   "role": null,
+   "reads": 0
+  },
+  {
+   "model": "",
+   "catalogue": [],
+   "role": null,
+   "reads": 0
+  },
+  {
+   "model": "qa-remote-a",
+   "catalogue": "throws",
+   "role": null,
+   "reads": 1
+  }
+ ],
+ "roles": [
+  {
+   "roles": {
+    "fast": "qa-local-f",
+    "smart": "qa-local-s",
+    "creative": "qa-local-c"
+   },
+   "effective": {
+    "fast": "qa-local-f",
+    "smart": "qa-remote-a",
+    "creative": "qa-local-c",
+    "code": "qa-remote-a",
+    "vision": "qa-remote-v"
+   },
+   "local": {
+    "fast": "qa-local-f",
+    "creative": "qa-local-c"
+   }
+  },
+  {
+   "roles": {},
+   "effective": {
+    "smart": "qa-remote-a",
+    "code": "qa-remote-a",
+    "vision": "qa-remote-v"
+   },
+   "local": {}
+  },
+  {
+   "roles": null,
+   "effective": null,
+   "local": null
+  }
+ ],
+ "machineModels": [
+  {
+   "model": "qa-remote-a",
+   "machine": {
+    "id": "qa-m1",
+    "name": "QA Pi"
+   },
+   "roles": [
+    "smart",
+    "code"
+   ]
+  },
+  {
+   "model": "qa-remote-v",
+   "machine": {
+    "id": "qa-m2",
+    "name": "QA Rock"
+   },
+   "roles": [
+    "vision"
+   ]
+  }
+ ]
+}

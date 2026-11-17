@@ -20,7 +20,7 @@ const SKILLS_FIXTURE: &str = include_str!("fixtures/node-skills.v1.json");
 /// The chat.cjs lines the recorder runs (`record_route.cjs` cuts them between its two anchors):
 /// a change there must be reviewed against `src/route.rs` and these constants edited with it.
 const BLOCK_SHA256: &str = "7fb9214a180868047edd6a60163325a32a137e3f794d33be0878c25020ddaf1a";
-const BLOCK_LINES: [f64; 2] = [1408.0, 1428.0];
+const BLOCK_LINES: [f64; 2] = [1416.0, 1436.0];
 /// The model requests that spread `...sampling.params, ...thinkingOffFields` (in that order).
 const REQUEST_SITES: f64 = 4.0;
 
