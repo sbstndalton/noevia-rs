@@ -377,6 +377,27 @@ impl Reply {
     }
 }
 
+impl Reply {
+    /// The body as (lossy UTF-8) text when it fits in `cap` before the deadline, else `None`.
+    async fn text(mut self, cap: usize) -> Option<String> {
+        let deadline = self.deadline;
+        let read = async {
+            let mut body = Vec::new();
+            while let Some(chunk) = self.response.chunk().await.ok()? {
+                if body.len() + chunk.len() > cap {
+                    return None;
+                }
+                body.extend_from_slice(&chunk);
+            }
+            Some(body)
+        };
+        let body = tokio::time::timeout_at(deadline.into(), read)
+            .await
+            .ok()??;
+        Some(String::from_utf8_lossy(&body).into_owned())
+    }
+}
+
 /// The outbound client: no redirect followed, no environment proxy, the public roots (plus a QA
 /// run's synthetic root).
 fn build_client(qa_root: Option<&[u8]>) -> Option<reqwest::Client> {
@@ -457,12 +478,14 @@ enum Check {
     Unverified(&'static str, Option<u16>),
 }
 
+/// core storage-client.cjs `checkLogin`, plus (track S1, sbstndalton/noevia#2751) the space id a
+/// server reports for the address in its allprop reply ([`space_id`]); today's server reports none.
 async fn check_login(
     client: Option<&reqwest::Client>,
     base_url: &str,
     username: &str,
     secret: &str,
-) -> Check {
+) -> (Check, Option<String>) {
     let auth = basic(username, secret);
     let mut headers = vec![("Depth", "0"), ("Content-Type", "application/xml")];
     if !username.is_empty() {
@@ -471,20 +494,100 @@ async fn check_login(
     let url = format!("{}/", strip_slashes(base_url));
     let reply = match fetch(client, "PROPFIND", &url, &headers, None, CHECK_TIMEOUT).await {
         Ok(r) => r,
-        Err(Fetch::Timeout) => return Check::Unverified("timeout", None),
-        Err(Fetch::Redirect) => return Check::Unverified("redirect", None),
-        Err(Fetch::Network) => return Check::Unverified("network", None),
+        Err(Fetch::Timeout) => return (Check::Unverified("timeout", None), None),
+        Err(Fetch::Redirect) => return (Check::Unverified("redirect", None), None),
+        Err(Fetch::Network) => return (Check::Unverified("network", None), None),
     };
     let status = reply.status;
     let wait = retry_after(reply.retry_after.as_deref());
     let ok = reply.ok();
-    discard(reply);
-    match status {
+    let space = if status == 207 {
+        reply
+            .text(NEXTCLOUD_REPLY_CAP)
+            .await
+            .as_deref()
+            .and_then(space_id)
+    } else {
+        discard(reply);
+        None
+    };
+    let check = match status {
         401 => Check::Rejected,
         429 => Check::Throttled(wait),
         _ if ok || status == 207 => Check::Ok,
         _ => Check::Unverified("status", Some(status)),
+    };
+    (check, space)
+}
+
+/// The space id in a PROPFIND reply (`<oc:spaceid>`, any prefix), when there is exactly one and it
+/// has the shape `<storage id>$<space id>` (each 1-100 of `A-Za-z0-9 . _ -`).
+fn space_id(body: &str) -> Option<String> {
+    let found = dav_parse::element_texts(body, "spaceid", 2);
+    let [one] = found.as_slice() else {
+        return None;
+    };
+    let id = dav_parse::decode_xml_entities(js_trim(one));
+    let part = |p: &str| {
+        !p.is_empty()
+            && p.len() <= 100
+            && p.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+    };
+    let ok = id
+        .split_once('$')
+        .is_some_and(|(storage, space)| part(storage) && part(space));
+    ok.then_some(id)
+}
+
+/// The space address for the bare home address of the same server (track S1): `<prefix>/remote.php/
+/// dav/files/<user>` or `<prefix>/dav/files/<user>` whose `<user>` is the login name (percent-decoded,
+/// ASCII case ignored), or `<prefix>/remote.php/webdav`, becomes `<prefix>/dav/spaces/<id>` on the
+/// same origin; only a space address gets the storage client's check-first rule. `None` for anything
+/// else: a folder below the home (a share mounted there names its own space, so the id need not be
+/// the home's), another name in the user place, a prefix that itself holds a WebDAV path, a space
+/// address.
+fn space_address(base_url: &str, username: &str, id: &str) -> Option<String> {
+    let url = parse_url(strip_slashes(base_url))?;
+    if !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return None;
     }
+    let path = url.path();
+    let lower = path.to_ascii_lowercase();
+    let home = [
+        ("/remote.php/dav/files/", true),
+        ("/remote.php/webdav", false),
+        ("/dav/files/", true),
+    ]
+    .iter()
+    .filter_map(|(marker, user)| {
+        let at = lower.find(marker)?;
+        let tail = path.get(at + marker.len()..)?;
+        let ok = if *user {
+            !tail.is_empty()
+                && !tail.contains('/')
+                && dav_parse::decode_uri_component(tail)
+                    .is_some_and(|name| name.eq_ignore_ascii_case(username))
+        } else {
+            tail.is_empty()
+        };
+        ok.then_some(at)
+    })
+    .min()?;
+    let before = lower.get(..home)?;
+    if before.contains("/remote.php") || before.contains("/dav/") {
+        return None;
+    }
+    let prefix = path.get(..home)?;
+    Some(format!(
+        "{}://{}{prefix}/dav/spaces/{id}",
+        url.scheme(),
+        url_host(&url)
+    ))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1566,7 +1669,7 @@ async fn poll(ctx: &Arc<Ctx>, body: &JValue) -> Response<Body> {
         corpus_root = "Cowork/Diary".into();
     }
     // Same check as a manual save (#770): a refused login never replaces the working row.
-    let check = check_login(ctx.client(), &base_url, &login_name, &app_password).await;
+    let (check, _) = check_login(ctx.client(), &base_url, &login_name, &app_password).await;
     match check {
         Check::Rejected => {
             revoke().await;
@@ -1821,8 +1924,9 @@ async fn put_connection(ctx: &Arc<Ctx>, body: &JValue) -> Response<Body> {
     }
     let dav = matches!(body.get("kind").as_str(), Some("nextcloud" | "webdav"));
     let mut warning = None;
+    let mut space = None;
     if dav {
-        let check = check_login(
+        let (check, found) = check_login(
             ctx.client(),
             &js_string(body.get("baseUrl")),
             &js_string(body.get("username")),
@@ -1840,6 +1944,7 @@ async fn put_connection(ctx: &Arc<Ctx>, body: &JValue) -> Response<Body> {
             );
         }
         warning = warning_of(&check);
+        space = found;
     }
     let kind = match body.get("kind").as_str() {
         Some("nextcloud") => "nextcloud",
@@ -1847,9 +1952,32 @@ async fn put_connection(ctx: &Arc<Ctx>, body: &JValue) -> Response<Body> {
         Some("s3") => "s3",
         _ => "local",
     };
+    // Track S1: the home address on a server that names the space it is in is saved as that space.
+    let raw = or_empty(body.get("baseUrl"));
+    let typed = strip_slashes(&raw).to_string();
+    let base_url = space
+        .as_deref()
+        .and_then(|id| space_address(&typed, &or_empty(body.get("username")), id))
+        .unwrap_or_else(|| typed.clone());
+    let used = if base_url == typed {
+        body.clone()
+    } else {
+        let mut items = match body {
+            JValue::Obj(items) => items.clone(),
+            _ => Vec::new(),
+        };
+        // As typed, so a trailing slash still gets no proof (core compares the typed value).
+        let shown = if raw.ends_with('/') {
+            format!("{base_url}/")
+        } else {
+            base_url.clone()
+        };
+        js_json::wtf16::set(&mut items, "baseUrl", JValue::Str(shown));
+        JValue::Obj(items)
+    };
     let row = Row {
         kind,
-        base_url: strip_slashes(&or_empty(body.get("baseUrl"))).to_string(),
+        base_url,
         bucket: strip_slashes(&or_empty(body.get("bucket"))).to_string(),
         region: s3_sign::normalize_region(&or_empty(region)),
         username: or_empty(body.get("username")),
@@ -1861,7 +1989,7 @@ async fn put_connection(ctx: &Arc<Ctx>, body: &JValue) -> Response<Body> {
     };
     // A login that was just checked and accepted ends the hold even when the credentials are unchanged.
     if dav && warning.is_none() {
-        ctx.login_proven(body).await;
+        ctx.login_proven(&used).await;
     }
     let mut items = match saved {
         JValue::Obj(items) => items,
@@ -1904,6 +2032,82 @@ mod tests {
             ("", ""),
         ] {
             assert_eq!(nextcloud_server_root(raw), want, "{raw}");
+        }
+    }
+
+    #[test]
+    fn a_space_id_is_one_well_formed_spaceid_element() {
+        let one = |v: &str| {
+            format!("<d:multistatus xmlns:d=\"DAV:\" xmlns:oc=\"http://owncloud.org/ns\"><d:response><d:propstat><d:prop><oc:spaceid>{v}</oc:spaceid></d:prop></d:propstat></d:response></d:multistatus>")
+        };
+        assert_eq!(
+            space_id(&one("qa-storage$qa-space")).as_deref(),
+            Some("qa-storage$qa-space")
+        );
+        assert_eq!(space_id(&one(" a.b_c$D-1 ")).as_deref(), Some("a.b_c$D-1"));
+        for bad in [
+            "", "nodollar", "$x", "x$", "a$b$c", "a b$c", "a$b/c", "a$b%2F", "a$b!c",
+        ] {
+            assert_eq!(space_id(&one(bad)), None, "{bad}");
+        }
+        assert_eq!(space_id("<d:multistatus xmlns:d=\"DAV:\"/>"), None);
+        let twice = format!("{}{}", one("a$b"), one("a$b"));
+        assert_eq!(space_id(&twice), None);
+    }
+
+    #[test]
+    fn only_the_users_bare_home_address_maps_to_its_space() {
+        let id = "qa-storage$qa-space";
+        let space = |origin: &str| format!("{origin}/dav/spaces/qa-storage$qa-space");
+        for (typed, user, want) in [
+            (
+                "https://c.test/remote.php/dav/files/qa",
+                "qa",
+                Some(space("https://c.test")),
+            ),
+            (
+                "https://c.test/remote.php/dav/files/QA/",
+                "qa",
+                Some(space("https://c.test")),
+            ),
+            (
+                "https://c.test:8443/cloud/Remote.php/DAV/files/qa%40x.test",
+                "qa@x.test",
+                Some(space("https://c.test:8443/cloud")),
+            ),
+            (
+                "https://c.test/remote.php/webdav",
+                "qa",
+                Some(space("https://c.test")),
+            ),
+            (
+                "https://c.test/remote.php/webdav/",
+                "qa",
+                Some(space("https://c.test")),
+            ),
+            (
+                "https://c.test/dav/files/qa",
+                "qa",
+                Some(space("https://c.test")),
+            ),
+            ("https://c.test/remote.php/dav/files/qa/Sub", "qa", None),
+            ("https://c.test/remote.php/webdav/Shares/Team", "qa", None),
+            ("https://c.test/remote.php/dav/files/bob", "qa", None),
+            (
+                "https://c.test/remote.php/webdav/remote.php/dav/files/qa",
+                "qa",
+                None,
+            ),
+            ("https://c.test/x/dav/y/dav/files/qa", "qa", None),
+            ("https://c.test/remote.php/webdavx", "qa", None),
+            ("https://c.test/remote.php/dav/files/", "qa", None),
+            ("https://c.test/dav/spaces/qa-storage$qa-space", "qa", None),
+            ("https://c.test/other", "qa", None),
+            ("https://u:p@c.test/remote.php/dav/files/qa", "qa", None),
+            ("https://c.test/remote.php/dav/files/qa?x=1", "qa", None),
+            ("not a url", "qa", None),
+        ] {
+            assert_eq!(space_address(typed, user, id), want, "{typed}");
         }
     }
 

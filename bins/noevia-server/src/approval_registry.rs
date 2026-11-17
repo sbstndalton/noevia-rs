@@ -51,6 +51,23 @@ pub const MAX_TICKETS: usize = 4096;
 /// Outstanding invalidations plus in-flight checks reserve at most this many distinct chats.
 /// Admission stops rather than losing a fence when Node cannot acknowledge it.
 pub const MAX_INVALIDATIONS: usize = 64;
+/// The `tool_pending` fields a card keeps for another tab (#2936): what the card shows, never the binding.
+pub const CARD_FIELDS: &[&str] = &[
+    "id",
+    "index",
+    "name",
+    "args",
+    "target",
+    "targetKind",
+    "server",
+    "repeatOf",
+    "once",
+    "provenance",
+];
+/// The longest text field a kept card holds (a page save's draft fits; a larger card is not kept).
+pub const MAX_CARD_TEXT: usize = 256 * 1024;
+/// The largest kept card, all fields together.
+pub const MAX_CARD: usize = 300 * 1024;
 
 pub enum GrantUse {
     Ticket(Option<String>),
@@ -244,6 +261,8 @@ struct Pending {
     /// approvals.cjs `once` (#2446, #2559): approve_all on this question approves the one call and
     /// stores no grant.
     once: bool,
+    /// What the card shows (#2936, #2490): another or a reloaded tab of the chat shows the card again from it.
+    card: Option<Value>,
     expires: Instant,
     sender: Option<oneshot::Sender<Outcome>>,
     /// Taken by the one wait; `Some` until Node attaches.
@@ -371,6 +390,8 @@ pub struct OpenQuestion {
     pub kind: Kind,
     pub once: bool,
     pub expires_in: Duration,
+    /// The card's content, once the turn showed it ([`Registry::show`]).
+    pub card: Option<Value>,
 }
 
 /// Removes the question when Node's wait ends without an answer (its request was dropped).
@@ -455,6 +476,7 @@ impl Registry {
                 scope: q.scope.filter(|x| !x.is_empty()),
                 binding,
                 once: q.once,
+                card: None,
                 expires: now + self.timeout,
                 sender: Some(sender),
                 receiver: Some(receiver),
@@ -494,6 +516,7 @@ impl Registry {
                 kind: p.kind,
                 once: p.once,
                 expires_in: p.expires.saturating_duration_since(now),
+                card: p.card.clone(),
             })
             .collect();
         open.sort_by(|a, b| a.expires_in.cmp(&b.expires_in).then(a.id.cmp(&b.id)));
@@ -635,6 +658,48 @@ impl Registry {
         );
         guard.armed = false;
         Ok(outcome)
+    }
+
+    /// Keeps what the open question's card shows (#2936, #2490), for its owner's other or reloaded tab: the
+    /// fields [`CARD_FIELDS`] of the turn's `tool_pending` event, the text ones capped at [`MAX_CARD_TEXT`]
+    /// bytes each. False when there is no such open question of `user`'s, or the card is too large.
+    pub fn show(&self, user: &str, id: &str, event: &Value) -> bool {
+        let Value::Object(fields) = event else {
+            return false;
+        };
+        let mut card = serde_json::Map::new();
+        for (k, v) in fields {
+            if !CARD_FIELDS.contains(&k.as_str()) {
+                continue;
+            }
+            if v.as_str().is_some_and(|t| t.len() > MAX_CARD_TEXT) {
+                return false;
+            }
+            card.insert(k.clone(), v.clone());
+        }
+        if !serde_json::to_string(&card).is_ok_and(|t| t.len() <= MAX_CARD) {
+            return false;
+        }
+        let Ok(mut s) = self.state.lock() else {
+            return false;
+        };
+        match s.pending.get_mut(id) {
+            Some(p) if p.user == user && p.sender.is_some() && p.expires > Instant::now() => {
+                p.card = Some(Value::Object(card));
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `user`'s question `id` is still open (not answered, timed out or withdrawn).
+    pub fn is_open(&self, user: &str, id: &str) -> bool {
+        let now = Instant::now();
+        self.state.lock().is_ok_and(|s| {
+            s.pending
+                .get(id)
+                .is_some_and(|p| p.user == user && p.expires > now && p.sender.is_some())
+        })
     }
 
     /// Withdraws a question Node opened but will not wait for (its turn stopped first).
@@ -1112,6 +1177,46 @@ mod tests {
         assert_eq!(
             r.decide(OWNER, "y", "cloud", false, None),
             Err(DecideError::Missing)
+        );
+    }
+
+    /// #2936, #2490: the card's content is kept on its open question for the owner's other tab (only the card's
+    /// own fields, never another account's question), goes with the answer, and an oversized card is not kept.
+    #[tokio::test]
+    async fn a_shown_card_is_listed_for_its_owner_until_answered() {
+        let r = Arc::new(Registry::with_times(
+            None,
+            Duration::from_secs(2),
+            GRANT_TTL,
+        ));
+        r.open(write_q("w1", OWNER, Some("c1"), None, None))
+            .unwrap();
+        let event = json!({"type": "tool_pending", "id": "w1", "index": 0, "name": "project_write_file",
+            "args": "{\"path\":\"qa.md\"}", "target": "qa.md", "binding": {"secret": 1}});
+        assert!(!r.show(OTHER, "w1", &event), "another account's question");
+        assert!(!r.show(OWNER, "nope", &event));
+        assert!(r.show(OWNER, "w1", &event));
+        assert!(r.is_open(OWNER, "w1") && !r.is_open(OTHER, "w1"));
+        let listed = r.open_in(OWNER, "c1").unwrap();
+        assert_eq!(
+            listed.first().and_then(|q| q.card.clone()),
+            Some(json!({"id": "w1", "index": 0, "name": "project_write_file",
+                "args": "{\"path\":\"qa.md\"}", "target": "qa.md"}))
+        );
+        let big = json!({"id": "w1", "args": "x".repeat(MAX_CARD_TEXT + 1)});
+        assert!(!r.show(OWNER, "w1", &big), "too large to keep");
+        let waiter = {
+            let r = Arc::clone(&r);
+            tokio::spawn(async move { r.wait(OWNER, "w1").await })
+        };
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        r.decide(OWNER, "w1", "approve", false, None).unwrap();
+        assert_eq!(waiter.await.unwrap(), Ok(Outcome::Approve));
+        assert!(r.open_in(OWNER, "c1").unwrap().is_empty());
+        assert!(!r.is_open(OWNER, "w1"));
+        assert!(
+            !r.show(OWNER, "w1", &event),
+            "answered: nothing to keep it on"
         );
     }
 
