@@ -748,7 +748,7 @@ fn rust_answer(s: &str) -> Value {
         "fd": fixture::forbidden_fd(s),
         "uid0": fixture::ids_ok(s, "Uid:", "0"),
         "pid": fixture::pid_text_ok(fixture::js_trim(s)),
-        "zero": ["CapInh:", "CapPrm:", "CapEff:", "CapAmb:"].map(|f| fixture::test_multiline(s, &[Tok::Lit(f), Tok::Spaces, Tok::Zeros])),
+        "zero": (["CapInh:", "CapPrm:", "CapEff:", "CapAmb:"].map(|f| fixture::test_multiline(s, &[Tok::Lit(f), Tok::Spaces, Tok::Zeros]))),
         "mount": match fixture::copy_mount_options(s, "/verify/copy") {
             Ok(None) => Value::Null,
             Ok(Some(o)) => json!(o),

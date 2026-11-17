@@ -9,12 +9,15 @@ use docling_extract::{
 use std::collections::BTreeMap;
 
 #[derive(Default)]
+/// One picture row of a fake converted document.
+type Picture = (i64, Option<usize>, &'static str, &'static str);
+
 struct Doc {
     page_count: Option<i64>,
     converted: Vec<i64>,
     grouped: BTreeMap<i64, Vec<String>>,
     native: Option<BTreeMap<i64, String>>,
-    pictures: Option<Vec<(i64, Option<usize>, &'static str, &'static str)>>,
+    pictures: Option<Vec<Picture>>,
     png: Vec<Option<Vec<u8>>>,
     fail_convert: bool,
     calls: Vec<String>,
