@@ -20,6 +20,7 @@ pub mod reindex;
 pub mod server;
 pub mod storage_gate;
 pub mod workspace;
+pub mod workspace_ops;
 pub mod write;
 pub mod writes;
 

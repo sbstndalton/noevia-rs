@@ -32,7 +32,7 @@ use crate::workspace::{self, Reply};
 use crate::write::Writers;
 use crate::writes;
 use axum::body::Body;
-use axum::http::{HeaderMap, Method, Request, Response, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, Method, Request, Response, StatusCode};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -85,6 +85,8 @@ pub struct App {
     /// DIARY_CORPUS_WRITE_IMPL in Python: entries are written here only when Python itself uses
     /// the same native transforms ("rust").
     pub corpus_write_impl: String,
+    /// DIARY_RUST_WORKSPACE_OPS=on: POST /api/workspace-ops is served here (unset: Python).
+    pub workspace_ops: bool,
     pub writers: Writers,
     /// Native replay state; retrieval indexing has a separate Python lifecycle.
     pub recovered: Mutex<HashMap<String, Arc<Mutex<crate::recovery::State>>>>,
@@ -130,6 +132,7 @@ impl App {
             http: reqwest::Client::builder().build().unwrap_or_default(),
             export: cfg.workspace_export,
             corpus_write_impl: cfg.corpus_write_impl,
+            workspace_ops: std::env::var(crate::workspace_ops::SWITCH).is_ok_and(|v| v == "on"),
             writers: Writers::default(),
             recovered: Mutex::new(HashMap::new()),
             answer: cfg.answer,
@@ -247,6 +250,9 @@ pub enum Route {
     Directory,
     Append,
     Edit,
+    /// POST /api/workspace-ops (DIARY_RUST_WORKSPACE_OPS=on): DAV stat / delete / move / copy /
+    /// preserve, workspace_ops.py. A write route: every operation runs under the writer slot.
+    WorkspaceOps,
     /// Shift 4: POST /api/external-sources/import (a writer tenant's import of one external file,
     /// main mode: Python as the parent never forwards it).
     ExternalImport,
@@ -263,13 +269,19 @@ impl Route {
                 | Route::ReadFile
                 | Route::PutFile
                 | Route::Directory
+                | Route::WorkspaceOps
         )
     }
 
     pub fn write(self) -> bool {
         matches!(
             self,
-            Route::PutFile | Route::Directory | Route::Append | Route::Edit | Route::ExternalImport
+            Route::PutFile
+                | Route::Directory
+                | Route::Append
+                | Route::Edit
+                | Route::ExternalImport
+                | Route::WorkspaceOps
         )
     }
 }
@@ -288,6 +300,7 @@ pub fn route(method: &Method, path: &str) -> Option<Route> {
         ("POST", "/api/directory") => Some(Route::Directory),
         ("POST", "/api/entries/append") => Some(Route::Append),
         ("POST", "/api/entries/edit") => Some(Route::Edit),
+        ("POST", "/api/workspace-ops") => Some(Route::WorkspaceOps),
         ("POST", "/api/external-sources/import") => Some(Route::ExternalImport),
         _ => None,
     }
@@ -425,7 +438,11 @@ fn plan(app: &App, r: Route, headers: &HeaderMap, recovered: bool) -> Plan {
         | Route::Directory
         | Route::Append
         | Route::Edit
+        | Route::WorkspaceOps
         | Route::ExternalImport => {
+            if r == Route::WorkspaceOps && !app.workspace_ops {
+                return Plan::Decline;
+            }
             if r.write() && header_uid.is_empty() {
                 // The legacy (header-less) tenant's writes stay with Python.
                 return Plan::Decline;
@@ -875,7 +892,12 @@ async fn serve(
             let task = tokio::task::spawn_blocking(move || serve_corpus(&app2, r, &query, &tenant));
             task.await.unwrap_or_else(|_| internal_error())
         }
-        Route::PutFile | Route::Directory | Route::Append | Route::Edit | Route::ExternalImport => {
+        Route::PutFile
+        | Route::Directory
+        | Route::Append
+        | Route::Edit
+        | Route::WorkspaceOps
+        | Route::ExternalImport => {
             serve_write(app, r, &header_uid, asserted, &headers, tenant, write).await
         }
     }
@@ -957,8 +979,16 @@ async fn serve_write(
         Append(writes::AppendReq),
         Edit(writes::EditReq),
         Import(writes::ImportReq),
+        Workspace,
     }
     let op = match r {
+        Route::WorkspaceOps => {
+            // An `op` Python cannot hash is its 500: left to Python.
+            if crate::workspace_ops::named(&json).is_none() {
+                return decline();
+            }
+            Op::Workspace
+        }
         Route::PutFile => Op::File,
         Route::Directory => Op::Dir,
         Route::Append => match writes::append_validate(&json) {
@@ -1031,6 +1061,7 @@ async fn serve_write(
                     Err(_) => return writes::internal(),
                 }
                 let saved = match &op {
+                    Op::Workspace => workspace_ops_reply(&ctx, &json),
                     Op::File => writes::file_write(&ctx, &json),
                     Op::Dir => writes::directory_create(&ctx, &json),
                     Op::Append(req) => writes::append(&ctx, req),
@@ -1081,8 +1112,43 @@ async fn serve_write(
         reply
     });
     match task.await {
-        Ok(r) => reply(r),
+        Ok(saved) => {
+            // app.py answers a workspace operation's success with `Cache-Control: no-store`.
+            let no_store = r == Route::WorkspaceOps && matches!(saved, Reply::Json(200, _));
+            let mut resp = reply(saved);
+            if no_store {
+                resp.headers_mut()
+                    .insert("cache-control", HeaderValue::from_static("no-store"));
+            }
+            resp
+        }
         Err(_) => internal_error(),
+    }
+}
+
+/// POST /api/workspace-ops under the tenant's writer slot (workspace_ops.py `operate`, with
+/// app.py's guards around it): a non-`stat` operation waits for pending journal rows (409), and
+/// its index outbox is transferred once the operation committed.
+fn workspace_ops_reply(c: &writes::Ctx<'_>, json: &serde_json::Map<String, Value>) -> Reply {
+    let stat = crate::workspace_ops::named(json) == Some("stat");
+    if !stat {
+        match c.journal.unapplied(1) {
+            Ok(rows) if rows.is_empty() => {}
+            Ok(_) => return writes::detail(409, crate::workspace_ops::PENDING_JOURNAL),
+            Err(_) => return writes::internal(),
+        }
+    }
+    match crate::workspace_ops::run(c.reader.db_path(), c.layout, json) {
+        Ok(body) => {
+            if !stat {
+                // Python logs a failed transfer and keeps the 200: the outbox rows stay.
+                let _ = crate::reindex::drain_outbox(&c.journal);
+            }
+            Reply::Json(200, body)
+        }
+        Err(crate::workspace_ops::Fail::Op(status, message)) => writes::detail(status, &message),
+        Err(crate::workspace_ops::Fail::Busy) => Reply::Busy,
+        Err(crate::workspace_ops::Fail::Internal) => writes::internal(),
     }
 }
 

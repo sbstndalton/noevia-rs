@@ -43,7 +43,7 @@ fn json_reply<T: Serialize>(status: u16, value: &T) -> Reply {
     }
 }
 
-fn detail(status: u16, text: &str) -> Reply {
+pub(crate) fn detail(status: u16, text: &str) -> Reply {
     json_reply(status, &json!({ "detail": text }))
 }
 

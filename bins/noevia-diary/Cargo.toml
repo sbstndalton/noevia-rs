@@ -33,6 +33,7 @@ diary-core = { path = "../../crates/diary-core" }
 diary-answer = { path = "../../crates/diary-answer" }
 diary-retrieval = { path = "../../crates/diary-retrieval" }
 diary-operator = { path = "../../crates/diary-operator" }
+diary-workspace-rules = { path = "../../crates/diary-workspace-rules" }
 
 diary-index-transform = { path = "../../crates/diary-index-transform" }
 s3-sign = { path = "../../crates/s3-sign" }

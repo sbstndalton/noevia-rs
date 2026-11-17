@@ -2319,6 +2319,7 @@ dependencies = [
  "diary-retrieval",
  "diary-storage-backoff",
  "diary-workspace-export",
+ "diary-workspace-rules",
  "futures-util",
  "http-body",
  "http-body-util",
