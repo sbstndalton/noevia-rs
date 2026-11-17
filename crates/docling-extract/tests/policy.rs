@@ -8,10 +8,10 @@ use docling_extract::{
 };
 use std::collections::BTreeMap;
 
-#[derive(Default)]
 /// One picture row of a fake converted document.
 type Picture = (i64, Option<usize>, &'static str, &'static str);
 
+#[derive(Default)]
 struct Doc {
     page_count: Option<i64>,
     converted: Vec<i64>,
