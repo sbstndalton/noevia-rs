@@ -79,8 +79,14 @@ impl std::fmt::Display for Reason {
 fn js_space(ch: char) -> bool {
     matches!(
         ch,
-        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}'
-            | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
+        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
+            ..='\u{200a}'
+                | '\u{2028}'
+                | '\u{2029}'
+                | '\u{202f}'
+                | '\u{205f}'
+                | '\u{3000}'
+                | '\u{feff}'
     )
 }
 
@@ -91,7 +97,11 @@ pub fn read_lock(text: &str) -> BTreeMap<String, String> {
         let Some((key, rest)) = line.split_once('=') else {
             continue;
         };
-        if key.is_empty() || !key.bytes().all(|b| matches!(b, b'A'..=b'Z' | b'0'..=b'9' | b'_')) {
+        if key.is_empty()
+            || !key
+                .bytes()
+                .all(|b| matches!(b, b'A'..=b'Z' | b'0'..=b'9' | b'_'))
+        {
             continue;
         }
         // `(\S+)\s*$`: a non-empty run without whitespace, then only whitespace to the end of the line.
@@ -111,10 +121,16 @@ fn is_pin(text: &str) -> bool {
 
 /// The whole preflight over already-read inputs: `lock` is the lock file's bytes (an error = unreadable),
 /// `module` the module file's bytes.
-pub fn preflight(lock: std::io::Result<Vec<u8>>, module: std::io::Result<Vec<u8>>) -> Result<(), Reason> {
+pub fn preflight(
+    lock: std::io::Result<Vec<u8>>,
+    module: std::io::Result<Vec<u8>>,
+) -> Result<(), Reason> {
     let lock = lock.map_err(|_| Reason::Lock)?;
     let pins = read_lock(&String::from_utf8_lossy(&lock));
-    let expected = pins.get(LOCK_KEY).filter(|pin| is_pin(pin)).ok_or(Reason::Lock)?;
+    let expected = pins
+        .get(LOCK_KEY)
+        .filter(|pin| is_pin(pin))
+        .ok_or(Reason::Lock)?;
     let bytes = module.map_err(|_| Reason::Missing)?;
     if crate::hex(&Sha256::digest(&bytes)) != *expected {
         return Err(Reason::Checksum);
@@ -544,7 +560,11 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded, Malformed> {
                     if flags > 7 {
                         return Err(Malformed);
                     }
-                    let table = if active && explicit_table { s.u32()? as usize } else { 0 };
+                    let table = if active && explicit_table {
+                        s.u32()? as usize
+                    } else {
+                        0
+                    };
                     let offset = if active {
                         Some(const_expr(&mut s, all_globals, functions_so_far)?)
                     } else {
@@ -610,7 +630,10 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded, Malformed> {
                         1 => (0, None),
                         2 => {
                             let memory = s.u32()? as usize;
-                            (memory, Some(const_expr(&mut s, all_globals, functions_so_far)?))
+                            (
+                                memory,
+                                Some(const_expr(&mut s, all_globals, functions_so_far)?),
+                            )
                         }
                         _ => return Err(Malformed),
                     };
@@ -647,7 +670,10 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded, Malformed> {
     // Bounds of active segments against the initial sizes; an imported memory or table has no known size
     // here, which only matters for a module that imports (refused as `abi` before this is read).
     for (memory, at, len) in active_data {
-        let pages = memory.checked_sub(imported[2]).and_then(|i| memories.get(i)).copied();
+        let pages = memory
+            .checked_sub(imported[2])
+            .and_then(|i| memories.get(i))
+            .copied();
         let fits = pages.is_some_and(|pages| {
             // An i32.const offset is read as unsigned.
             let start = u64::from(at as u32);
@@ -656,7 +682,10 @@ pub fn decode(bytes: &[u8]) -> Result<Decoded, Malformed> {
         instantiable &= fits;
     }
     for (table, at, len) in active_elem {
-        let size = table.checked_sub(imported[1]).and_then(|i| tables.get(i)).copied();
+        let size = table
+            .checked_sub(imported[1])
+            .and_then(|i| tables.get(i))
+            .copied();
         let fits = size.is_some_and(|size| u64::from(at as u32).saturating_add(len) <= size);
         instantiable &= fits;
     }
@@ -674,11 +703,19 @@ mod tests {
 
     #[test]
     fn lock_lines_follow_the_javascript_pattern() {
-        let pins = read_lock("A=1\nB=2 \r\n C=3\nD =4\nE=5 x\nF=\nG=7\u{a0}\nH=8\u{85}\nA=9\nlower=1\n=0\nI==\n");
+        let pins = read_lock(
+            "A=1\nB=2 \r\n C=3\nD =4\nE=5 x\nF=\nG=7\u{a0}\nH=8\u{85}\nA=9\nlower=1\n=0\nI==\n",
+        );
         let pairs: Vec<(&str, &str)> = pins.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
         assert_eq!(
             pairs,
-            [("A", "9"), ("B", "2"), ("G", "7"), ("H", "8\u{85}"), ("I", "=")]
+            [
+                ("A", "9"),
+                ("B", "2"),
+                ("G", "7"),
+                ("H", "8\u{85}"),
+                ("I", "=")
+            ]
         );
     }
 
@@ -704,9 +741,18 @@ mod tests {
         assert_eq!(s(&[0x80, 0x80, 0x80, 0x80, 0x70]), Err(Malformed));
         assert_eq!(s(&[0x80, 0x80, 0x80, 0x80, 0x80, 0x00]), Err(Malformed));
         let s64 = |bytes: &[u8]| Cursor::new(bytes).sleb(64);
-        assert_eq!(s64(&[0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00]), Ok(i64::MAX));
-        assert_eq!(s64(&[0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x7f]), Ok(i64::MIN));
-        assert_eq!(s64(&[0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01]), Err(Malformed));
+        assert_eq!(
+            s64(&[0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00]),
+            Ok(i64::MAX)
+        );
+        assert_eq!(
+            s64(&[0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x7f]),
+            Ok(i64::MIN)
+        );
+        assert_eq!(
+            s64(&[0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01]),
+            Err(Malformed)
+        );
     }
 
     #[test]
@@ -717,9 +763,15 @@ mod tests {
         let gone = || Err(std::io::Error::from(std::io::ErrorKind::NotFound));
         assert_eq!(preflight(gone(), gone()), Err(Reason::Lock));
         assert_eq!(preflight(Ok(lock.clone()), gone()), Err(Reason::Missing));
-        assert_eq!(preflight(Ok(lock.clone()), Ok(b"x".to_vec())), Err(Reason::Checksum));
+        assert_eq!(
+            preflight(Ok(lock.clone()), Ok(b"x".to_vec())),
+            Err(Reason::Checksum)
+        );
         // An empty module decodes and imports nothing, but exports none of the ABI.
         assert_eq!(preflight(Ok(lock), Ok(module)), Err(Reason::Abi));
-        assert_eq!(Reason::Instantiate.to_string(), "the sandbox bridge (rust) failed (instantiate)");
+        assert_eq!(
+            Reason::Instantiate.to_string(),
+            "the sandbox bridge (rust) failed (instantiate)"
+        );
     }
 }

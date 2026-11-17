@@ -45,7 +45,12 @@ fn run_bin(args: &[&str], stdin: &[u8], env: &[(&str, &str)]) -> Outcome {
         .unwrap();
     // A child that refuses before reading stdin may close it first: a broken pipe is not a test failure.
     let written = child.stdin.take().unwrap().write_all(stdin);
-    assert!(written.is_ok() || written.as_ref().is_err_and(|e| e.kind() == std::io::ErrorKind::BrokenPipe));
+    assert!(
+        written.is_ok()
+            || written
+                .as_ref()
+                .is_err_and(|e| e.kind() == std::io::ErrorKind::BrokenPipe)
+    );
     let output = child.wait_with_output().unwrap();
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     if output.status.success() {
@@ -88,7 +93,10 @@ fn node(script: &str, args: &[&str], stdin: &[u8]) -> (bool, String) {
         .expect("node on PATH for the oracle");
     child.stdin.take().unwrap().write_all(stdin).unwrap();
     let output = child.wait_with_output().unwrap();
-    (output.status.success(), String::from_utf8_lossy(&output.stdout).trim().to_string())
+    (
+        output.status.success(),
+        String::from_utf8_lossy(&output.stdout).trim().to_string(),
+    )
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -268,8 +276,9 @@ fn data_segment(offset: u32, len: usize) -> Vec<u8> {
 fn wasm_cases() -> Vec<(&'static str, Vec<u8>, &'static str, Option<&'static str>)> {
     let good = abi_module();
     let mut cases: Vec<(&'static str, Vec<u8>, &'static str, Option<&'static str>)> = Vec::new();
-    let mut add =
-        |name: &'static str, bytes: Vec<u8>, reason: &'static str| cases.push((name, bytes, reason, Some(reason)));
+    let mut add = |name: &'static str, bytes: Vec<u8>, reason: &'static str| {
+        cases.push((name, bytes, reason, Some(reason)))
+    };
 
     add("abi module", good.build(), "ok");
     let mut m = good.clone();
@@ -284,15 +293,22 @@ fn wasm_cases() -> Vec<(&'static str, Vec<u8>, &'static str, Option<&'static str
     let mut m = good.clone();
     m.exports.retain(|(n, _, _)| n != "memory");
     m.exports.push(("memory".into(), 0, 0));
-    add("memory exported as a function (names only)", m.build(), "ok");
+    add(
+        "memory exported as a function (names only)",
+        m.build(),
+        "ok",
+    );
     let mut m = good.clone();
-    m.imports.push([name("env"), name("f"), vec![0x00, 0x01]].concat());
+    m.imports
+        .push([name("env"), name("f"), vec![0x00, 0x01]].concat());
     add("one function import", m.build(), "abi");
     let mut m = good.clone();
-    m.imports.push([name("env"), name("g"), vec![0x03, 0x7f, 0x00]].concat());
+    m.imports
+        .push([name("env"), name("g"), vec![0x03, 0x7f, 0x00]].concat());
     add("one global import", m.build(), "abi");
     let mut m = good.clone();
-    m.imports.push([name("env"), name("f"), vec![0x00, 0x09]].concat());
+    m.imports
+        .push([name("env"), name("f"), vec![0x00, 0x09]].concat());
     add("an import of a missing type", m.build(), "compile");
     let mut m = good.clone();
     m.header = b"\0asn\x01\0\0\0".to_vec();
@@ -320,12 +336,19 @@ fn wasm_cases() -> Vec<(&'static str, Vec<u8>, &'static str, Option<&'static str
     let mut m = good.clone();
     m.exports.push(("bad\u{fffd}".into(), 0, 1));
     let mut bytes = m.build();
-    let at = bytes.windows(3).position(|w| w == "\u{fffd}".as_bytes()).unwrap();
+    let at = bytes
+        .windows(3)
+        .position(|w| w == "\u{fffd}".as_bytes())
+        .unwrap();
     bytes[at] = 0xff;
     add("an export name that is not UTF-8", bytes, "compile");
     let mut m = good.clone();
     m.early.push(section(7, &vec_of(&[])));
-    add("a second export section, out of order", m.build(), "compile");
+    add(
+        "a second export section, out of order",
+        m.build(),
+        "compile",
+    );
     let mut m = good.clone();
     m.bodies.pop();
     add("one body fewer than functions", m.build(), "compile");
@@ -370,21 +393,35 @@ fn wasm_cases() -> Vec<(&'static str, Vec<u8>, &'static str, Option<&'static str
     add("a data segment ending at the memory end", m.build(), "ok");
     let mut m = good.clone();
     m.data.push(data_segment(65531, 6));
-    add("a data segment past the memory end", m.build(), "instantiate");
+    add(
+        "a data segment past the memory end",
+        m.build(),
+        "instantiate",
+    );
     let mut m = good.clone();
     m.data.push(vec![0x01, 0x03, 1, 2, 3]);
     add("a passive data segment", m.build(), "ok");
     let mut m = good.clone();
     m.data.push(vec![0x00, 0x41, 0x00, 0x0b, 0x05, 1, 2]);
-    add("a data segment shorter than its length", m.build(), "compile");
+    add(
+        "a data segment shorter than its length",
+        m.build(),
+        "compile",
+    );
     let mut m = good.clone();
     m.tables.push(vec![0x70, 0x00, 0x02]);
-    m.elements.push(vec![0x00, 0x41, 0x00, 0x0b, 0x02, 0x00, 0x01]);
+    m.elements
+        .push(vec![0x00, 0x41, 0x00, 0x0b, 0x02, 0x00, 0x01]);
     add("a table and an element segment", m.build(), "ok");
     let mut m = good.clone();
     m.tables.push(vec![0x70, 0x00, 0x02]);
-    m.elements.push(vec![0x00, 0x41, 0x01, 0x0b, 0x02, 0x00, 0x01]);
-    add("an element segment past the table end", m.build(), "instantiate");
+    m.elements
+        .push(vec![0x00, 0x41, 0x01, 0x0b, 0x02, 0x00, 0x01]);
+    add(
+        "an element segment past the table end",
+        m.build(),
+        "instantiate",
+    );
     let mut m = good.clone();
     m.tables.push(vec![0x70, 0x00, 0x02]);
     m.elements.push(vec![0x00, 0x41, 0x00, 0x0b, 0x01, 0x0a]);
@@ -401,19 +438,36 @@ fn wasm_cases() -> Vec<(&'static str, Vec<u8>, &'static str, Option<&'static str
     m.functions.push(1);
     m.bodies.push(vec![0x00, 0x0b]);
     m.start = Some(10);
-    cases.push(("a start function (refused, not run)", m.build(), "instantiate", Some("ok")));
+    cases.push((
+        "a start function (refused, not run)",
+        m.build(),
+        "instantiate",
+        Some("ok"),
+    ));
     let mut m = good.clone();
     m.bodies[0] = vec![0x00, 0x41, 0x00, 0x41, 0x00, 0x0b];
-    cases.push(("a body of the wrong type (not type-checked)", m.build(), "ok", None));
+    cases.push((
+        "a body of the wrong type (not type-checked)",
+        m.build(),
+        "ok",
+        None,
+    ));
     cases
 }
 
 fn sha_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// A case directory laid out like the image's /srv: loader (oracle only), lock, wasm/sandbox-bridge.wasm.
-fn bridge_dir(lock: Option<&[u8]>, module: Option<&[u8]>, core: Option<&Path>) -> tempfile::TempDir {
+fn bridge_dir(
+    lock: Option<&[u8]>,
+    module: Option<&[u8]>,
+    core: Option<&Path>,
+) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     if let Some(lock) = lock {
         std::fs::write(dir.path().join("sandbox-bridge.lock"), lock).unwrap();
@@ -437,7 +491,13 @@ fn rust_reason(dir: &Path) -> String {
     let lock = dir.join("sandbox-bridge.lock");
     let module = dir.join("wasm/sandbox-bridge.wasm");
     let out = run_bin(
-        &["bridge-wasm", "--lock", lock.to_str().unwrap(), "--wasm", module.to_str().unwrap()],
+        &[
+            "bridge-wasm",
+            "--lock",
+            lock.to_str().unwrap(),
+            "--wasm",
+            module.to_str().unwrap(),
+        ],
         b"",
         &[],
     );
@@ -446,7 +506,11 @@ fn rust_reason(dir: &Path) -> String {
     }
     let open = out.stderr.rfind('(').unwrap();
     let close = out.stderr.rfind(')').unwrap();
-    assert!(out.stderr.contains("the sandbox bridge (rust) failed ("), "{}", out.stderr);
+    assert!(
+        out.stderr.contains("the sandbox bridge (rust) failed ("),
+        "{}",
+        out.stderr
+    );
     out.stderr[open + 1..close].to_string()
 }
 
@@ -472,7 +536,11 @@ fn bridge_module_cases_match_the_loader() {
     let core = oracle_core();
     let mut checked = 0;
     for (name, module, ours, theirs) in wasm_cases() {
-        let dir = bridge_dir(Some(lock_for(&module).as_slice()), Some(module.as_slice()), core.as_deref());
+        let dir = bridge_dir(
+            Some(lock_for(&module).as_slice()),
+            Some(module.as_slice()),
+            core.as_deref(),
+        );
         assert_eq!(rust_reason(dir.path()), ours, "{name}");
         if core.is_some() {
             let node = node_reason(dir.path());
@@ -496,28 +564,138 @@ fn lock_and_file_cases_match_the_loader() {
     let pin = sha_hex(module);
     let other = "c".repeat(64);
     let lock_cases: Vec<(&str, Option<Vec<u8>>, Option<&[u8]>, &str)> = vec![
-        ("the pinned module", Some(lock_for(module)), Some(module), "ok"),
+        (
+            "the pinned module",
+            Some(lock_for(module)),
+            Some(module),
+            "ok",
+        ),
         ("no lock file", None, Some(module), "lock"),
         ("no module file", Some(lock_for(module)), None, "missing"),
-        ("a different module", Some(lock_for(b"other")), Some(module), "checksum"),
+        (
+            "a different module",
+            Some(lock_for(b"other")),
+            Some(module),
+            "checksum",
+        ),
         ("an empty lock", Some(Vec::new()), Some(module), "lock"),
-        ("no pin line", Some(b"NOEVIA_RS_REF=abc\n".to_vec()), Some(module), "lock"),
-        ("an uppercase pin", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={}\n", pin.to_uppercase()).into_bytes()), Some(module), "lock"),
-        ("a short pin", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={}\n", &pin[..63]).into_bytes()), Some(module), "lock"),
-        ("CRLF and trailing blanks", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin} \t\r\n").into_bytes()), Some(module), "ok"),
-        ("no final newline", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}").into_bytes()), Some(module), "ok"),
-        ("a trailing no-break space (JS \\s)", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\u{a0}\n").into_bytes()), Some(module), "ok"),
-        ("a trailing BOM character (JS \\s)", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\u{feff}\n").into_bytes()), Some(module), "ok"),
-        ("a trailing NEL (not JS \\s)", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\u{85}\n").into_bytes()), Some(module), "lock"),
-        ("a leading space", Some(format!(" SANDBOX_BRIDGE_WASM_SHA256={pin}\n").into_bytes()), Some(module), "lock"),
-        ("a BOM before the only line", Some(format!("\u{feff}SANDBOX_BRIDGE_WASM_SHA256={pin}\n").into_bytes()), Some(module), "lock"),
-        ("a space before =", Some(format!("SANDBOX_BRIDGE_WASM_SHA256 ={pin}\n").into_bytes()), Some(module), "lock"),
-        ("text after the value", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin} # pinned\n").into_bytes()), Some(module), "lock"),
-        ("a later line wins (bad)", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\nSANDBOX_BRIDGE_WASM_SHA256={other}\n").into_bytes()), Some(module), "checksum"),
-        ("a later line wins (good)", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={other}\nSANDBOX_BRIDGE_WASM_SHA256={pin}\n").into_bytes()), Some(module), "ok"),
-        ("a later malformed line is skipped", Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\nSANDBOX_BRIDGE_WASM_SHA256=\n").into_bytes()), Some(module), "ok"),
-        ("invalid UTF-8 elsewhere", Some([b"X=\xff\xfe\n".to_vec(), format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\n").into_bytes()].concat()), Some(module), "ok"),
-        ("a pin with an embedded = sign", Some(format!("SANDBOX_BRIDGE_WASM_SHA256=={pin}\n").into_bytes()), Some(module), "lock"),
+        (
+            "no pin line",
+            Some(b"NOEVIA_RS_REF=abc\n".to_vec()),
+            Some(module),
+            "lock",
+        ),
+        (
+            "an uppercase pin",
+            Some(format!("SANDBOX_BRIDGE_WASM_SHA256={}\n", pin.to_uppercase()).into_bytes()),
+            Some(module),
+            "lock",
+        ),
+        (
+            "a short pin",
+            Some(format!("SANDBOX_BRIDGE_WASM_SHA256={}\n", &pin[..63]).into_bytes()),
+            Some(module),
+            "lock",
+        ),
+        (
+            "CRLF and trailing blanks",
+            Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin} \t\r\n").into_bytes()),
+            Some(module),
+            "ok",
+        ),
+        (
+            "no final newline",
+            Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}").into_bytes()),
+            Some(module),
+            "ok",
+        ),
+        (
+            "a trailing no-break space (JS \\s)",
+            Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\u{a0}\n").into_bytes()),
+            Some(module),
+            "ok",
+        ),
+        (
+            "a trailing BOM character (JS \\s)",
+            Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\u{feff}\n").into_bytes()),
+            Some(module),
+            "ok",
+        ),
+        (
+            "a trailing NEL (not JS \\s)",
+            Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\u{85}\n").into_bytes()),
+            Some(module),
+            "lock",
+        ),
+        (
+            "a leading space",
+            Some(format!(" SANDBOX_BRIDGE_WASM_SHA256={pin}\n").into_bytes()),
+            Some(module),
+            "lock",
+        ),
+        (
+            "a BOM before the only line",
+            Some(format!("\u{feff}SANDBOX_BRIDGE_WASM_SHA256={pin}\n").into_bytes()),
+            Some(module),
+            "lock",
+        ),
+        (
+            "a space before =",
+            Some(format!("SANDBOX_BRIDGE_WASM_SHA256 ={pin}\n").into_bytes()),
+            Some(module),
+            "lock",
+        ),
+        (
+            "text after the value",
+            Some(format!("SANDBOX_BRIDGE_WASM_SHA256={pin} # pinned\n").into_bytes()),
+            Some(module),
+            "lock",
+        ),
+        (
+            "a later line wins (bad)",
+            Some(
+                format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\nSANDBOX_BRIDGE_WASM_SHA256={other}\n")
+                    .into_bytes(),
+            ),
+            Some(module),
+            "checksum",
+        ),
+        (
+            "a later line wins (good)",
+            Some(
+                format!("SANDBOX_BRIDGE_WASM_SHA256={other}\nSANDBOX_BRIDGE_WASM_SHA256={pin}\n")
+                    .into_bytes(),
+            ),
+            Some(module),
+            "ok",
+        ),
+        (
+            "a later malformed line is skipped",
+            Some(
+                format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\nSANDBOX_BRIDGE_WASM_SHA256=\n")
+                    .into_bytes(),
+            ),
+            Some(module),
+            "ok",
+        ),
+        (
+            "invalid UTF-8 elsewhere",
+            Some(
+                [
+                    b"X=\xff\xfe\n".to_vec(),
+                    format!("SANDBOX_BRIDGE_WASM_SHA256={pin}\n").into_bytes(),
+                ]
+                .concat(),
+            ),
+            Some(module),
+            "ok",
+        ),
+        (
+            "a pin with an embedded = sign",
+            Some(format!("SANDBOX_BRIDGE_WASM_SHA256=={pin}\n").into_bytes()),
+            Some(module),
+            "lock",
+        ),
     ];
     for (name, lock, module, expected) in lock_cases {
         let dir = bridge_dir(lock.as_deref(), module, core.as_deref());
@@ -531,23 +709,53 @@ fn lock_and_file_cases_match_the_loader() {
 #[test]
 fn bridge_module_path_follows_the_loader() {
     let module = abi_module().build();
-    let dir = bridge_dir(Some(lock_for(&module).as_slice()), Some(module.as_slice()), None);
+    let dir = bridge_dir(
+        Some(lock_for(&module).as_slice()),
+        Some(module.as_slice()),
+        None,
+    );
     let lock = dir.path().join("sandbox-bridge.lock");
     let lock = lock.to_str().unwrap();
     let module_path = dir.path().join("wasm/sandbox-bridge.wasm");
     let module_path = module_path.to_str().unwrap();
     // SANDBOX_BRIDGE_WASM names the module when --wasm is absent.
-    assert!(run_bin(&["bridge-wasm", "--lock", lock], b"", &[("SANDBOX_BRIDGE_WASM", module_path)]).ok);
+    assert!(
+        run_bin(
+            &["bridge-wasm", "--lock", lock],
+            b"",
+            &[("SANDBOX_BRIDGE_WASM", module_path)]
+        )
+        .ok
+    );
     // --wasm beats the variable.
-    assert!(run_bin(&["bridge-wasm", "--lock", lock, "--wasm", module_path], b"", &[("SANDBOX_BRIDGE_WASM", "/nonexistent")]).ok);
-    let missing = run_bin(&["bridge-wasm", "--lock", lock], b"", &[("SANDBOX_BRIDGE_WASM", "/nonexistent/x.wasm")]);
+    assert!(
+        run_bin(
+            &["bridge-wasm", "--lock", lock, "--wasm", module_path],
+            b"",
+            &[("SANDBOX_BRIDGE_WASM", "/nonexistent")]
+        )
+        .ok
+    );
+    let missing = run_bin(
+        &["bridge-wasm", "--lock", lock],
+        b"",
+        &[("SANDBOX_BRIDGE_WASM", "/nonexistent/x.wasm")],
+    );
     assert!(missing.stderr.contains("(missing)"), "{}", missing.stderr);
     // Empty means the image default, which does not exist here.
     if !Path::new("/srv/wasm/sandbox-bridge.wasm").exists() {
-        let default = run_bin(&["bridge-wasm", "--lock", lock], b"", &[("SANDBOX_BRIDGE_WASM", "")]);
+        let default = run_bin(
+            &["bridge-wasm", "--lock", lock],
+            b"",
+            &[("SANDBOX_BRIDGE_WASM", "")],
+        );
         assert!(default.stderr.contains("(missing)"), "{}", default.stderr);
     }
-    for bad in [&["bridge-wasm", "--lock"][..], &["bridge-wasm", "--other", "x"], &["bridge-wasm", "x"]] {
+    for bad in [
+        &["bridge-wasm", "--lock"][..],
+        &["bridge-wasm", "--other", "x"],
+        &["bridge-wasm", "x"],
+    ] {
         let out = run_bin(bad, b"", &[]);
         assert!(out.stderr.contains("usage:"), "{bad:?}: {}", out.stderr);
     }
@@ -581,22 +789,58 @@ fn capability_cases() -> Vec<(String, bool)> {
         (swap("65536", "65536.00000000000001"), true),
         (swap("65536", "65535"), false),
         (swap("65536", "\"65536\""), false),
-        (swap("\"source-capability\"", "\"source\\u002Dcapability\""), true),
-        (swap("\"source-capability\"", "\"Source-capability\""), false),
-        (swap("\"nativeVerifier\":true", "\"nativeVerifier\":1"), false),
+        (
+            swap("\"source-capability\"", "\"source\\u002Dcapability\""),
+            true,
+        ),
+        (
+            swap("\"source-capability\"", "\"Source-capability\""),
+            false,
+        ),
+        (
+            swap("\"nativeVerifier\":true", "\"nativeVerifier\":1"),
+            false,
+        ),
         (swap("\"oneShot\":true", "\"oneShot\":false"), false),
-        (swap("\"oneShot\":true", "\"oneShot\":false,\"oneShot\":true"), true),
-        (swap("\"oneShot\":true", "\"oneShot\":true,\"oneShot\":null"), false),
+        (
+            swap("\"oneShot\":true", "\"oneShot\":false,\"oneShot\":true"),
+            true,
+        ),
+        (
+            swap("\"oneShot\":true", "\"oneShot\":true,\"oneShot\":null"),
+            false,
+        ),
         (swap("requires-isolated-namespace-init", "ready"), false),
         (swap("[\"noevia-code-verify/1\",\"other/2\"]", "[]"), false),
-        (swap("[\"noevia-code-verify/1\",\"other/2\"]", "null"), false),
-        (swap("[\"noevia-code-verify/1\",\"other/2\"]", "{\"includes\":1}"), false),
+        (
+            swap("[\"noevia-code-verify/1\",\"other/2\"]", "null"),
+            false,
+        ),
+        (
+            swap("[\"noevia-code-verify/1\",\"other/2\"]", "{\"includes\":1}"),
+            false,
+        ),
         (swap("[\"noevia-code-verify/1\",\"other/2\"]", "7"), false),
-        (swap("[\"noevia-code-verify/1\",\"other/2\"]", "[\"noevia-code-verify/1 \"]"), false),
-        (swap("\"extra\":{\"a\":[1,2]}", "\"extra\":\"\\ud800\""), true),
-        (swap("\"extra\":{\"a\":[1,2]}", "\"__proto__\":{\"probe\":1}"), true),
+        (
+            swap(
+                "[\"noevia-code-verify/1\",\"other/2\"]",
+                "[\"noevia-code-verify/1 \"]",
+            ),
+            false,
+        ),
+        (
+            swap("\"extra\":{\"a\":[1,2]}", "\"extra\":\"\\ud800\""),
+            true,
+        ),
+        (
+            swap("\"extra\":{\"a\":[1,2]}", "\"__proto__\":{\"probe\":1}"),
+            true,
+        ),
         (swap("\"extra\":{\"a\":[1,2]}", "\"x\":1e400"), true),
-        (SHIPPED.replace("\"capabilities\"", "\"Capabilities\""), false),
+        (
+            SHIPPED.replace("\"capabilities\"", "\"Capabilities\""),
+            false,
+        ),
         (format!("{SHIPPED}x"), false),
         (format!("\u{feff}{SHIPPED}"), false),
         (format!("[{SHIPPED}]"), false),
@@ -615,17 +859,35 @@ fn capabilities_cases_match_the_recipe() {
     let core = oracle_core();
     let script = core.as_deref().map(dockerfile_script);
     for (text, expected) in capability_cases() {
-        assert_eq!(run_bin(&["capabilities"], text.as_bytes(), &[]).ok, expected, "{text}");
+        assert_eq!(
+            run_bin(&["capabilities"], text.as_bytes(), &[]).ok,
+            expected,
+            "{text}"
+        );
         if let Some(script) = &script {
-            assert_eq!(node(script, &[], text.as_bytes()).0, expected, "oracle: {text}");
+            assert_eq!(
+                node(script, &[], text.as_bytes()).0,
+                expected,
+                "oracle: {text}"
+            );
         }
     }
     // The fix (noevia#2846): a string is refused; the recipe's String.prototype.includes accepts it.
-    let substring = SHIPPED.replace("[\"noevia-code-verify/1\",\"other/2\"]", "\"x-noevia-code-verify/1-x\"");
+    let substring = SHIPPED.replace(
+        "[\"noevia-code-verify/1\",\"other/2\"]",
+        "\"x-noevia-code-verify/1-x\"",
+    );
     let out = run_bin(&["capabilities"], substring.as_bytes(), &[]);
-    assert!(!out.ok && out.stderr.contains("is not a list"), "{}", out.stderr);
+    assert!(
+        !out.ok && out.stderr.contains("is not a list"),
+        "{}",
+        out.stderr
+    );
     if let Some(script) = &script {
-        assert!(node(script, &[], substring.as_bytes()).0, "the reference's substring match (noevia#2846)");
+        assert!(
+            node(script, &[], substring.as_bytes()).0,
+            "the reference's substring match (noevia#2846)"
+        );
     }
 }
 
@@ -636,7 +898,11 @@ fn capabilities_reads_a_file_and_refuses_bad_usage() {
     std::fs::write(&file, SHIPPED).unwrap();
     assert!(run_bin(&["capabilities", file.to_str().unwrap()], b"", &[]).ok);
     let missing = run_bin(&["capabilities", "/nonexistent/caps.json"], b"", &[]);
-    assert!(missing.stderr.contains("could not be read"), "{}", missing.stderr);
+    assert!(
+        missing.stderr.contains("could not be read"),
+        "{}",
+        missing.stderr
+    );
     for bad in [&[][..], &["capabilities", "a", "b"], &["nope"]] {
         let out = run_bin(bad, b"", &[]);
         assert!(out.stderr.contains("usage:"), "{bad:?}: {}", out.stderr);
@@ -656,9 +922,17 @@ fn export(root: &str) -> Vec<u8> {
             .dir(&format!("{root}/crates"))
             .dir(&format!("{root}/crates/a"))
             .file(&format!("{root}/Cargo.toml"), b"[workspace]\n", 0o664)
-            .file(&format!("{root}/crates/a/lib.rs"), b"pub fn a() {}\n", 0o664)
+            .file(
+                &format!("{root}/crates/a/lib.rs"),
+                b"pub fn a() {}\n",
+                0o664,
+            )
             .dir(&format!("{root}/tools"))
-            .file(&format!("{root}/tools/build.sh"), b"#!/bin/sh\necho hi\n", 0o775)
+            .file(
+                &format!("{root}/tools/build.sh"),
+                b"#!/bin/sh\necho hi\n",
+                0o775,
+            )
             .symlink(&format!("{root}/link"), "Cargo.toml")
             .end(),
         1_700_000_000,
@@ -672,11 +946,19 @@ fn tree(root: &Path) -> std::collections::BTreeMap<String, (char, bool, Vec<u8>)
     while let Some(dir) = stack.pop() {
         for entry in std::fs::read_dir(&dir).unwrap() {
             let path = entry.unwrap().path();
-            let rel = path.strip_prefix(root).unwrap().to_str().unwrap().to_string();
+            let rel = path
+                .strip_prefix(root)
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .to_string();
             let meta = std::fs::symlink_metadata(&path).unwrap();
             if meta.file_type().is_symlink() {
                 let target = std::fs::read_link(&path).unwrap();
-                out.insert(rel, ('l', false, target.to_str().unwrap().as_bytes().to_vec()));
+                out.insert(
+                    rel,
+                    ('l', false, target.to_str().unwrap().as_bytes().to_vec()),
+                );
             } else if meta.is_dir() {
                 out.insert(rel, ('d', false, Vec::new()));
                 stack.push(path);
@@ -695,7 +977,13 @@ fn archive_run(archive: &[u8], reference: &str, sha: &str) -> (Outcome, tempfile
     std::fs::write(&file, archive).unwrap();
     let dest = dir.path().join("out");
     let out = run_bin(
-        &["archive", file.to_str().unwrap(), reference, sha, dest.to_str().unwrap()],
+        &[
+            "archive",
+            file.to_str().unwrap(),
+            reference,
+            sha,
+            dest.to_str().unwrap(),
+        ],
         b"",
         &[],
     );
@@ -710,8 +998,22 @@ fn archive_extracts_only_the_pinned_export() {
     assert!(out.ok, "{}", out.stderr);
     let got = tree(&dir.path().join("out"));
     let names: Vec<&str> = got.keys().map(String::as_str).collect();
-    assert_eq!(names, ["Cargo.toml", "crates", "crates/a", "crates/a/lib.rs", "link", "tools", "tools/build.sh"]);
-    assert_eq!(got["tools/build.sh"], ('f', true, b"#!/bin/sh\necho hi\n".to_vec()));
+    assert_eq!(
+        names,
+        [
+            "Cargo.toml",
+            "crates",
+            "crates/a",
+            "crates/a/lib.rs",
+            "link",
+            "tools",
+            "tools/build.sh"
+        ]
+    );
+    assert_eq!(
+        got["tools/build.sh"],
+        ('f', true, b"#!/bin/sh\necho hi\n".to_vec())
+    );
     assert_eq!(got["link"], ('l', false, b"Cargo.toml".to_vec()));
     assert!(!got["crates/a/lib.rs"].1);
 
@@ -723,14 +1025,56 @@ fn archive_extracts_only_the_pinned_export() {
         0,
     );
     let refusals: Vec<(&str, Vec<u8>, String, String, &str)> = vec![
-        ("another pin", archive.clone(), REF.into(), "0".repeat(64), "checksum mismatch"),
-        ("an uppercase pin", archive.clone(), REF.into(), pin.to_uppercase(), "invalid source checksum"),
-        ("a short pin", archive.clone(), REF.into(), pin[..63].to_string(), "invalid source checksum"),
-        ("a short ref", archive.clone(), REF[..12].to_string(), pin.clone(), "invalid source ref"),
-        ("another root", export("noevia-rs-main"), REF.into(), sha_hex(&export("noevia-rs-main")), ""),
-        ("not gzip at all", b"plain".to_vec(), REF.into(), sha_hex(b"plain"), ""),
+        (
+            "another pin",
+            archive.clone(),
+            REF.into(),
+            "0".repeat(64),
+            "checksum mismatch",
+        ),
+        (
+            "an uppercase pin",
+            archive.clone(),
+            REF.into(),
+            pin.to_uppercase(),
+            "invalid source checksum",
+        ),
+        (
+            "a short pin",
+            archive.clone(),
+            REF.into(),
+            pin[..63].to_string(),
+            "invalid source checksum",
+        ),
+        (
+            "a short ref",
+            archive.clone(),
+            REF[..12].to_string(),
+            pin.clone(),
+            "invalid source ref",
+        ),
+        (
+            "another root",
+            export("noevia-rs-main"),
+            REF.into(),
+            sha_hex(&export("noevia-rs-main")),
+            "",
+        ),
+        (
+            "not gzip at all",
+            b"plain".to_vec(),
+            REF.into(),
+            sha_hex(b"plain"),
+            "",
+        ),
         // Named difference: tar would create the missing parent; the export always has it.
-        ("a file without its directory", orphan.clone(), REF.into(), sha_hex(&orphan), "missing or non-directory source parent"),
+        (
+            "a file without its directory",
+            orphan.clone(),
+            REF.into(),
+            sha_hex(&orphan),
+            "missing or non-directory source parent",
+        ),
     ];
     for (name, data, reference, sha, text) in refusals {
         let (out, dir) = archive_run(&data, &reference, &sha);
@@ -743,13 +1087,28 @@ fn archive_extracts_only_the_pinned_export() {
     let file = dir.path().join("rs.tgz");
     std::fs::write(&file, &archive).unwrap();
     std::fs::create_dir(dir.path().join("out")).unwrap();
-    let out = run_bin(&["archive", file.to_str().unwrap(), REF, &pin, dir.path().join("out").to_str().unwrap()], b"", &[]);
+    let out = run_bin(
+        &[
+            "archive",
+            file.to_str().unwrap(),
+            REF,
+            &pin,
+            dir.path().join("out").to_str().unwrap(),
+        ],
+        b"",
+        &[],
+    );
     assert!(!out.ok);
 }
 
 #[test]
 fn archive_tree_matches_gnu_tar() {
-    if Command::new("tar").arg("--version").output().map(|o| o.status.success()) != Ok(true) {
+    if Command::new("tar")
+        .arg("--version")
+        .output()
+        .map(|o| o.status.success())
+        != Ok(true)
+    {
         println!("skipped: GNU tar is not installed");
         return;
     }
@@ -759,7 +1118,12 @@ fn archive_tree_matches_gnu_tar() {
     let reference = dir.path().join("tar");
     std::fs::create_dir(&reference).unwrap();
     let status = Command::new("tar")
-        .args(["-xzf", dir.path().join("rs.tgz").to_str().unwrap(), "--strip-components=1", "-C"])
+        .args([
+            "-xzf",
+            dir.path().join("rs.tgz").to_str().unwrap(),
+            "--strip-components=1",
+            "-C",
+        ])
         .arg(&reference)
         .status()
         .unwrap();

@@ -10,7 +10,10 @@ fn main() -> std::process::ExitCode {
     use std::path::Path;
     let mut args = std::env::args_os();
     let arg0 = args.next().unwrap_or_default();
-    let name = Path::new(&arg0).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = Path::new(&arg0)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     if name == fixture::HOLD_ARG0 {
         fixture::hold();
     }

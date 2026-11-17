@@ -2,7 +2,12 @@
 //! driven by tests/oracle/driver.py with the same fake engine as [`Fake`] here. Set
 //! DOCLING_EXTRACT_ORACLE to a services `docling/` directory (python3 on PATH, standard library only);
 //! with DOCLING_EXTRACT_ORACLE_REQUIRED=1 a missing oracle fails instead of skipping.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use docling_extract::raw::{extract_raw, RawConversion, RawPicture};
 use docling_extract::{extract, pystr, worker, ConvertCall, Converted, Engine, Picture, Settings};
@@ -64,8 +69,8 @@ impl Rng {
 }
 
 const TOKENS: [&str; 18] = [
-    "a", "Wort", " ", "  ", "\t", "\n", "\r\n", "\r", "\u{1c}", "\u{a0}", "\u{3000}", "ä", "😀", "|", "\u{7f}",
-    "\u{1f}", "\u{2028}", "\"\\",
+    "a", "Wort", " ", "  ", "\t", "\n", "\r\n", "\r", "\u{1c}", "\u{a0}", "\u{3000}", "ä", "😀",
+    "|", "\u{7f}", "\u{1f}", "\u{2028}", "\"\\",
 ];
 
 fn short_text(rng: &mut Rng) -> Value {
@@ -76,18 +81,35 @@ fn short_text(rng: &mut Rng) -> Value {
 fn text_spec(rng: &mut Rng) -> Value {
     match rng.below(10) {
         0..=5 => short_text(rng),
-        6..=8 => json!({"repeat": rng.pick(&["word ", "x", " \n", "äb\r\n"]), "times": rng.below(400)}),
+        6..=8 => {
+            json!({"repeat": rng.pick(&["word ", "x", " \n", "äb\r\n"]), "times": rng.below(400)})
+        }
         _ => Value::Null,
     }
 }
 
 fn extract_case(rng: &mut Rng) -> Value {
     let names = [
-        "a.pdf", "A.PDF", "b.docx", "c.png", "d.JPEG", "e.md", "noext", "trailing.", "x.y.Tif", "k.\u{212a}",
-        "s.csv", "f.html", "g.pdf.exe",
+        "a.pdf",
+        "A.PDF",
+        "b.docx",
+        "c.png",
+        "d.JPEG",
+        "e.md",
+        "noext",
+        "trailing.",
+        "x.y.Tif",
+        "k.\u{212a}",
+        "s.csv",
+        "f.html",
+        "g.pdf.exe",
     ];
     let name = *rng.pick(&names);
-    let path = if rng.chance(80) { format!("/tmp/in/input{}", docling_extract::suffix_of(name)) } else { "/tmp/in/raw".into() };
+    let path = if rng.chance(80) {
+        format!("/tmp/in/input{}", docling_extract::suffix_of(name))
+    } else {
+        "/tmp/in/raw".into()
+    };
     let pages = match rng.below(5) {
         0 => json!([1 + rng.below(4), 2 + rng.below(8)]),
         1 => json!([rng.below(3), rng.below(3)]),
@@ -101,7 +123,9 @@ fn extract_case(rng: &mut Rng) -> Value {
         3 => json!({"page_count": 0, "converted_pages": [count, count + 2]}),
         4 => json!({"page_count": -2, "converted_pages": null}),
         5 => json!({"page_count": null, "converted_pages": [-3]}),
-        _ => json!({"page_count": count, "converted_pages": (1..=count.min(3)).collect::<Vec<_>>()}),
+        _ => {
+            json!({"page_count": count, "converted_pages": (1..=count.min(3)).collect::<Vec<_>>()})
+        }
     };
     let mut grouped = serde_json::Map::new();
     if rng.chance(5) {
@@ -109,7 +133,10 @@ fn extract_case(rng: &mut Rng) -> Value {
     } else {
         for _ in 0..rng.below(7) {
             let page = rng.below(10) as i64 - 1;
-            let pieces: Vec<Value> = (0..1 + rng.below(3)).map(|_| text_spec(rng)).filter(|v| !v.is_null()).collect();
+            let pieces: Vec<Value> = (0..1 + rng.below(3))
+                .map(|_| text_spec(rng))
+                .filter(|v| !v.is_null())
+                .collect();
             grouped.insert(page.to_string(), Value::Array(pieces));
         }
     }
@@ -158,7 +185,9 @@ fn cap_cases() -> Vec<Value> {
     for n in 1..=11 {
         grouped.insert(n.to_string(), json!([big.clone()]));
     }
-    let many: Vec<Value> = (0..70).map(|i| json!({"page": 1, "image": format!("img{}", i % 2), "caption": " c ", "text": ""})).collect();
+    let many: Vec<Value> = (0..70)
+        .map(|i| json!({"page": 1, "image": format!("img{}", i % 2), "caption": " c ", "text": ""}))
+        .collect();
     let huge: Vec<Value> = (0..4).map(|_| json!({"page": 1, "image": "big", "caption": {"repeat": "é", "times": 400}, "text": {"repeat": "t", "times": 5000}})).collect();
     vec![
         json!({"path": "/tmp/in/input.pdf", "name": "a.pdf", "figures": false, "pages": null, "min_chars": 200,
@@ -183,12 +212,18 @@ fn spec_text(spec: &Value) -> String {
     match spec {
         Value::Null => String::new(),
         Value::String(text) => text.clone(),
-        other => other["repeat"].as_str().unwrap().repeat(other["times"].as_u64().unwrap() as usize),
+        other => other["repeat"]
+            .as_str()
+            .unwrap()
+            .repeat(other["times"].as_u64().unwrap() as usize),
     }
 }
 
 fn png_bytes(spec: &Value) -> Vec<u8> {
-    let (n, k) = (spec["len"].as_u64().unwrap() as usize, spec["seed"].as_u64().unwrap() as usize);
+    let (n, k) = (
+        spec["len"].as_u64().unwrap() as usize,
+        spec["seed"].as_u64().unwrap() as usize,
+    );
     (0..n).map(|i| ((i * 31 + k) % 256) as u8).collect()
 }
 
@@ -205,13 +240,21 @@ impl Engine for Fake<'_> {
 
     fn convert(&mut self, path: &str, call: &ConvertCall) -> Result<Converted<()>, ()> {
         let pages = call.pages.map_or(Value::Null, |(a, b)| json!([a, b]));
-        self.calls.push(json!(["convert", path, call.figures, pages]));
+        self.calls
+            .push(json!(["convert", path, call.figures, pages]));
         let convert = &self.case["convert"];
         if convert.get("raise").is_some() {
             return Err(());
         }
-        let page_count = if convert.get("bare").is_some() { None } else { convert["page_count"].as_i64() };
-        Ok(Converted { document: (), page_count })
+        let page_count = if convert.get("bare").is_some() {
+            None
+        } else {
+            convert["page_count"].as_i64()
+        };
+        Ok(Converted {
+            document: (),
+            page_count,
+        })
     }
 
     fn pages_from(&mut self, _: &()) -> Result<BTreeMap<i64, Vec<String>>, ()> {
@@ -222,12 +265,21 @@ impl Engine for Fake<'_> {
         }
         Ok(grouped
             .iter()
-            .map(|(n, pieces)| (n.parse().unwrap(), pieces.as_array().unwrap().iter().map(spec_text).collect()))
+            .map(|(n, pieces)| {
+                (
+                    n.parse().unwrap(),
+                    pieces.as_array().unwrap().iter().map(spec_text).collect(),
+                )
+            })
             .collect())
     }
 
     fn converted_pages(&mut self, _: &()) -> Vec<i64> {
-        self.case["convert"]["converted_pages"].as_array().map_or_else(Vec::new, |pages| pages.iter().map(|n| n.as_i64().unwrap()).collect())
+        self.case["convert"]["converted_pages"]
+            .as_array()
+            .map_or_else(Vec::new, |pages| {
+                pages.iter().map(|n| n.as_i64().unwrap()).collect()
+            })
     }
 
     fn native_text(&mut self, _: &str, numbers: &[i64]) -> Result<BTreeMap<i64, String>, ()> {
@@ -247,7 +299,9 @@ impl Engine for Fake<'_> {
 
     fn pictures_from(&mut self, _: &()) -> Result<Vec<Picture<String>>, ()> {
         self.calls.push(json!(["pictures_from"]));
-        let Some(pictures) = self.case["pictures"].as_array() else { return Err(()) };
+        let Some(pictures) = self.case["pictures"].as_array() else {
+            return Err(());
+        };
         Ok(pictures
             .iter()
             .map(|p| Picture {
@@ -270,9 +324,17 @@ impl Engine for Fake<'_> {
 }
 
 fn rust_answer(case: &Value) -> (Value, Option<String>) {
-    let mut fake = Fake { case, calls: Vec::new() };
-    let settings = Settings { native_fallback_min_chars: case["min_chars"].as_i64().unwrap(), ..Settings::default() };
-    let pages = case["pages"].as_array().map(|p| (p[0].as_i64().unwrap(), p[1].as_i64().unwrap()));
+    let mut fake = Fake {
+        case,
+        calls: Vec::new(),
+    };
+    let settings = Settings {
+        native_fallback_min_chars: case["min_chars"].as_i64().unwrap(),
+        ..Settings::default()
+    };
+    let pages = case["pages"]
+        .as_array()
+        .map(|p| (p[0].as_i64().unwrap(), p[1].as_i64().unwrap()));
     let outcome = extract(
         &mut fake,
         &settings,
@@ -284,11 +346,18 @@ fn rust_answer(case: &Value) -> (Value, Option<String>) {
     let (result, error, dumps) = match outcome {
         Ok(result) => {
             let framed = worker::ok(&result);
-            (serde_json::to_value(&result).unwrap(), Value::Null, Some(String::from_utf8(framed[4..].to_vec()).unwrap()))
+            (
+                serde_json::to_value(&result).unwrap(),
+                Value::Null,
+                Some(String::from_utf8(framed[4..].to_vec()).unwrap()),
+            )
         }
         Err(err) => (Value::Null, json!(err.message().unwrap_or("engine")), None),
     };
-    (json!({"result": result, "error": error, "calls": fake.calls}), dumps)
+    (
+        json!({"result": result, "error": error, "calls": fake.calls}),
+        dumps,
+    )
 }
 
 #[test]
@@ -307,31 +376,63 @@ fn extract_matches_python() {
         assert_eq!(got["calls"], want["calls"], "case {i}: calls");
         assert_eq!(got["result"], want["result"], "case {i}: result");
         // Same JSON text, key order and Python's escaping included.
-        assert_eq!(dumps.as_deref(), want.get("dumps").and_then(Value::as_str), "case {i}: frame text");
-        if want["error"].is_null() { ok += 1 } else { refused += 1 }
+        assert_eq!(
+            dumps.as_deref(),
+            want.get("dumps").and_then(Value::as_str),
+            "case {i}: frame text"
+        );
+        if want["error"].is_null() {
+            ok += 1
+        } else {
+            refused += 1
+        }
     }
-    assert!(ok > 150 && refused > 30, "case mix too thin: {ok} answered, {refused} refused");
-    eprintln!("{} extract cases equal to Python's ({ok} answered, {refused} refused)", cases.len());
+    assert!(
+        ok > 150 && refused > 30,
+        "case mix too thin: {ok} answered, {refused} refused"
+    );
+    eprintln!(
+        "{} extract cases equal to Python's ({ok} answered, {refused} refused)",
+        cases.len()
+    );
 }
 
 #[test]
 fn convert_limits_match_python() {
     let Some(dir) = oracle() else { return };
     let mut cases = Vec::new();
-    for path in ["/t/input.pdf", "/t/input.PDF", "/t/input.docx", "/t/raw", "/t/a.pdf.png"] {
+    for path in [
+        "/t/input.pdf",
+        "/t/input.PDF",
+        "/t/input.docx",
+        "/t/raw",
+        "/t/a.pdf.png",
+    ] {
         for figures in [false, true] {
             for pages in [Value::Null, json!([3, 9]), json!([0, 0])] {
                 for ranged in [96 * 1024 * 1024, 1000] {
-                    cases.push(json!({"path": path, "figures": figures, "pages": pages, "ranged": ranged}));
+                    cases.push(
+                        json!({"path": path, "figures": figures, "pages": pages, "ranged": ranged}),
+                    );
                 }
             }
         }
     }
     let answers = python(&dir, "convert", &Value::Array(cases.clone()));
     for (case, want) in cases.iter().zip(answers.as_array().unwrap()) {
-        let settings = Settings { ranged_file_size_cap: case["ranged"].as_i64().unwrap(), ..Settings::default() };
-        let pages = case["pages"].as_array().map(|p| (p[0].as_i64().unwrap(), p[1].as_i64().unwrap()));
-        let call = ConvertCall::new(&settings, case["path"].as_str().unwrap(), case["figures"].as_bool().unwrap(), pages);
+        let settings = Settings {
+            ranged_file_size_cap: case["ranged"].as_i64().unwrap(),
+            ..Settings::default()
+        };
+        let pages = case["pages"]
+            .as_array()
+            .map(|p| (p[0].as_i64().unwrap(), p[1].as_i64().unwrap()));
+        let call = ConvertCall::new(
+            &settings,
+            case["path"].as_str().unwrap(),
+            case["figures"].as_bool().unwrap(),
+            pages,
+        );
         let mut got = json!({
             "converter": if call.figures { "figures" } else { "plain" }, "path": case["path"],
             "page_range": [call.page_range.0, call.page_range.1], "max_file_size": call.max_file_size,
@@ -347,9 +448,33 @@ fn convert_limits_match_python() {
 fn env_ints_match_python() {
     let Some(dir) = oracle() else { return };
     let mut values: Vec<Value> = [
-        "", " ", "12", " +12\n", "-3", "0", "007", "1_000", "1__0", "_1", "1_", "+_1", "- 1", "+", "1.5", "0x10",
-        "\u{663}\u{660}", "\u{ff11}\u{ff12}", "\u{1d7ce}9", "\u{b2}", "9223372036854775807", "\u{1c}5\u{3000}",
-        "\u{a0}7", "5\u{200b}", "1e3", "٣_٣", "\u{1fbf5}",
+        "",
+        " ",
+        "12",
+        " +12\n",
+        "-3",
+        "0",
+        "007",
+        "1_000",
+        "1__0",
+        "_1",
+        "1_",
+        "+_1",
+        "- 1",
+        "+",
+        "1.5",
+        "0x10",
+        "\u{663}\u{660}",
+        "\u{ff11}\u{ff12}",
+        "\u{1d7ce}9",
+        "\u{b2}",
+        "9223372036854775807",
+        "\u{1c}5\u{3000}",
+        "\u{a0}7",
+        "5\u{200b}",
+        "1e3",
+        "٣_٣",
+        "\u{1fbf5}",
     ]
     .iter()
     .map(|s| json!(s))
@@ -366,20 +491,41 @@ fn env_ints_match_python() {
 fn character_tables_match_python() {
     let Some(dir) = oracle() else { return };
     let tables = python(&dir, "chars", &json!([]));
-    let space: Vec<u32> = tables["space"].as_array().unwrap().iter().map(|c| c.as_u64().unwrap() as u32).collect();
+    let space: Vec<u32> = tables["space"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c.as_u64().unwrap() as u32)
+        .collect();
     let decimal: Vec<(u32, u32)> = tables["decimal"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|pair| (pair[0].as_u64().unwrap() as u32, pair[1].as_u64().unwrap() as u32))
+        .map(|pair| {
+            (
+                pair[0].as_u64().unwrap() as u32,
+                pair[1].as_u64().unwrap() as u32,
+            )
+        })
         .collect();
     let chars = (0..0x11_0000u32).filter_map(char::from_u32);
-    let rust_space: Vec<u32> = chars.clone().filter(|&c| pystr::is_space(c)).map(u32::from).collect();
-    let rust_decimal: Vec<(u32, u32)> = chars.filter_map(|c| pystr::decimal(c).map(|d| (u32::from(c), d))).collect();
+    let rust_space: Vec<u32> = chars
+        .clone()
+        .filter(|&c| pystr::is_space(c))
+        .map(u32::from)
+        .collect();
+    let rust_decimal: Vec<(u32, u32)> = chars
+        .filter_map(|c| pystr::decimal(c).map(|d| (u32::from(c), d)))
+        .collect();
     assert_eq!(rust_space, space, "str.isspace");
     assert_eq!(rust_decimal, decimal, "int() of one character");
     // Unicode 15.0/15.1 = Python 3.12/3.13, the production docling image's interpreter is 3.12.
-    assert_eq!(decimal.len(), 680, "oracle python has Unicode {}; DECIMAL_ZEROS follows 15.0", tables["unicode"]);
+    assert_eq!(
+        decimal.len(),
+        680,
+        "oracle python has Unicode {}; DECIMAL_ZEROS follows 15.0",
+        tables["unicode"]
+    );
 }
 
 #[derive(Serialize)]
@@ -420,31 +566,60 @@ fn worker_frames_match_python() {
     let mut rng = Rng(7);
     for _ in 0..200 {
         let mut object = serde_json::Map::new();
-        object.insert("path".into(), json!(format!("/t/{}", rng.pick(&["x", "ü", "😀", "a b"]))));
+        object.insert(
+            "path".into(),
+            json!(format!("/t/{}", rng.pick(&["x", "ü", "😀", "a b"]))),
+        );
         if rng.chance(90) {
-            object.insert("name".into(), json!(*rng.pick(&["a.pdf", "b.png", "c", "\"q\".pdf"])));
+            object.insert(
+                "name".into(),
+                json!(*rng.pick(&["a.pdf", "b.png", "c", "\"q\".pdf"])),
+            );
         }
         if rng.chance(50) {
-            object.insert("figures".into(), rng.pick(&[json!(true), json!(false), json!(1), Value::Null]).clone());
+            object.insert(
+                "figures".into(),
+                rng.pick(&[json!(true), json!(false), json!(1), Value::Null])
+                    .clone(),
+            );
         }
         if rng.chance(60) {
             let a = rng.below(5) as i64 - 1;
             let b = rng.below(7) as i64 - 1;
-            object.insert("pages".into(), rng.pick(&[json!([a, b]), json!([a]), json!([a, b, 1]), json!([a as f64 + 0.5, b])]).clone());
+            object.insert(
+                "pages".into(),
+                rng.pick(&[
+                    json!([a, b]),
+                    json!([a]),
+                    json!([a, b, 1]),
+                    json!([a as f64 + 0.5, b]),
+                ])
+                .clone(),
+            );
         }
         lines.push(Value::Object(object).to_string());
     }
     let want = python(&dir, "request", &json!(lines));
     use base64::Engine as _;
-    let want = base64::engine::general_purpose::STANDARD.decode(want.as_str().unwrap()).unwrap();
+    let want = base64::engine::general_purpose::STANDARD
+        .decode(want.as_str().unwrap())
+        .unwrap();
     let mut got = worker::ready();
     for line in &lines {
         got.extend(match worker::parse_request(line.as_bytes()) {
-            Some(r) => worker::ok(&Echo { path: &r.path, name: &r.name, figures: r.figures, pages: r.pages.map(|(a, b)| [a, b]) }),
+            Some(r) => worker::ok(&Echo {
+                path: &r.path,
+                name: &r.name,
+                figures: r.figures,
+                pages: r.pages.map(|(a, b)| [a, b]),
+            }),
             None => worker::error(),
         });
     }
-    assert_eq!(String::from_utf8_lossy(&got), String::from_utf8_lossy(&want));
+    assert_eq!(
+        String::from_utf8_lossy(&got),
+        String::from_utf8_lossy(&want)
+    );
     assert_eq!(got, want);
 }
 
@@ -453,7 +628,9 @@ fn raw_of(case: &Value) -> RawConversion {
     use base64::Engine as _;
     let convert = &case["convert"];
     let texts = |map: &serde_json::Map<String, Value>| -> BTreeMap<i64, String> {
-        map.iter().map(|(n, spec)| (n.parse().unwrap(), spec_text(spec))).collect()
+        map.iter()
+            .map(|(n, spec)| (n.parse().unwrap(), spec_text(spec)))
+            .collect()
     };
     let native = case["native"].as_object().unwrap();
     let pictures = case["pictures"].as_array().map(|pictures| {
@@ -474,13 +651,26 @@ fn raw_of(case: &Value) -> RawConversion {
             .collect()
     });
     RawConversion {
-        page_count: if convert.get("bare").is_some() { None } else { convert["page_count"].as_i64() },
-        converted_pages: convert["converted_pages"].as_array().map_or_else(Vec::new, |pages| pages.iter().map(|n| n.as_i64().unwrap()).collect()),
+        page_count: if convert.get("bare").is_some() {
+            None
+        } else {
+            convert["page_count"].as_i64()
+        },
+        converted_pages: convert["converted_pages"]
+            .as_array()
+            .map_or_else(Vec::new, |pages| {
+                pages.iter().map(|n| n.as_i64().unwrap()).collect()
+            }),
         grouped: case["grouped"]
             .as_object()
             .unwrap()
             .iter()
-            .map(|(n, pieces)| (n.parse().unwrap(), pieces.as_array().unwrap().iter().map(spec_text).collect()))
+            .map(|(n, pieces)| {
+                (
+                    n.parse().unwrap(),
+                    pieces.as_array().unwrap().iter().map(spec_text).collect(),
+                )
+            })
             .collect(),
         native: (!native.contains_key("raise")).then(|| texts(native)),
         pictures,
@@ -496,7 +686,8 @@ fn raw_replies_give_the_same_answer() {
     cases.extend(cap_cases());
     let mut compared = 0;
     for (i, case) in cases.iter().enumerate() {
-        let failing_engine = case["convert"].get("raise").is_some() || case["grouped"].get("raise").is_some();
+        let failing_engine =
+            case["convert"].get("raise").is_some() || case["grouped"].get("raise").is_some();
         if case["native_all"].as_bool() == Some(true) || failing_engine {
             continue;
         }
@@ -504,8 +695,13 @@ fn raw_replies_give_the_same_answer() {
         if !direct["error"].is_null() {
             continue;
         }
-        let settings = Settings { native_fallback_min_chars: case["min_chars"].as_i64().unwrap(), ..Settings::default() };
-        let pages = case["pages"].as_array().map(|p| (p[0].as_i64().unwrap(), p[1].as_i64().unwrap()));
+        let settings = Settings {
+            native_fallback_min_chars: case["min_chars"].as_i64().unwrap(),
+            ..Settings::default()
+        };
+        let pages = case["pages"]
+            .as_array()
+            .map(|p| (p[0].as_i64().unwrap(), p[1].as_i64().unwrap()));
         let raw = extract_raw(
             raw_of(case),
             &settings,
@@ -515,7 +711,11 @@ fn raw_replies_give_the_same_answer() {
             pages,
         )
         .unwrap();
-        assert_eq!(serde_json::to_value(&raw).unwrap(), direct["result"], "case {i}: {case}");
+        assert_eq!(
+            serde_json::to_value(&raw).unwrap(),
+            direct["result"],
+            "case {i}: {case}"
+        );
         compared += 1;
     }
     assert!(compared > 100, "only {compared} cases compared");
@@ -529,7 +729,10 @@ fn raw_replies_give_the_same_answer() {
 fn python_raw_target_matches_python_extract() {
     let Some(dir) = oracle() else { return };
     if !std::path::Path::new(&dir).join("engine_raw.py").exists() {
-        assert!(std::env::var("DOCLING_EXTRACT_ORACLE_REQUIRED").as_deref() != Ok("1"), "{dir} has no engine_raw.py");
+        assert!(
+            std::env::var("DOCLING_EXTRACT_ORACLE_REQUIRED").as_deref() != Ok("1"),
+            "{dir} has no engine_raw.py"
+        );
         eprintln!("skipped: {dir} has no engine_raw.py");
         return;
     }
@@ -537,22 +740,35 @@ fn python_raw_target_matches_python_extract() {
     let mut cases: Vec<Value> = (0..600).map(|_| extract_case(&mut rng)).collect();
     cases.extend(cap_cases());
     cases.retain(|case| case["native_all"].as_bool() != Some(true));
-    let raw_cases: Vec<Value> = cases.iter().map(|case| {
-        let mut case = case.clone();
-        case["target"] = json!("raw");
-        case
-    }).collect();
+    let raw_cases: Vec<Value> = cases
+        .iter()
+        .map(|case| {
+            let mut case = case.clone();
+            case["target"] = json!("raw");
+            case
+        })
+        .collect();
     let direct = python(&dir, "extract", &Value::Array(cases.clone()));
     let raw = python(&dir, "extract", &Value::Array(raw_cases));
     let mut compared = 0;
-    for (i, ((case, want), reply)) in cases.iter().zip(direct.as_array().unwrap()).zip(raw.as_array().unwrap()).enumerate() {
+    for (i, ((case, want), reply)) in cases
+        .iter()
+        .zip(direct.as_array().unwrap())
+        .zip(raw.as_array().unwrap())
+        .enumerate()
+    {
         assert_eq!(reply["error"], want["error"], "case {i}: {case}");
         if !want["error"].is_null() {
             continue;
         }
         let parsed: RawConversion = serde_json::from_value(reply["result"].clone()).unwrap();
-        let settings = Settings { native_fallback_min_chars: case["min_chars"].as_i64().unwrap(), ..Settings::default() };
-        let pages = case["pages"].as_array().map(|p| (p[0].as_i64().unwrap(), p[1].as_i64().unwrap()));
+        let settings = Settings {
+            native_fallback_min_chars: case["min_chars"].as_i64().unwrap(),
+            ..Settings::default()
+        };
+        let pages = case["pages"]
+            .as_array()
+            .map(|p| (p[0].as_i64().unwrap(), p[1].as_i64().unwrap()));
         let got = extract_raw(
             parsed,
             &settings,
@@ -562,9 +778,17 @@ fn python_raw_target_matches_python_extract() {
             pages,
         )
         .unwrap();
-        assert_eq!(serde_json::to_value(&got).unwrap(), want["result"], "case {i}: {case}");
+        assert_eq!(
+            serde_json::to_value(&got).unwrap(),
+            want["result"],
+            "case {i}: {case}"
+        );
         let framed = worker::ok(&got);
-        assert_eq!(std::str::from_utf8(&framed[4..]).ok(), want["dumps"].as_str(), "case {i}: frame text");
+        assert_eq!(
+            std::str::from_utf8(&framed[4..]).ok(),
+            want["dumps"].as_str(),
+            "case {i}: frame text"
+        );
         compared += 1;
     }
     assert!(compared > 100, "only {compared} cases compared");

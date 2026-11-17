@@ -61,7 +61,13 @@ pub const SOURCE: &str = "/workspaces/synthetic";
 pub const TASK_ID: &str = "owned-qualification";
 pub const REVISION: f64 = 3.0;
 /// The protocol cases that talk to the socket directly.
-pub const RAW_MODES: [&str; 5] = ["malformed", "partial", "oversized", "disconnect", "shutdown"];
+pub const RAW_MODES: [&str; 5] = [
+    "malformed",
+    "partial",
+    "oversized",
+    "disconnect",
+    "shutdown",
+];
 /// The cases whose witness mount must not show an admitted operator command before the run.
 const WITNESSED: [&str; 4] = [
     "copy-deadline",
@@ -69,7 +75,12 @@ const WITNESSED: [&str; 4] = [
     "admission-witness-control",
     "admission-early-control",
 ];
-const REFUSED: [&str; 4] = ["bad-head", "unconfigured", "hostile-config", "copy-deadline"];
+const REFUSED: [&str; 4] = [
+    "bad-head",
+    "unconfigured",
+    "hostile-config",
+    "copy-deadline",
+];
 const CONNECT_RETRY: Duration = Duration::from_secs(15);
 const CONNECT_STEP: Duration = Duration::from_millis(50);
 const SOCKET_DEADLINE: Duration = Duration::from_secs(20);
@@ -134,7 +145,9 @@ impl Failure {
 impl fmt::Display for Failure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (self.name, self.code.as_deref()) {
-            ("AssertionError", Some(code)) => write!(f, "AssertionError [{code}]: {}", self.message),
+            ("AssertionError", Some(code)) => {
+                write!(f, "AssertionError [{code}]: {}", self.message)
+            }
             (name, _) => write!(f, "{name}: {}", self.message),
         }
     }
@@ -260,7 +273,9 @@ pub fn read_receipt(paths: &Paths) -> Result<JValue, Failure> {
         .custom_flags(flags.bits() as i32)
         .open(path)
         .map_err(|e| Failure::io(&e, "open", path))?;
-    let meta = file.metadata().map_err(|e| Failure::io(&e, "fstat", path))?;
+    let meta = file
+        .metadata()
+        .map_err(|e| Failure::io(&e, "fstat", path))?;
     ensure(meta.is_file(), "receipt is not a regular file")?;
     ensure(meta.nlink() == 1, "receipt has another link")?;
     ensure(meta.uid() == paths.receipt_owner.0, "receipt owner")?;
@@ -342,9 +357,7 @@ fn reader(mut stream: UnixStream, bytes: Arc<Mutex<Vec<u8>>>, events: mpsc::Send
                     Err(_) => MAX_RAW_ANSWER + 1,
                 };
                 if total > MAX_RAW_ANSWER {
-                    let _ = events.send(Event::Failed(Failure::assertion(
-                        "raw answer over 2 MiB",
-                    )));
+                    let _ = events.send(Event::Failed(Failure::assertion("raw answer over 2 MiB")));
                     return;
                 }
             }
@@ -495,7 +508,10 @@ fn raw_exchange(
     // `await closed`: a failure or the deadline before the close fails the case.
     while !matches!(wait(&events, deadline)?, Event::Closed) {}
     let empty = bytes.lock().map(|b| b.is_empty()).unwrap_or(false);
-    ensure(empty, "refusal/cancellation cannot return a passing measurement")
+    ensure(
+        empty,
+        "refusal/cancellation cannot return a passing measurement",
+    )
 }
 
 fn spawn_stdin(mut stdin: Box<dyn Read + Send>, events: mpsc::Sender<Event>) {
@@ -549,7 +565,11 @@ pub fn measured(mode: Option<&str>, head: Option<&str>, paths: &Paths) -> Result
     };
     let request = Request {
         task_id: TASK_ID,
-        repo: if m == "unconfigured" { "other" } else { "synthetic" },
+        repo: if m == "unconfigured" {
+            "other"
+        } else {
+            "synthetic"
+        },
         head_sha: target_head,
         revision: REVISION,
         verify_checkout: &checkout,

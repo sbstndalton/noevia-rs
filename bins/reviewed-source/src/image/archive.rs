@@ -36,7 +36,12 @@ pub fn root_of(reference: &str) -> String {
 }
 
 /// Check `data` against the pins and return its validated entries (nothing written).
-pub fn verify(data: &[u8], reference: &str, sha256: &str, limits: &Limits) -> Result<crate::Inspected, Refused> {
+pub fn verify(
+    data: &[u8],
+    reference: &str,
+    sha256: &str,
+    limits: &Limits,
+) -> Result<crate::Inspected, Refused> {
     if !is_ref(reference) {
         return Err(Refused("invalid source ref".into()));
     }
@@ -53,7 +58,12 @@ pub fn verify(data: &[u8], reference: &str, sha256: &str, limits: &Limits) -> Re
 }
 
 /// Read `file` (bounded), [`verify`] it, then write its tree into the fresh directory `destination`.
-pub fn extract_pinned(file: &Path, reference: &str, sha256: &str, destination: &Path) -> Result<(), Error> {
+pub fn extract_pinned(
+    file: &Path,
+    reference: &str,
+    sha256: &str,
+    destination: &Path,
+) -> Result<(), Error> {
     let limits = ARCHIVE_LIMITS;
     let data = read_bounded(std::fs::File::open(file)?, limits.max_archive)?;
     let inspected = verify(&data, reference, sha256, &limits)?;

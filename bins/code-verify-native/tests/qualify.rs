@@ -156,14 +156,30 @@ fn refuses_outside_the_owned_runner_before_any_docker_call() -> R<()> {
 
 #[test]
 fn a_bad_profile_starts_nothing() -> R<()> {
-    let good: Value = serde_json::from_str(&std::fs::read_to_string(fixture("qualify-profile.json"))?)?;
+    let good: Value =
+        serde_json::from_str(&std::fs::read_to_string(fixture("qualify-profile.json"))?)?;
     let edits: [(&str, Value); 6] = [
         ("/services/code-verify/privileged", Value::Bool(true)),
-        ("/services/code-verify/network_mode", Value::String("bridge".into())),
-        ("/services/code-verify/pids_limit", Value::String("256".into())),
-        ("/services/code-verify/cap_add", serde_json::json!(["SETUID"])),
-        ("/services/code-verify/environment/VERIFY_GIT_USER", Value::String("1002:0".into())),
-        ("/services/code-verify/mem_limit", Value::String("2g".into())),
+        (
+            "/services/code-verify/network_mode",
+            Value::String("bridge".into()),
+        ),
+        (
+            "/services/code-verify/pids_limit",
+            Value::String("256".into()),
+        ),
+        (
+            "/services/code-verify/cap_add",
+            serde_json::json!(["SETUID"]),
+        ),
+        (
+            "/services/code-verify/environment/VERIFY_GIT_USER",
+            Value::String("1002:0".into()),
+        ),
+        (
+            "/services/code-verify/mem_limit",
+            Value::String("2g".into()),
+        ),
     ];
     for (pointer, value) in edits {
         let mut bad = good.clone();
@@ -188,14 +204,27 @@ fn all_cases_pass_and_every_case_is_torn_down() -> R<()> {
     let core = fake_core(f._root.path())?;
     let out = run(&f, &[RUST], &core, None, true)?;
     let stdout = String::from_utf8(out.stdout)?;
-    assert_eq!(out.status.code(), Some(0), "{stdout}{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let lines: Vec<&str> = stdout.lines().collect();
     assert_eq!(
         lines.last().copied(),
         Some("Native verifier isolated Linux qualification: 22 PASS, 0 skipped")
     );
-    assert_eq!(lines.iter().filter(|l| l.starts_with("PASS native verifier ")).count(), 22);
-    assert!(lines.contains(&r#"{"case":"shutdown","result":"no-answer","workerSeen":true,"maximumTasks":262}"#));
+    assert_eq!(
+        lines
+            .iter()
+            .filter(|l| l.starts_with("PASS native verifier "))
+            .count(),
+        22
+    );
+    assert!(lines.contains(
+        &r#"{"case":"shutdown","result":"no-answer","workerSeen":true,"maximumTasks":262}"#
+    ));
     assert!(lines.contains(&"PASS native verifier root-gid"));
     let log = log(&f);
     assert_eq!(downs(&log), 22);
@@ -207,7 +236,10 @@ fn all_cases_pass_and_every_case_is_torn_down() -> R<()> {
             f.state.join(format!("config-{i}.json")),
         )?)?;
         let service = config.pointer("/services/code-verify").ok_or("service")?;
-        assert_eq!(service.get("image"), Some(&Value::String("noevia-code-sandbox:ci".into())));
+        assert_eq!(
+            service.get("image"),
+            Some(&Value::String("noevia-code-sandbox:ci".into()))
+        );
         assert!(service.get("build").is_none() && service.get("restart").is_none());
     }
     Ok(())
@@ -215,7 +247,12 @@ fn all_cases_pass_and_every_case_is_torn_down() -> R<()> {
 
 #[test]
 fn faults_fail_the_run_and_still_tear_down() -> R<()> {
-    for (fault, cases_up) in [("privileged", 1), ("client-exit", 1), ("top-error", 1), ("fewtasks", 22)] {
+    for (fault, cases_up) in [
+        ("privileged", 1),
+        ("client-exit", 1),
+        ("top-error", 1),
+        ("fewtasks", 22),
+    ] {
         let f = fake(None)?;
         let core = fake_core(f._root.path())?;
         let out = run(&f, &[RUST], &core, Some(fault), true)?;
@@ -242,10 +279,16 @@ fn normalise(log: &[Vec<String>], core: &Path) -> R<(Vec<String>, String, String
         .file_name()
         .and_then(|n| n.to_str())
         .ok_or("owned name")?;
-    let run_id = base.get(..base.len().saturating_sub(7)).ok_or("run id")?.to_owned();
+    let run_id = base
+        .get(..base.len().saturating_sub(7))
+        .ok_or("run id")?
+        .to_owned();
     let core = core.display().to_string();
     let fix = |a: &str| {
-        let a = a.replace(&owned, "<OWNED>").replace(&run_id, "<RUN>").replace(&core, "<CORE>");
+        let a = a
+            .replace(&owned, "<OWNED>")
+            .replace(&run_id, "<RUN>")
+            .replace(&core, "<CORE>");
         if a.len() == 40 && a.bytes().all(|b| b.is_ascii_hexdigit()) {
             "<HEAD>".to_owned()
         } else {
@@ -264,7 +307,9 @@ fn normalise(log: &[Vec<String>], core: &Path) -> R<(Vec<String>, String, String
     let mut i = 0;
     while i + 1 < out.len() {
         let swap = out.get(i).is_some_and(|l| l.starts_with("top "))
-            && out.get(i + 1).is_some_and(|l| l.starts_with("run --interactive "));
+            && out
+                .get(i + 1)
+                .is_some_and(|l| l.starts_with("run --interactive "));
         if swap {
             out.swap(i, i + 1);
         }
@@ -310,13 +355,23 @@ fn node_oracle_makes_the_same_calls() -> R<()> {
             .ok_or("oracle path")?,
     )?;
     let oracle = oracle.to_str().ok_or("oracle path")?.to_owned();
-    for fault in [None, Some("privileged"), Some("client-exit"), Some("fewtasks")] {
+    for fault in [
+        None,
+        Some("privileged"),
+        Some("client-exit"),
+        Some("fewtasks"),
+    ] {
         let js = fake(None)?;
         let rs = fake(None)?;
         let js_out = run(&js, &["node", &oracle], &core, fault, true)?;
         let rs_out = run(&rs, &[RUST], &core, fault, true)?;
         let ok = |o: &Output| o.status.code() == Some(0);
-        assert_eq!(ok(&js_out), ok(&rs_out), "{fault:?}: {}", String::from_utf8_lossy(&js_out.stderr));
+        assert_eq!(
+            ok(&js_out),
+            ok(&rs_out),
+            "{fault:?}: {}",
+            String::from_utf8_lossy(&js_out.stderr)
+        );
         assert_eq!(
             String::from_utf8_lossy(&js_out.stdout),
             String::from_utf8_lossy(&rs_out.stdout),

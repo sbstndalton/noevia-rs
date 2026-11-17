@@ -86,7 +86,11 @@ mod tests {
 
     #[test]
     fn unsupported_urls_are_unhealthy_without_a_connection() {
-        for url in ["https://127.0.0.1:8040/health", "ftp://h/", "127.0.0.1:8040"] {
+        for url in [
+            "https://127.0.0.1:8040/health",
+            "ftp://h/",
+            "127.0.0.1:8040",
+        ] {
             let (code, stderr) = run(&["healthcheck", url]);
             assert_eq!(code, Some(1), "{url}");
             assert_eq!(

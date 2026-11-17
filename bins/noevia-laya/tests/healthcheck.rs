@@ -1,4 +1,9 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 //! The compiled launcher's `healthcheck [URL]` against scripted loopback servers, and each
 //! scenario through the reference itself, the production image's
 //! `python -c "import urllib.request; urllib.request.urlopen('URL',timeout=3)"`: the binary must
@@ -91,19 +96,34 @@ fn closed_port() -> u16 {
 /// front's own answers (sensitivity-service: ready, loading/recovering).
 fn scenarios() -> Vec<(&'static str, Option<Vec<Reply>>, bool)> {
     vec![
-        ("ready", Some(vec![json("200 OK", r#"{"ready":true}"#)]), true),
+        (
+            "ready",
+            Some(vec![json("200 OK", r#"{"ready":true}"#)]),
+            true,
+        ),
         (
             "loading",
             Some(vec![json("503 Service Unavailable", r#"{"ready":false}"#)]),
             false,
         ),
         ("200 any body", Some(vec![json("200 OK", "not json")]), true),
-        ("204", Some(vec![Reply::Bytes("HTTP/1.1 204 No Content\r\n\r\n".into())]), true),
+        (
+            "204",
+            Some(vec![Reply::Bytes("HTTP/1.1 204 No Content\r\n\r\n".into())]),
+            true,
+        ),
         ("404", Some(vec![json("404 Not Found", "{}")]), false),
-        ("500", Some(vec![json("500 Internal Server Error", "{}")]), false),
+        (
+            "500",
+            Some(vec![json("500 Internal Server Error", "{}")]),
+            false,
+        ),
         (
             "redirect to ready",
-            Some(vec![redirect("/ready"), json("200 OK", r#"{"ready":true}"#)]),
+            Some(vec![
+                redirect("/ready"),
+                json("200 OK", r#"{"ready":true}"#),
+            ]),
             true,
         ),
         (
@@ -115,7 +135,11 @@ fn scenarios() -> Vec<(&'static str, Option<Vec<Reply>>, bool)> {
             false,
         ),
         ("closed without answer", Some(vec![Reply::Close]), false),
-        ("garbage", Some(vec![Reply::Bytes("nonsense\r\n\r\n".into())]), false),
+        (
+            "garbage",
+            Some(vec![Reply::Bytes("nonsense\r\n\r\n".into())]),
+            false,
+        ),
         (
             "HTTP/2 status line",
             Some(vec![Reply::Bytes("HTTP/2.0 200 OK\r\n\r\n".into())]),
@@ -152,7 +176,10 @@ fn exit_codes_follow_urlopen() {
             assert!(stderr.is_empty(), "{name}: {stderr}");
         } else {
             assert_eq!(output.status.code(), Some(1), "{name}: {stderr}");
-            assert!(stderr.starts_with("noevia-laya healthcheck: "), "{name}: {stderr}");
+            assert!(
+                stderr.starts_with("noevia-laya healthcheck: "),
+                "{name}: {stderr}"
+            );
             assert_eq!(stderr.lines().count(), 1, "{name}: {stderr}");
         }
         assert!(output.stdout.is_empty(), "{name}");
@@ -203,7 +230,10 @@ fn the_probe_never_starts_a_worker_or_reads_the_selector() {
     let python = directory.path().join("python");
     std::fs::write(
         &python,
-        format!("#!/bin/sh\nprintf '%s' \"$*\" > '{}'\nexit 17\n", marker.display()),
+        format!(
+            "#!/bin/sh\nprintf '%s' \"$*\" > '{}'\nexit 17\n",
+            marker.display()
+        ),
     )
     .unwrap();
     std::fs::set_permissions(&python, std::fs::Permissions::from_mode(0o700)).unwrap();
@@ -238,7 +268,11 @@ fn the_default_url_is_port_8040() {
         }
         let body = r#"{"ready":true}"#;
         let _ = stream.write_all(
-            format!("HTTP/1.0 200 OK\r\nContent-Length: {}\r\n\r\n{body}", body.len()).as_bytes(),
+            format!(
+                "HTTP/1.0 200 OK\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            )
+            .as_bytes(),
         );
         String::from_utf8(head).unwrap()
     });

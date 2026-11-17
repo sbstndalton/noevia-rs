@@ -37,20 +37,31 @@ pub fn parse_request(line: &[u8]) -> Option<Request> {
     let path = object.get("path")?.as_str()?.to_owned();
     let name = object.get("name")?.as_str()?.to_owned();
     let figures = object.get("figures") == Some(&Value::Bool(true));
-    let pages = match object.get("pages").and_then(Value::as_array).map(Vec::as_slice) {
+    let pages = match object
+        .get("pages")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+    {
         Some([first, last]) => match (first.as_i64(), last.as_i64()) {
             (Some(first), Some(last)) if first >= 1 && first <= last => Some((first, last)),
             _ => None,
         },
         _ => None,
     };
-    Some(Request { path, name, figures, pages })
+    Some(Request {
+        path,
+        name,
+        figures,
+        pages,
+    })
 }
 
 /// A reply frame: 4-byte big-endian length, then Python-`json.dumps`-shaped JSON.
 pub fn frame(json: &str) -> Vec<u8> {
     // Python's struct.pack refuses such a length and the worker sends the error frame instead.
-    let Ok(length) = u32::try_from(json.len()) else { return error() };
+    let Ok(length) = u32::try_from(json.len()) else {
+        return error();
+    };
     let mut out = Vec::with_capacity(json.len() + 4);
     out.extend_from_slice(&length.to_be_bytes());
     out.extend_from_slice(json.as_bytes());
@@ -129,11 +140,21 @@ mod tests {
         let read = |line: &str| parse_request(line.as_bytes());
         assert_eq!(
             read(r#"{"path":"/t/a.pdf","name":"a.pdf"}"#),
-            Some(Request { path: "/t/a.pdf".into(), name: "a.pdf".into(), figures: false, pages: None })
+            Some(Request {
+                path: "/t/a.pdf".into(),
+                name: "a.pdf".into(),
+                figures: false,
+                pages: None
+            })
         );
         let full = read(r#"{"path":"p","name":"n.pdf","figures":true,"pages":[2,5]}"#);
-        assert_eq!(full.map(|r| (r.figures, r.pages)), Some((true, Some((2, 5)))));
-        for pages in ["[2]", "[5,2]", "[0,3]", "[1.0,3]", "[true,3]", "[1,2,3]", "\"1-3\"", "null"] {
+        assert_eq!(
+            full.map(|r| (r.figures, r.pages)),
+            Some((true, Some((2, 5))))
+        );
+        for pages in [
+            "[2]", "[5,2]", "[0,3]", "[1.0,3]", "[true,3]", "[1,2,3]", "\"1-3\"", "null",
+        ] {
             let line = format!(r#"{{"path":"p","name":"n.pdf","pages":{pages}}}"#);
             assert_eq!(read(&line).and_then(|r| r.pages), None, "{pages}");
         }
@@ -141,11 +162,22 @@ mod tests {
             let line = format!(r#"{{"path":"p","name":"n.pdf","figures":{figures}}}"#);
             assert_eq!(read(&line).map(|r| r.figures), Some(false), "{figures}");
         }
-        for bad in ["", "\n", "[]", "{}", r#"{"path":"p"}"#, r#"{"path":1,"name":"n.pdf"}"#, r#"{"path":"p","name":null}"#] {
+        for bad in [
+            "",
+            "\n",
+            "[]",
+            "{}",
+            r#"{"path":"p"}"#,
+            r#"{"path":1,"name":"n.pdf"}"#,
+            r#"{"path":"p","name":null}"#,
+        ] {
             assert_eq!(read(bad), None, "{bad}");
         }
         // Last duplicate wins, as in json.loads.
-        assert_eq!(read(r#"{"path":"a","path":"b","name":"n"}"#).map(|r| r.path), Some("b".into()));
+        assert_eq!(
+            read(r#"{"path":"a","path":"b","name":"n"}"#).map(|r| r.path),
+            Some("b".into())
+        );
     }
 
     #[test]
@@ -158,6 +190,9 @@ mod tests {
         );
         assert_eq!(python_dumps("\"\u{7f}\""), "\"\\u007f\"");
         let framed = ok(&serde_json::json!({"n": 1}));
-        assert_eq!(framed, [&[0, 0, 0, 16][..], b"{\"ok\": {\"n\": 1}}"].concat());
+        assert_eq!(
+            framed,
+            [&[0, 0, 0, 16][..], b"{\"ok\": {\"n\": 1}}"].concat()
+        );
     }
 }

@@ -54,9 +54,14 @@ fn bridge_wasm(args: &[String]) -> Result<(), String> {
     }
     // `process.env.SANDBOX_BRIDGE_WASM || DEFAULT_WASM`: an empty value means the default.
     let module = module
-        .or_else(|| std::env::var("SANDBOX_BRIDGE_WASM").ok().filter(|v| !v.is_empty()))
+        .or_else(|| {
+            std::env::var("SANDBOX_BRIDGE_WASM")
+                .ok()
+                .filter(|v| !v.is_empty())
+        })
         .unwrap_or_else(|| DEFAULT_WASM.to_string());
-    wasm::preflight(std::fs::read(&lock), std::fs::read(&module)).map_err(|reason| reason.to_string())
+    wasm::preflight(std::fs::read(&lock), std::fs::read(&module))
+        .map_err(|reason| reason.to_string())
 }
 
 fn run(args: &[String]) -> Result<(), String> {
@@ -77,7 +82,10 @@ fn run(args: &[String]) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
-    let args: Result<Vec<String>, _> = std::env::args_os().skip(1).map(|arg| arg.into_string()).collect();
+    let args: Result<Vec<String>, _> = std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.into_string())
+        .collect();
     let outcome = match args {
         Ok(args) => run(&args),
         Err(_) => Err("arguments are not UTF-8".to_string()),

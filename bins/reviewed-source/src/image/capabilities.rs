@@ -38,7 +38,9 @@ impl std::fmt::Display for Refusal {
             Refusal::Syntax => f.write_str("capabilities are not JSON"),
             Refusal::NotObject => f.write_str("capabilities are not an object"),
             Refusal::Field(name) => write!(f, "capabilities field {name} does not match"),
-            Refusal::CapabilitiesString => f.write_str("capabilities field capabilities is not a list"),
+            Refusal::CapabilitiesString => {
+                f.write_str("capabilities field capabilities is not a list")
+            }
         }
     }
 }
@@ -104,10 +106,22 @@ mod tests {
         assert_eq!(check(&format!("\n{GOOD}\n")), Ok(()));
         assert_eq!(check(&with("requestMaxBytes", "6.5536e4")), Ok(()));
         assert_eq!(check(&with("requestMaxBytes", "65536.0")), Ok(()));
-        assert_eq!(check(&with("capabilities", "[1,null,\"noevia-code-verify/1\",{}]")), Ok(()));
+        assert_eq!(
+            check(&with(
+                "capabilities",
+                "[1,null,\"noevia-code-verify/1\",{}]"
+            )),
+            Ok(())
+        );
         assert_eq!(check(&with("probe", "\"source\\u002dcapability\"")), Ok(()));
         // Extra fields, a duplicate whose last value is right, and a lone surrogate elsewhere all pass.
-        assert_eq!(check(&GOOD.replace("{\"probe\"", "{\"x\":\"\\udc00\",\"oneShot\":false,\"probe\"")), Ok(()));
+        assert_eq!(
+            check(&GOOD.replace(
+                "{\"probe\"",
+                "{\"x\":\"\\udc00\",\"oneShot\":false,\"probe\""
+            )),
+            Ok(())
+        );
     }
 
     #[test]
@@ -130,7 +144,11 @@ mod tests {
             ("capabilities", "[[\"noevia-code-verify/1\"]]"),
             ("capabilities", "{\"0\":\"noevia-code-verify/1\"}"),
         ] {
-            assert_eq!(check(&with(field, value)), Err(Refusal::Field(field)), "{field}={value}");
+            assert_eq!(
+                check(&with(field, value)),
+                Err(Refusal::Field(field)),
+                "{field}={value}"
+            );
         }
     }
 

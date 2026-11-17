@@ -2,13 +2,13 @@
 //! These routines do not establish execution, isolation, cleanup or measured-report authority.
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
-/// Host half of the isolated CI qualification (port of core qualify-native-verifier.cjs).
-#[cfg(unix)]
-pub mod qualify;
 /// The qualification's in-container synthetic command and Git wrapper (port of core
 /// native-verifier-command.cjs, -output.cjs and -git-wrapper.cjs).
 #[cfg(target_os = "linux")]
 pub mod fixture;
+/// Host half of the isolated CI qualification (port of core qualify-native-verifier.cjs).
+#[cfg(unix)]
+pub mod qualify;
 
 pub const MAX_REQUEST_BYTES: usize = 64 * 1024;
 pub const MAX_TAIL_BYTES: usize = 256 * 1024;

@@ -28,7 +28,10 @@ impl Value {
         match self {
             Value::Object(members) => {
                 let wanted: Vec<u16> = key.encode_utf16().collect();
-                members.iter().find(|(name, _)| *name == wanted).map(|(_, value)| value)
+                members
+                    .iter()
+                    .find(|(name, _)| *name == wanted)
+                    .map(|(_, value)| value)
             }
             _ => None,
         }
@@ -206,7 +209,10 @@ impl Parser<'_> {
         let lexeme = std::str::from_utf8(self.bytes.get(start..self.at).ok_or(SyntaxError)?)
             .map_err(|_| SyntaxError)?;
         // Overflow gives ±infinity and underflow ±0, as in JavaScript.
-        lexeme.parse::<f64>().map(Value::Number).map_err(|_| SyntaxError)
+        lexeme
+            .parse::<f64>()
+            .map(Value::Number)
+            .map_err(|_| SyntaxError)
     }
 
     fn hex4(&mut self) -> Result<u16, SyntaxError> {
@@ -229,7 +235,8 @@ impl Parser<'_> {
         loop {
             let start = self.at;
             // Copy the run up to the next quote, backslash or control byte as text.
-            while matches!(self.peek(), Some(byte) if byte != b'"' && byte != b'\\' && byte >= 0x20) {
+            while matches!(self.peek(), Some(byte) if byte != b'"' && byte != b'\\' && byte >= 0x20)
+            {
                 self.at += 1;
             }
             let run = std::str::from_utf8(self.bytes.get(start..self.at).ok_or(SyntaxError)?)
@@ -274,7 +281,10 @@ mod tests {
         assert_eq!(parse("6.5536e4"), Ok(Value::Number(65536.0)));
         assert_eq!(parse("1e400"), Ok(Value::Number(f64::INFINITY)));
         assert_eq!(parse("\"\\ud800\""), Ok(Value::String(vec![0xd800])));
-        assert_eq!(parse("\"\\u00e9\u{e9}\""), Ok(Value::String(units("\u{e9}\u{e9}"))));
+        assert_eq!(
+            parse("\"\\u00e9\u{e9}\""),
+            Ok(Value::String(units("\u{e9}\u{e9}")))
+        );
         assert_eq!(parse("[]"), Ok(Value::Array(Vec::new())));
         assert_eq!(
             parse("{\"a\":1,\"b\":2,\"a\":3}"),
@@ -283,15 +293,40 @@ mod tests {
                 (units("b"), Value::Number(2.0)),
             ]))
         );
-        assert_eq!(parse("{\"__proto__\":null}").map(|v| v.get("__proto__").cloned()), Ok(Some(Value::Null)));
+        assert_eq!(
+            parse("{\"__proto__\":null}").map(|v| v.get("__proto__").cloned()),
+            Ok(Some(Value::Null))
+        );
     }
 
     #[test]
     fn refuses_what_json_parse_refuses() {
         for text in [
-            "", " ", "\u{feff}{}", "\u{a0}1", "01", "1.", ".5", "+1", "1e", "-", "NaN", "Infinity", "[1,]",
-            "{\"a\":1,}", "{a:1}", "'a'", "\"a\nb\"", "\"\\x41\"", "\"\\u12\"", "tru", "nulls", "[1] [2]",
-            "{\"a\" 1}", "\"open", "\u{b}1",
+            "",
+            " ",
+            "\u{feff}{}",
+            "\u{a0}1",
+            "01",
+            "1.",
+            ".5",
+            "+1",
+            "1e",
+            "-",
+            "NaN",
+            "Infinity",
+            "[1,]",
+            "{\"a\":1,}",
+            "{a:1}",
+            "'a'",
+            "\"a\nb\"",
+            "\"\\x41\"",
+            "\"\\u12\"",
+            "tru",
+            "nulls",
+            "[1] [2]",
+            "{\"a\" 1}",
+            "\"open",
+            "\u{b}1",
         ] {
             assert_eq!(parse(text), Err(SyntaxError), "{text:?}");
         }

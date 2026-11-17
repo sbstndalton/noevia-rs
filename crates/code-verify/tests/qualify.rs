@@ -14,8 +14,8 @@
 )]
 
 use code_verify::qualify::{
-    self, assert_final_admission, assert_not_admitted, assert_refusal, measured_nonce,
-    raw_request, Paths,
+    self, assert_final_admission, assert_not_admitted, assert_refusal, measured_nonce, raw_request,
+    Paths,
 };
 use js_json::{wtf16, JValue};
 use std::fs;
@@ -96,14 +96,19 @@ fn acceptance_gates_match_hand_verdicts_and_node() {
     fs::write(admitted.join("operator-started"), "{}").unwrap();
     let dangling = tree.path().join("dangling");
     fs::create_dir(&dangling).unwrap();
-    std::os::unix::fs::symlink(tree.path().join("nowhere"), dangling.join("operator-started"))
-        .unwrap();
+    std::os::unix::fs::symlink(
+        tree.path().join("nowhere"),
+        dangling.join("operator-started"),
+    )
+    .unwrap();
     let file = tree.path().join("file");
     fs::write(&file, "x").unwrap();
     let linked = tree.path().join("linked");
     std::os::unix::fs::symlink(&empty, &linked).unwrap();
 
-    let ok = |s, c| format!(r#"{{"status":"{s}","report":null,"error":{{"code":"{c}","message":"m"}}}}"#);
+    let ok = |s, c| {
+        format!(r#"{{"status":"{s}","report":null,"error":{{"code":"{c}","message":"m"}}}}"#)
+    };
     let cases = vec![
         refusal_case("bad-head", &ok("error", "checkout"), true),
         refusal_case("unconfigured", &ok("unavailable", "not_configured"), true),
@@ -113,12 +118,32 @@ fn acceptance_gates_match_hand_verdicts_and_node() {
         refusal_case("bad-head", &ok("error", "busy"), false),
         refusal_case("pass", &ok("error", "checkout"), false),
         refusal_case("__proto__", &ok("error", "checkout"), false),
-        refusal_case("bad-head", r#"{"status":"error","error":{"code":"checkout"}}"#, false),
-        refusal_case("bad-head", r#"{"status":"error","report":{},"error":{"code":"checkout"}}"#, false),
-        refusal_case("bad-head", r#"{"status":"error","report":null,"error":null}"#, false),
+        refusal_case(
+            "bad-head",
+            r#"{"status":"error","error":{"code":"checkout"}}"#,
+            false,
+        ),
+        refusal_case(
+            "bad-head",
+            r#"{"status":"error","report":{},"error":{"code":"checkout"}}"#,
+            false,
+        ),
+        refusal_case(
+            "bad-head",
+            r#"{"status":"error","report":null,"error":null}"#,
+            false,
+        ),
         refusal_case("bad-head", r#"{"status":"error","report":null}"#, false),
-        refusal_case("bad-head", r#"{"status":"error","report":null,"error":"checkout"}"#, false),
-        refusal_case("bad-head", r#"{"status":"error","report":null,"error":{"code":["checkout"]}}"#, false),
+        refusal_case(
+            "bad-head",
+            r#"{"status":"error","report":null,"error":"checkout"}"#,
+            false,
+        ),
+        refusal_case(
+            "bad-head",
+            r#"{"status":"error","report":null,"error":{"code":["checkout"]}}"#,
+            false,
+        ),
         final_case(&receipt_text(&n, "true", "1"), &n, 1.0, true),
         final_case(&receipt_text(&n, "true", "0"), &n, 0.0, true),
         final_case(&receipt_text(&n, "true", "1"), &n, 0.0, false),
@@ -133,9 +158,16 @@ fn acceptance_gates_match_hand_verdicts_and_node() {
         final_case(&receipt_text(&n, "\"true\"", "1"), &n, 1.0, false),
         final_case(&receipt_text(&n, "false", "1"), &n, 1.0, false),
         final_case(&receipt_text(&"ab".repeat(16), "true", "1"), &n, 1.0, false),
-        final_case(&receipt_text(&n.to_uppercase(), "true", "1"), &n, 1.0, false),
         final_case(
-            &format!(r#"{{"noevia":"verify-admission/2","nonce":"{n}","complete":true,"testHelpersSpawned":1}}"#),
+            &receipt_text(&n.to_uppercase(), "true", "1"),
+            &n,
+            1.0,
+            false,
+        ),
+        final_case(
+            &format!(
+                r#"{{"noevia":"verify-admission/2","nonce":"{n}","complete":true,"testHelpersSpawned":1}}"#
+            ),
             &n,
             1.0,
             false,
@@ -147,13 +179,17 @@ fn acceptance_gates_match_hand_verdicts_and_node() {
             false,
         ),
         final_case(
-            &format!(r#"{{"noevia":"verify-admission/1","noevia":"x","nonce":"{n}","complete":true,"testHelpersSpawned":1}}"#),
+            &format!(
+                r#"{{"noevia":"verify-admission/1","noevia":"x","nonce":"{n}","complete":true,"testHelpersSpawned":1}}"#
+            ),
             &n,
             1.0,
             false,
         ),
         final_case(
-            &format!(r#"{{"noevia":"x","noevia":"verify-admission/1","nonce":"{n}","complete":true,"testHelpersSpawned":1,"extra":[1]}}"#),
+            &format!(
+                r#"{{"noevia":"x","noevia":"verify-admission/1","nonce":"{n}","complete":true,"testHelpersSpawned":1,"extra":[1]}}"#
+            ),
             &n,
             1.0,
             true,
@@ -199,14 +235,23 @@ fn acceptance_gates_match_hand_verdicts_and_node() {
     let list = JValue::Arr(cases.iter().map(|c| c.json.clone()).collect());
     fs::write(&file, wtf16::stringify(&list).unwrap()).unwrap();
     let out = Command::new("node")
-        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/qualify-assertions-oracle.cjs"))
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/qualify-assertions-oracle.cjs"
+        ))
         .arg(core)
         .arg(file)
         .output()
         .expect("node");
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let verdicts = parse(&String::from_utf8(out.stdout).unwrap());
-    let JValue::Arr(verdicts) = verdicts else { panic!("oracle answer") };
+    let JValue::Arr(verdicts) = verdicts else {
+        panic!("oracle answer")
+    };
     assert_eq!(verdicts.len(), cases.len());
     for (i, (c, v)) in cases.iter().zip(&verdicts).enumerate() {
         assert_eq!(
@@ -298,7 +343,11 @@ fn write_receipt(paths: &Paths, text: &str, mode: u32) {
 }
 
 fn good_receipt(paths: &Paths, spawned: u32) {
-    write_receipt(paths, &receipt_text(&measured_nonce(), "true", &spawned.to_string()), 0o600);
+    write_receipt(
+        paths,
+        &receipt_text(&measured_nonce(), "true", &spawned.to_string()),
+        0o600,
+    );
 }
 
 /// A verifier that serves one connection: `serve` gets the request line (or what came before
@@ -310,7 +359,9 @@ fn verifier(
     let listener = UnixListener::bind(socket).unwrap();
     thread::spawn(move || {
         let (mut stream, _) = listener.accept().unwrap();
-        stream.set_read_timeout(Some(Duration::from_millis(500))).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_millis(500)))
+            .unwrap();
         let mut reader = BufReader::new(stream.try_clone().unwrap());
         let mut line = String::new();
         let _ = reader.read_line(&mut line);
@@ -329,7 +380,11 @@ fn answer(request: &str, fields: &str) -> String {
 /// A measured answer for the request's commit: ok, exit 0, not timed out, tail "ok\n"; each
 /// override replaces its field (raw JSON value) or adds one, so no key is written twice.
 fn passed(request: &str, overrides: &[(&str, &str)]) -> String {
-    let head = parse(request.trim_end()).get("headSha").as_str().unwrap().to_string();
+    let head = parse(request.trim_end())
+        .get("headSha")
+        .as_str()
+        .unwrap()
+        .to_string();
     let mut fields: Vec<(String, String)> = [
         ("ok", "true".to_string()),
         ("headSha", format!("\"{head}\"")),
@@ -354,7 +409,11 @@ fn no_stdin() -> Box<dyn Read + Send> {
     Box::new(std::io::empty())
 }
 
-fn run_case(t: &Tree, mode: &str, stdin: Box<dyn Read + Send>) -> (Result<(), qualify::Failure>, String) {
+fn run_case(
+    t: &Tree,
+    mode: &str,
+    stdin: Box<dyn Read + Send>,
+) -> (Result<(), qualify::Failure>, String) {
     let mut out = Vec::new();
     let r = qualify::run(Some(mode), Some(SHA), &t.paths, stdin, &mut out);
     (r, String::from_utf8(out).unwrap())
@@ -368,11 +427,19 @@ fn last_line(out: &str) -> JValue {
 fn measured_pass_fail_and_timeout() {
     let cases: [(&str, &[(&str, &str)], &str); 4] = [
         ("pass", &[], "passed"),
-        ("identity", &[("tail", "\"x IDENTITY_AND_ISOLATION_OK\\n\"")], "passed"),
+        (
+            "identity",
+            &[("tail", "\"x IDENTITY_AND_ISOLATION_OK\\n\"")],
+            "passed",
+        ),
         ("fail", &[("exitCode", "7")], "failed"),
         (
             "timeout",
-            &[("exitCode", "null"), ("signal", "\"SIGKILL\""), ("timedOut", "true")],
+            &[
+                ("exitCode", "null"),
+                ("signal", "\"SIGKILL\""),
+                ("timedOut", "true"),
+            ],
             "failed",
         ),
     ];
@@ -394,8 +461,14 @@ fn measured_pass_fail_and_timeout() {
         let line = last_line(&out);
         assert_eq!(line.get("case").as_str(), Some(mode));
         assert_eq!(line.get("status").as_str(), Some(status), "{mode}");
-        assert_eq!(line.get("report").get("measuredBy").as_str(), Some("verifier"));
-        assert_eq!(line.get("report").get("taskId").as_str(), Some(qualify::TASK_ID));
+        assert_eq!(
+            line.get("report").get("measuredBy").as_str(),
+            Some("verifier")
+        );
+        assert_eq!(
+            line.get("report").get("taskId").as_str(),
+            Some(qualify::TASK_ID)
+        );
         assert!(matches!(line.get("error"), JValue::Null));
         // Node's key order: case, status, report, error.
         let JValue::Obj(items) = &line else { panic!() };
@@ -408,8 +481,20 @@ fn measured_pass_fail_and_timeout() {
 fn measured_refusals_need_a_zero_count_receipt() {
     for (mode, code, status, repo, head) in [
         ("bad-head", "checkout", "error", "synthetic", "1".repeat(40)),
-        ("unconfigured", "not_configured", "unavailable", "other", SHA.to_string()),
-        ("hostile-config", "hostile_source", "error", "synthetic", SHA.to_string()),
+        (
+            "unconfigured",
+            "not_configured",
+            "unavailable",
+            "other",
+            SHA.to_string(),
+        ),
+        (
+            "hostile-config",
+            "hostile_source",
+            "error",
+            "synthetic",
+            SHA.to_string(),
+        ),
     ] {
         for spawned in [0, 1] {
             let t = tree();
@@ -419,7 +504,10 @@ fn measured_refusals_need_a_zero_count_receipt() {
                 let r = parse(req.trim_end());
                 assert_eq!(r.get("repo").as_str(), Some(repo));
                 assert_eq!(r.get("headSha").as_str(), Some(head.as_str()));
-                let line = answer(&req, &format!("\"ok\":false,\"error\":\"{code}\",\"message\":\"no\""));
+                let line = answer(
+                    &req,
+                    &format!("\"ok\":false,\"error\":\"{code}\",\"message\":\"no\""),
+                );
                 s.write_all(line.as_bytes()).unwrap();
             });
             let (r, out) = run_case(&t, mode, no_stdin());
@@ -452,7 +540,11 @@ fn measured_receipt_must_be_the_verifiers() {
     ] {
         let t = tree();
         match setup {
-            0 => write_receipt(&t.paths, &receipt_text(&measured_nonce(), "true", "1"), 0o644),
+            0 => write_receipt(
+                &t.paths,
+                &receipt_text(&measured_nonce(), "true", "1"),
+                0o644,
+            ),
             1 => {
                 let real = t.dir.path().join("real.json");
                 fs::write(&real, receipt_text(&measured_nonce(), "true", "1")).unwrap();
@@ -488,7 +580,13 @@ fn measured_report_must_exist_and_match() {
     let t = tree();
     good_receipt(&t.paths, 1);
     let server = verifier(&t.paths.socket, |req, s| {
-        let line = answer(&req, &format!("\"ok\":true,\"headSha\":\"{}\",\"exitCode\":0", "2".repeat(40)));
+        let line = answer(
+            &req,
+            &format!(
+                "\"ok\":true,\"headSha\":\"{}\",\"exitCode\":0",
+                "2".repeat(40)
+            ),
+        );
         s.write_all(line.as_bytes()).unwrap();
     });
     let (r, out) = run_case(&t, "pass", no_stdin());
@@ -501,7 +599,8 @@ fn measured_report_must_exist_and_match() {
     let t = tree();
     good_receipt(&t.paths, 1);
     let server = verifier(&t.paths.socket, |req, s| {
-        s.write_all(passed(&req, &[("exitCode", "3")]).as_bytes()).unwrap();
+        s.write_all(passed(&req, &[("exitCode", "3")]).as_bytes())
+            .unwrap();
     });
     let (r, _) = run_case(&t, "pass", no_stdin());
     server.join().unwrap();
@@ -512,7 +611,8 @@ fn measured_report_must_exist_and_match() {
     let t = tree();
     good_receipt(&t.paths, 1);
     let server = verifier(&t.paths.socket, |req, s| {
-        s.write_all(passed(&req, &[("exitCode", "-0")]).as_bytes()).unwrap();
+        s.write_all(passed(&req, &[("exitCode", "-0")]).as_bytes())
+            .unwrap();
     });
     let (r, _) = run_case(&t, "pass", no_stdin());
     server.join().unwrap();
@@ -537,7 +637,11 @@ fn measured_tail_and_saturation() {
         let tail = format!("\"{}\\u001b[31m\\u0000END\\n\"", "x".repeat(2000));
         let line = passed(
             &req,
-            &[("tail", tail.as_str()), ("totalBytes", "2097160"), ("truncated", "true")],
+            &[
+                ("tail", tail.as_str()),
+                ("totalBytes", "2097160"),
+                ("truncated", "true"),
+            ],
         );
         s.write_all(line.as_bytes()).unwrap();
     });
@@ -552,7 +656,8 @@ fn measured_tail_and_saturation() {
     let t = tree();
     good_receipt(&t.paths, 1);
     let server = verifier(&t.paths.socket, |req, s| {
-        s.write_all(passed(&req, &[("truncated", "true")]).as_bytes()).unwrap();
+        s.write_all(passed(&req, &[("truncated", "true")]).as_bytes())
+            .unwrap();
     });
     let (r, _) = run_case(&t, "tail", no_stdin());
     server.join().unwrap();
@@ -562,7 +667,8 @@ fn measured_tail_and_saturation() {
     for (exit, ok) in [("1", true), ("0", false)] {
         let t = tree();
         let server = verifier(&t.paths.socket, move |req, s| {
-            s.write_all(passed(&req, &[("exitCode", exit)]).as_bytes()).unwrap();
+            s.write_all(passed(&req, &[("exitCode", exit)]).as_bytes())
+                .unwrap();
         });
         let (r, _) = run_case(&t, "saturation", no_stdin());
         server.join().unwrap();
@@ -625,7 +731,8 @@ fn measured_witnessed_cases() {
         let t = tree();
         good_receipt(&t.paths, spawned);
         let server = verifier(&t.paths.socket, |req, s| {
-            s.write_all(passed(&req, &[("exitCode", "1")]).as_bytes()).unwrap();
+            s.write_all(passed(&req, &[("exitCode", "1")]).as_bytes())
+                .unwrap();
         });
         let (r, _) = run_case(&t, "admission-early-control", no_stdin());
         server.join().unwrap();
@@ -636,7 +743,8 @@ fn measured_witnessed_cases() {
     let t = tree();
     good_receipt(&t.paths, 0);
     let server = verifier(&t.paths.socket, |req, s| {
-        s.write_all(answer(&req, "\"ok\":false,\"error\":\"checkout\"").as_bytes()).unwrap();
+        s.write_all(answer(&req, "\"ok\":false,\"error\":\"checkout\"").as_bytes())
+            .unwrap();
     });
     let (r, _) = run_case(&t, "copy-deadline", no_stdin());
     server.join().unwrap();
@@ -651,7 +759,9 @@ fn raw_cases_need_a_close_without_an_answer() {
         let server = verifier(&t.paths.socket, move |line, s| {
             let mut rest = Vec::new();
             let _ = s.read_to_end(&mut rest); // until the read timeout or the client's close
-            seen_tx.send(format!("{line}{}", String::from_utf8_lossy(&rest))).unwrap();
+            seen_tx
+                .send(format!("{line}{}", String::from_utf8_lossy(&rest)))
+                .unwrap();
         });
         let (r, out) = run_case(&t, mode, no_stdin());
         server.join().unwrap();
@@ -686,7 +796,10 @@ fn raw_shutdown_prints_the_marker_first() {
     let (r, out) = run_case(&t, "shutdown", no_stdin());
     server.join().unwrap();
     r.unwrap_or_else(|f| panic!("{f}"));
-    assert_eq!(out, "SHUTDOWN_REQUEST_SENT\n{\"case\":\"shutdown\",\"noAnswer\":true}\n");
+    assert_eq!(
+        out,
+        "SHUTDOWN_REQUEST_SENT\n{\"case\":\"shutdown\",\"noAnswer\":true}\n"
+    );
 }
 
 struct ChanRead(mpsc::Receiver<Vec<u8>>);
@@ -732,7 +845,8 @@ fn raw_disconnect_hangs_up_after_the_release() {
     server.join().unwrap();
     let f = r.unwrap_err();
     assert!(
-        f.message.starts_with("verifier closed before observed command cancellation; received=\"\""),
+        f.message
+            .starts_with("verifier closed before observed command cancellation; received=\"\""),
         "{f}"
     );
 }

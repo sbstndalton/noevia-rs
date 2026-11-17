@@ -47,11 +47,20 @@ async fn off_is_todays_worker_and_reply() {
     std::fs::write(&path, "x").unwrap();
     let mut worker = Worker::new(config);
     let reply = worker
-        .convert_range(&path, "a.pdf", true, Some((1, 2)), Instant::now() + Duration::from_secs(5))
+        .convert_range(
+            &path,
+            "a.pdf",
+            true,
+            Some((1, 2)),
+            Instant::now() + Duration::from_secs(5),
+        )
         .await
         .unwrap();
     assert_eq!(reply["target"], "extract:extract");
-    assert_eq!(reply["request"], json!({"path": path, "name": "a.pdf", "figures": true, "pages": [1, 2]}));
+    assert_eq!(
+        reply["request"],
+        json!({"path": path, "name": "a.pdf", "figures": true, "pages": [1, 2]})
+    );
     worker.stop().await;
 }
 
@@ -62,7 +71,10 @@ async fn rust_applies_the_policy_to_raw_results() {
     std::fs::write(&path, "x").unwrap();
     let mut worker = Worker::new(config);
     let deadline = || Instant::now() + Duration::from_secs(5);
-    let reply = worker.convert_with(&path, "a.pdf", true, deadline()).await.unwrap();
+    let reply = worker
+        .convert_with(&path, "a.pdf", true, deadline())
+        .await
+        .unwrap();
     assert_eq!(
         reply,
         json!({
@@ -82,12 +94,20 @@ async fn rust_applies_the_policy_to_raw_results() {
     assert!(plain.get("figures").is_none() && plain["pages"][0].get("ocr").is_none());
     // A reply that is not the raw shape is a conversion failure, and the warm worker stays usable.
     std::fs::write(&path, "notraw").unwrap();
-    assert_eq!(worker.convert(&path, "a.pdf", deadline()).await, Err(Failure::Conversion));
+    assert_eq!(
+        worker.convert(&path, "a.pdf", deadline()).await,
+        Err(Failure::Conversion)
+    );
     std::fs::write(&path, "x").unwrap();
-    assert_eq!(worker.convert(&path, "a.pdf", deadline()).await.unwrap(), plain);
+    assert_eq!(
+        worker.convert(&path, "a.pdf", deadline()).await.unwrap(),
+        plain
+    );
     // Refusals of the policy (a range on anything but a PDF) are conversion failures too.
     assert_eq!(
-        worker.convert_range(&path, "a.docx", false, Some((1, 1)), deadline()).await,
+        worker
+            .convert_range(&path, "a.docx", false, Some((1, 1)), deadline())
+            .await,
         Err(Failure::Conversion)
     );
     worker.stop().await;

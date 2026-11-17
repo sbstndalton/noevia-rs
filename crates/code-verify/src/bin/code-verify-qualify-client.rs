@@ -21,7 +21,13 @@ fn main() -> ExitCode {
     let mode = args.first().map(String::as_str);
     let head = args.get(1).map(String::as_str);
     let mut out = std::io::stdout();
-    match qualify::run(mode, head, &Paths::container(), Box::new(std::io::stdin()), &mut out) {
+    match qualify::run(
+        mode,
+        head,
+        &Paths::container(),
+        Box::new(std::io::stdin()),
+        &mut out,
+    ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
             eprintln!("{failure}");

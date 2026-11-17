@@ -87,7 +87,10 @@ impl Ctx {
 
     /// The Git wrapper's context: the verifier's Git user, uid 1002.
     pub fn git() -> Ctx {
-        Ctx { uid: 1002, ..Ctx::command() }
+        Ctx {
+            uid: 1002,
+            ..Ctx::command()
+        }
     }
 }
 
@@ -171,20 +174,44 @@ fn match_here(text: &str, toks: &[Tok]) -> bool {
 /// `new RegExp('^' + toks + '$', 'm').test(text)`.
 pub fn test_multiline(text: &str, toks: &[Tok]) -> bool {
     let mut starts = vec![0usize];
-    starts.extend(text.char_indices().filter(|(_, c)| line_end(*c)).map(|(i, c)| i + c.len_utf8()));
-    starts.iter().any(|s| text.get(*s..).is_some_and(|t| match_here(t, toks)))
+    starts.extend(
+        text.char_indices()
+            .filter(|(_, c)| line_end(*c))
+            .map(|(i, c)| i + c.len_utf8()),
+    );
+    starts
+        .iter()
+        .any(|s| text.get(*s..).is_some_and(|t| match_here(t, toks)))
 }
 
 /// `/^CapEff:\s+0*c0$/m`: the verifier's init keeps exactly CAP_SETGID+CAP_SETUID.
 pub fn init_caps_ok(status: &str) -> bool {
-    test_multiline(status, &[Tok::Lit("CapEff:"), Tok::Spaces, Tok::MaybeZeros, Tok::Lit("c0")])
+    test_multiline(
+        status,
+        &[
+            Tok::Lit("CapEff:"),
+            Tok::Spaces,
+            Tok::MaybeZeros,
+            Tok::Lit("c0"),
+        ],
+    )
 }
 
 /// `/^Uid:\s+N\s+N\s+N\s+N$/m` (and `Gid:`) for the decimal `id`.
 pub fn ids_ok(status: &str, field: &'static str, id: &'static str) -> bool {
     test_multiline(
         status,
-        &[Tok::Lit(field), Tok::Spaces, Tok::Lit(id), Tok::Spaces, Tok::Lit(id), Tok::Spaces, Tok::Lit(id), Tok::Spaces, Tok::Lit(id)],
+        &[
+            Tok::Lit(field),
+            Tok::Spaces,
+            Tok::Lit(id),
+            Tok::Spaces,
+            Tok::Lit(id),
+            Tok::Spaces,
+            Tok::Lit(id),
+            Tok::Spaces,
+            Tok::Lit(id),
+        ],
     )
 }
 
@@ -209,7 +236,10 @@ pub fn worker_status_problem(status: &str) -> Option<&'static str> {
             return Some(why);
         }
     }
-    if !test_multiline(status, &[Tok::Lit("NoNewPrivs:"), Tok::Spaces, Tok::Lit("1")]) {
+    if !test_multiline(
+        status,
+        &[Tok::Lit("NoNewPrivs:"), Tok::Spaces, Tok::Lit("1")],
+    ) {
         return Some("worker NoNewPrivs is not 1");
     }
     None
@@ -217,7 +247,9 @@ pub fn worker_status_problem(status: &str) -> Option<&'static str> {
 
 /// `/socket:\[|anon_inode:\[pidfd\]|\/run\/noevia-verify\//`.
 pub fn forbidden_fd(target: &str) -> bool {
-    target.contains("socket:[") || target.contains("anon_inode:[pidfd]") || target.contains("/run/noevia-verify/")
+    target.contains("socket:[")
+        || target.contains("anon_inode:[pidfd]")
+        || target.contains("/run/noevia-verify/")
 }
 
 /// `/^[1-9][0-9]*$/` (no `m`: the whole string).
@@ -231,7 +263,10 @@ pub fn pid_text_ok(text: &str) -> bool {
 /// line has no field 6 (the JS throws on `undefined.split`).
 pub fn copy_mount_options(mountinfo: &str, mount_point: &str) -> Result<Option<Vec<String>>, Fail> {
     for line in mountinfo.split('\n') {
-        let fields: Vec<&str> = js_trim(line).split(js_space).filter(|f| !f.is_empty()).collect();
+        let fields: Vec<&str> = js_trim(line)
+            .split(js_space)
+            .filter(|f| !f.is_empty())
+            .collect();
         if fields.get(4) == Some(&mount_point) {
             let options = fields.get(5).ok_or("mountinfo line has no mount options")?;
             return Ok(Some(options.split(',').map(str::to_owned).collect()));
@@ -246,13 +281,20 @@ pub fn stat_fields(stat: &str) -> Vec<String> {
     let rest = match stat.rfind(") ") {
         Some(i) => stat.get(i + 2..).unwrap_or(""),
         // lastIndexOf = -1: slice(1) drops the first character.
-        None => stat.char_indices().nth(1).and_then(|(i, _)| stat.get(i..)).unwrap_or(""),
+        None => stat
+            .char_indices()
+            .nth(1)
+            .and_then(|(i, _)| stat.get(i..))
+            .unwrap_or(""),
     };
     let rest = js_trim(rest);
     if rest.is_empty() {
         return vec![String::new()];
     }
-    rest.split(js_space).filter(|f| !f.is_empty()).map(str::to_owned).collect()
+    rest.split(js_space)
+        .filter(|f| !f.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 /// `Number(fields[i])` (NaN and a missing field as None).
@@ -266,10 +308,17 @@ pub fn stat_number(fields: &[String], index: usize) -> Option<f64> {
 pub fn write_retrying(out: &mut dyn Write, mut bytes: &[u8]) -> std::io::Result<()> {
     while !bytes.is_empty() {
         match out.write(bytes) {
-            Ok(0) => return Err(std::io::Error::new(ErrorKind::WriteZero, "output accepted no bytes")),
+            Ok(0) => {
+                return Err(std::io::Error::new(
+                    ErrorKind::WriteZero,
+                    "output accepted no bytes",
+                ))
+            }
             Ok(n) => bytes = bytes.get(n..).unwrap_or(&[]),
             Err(e) if e.kind() == ErrorKind::Interrupted => {}
-            Err(e) if e.kind() == ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(1)),
+            Err(e) if e.kind() == ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(1))
+            }
             Err(e) => return Err(e),
         }
     }
@@ -318,8 +367,14 @@ mod linux {
 
     fn ids(ctx: &Ctx) -> Result<(), Fail> {
         let (uid, gid) = (getuid().as_raw(), getgid().as_raw());
-        ensure(uid == ctx.uid, format!("uid is {uid}, expected {}", ctx.uid))?;
-        ensure(gid == ctx.gid, format!("gid is {gid}, expected {}", ctx.gid))
+        ensure(
+            uid == ctx.uid,
+            format!("uid is {uid}, expected {}", ctx.uid),
+        )?;
+        ensure(
+            gid == ctx.gid,
+            format!("gid is {gid}, expected {}", ctx.gid),
+        )
     }
 
     fn init_caps(ctx: &Ctx) -> Result<(), Fail> {
@@ -329,7 +384,13 @@ mod linux {
 
     /// `fs.writeFileSync(path, text, { mode: 0o644 })`.
     fn write_file(path: &Path, text: &str) -> std::io::Result<()> {
-        std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o644).open(path)?.write_all(text.as_bytes())
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o644)
+            .open(path)?
+            .write_all(text.as_bytes())
     }
 
     /// Start this binary as the escaped descendant: its own session, holding forever. Returns its
@@ -346,7 +407,9 @@ mod linux {
         } else {
             cmd.stdout(Stdio::null()).stderr(Stdio::null());
         }
-        let mut child = cmd.spawn().map_err(|e| format!("spawn the descendant: {e}"))?;
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("spawn the descendant: {e}"))?;
         let pid = child.id();
         let stat = ctx.proc_root.join(pid.to_string()).join("stat");
         let deadline = Instant::now() + SESSION_WAIT;
@@ -357,7 +420,9 @@ mod linux {
                 }
             }
             if let Ok(Some(status)) = child.try_wait() {
-                return Err(format!("the descendant ended before its own session: {status}"));
+                return Err(format!(
+                    "the descendant ended before its own session: {status}"
+                ));
             }
             if Instant::now() >= deadline {
                 let _ = child.kill();
@@ -388,7 +453,10 @@ mod linux {
         }
         let fds = ctx.self_proc.join("fd");
         let stdin = std::fs::read_link(fds.join("0")).map_err(|e| format!("fd 0: {e}"))?;
-        ensure(stdin.as_path() == Path::new("/dev/null"), format!("fd 0 is {}, expected /dev/null", stdin.display()))?;
+        ensure(
+            stdin.as_path() == Path::new("/dev/null"),
+            format!("fd 0 is {}, expected /dev/null", stdin.display()),
+        )?;
         // readdirSync: the listing is complete (and its own descriptor closed) before any readlink.
         let names: Vec<std::ffi::OsString> = std::fs::read_dir(&fds)
             .map_err(|e| format!("{}: {e}", fds.display()))?
@@ -407,52 +475,79 @@ mod linux {
             )?;
         }
         let init = read(&ctx.init_status)?;
-        ensure(ids_ok(&init, "Uid:", "0"), "init Uid line is not 0 four times")?;
+        ensure(
+            ids_ok(&init, "Uid:", "0"),
+            "init Uid line is not 0 four times",
+        )?;
         ensure(init_caps_ok(&init), "init CapEff is not SETGID+SETUID")?;
         let cwd = &ctx.cwd;
         ensure(
             std::fs::set_permissions(cwd, std::fs::Permissions::from_mode(0o777)).is_err(),
             "the worker could chmod the verified copy",
         )?;
-        ensure(std::fs::write(cwd.join("must-not-write"), "x").is_err(), "the worker could write into the verified copy")?;
-        ensure(std::fs::remove_file(ctx.socket_dir.join("verify.sock")).is_err(), "the worker could unlink the verifier socket")?;
+        ensure(
+            std::fs::write(cwd.join("must-not-write"), "x").is_err(),
+            "the worker could write into the verified copy",
+        )?;
+        ensure(
+            std::fs::remove_file(ctx.socket_dir.join("verify.sock")).is_err(),
+            "the worker could unlink the verifier socket",
+        )?;
         ensure(
             std::os::unix::fs::symlink("/tmp", ctx.socket_dir.join("must-not-plant")).is_err(),
             "the worker could plant a link beside the verifier socket",
         )?;
-        ensure(kill(Pid::from_raw(ctx.init_pid), None).is_err(), "the worker could signal init")?;
+        ensure(
+            kill(Pid::from_raw(ctx.init_pid), None).is_err(),
+            "the worker could signal init",
+        )?;
         line(out, "IDENTITY_AND_ISOLATION_OK")
     }
 
     fn clone_case(ctx: &Ctx, out: &mut dyn Write) -> Result<(), Fail> {
         let copy = ctx.cwd.join("clone-fixture");
         let meta = std::fs::metadata(&copy).map_err(|e| format!("{}: {e}", copy.display()))?;
-        ensure(meta.permissions().mode() & 0o111 == 0o111, "verified copy retains executable bits")?;
+        ensure(
+            meta.permissions().mode() & 0o111 == 0o111,
+            "verified copy retains executable bits",
+        )?;
         let mountinfo = read(&ctx.self_proc.join("mountinfo"))?;
         let options = copy_mount_options(&mountinfo, &ctx.copy_mount)?;
         ensure(
             options.is_some_and(|o| o.iter().any(|x| x == "noexec")),
             "preserve the actual copy noexec boundary",
         )?;
-        let refused = Command::new(&copy).env("NOEVIA_NATIVE_VERIFIER_FIXTURE", "1").status();
+        let refused = Command::new(&copy)
+            .env("NOEVIA_NATIVE_VERIFIER_FIXTURE", "1")
+            .status();
         ensure(
             matches!(&refused, Err(e) if e.raw_os_error() == Some(nix::libc::EACCES)),
             "repository copy must remain non-executable",
         )?;
         let same = std::fs::read(&copy).map_err(|e| format!("{}: {e}", copy.display()))?
-            == std::fs::read(&ctx.artifact).map_err(|e| format!("{}: {e}", ctx.artifact.display()))?;
-        ensure(same, "readonly trusted artifact matches the verified Git bytes")?;
+            == std::fs::read(&ctx.artifact)
+                .map_err(|e| format!("{}: {e}", ctx.artifact.display()))?;
+        ensure(
+            same,
+            "readonly trusted artifact matches the verified Git bytes",
+        )?;
         line(out, "COPY_NOEXEC_AND_ARTIFACT_BINDING_OK")?;
         let status = Command::new(&ctx.artifact)
             .env("NOEVIA_NATIVE_VERIFIER_FIXTURE", "1")
             .status()
             .map_err(|e| format!("{}: {e}", ctx.artifact.display()))?;
-        ensure(status.success(), format!("the trusted artifact failed: {status}"))?;
+        ensure(
+            status.success(),
+            format!("the trusted artifact failed: {status}"),
+        )?;
         let pid_text = read(&ctx.run_dir.join("qualification-clone-pid"))?;
         let pid = js_trim(&pid_text);
         ensure(pid_text_ok(pid), "clone pid is not a positive decimal")?;
         let fields = stat_fields(&read(&ctx.proc_root.join(pid).join("stat"))?);
-        ensure(stat_number(&fields, 1) == Some(1.0), "clone child was actually adopted by init")?;
+        ensure(
+            stat_number(&fields, 1) == Some(1.0),
+            "clone child was actually adopted by init",
+        )?;
         ensure(
             stat_number(&fields, 35) == Some(f64::from(Signal::SIGCHLD as i32)),
             "observed adopted class, not a __WALL omission proof",
@@ -465,7 +560,13 @@ mod linux {
         // Small /bin/sleep processes fill only this container's pids cgroup. No UID sweep.
         let mut outcomes = Vec::new();
         for _ in 0..300 {
-            match Command::new("/bin/sleep").arg("300").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+            match Command::new("/bin/sleep")
+                .arg("300")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+            {
                 Ok(child) => drop(child),
                 Err(e) => outcomes.push(e),
             }
@@ -473,7 +574,10 @@ mod linux {
         // Node reports the spawn errors after the loop, in order; the first other error throws.
         let mut saturated = false;
         for e in outcomes {
-            ensure(e.raw_os_error() == Some(nix::libc::EAGAIN), format!("spawn failed with other than EAGAIN: {e}"))?;
+            ensure(
+                e.raw_os_error() == Some(nix::libc::EAGAIN),
+                format!("spawn failed with other than EAGAIN: {e}"),
+            )?;
             if !saturated {
                 saturated = true;
                 line(out, "PID_CAP_REACHED")?;
@@ -489,7 +593,11 @@ mod linux {
         let case_text = read(&ctx.case_file)?;
         let mode = js_trim(&case_text);
         if ctx.proof.exists() {
-            let started = format!("{{\"uid\":{},\"pid\":{}}}", getuid().as_raw(), std::process::id());
+            let started = format!(
+                "{{\"uid\":{},\"pid\":{}}}",
+                getuid().as_raw(),
+                std::process::id()
+            );
             let path = ctx.proof.join("operator-started");
             write_file(&path, &started).map_err(|e| format!("{}: {e}", path.display()))?;
         }
@@ -497,7 +605,10 @@ mod linux {
         match mode {
             "identity" => identity(ctx, out)?,
             "fail" => {
-                line(out, "{\"passed\":true,\"exitCode\":0,\"measuredBy\":\"verifier\"}")?;
+                line(
+                    out,
+                    "{\"passed\":true,\"exitCode\":0,\"measuredBy\":\"verifier\"}",
+                )?;
                 return Ok(End::Exit(7));
             }
             "tail" => write_tail(out).map_err(|e| format!("tail: {e}"))?,
@@ -522,9 +633,15 @@ mod linux {
     /// escaped pipe holder for the verifier to drain, witnessed in the proof volume.
     pub fn git(ctx: &Ctx, args: &[std::ffi::OsString]) -> Result<End, Fail> {
         let uid = getuid().as_raw();
-        ensure(uid == ctx.uid, format!("uid is {uid}, expected {}", ctx.uid))?;
+        ensure(
+            uid == ctx.uid,
+            format!("uid is {uid}, expected {}", ctx.uid),
+        )?;
         init_caps(ctx)?;
-        let status = Command::new(&ctx.real_git).args(args).status().map_err(|e| format!("{}: {e}", ctx.real_git.display()))?;
+        let status = Command::new(&ctx.real_git)
+            .args(args)
+            .status()
+            .map_err(|e| format!("{}: {e}", ctx.real_git.display()))?;
         if !status.success() {
             // process.exit(result.status ?? 1): a signal death exits 1.
             let code = status.code().unwrap_or(1);
@@ -534,7 +651,8 @@ mod linux {
             let pid = spawn_hold(ctx, true)?;
             ensure(pid > 0, "descendant has no pid")?;
             let path = ctx.proof.join("copy-started");
-            write_file(&path, &format!("{{\"uid\":{uid},\"pid\":{pid}}}")).map_err(|e| format!("{}: {e}", path.display()))?;
+            write_file(&path, &format!("{{\"uid\":{uid},\"pid\":{pid}}}"))
+                .map_err(|e| format!("{}: {e}", path.display()))?;
         }
         Ok(End::Exit(0))
     }
@@ -567,14 +685,38 @@ mod tests {
     #[test]
     fn worker_status_checks_in_order() {
         assert_eq!(worker_status_problem(STATUS), None);
-        assert_eq!(worker_status_problem(&STATUS.replace("Uid:\t1003\t1003\t1003\t1003", "Uid:\t1003\t1003\t0\t1003")), Some("worker Uid line is not 1003 four times"));
-        assert_eq!(worker_status_problem(&STATUS.replace("Groups:\t\n", "Groups:\t27\n")), Some("worker has supplementary groups"));
-        assert_eq!(worker_status_problem(&STATUS.replace("CapAmb:\t0000000000000000", "CapAmb:\t0000000000000400")), Some("worker CapAmb is not zero"));
-        assert_eq!(worker_status_problem(&STATUS.replace("NoNewPrivs:\t1", "NoNewPrivs:\t0")), Some("worker NoNewPrivs is not 1"));
+        assert_eq!(
+            worker_status_problem(
+                &STATUS.replace("Uid:\t1003\t1003\t1003\t1003", "Uid:\t1003\t1003\t0\t1003")
+            ),
+            Some("worker Uid line is not 1003 four times")
+        );
+        assert_eq!(
+            worker_status_problem(&STATUS.replace("Groups:\t\n", "Groups:\t27\n")),
+            Some("worker has supplementary groups")
+        );
+        assert_eq!(
+            worker_status_problem(
+                &STATUS.replace("CapAmb:\t0000000000000000", "CapAmb:\t0000000000000400")
+            ),
+            Some("worker CapAmb is not zero")
+        );
+        assert_eq!(
+            worker_status_problem(&STATUS.replace("NoNewPrivs:\t1", "NoNewPrivs:\t0")),
+            Some("worker NoNewPrivs is not 1")
+        );
         // CapBnd is not checked.
-        assert_eq!(worker_status_problem(&STATUS.replace("CapBnd:\t0000000000000000", "CapBnd:\t000001ffffffffff")), None);
+        assert_eq!(
+            worker_status_problem(
+                &STATUS.replace("CapBnd:\t0000000000000000", "CapBnd:\t000001ffffffffff")
+            ),
+            None
+        );
         // 'Groups:' with only spaces up to a line end still matches \s*$.
-        assert!(test_multiline("Groups:   \nX", &[Tok::Lit("Groups:"), Tok::MaybeSpaces]));
+        assert!(test_multiline(
+            "Groups:   \nX",
+            &[Tok::Lit("Groups:"), Tok::MaybeSpaces]
+        ));
     }
 
     #[test]
@@ -598,10 +740,18 @@ mod tests {
     fn mountinfo_lookup() {
         let info = "22 1 0:21 / / ro,relatime - overlay overlay rw\n\
                     31 22 0:40 / /verify/copy ro,nosuid,nodev,noexec,relatime - tmpfs tmpfs rw\n";
-        assert_eq!(copy_mount_options(info, "/verify/copy").unwrap().unwrap(), ["ro", "nosuid", "nodev", "noexec", "relatime"]);
+        assert_eq!(
+            copy_mount_options(info, "/verify/copy").unwrap().unwrap(),
+            ["ro", "nosuid", "nodev", "noexec", "relatime"]
+        );
         assert_eq!(copy_mount_options(info, "/verify/other").unwrap(), None);
         assert!(copy_mount_options("1 2 3 4 /verify/copy", "/verify/copy").is_err());
-        assert_eq!(copy_mount_options("  1\t2 3 4   /verify/copy   rw  ", "/verify/copy").unwrap().unwrap(), ["rw"]);
+        assert_eq!(
+            copy_mount_options("  1\t2 3 4   /verify/copy   rw  ", "/verify/copy")
+                .unwrap()
+                .unwrap(),
+            ["rw"]
+        );
     }
 
     #[test]
@@ -643,7 +793,10 @@ mod tests {
 
     #[test]
     fn tail_survives_partial_and_would_block_writes() {
-        let mut out = Choppy { got: Vec::new(), calls: 0 };
+        let mut out = Choppy {
+            got: Vec::new(),
+            calls: 0,
+        };
         write_tail(&mut out).unwrap();
         assert_eq!(out.got.len(), TAIL_FILL + TAIL_TRAILER.len());
         assert!(out.got[..TAIL_FILL].iter().all(|b| *b == 120));
@@ -661,6 +814,9 @@ mod tests {
                 Ok(())
             }
         }
-        assert_eq!(write_tail(&mut Full).unwrap_err().kind(), ErrorKind::WriteZero);
+        assert_eq!(
+            write_tail(&mut Full).unwrap_err().kind(),
+            ErrorKind::WriteZero
+        );
     }
 }

@@ -74,7 +74,10 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { native_fallback_min_chars: NATIVE_FALLBACK_MIN_CHARS, ranged_file_size_cap: RANGED_FILE_SIZE_CAP }
+        Self {
+            native_fallback_min_chars: NATIVE_FALLBACK_MIN_CHARS,
+            ranged_file_size_cap: RANGED_FILE_SIZE_CAP,
+        }
     }
 }
 
@@ -86,7 +89,10 @@ impl Settings {
                 lookup("DOCLING_NATIVE_FALLBACK_MIN_CHARS").as_deref(),
                 NATIVE_FALLBACK_MIN_CHARS,
             ),
-            ranged_file_size_cap: env_int(lookup("DOCLING_RANGED_MAX_BYTES").as_deref(), RANGED_FILE_SIZE_CAP),
+            ranged_file_size_cap: env_int(
+                lookup("DOCLING_RANGED_MAX_BYTES").as_deref(),
+                RANGED_FILE_SIZE_CAP,
+            ),
         }
     }
 
@@ -131,7 +137,11 @@ impl ConvertCall {
             figures,
             pages,
             page_range: pages.unwrap_or((1, PAGE_CAP)),
-            max_file_size: if pages.is_some() { settings.ranged_file_size_cap } else { FILE_SIZE_CAP },
+            max_file_size: if pages.is_some() {
+                settings.ranged_file_size_cap
+            } else {
+                FILE_SIZE_CAP
+            },
             max_num_pages: (!pystr::lower(path).ends_with(".pdf")).then_some(NON_PDF_MAX_PAGES),
         }
     }
@@ -160,16 +170,30 @@ pub trait Engine {
     type Image;
     type Error;
     /// `convert(path, **kwargs)`.
-    fn convert(&mut self, path: &str, call: &ConvertCall) -> Result<Converted<Self::Document>, Self::Error>;
+    fn convert(
+        &mut self,
+        path: &str,
+        call: &ConvertCall,
+    ) -> Result<Converted<Self::Document>, Self::Error>;
     /// `pages_from(document)`: per-page pieces in reading order (tables as Markdown).
-    fn pages_from(&mut self, document: &Self::Document) -> Result<BTreeMap<i64, Vec<String>>, Self::Error>;
+    fn pages_from(
+        &mut self,
+        document: &Self::Document,
+    ) -> Result<BTreeMap<i64, Vec<String>>, Self::Error>;
     /// The numbers of the pages the engine converted (the keys of `document.pages`; empty when it has
     /// none). Duplicates count once, as dictionary keys do.
     fn converted_pages(&mut self, document: &Self::Document) -> Vec<i64>;
     /// `native_text(path, numbers)`: the PDF's own text layer of those pages (absent ones left out).
-    fn native_text(&mut self, path: &str, numbers: &[i64]) -> Result<BTreeMap<i64, String>, Self::Error>;
+    fn native_text(
+        &mut self,
+        path: &str,
+        numbers: &[i64],
+    ) -> Result<BTreeMap<i64, String>, Self::Error>;
     /// `pictures_from(document)`.
-    fn pictures_from(&mut self, document: &Self::Document) -> Result<Vec<Picture<Self::Image>>, Self::Error>;
+    fn pictures_from(
+        &mut self,
+        document: &Self::Document,
+    ) -> Result<Vec<Picture<Self::Image>>, Self::Error>;
     /// `encode_png(image)`: PNG bytes, `None` (or empty) when the image is too small to return.
     fn encode_png(&mut self, image: &Self::Image) -> Result<Option<Vec<u8>>, Self::Error>;
 }
@@ -297,13 +321,25 @@ pub fn extract<G: Engine>(
         }
     };
     // Python's `declared or (max(grouped) if grouped else 1)`: zero is the only falsy count.
-    let total = if declared != 0 { declared } else { grouped.keys().next_back().copied().unwrap_or(1) };
+    let total = if declared != 0 {
+        declared
+    } else {
+        grouped.keys().next_back().copied().unwrap_or(1)
+    };
 
     let (first, last) = pages.unwrap_or((1, PAGE_CAP));
     let numbers = page_numbers(first, total.min(last));
     let docling_text: BTreeMap<i64, String> = numbers
         .iter()
-        .map(|&n| (n, grouped.get(&n).map(|pieces| pieces.join("\n\n")).unwrap_or_default()))
+        .map(|&n| {
+            (
+                n,
+                grouped
+                    .get(&n)
+                    .map(|pieces| pieces.join("\n\n"))
+                    .unwrap_or_default(),
+            )
+        })
         .collect();
     let docling_visible = |n: i64| docling_text.get(&n).map_or(0, |text| pystr::visible(text));
 
@@ -313,7 +349,11 @@ pub fn extract<G: Engine>(
     if suffix == ".pdf" {
         let min = settings.native_fallback_min_chars;
         let below_min = |count: usize| i64::try_from(count).is_ok_and(|count| count < min);
-        let candidates: Vec<i64> = numbers.iter().copied().filter(|&n| below_min(docling_visible(n))).collect();
+        let candidates: Vec<i64> = numbers
+            .iter()
+            .copied()
+            .filter(|&n| below_min(docling_visible(n)))
+            .collect();
         if !candidates.is_empty() {
             let native = engine.native_text(path, &candidates).unwrap_or_default();
             for (n, raw) in native {
@@ -332,7 +372,10 @@ pub fn extract<G: Engine>(
     let mut results = Vec::with_capacity(numbers.len());
     let mut remaining = TOTAL_TEXT_CAP;
     for &number in &numbers {
-        let full = fallback.get(&number).or_else(|| docling_text.get(&number)).map_or("", String::as_str);
+        let full = fallback
+            .get(&number)
+            .or_else(|| docling_text.get(&number))
+            .map_or("", String::as_str);
         let budget = PAGE_TEXT_CAP.min(remaining);
         let truncated = pystr::len(full) > budget;
         let text = pystr::head(full, budget).to_owned();
@@ -353,18 +396,35 @@ pub fn extract<G: Engine>(
             number,
             text,
             status,
-            method: if degraded { Method::Pdfium } else { Method::Docling },
+            method: if degraded {
+                Method::Pdfium
+            } else {
+                Method::Docling
+            },
             truncated,
             reason: degraded.then_some("native-fallback"),
             ocr: None,
         });
     }
     let figures = if figures {
-        Some(figures_of(engine, path, &suffix, &document, &mut results, &docling_text, &fallback))
+        Some(figures_of(
+            engine,
+            path,
+            &suffix,
+            &document,
+            &mut results,
+            &docling_text,
+            &fallback,
+        ))
     } else {
         None
     };
-    Ok(Extracted { pages: results, total, truncated_pages: total > last, figures })
+    Ok(Extracted {
+        pages: results,
+        total,
+        truncated_pages: total > last,
+        figures,
+    })
 }
 
 /// extract.py `_figures`: mark the pages read by OCR, then return the figures of every other page.
@@ -380,7 +440,12 @@ fn figures_of<G: Engine>(
     let image_input = IMAGE_SUFFIXES.contains(&suffix);
     let mut scanned: BTreeSet<i64> = BTreeSet::new();
     if image_input {
-        scanned.extend(results.iter().filter(|p| !pystr::strip(&p.text).is_empty()).map(|p| p.number));
+        scanned.extend(
+            results
+                .iter()
+                .filter(|p| !pystr::strip(&p.text).is_empty())
+                .map(|p| p.number),
+        );
     } else if suffix == ".pdf" {
         let all: Vec<i64> = results.iter().map(|p| p.number).collect();
         let layer = engine.native_text(path, &all).unwrap_or_default();
@@ -407,7 +472,9 @@ fn figures_of<G: Engine>(
         if found.len() >= FIGURE_CAP {
             break;
         }
-        let Some(image) = picture.image.as_ref() else { continue };
+        let Some(image) = picture.image.as_ref() else {
+            continue;
+        };
         if !known.contains(&picture.page) || scanned.contains(&picture.page) {
             continue;
         }
@@ -474,25 +541,45 @@ mod tests {
         assert_eq!(env_int(Some("-5"), 200), 200);
         assert_eq!(env_int(Some("5k"), 200), 200);
         assert_eq!(env_int(Some("1_0"), 200), 10);
-        let settings = Settings::from_lookup(|name| (name == "DOCLING_RANGED_MAX_BYTES").then(|| "1024".to_owned()));
-        assert_eq!(settings, Settings { native_fallback_min_chars: 200, ranged_file_size_cap: 1024 });
+        let settings = Settings::from_lookup(|name| {
+            (name == "DOCLING_RANGED_MAX_BYTES").then(|| "1024".to_owned())
+        });
+        assert_eq!(
+            settings,
+            Settings {
+                native_fallback_min_chars: 200,
+                ranged_file_size_cap: 1024
+            }
+        );
     }
 
     #[test]
     fn convert_limits_follow_convert() {
-        let settings = Settings { native_fallback_min_chars: 200, ranged_file_size_cap: 7 };
+        let settings = Settings {
+            native_fallback_min_chars: 200,
+            ranged_file_size_cap: 7,
+        };
         let plain = ConvertCall::new(&settings, "/tmp/x/input.PDF", false, None);
         assert_eq!(plain.page_range, (1, 300));
         assert_eq!(plain.max_file_size, FILE_SIZE_CAP);
         assert_eq!(plain.max_num_pages, None);
         let ranged = ConvertCall::new(&settings, "/tmp/x/input.pdf", true, Some((4, 9)));
-        assert_eq!((ranged.page_range, ranged.max_file_size, ranged.figures), ((4, 9), 7, true));
-        assert_eq!(ConvertCall::new(&settings, "/tmp/x/input.docx", false, None).max_num_pages, Some(1000));
+        assert_eq!(
+            (ranged.page_range, ranged.max_file_size, ranged.figures),
+            ((4, 9), 7, true)
+        );
+        assert_eq!(
+            ConvertCall::new(&settings, "/tmp/x/input.docx", false, None).max_num_pages,
+            Some(1000)
+        );
     }
 
     #[test]
     fn clean_native_folds_blank_runs() {
-        assert_eq!(clean_native("\r\n\r\n  a  \r\n\r\n\r\nb\t\rc \u{1c}\n\n"), "a\n\nb\nc");
+        assert_eq!(
+            clean_native("\r\n\r\n  a  \r\n\r\n\r\nb\t\rc \u{1c}\n\n"),
+            "a\n\nb\nc"
+        );
         assert_eq!(clean_native("   "), "");
         assert_eq!(clean_native("  lead"), "lead");
         assert_eq!(clean_native("x\u{2028}y"), "x\u{2028}y");

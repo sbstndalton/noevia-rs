@@ -98,7 +98,14 @@ pub fn js_number(value: Option<&Value>) -> Option<f64> {
             if t.is_empty() {
                 return Some(0.0);
             }
-            for (prefix, radix) in [("0x", 16), ("0X", 16), ("0o", 8), ("0O", 8), ("0b", 2), ("0B", 2)] {
+            for (prefix, radix) in [
+                ("0x", 16),
+                ("0X", 16),
+                ("0o", 8),
+                ("0O", 8),
+                ("0b", 2),
+                ("0B", 2),
+            ] {
                 if let Some(digits) = t.strip_prefix(prefix) {
                     if digits.is_empty() {
                         return None;
@@ -112,7 +119,11 @@ pub fn js_number(value: Option<&Value>) -> Option<f64> {
             }
             let unsigned = t.strip_prefix(['+', '-']).unwrap_or(t);
             if unsigned == "Infinity" {
-                return Some(if t.starts_with('-') { f64::NEG_INFINITY } else { f64::INFINITY });
+                return Some(if t.starts_with('-') {
+                    f64::NEG_INFINITY
+                } else {
+                    f64::INFINITY
+                });
             }
             // Rust also accepts "inf", "nan" and "infinity"; JavaScript does not.
             if !unsigned
@@ -183,8 +194,14 @@ pub fn check_profile(input: &Value) -> Result<Value, Fail> {
         "command is not the native verifier",
     )?;
     ensure(str_eq(service.get("user"), "0:0"), "user is not 0:0")?;
-    ensure(service.get("read_only") == Some(&Value::Bool(true)), "root is not read-only")?;
-    ensure(str_eq(service.get("network_mode"), "none"), "network_mode is not none")?;
+    ensure(
+        service.get("read_only") == Some(&Value::Bool(true)),
+        "root is not read-only",
+    )?;
+    ensure(
+        str_eq(service.get("network_mode"), "none"),
+        "network_mode is not none",
+    )?;
     ensure(
         !truthy(service.get("init")) && !truthy(service.get("privileged")),
         "init or privileged is set",
@@ -200,7 +217,10 @@ pub fn check_profile(input: &Value) -> Result<Value, Fail> {
         !ports && !truthy(service.get("pid")) && !truthy(service.get("ipc")),
         "ports, pid or ipc is set",
     )?;
-    ensure(caps(service.get("cap_drop"))? == strings(&["ALL"]), "cap_drop is not ALL")?;
+    ensure(
+        caps(service.get("cap_drop"))? == strings(&["ALL"]),
+        "cap_drop is not ALL",
+    )?;
     ensure(
         caps(service.get("cap_add"))? == strings(&["SETGID", "SETUID"]),
         "cap_add is not SETGID+SETUID",
@@ -240,7 +260,9 @@ pub fn check_profile(input: &Value) -> Result<Value, Fail> {
     )?;
     // RegExp.test(String(undefined)) is "undefined": not a match either.
     ensure(
-        env.get("VERIFY_GIT_USER").and_then(Value::as_str).is_some_and(git_user),
+        env.get("VERIFY_GIT_USER")
+            .and_then(Value::as_str)
+            .is_some_and(git_user),
         "VERIFY_GIT_USER is not 1002:<gid>",
     )?;
     let Some(Value::Array(volumes)) = service.get("volumes") else {
@@ -354,7 +376,9 @@ pub fn case_compose(
     }
     configured.insert("environment".into(), Value::Object(env));
     configured.insert("volumes".into(), Value::Array(mounts));
-    Ok(json!({"services": {"code-verify": Value::Object(configured)}, "volumes": Value::Object(volumes)}))
+    Ok(
+        json!({"services": {"code-verify": Value::Object(configured)}, "volumes": Value::Object(volumes)}),
+    )
 }
 
 fn mount<'a>(inspect: &'a Value, dest: &str, kind: &str) -> Option<&'a Value> {
@@ -368,16 +392,33 @@ fn mount<'a>(inspect: &'a Value, dest: &str, kind: &str) -> Option<&'a Value> {
 /// The checks on `docker inspect` of the started verifier.
 pub fn check_inspect(initial: &Value, mode: &str) -> Result<(), Fail> {
     let config = initial.get("Config");
-    let host = initial.get("HostConfig").ok_or("inspect has no HostConfig")?;
-    ensure(str_eq(config.and_then(|c| c.get("User")), "0:0"), "container user is not 0:0")?;
-    ensure(host.get("ReadonlyRootfs") == Some(&Value::Bool(true)), "container root is writable")?;
-    ensure(str_eq(host.get("NetworkMode"), "none"), "container network is not none")?;
-    ensure(host.get("Privileged") == Some(&Value::Bool(false)), "container is privileged")?;
+    let host = initial
+        .get("HostConfig")
+        .ok_or("inspect has no HostConfig")?;
+    ensure(
+        str_eq(config.and_then(|c| c.get("User")), "0:0"),
+        "container user is not 0:0",
+    )?;
+    ensure(
+        host.get("ReadonlyRootfs") == Some(&Value::Bool(true)),
+        "container root is writable",
+    )?;
+    ensure(
+        str_eq(host.get("NetworkMode"), "none"),
+        "container network is not none",
+    )?;
+    ensure(
+        host.get("Privileged") == Some(&Value::Bool(false)),
+        "container is privileged",
+    )?;
     ensure(
         caps(host.get("CapAdd"))? == strings(&["SETGID", "SETUID"]),
         "container CapAdd is not SETGID+SETUID",
     )?;
-    ensure(caps(host.get("CapDrop"))? == strings(&["ALL"]), "container CapDrop is not ALL")?;
+    ensure(
+        caps(host.get("CapDrop"))? == strings(&["ALL"]),
+        "container CapDrop is not ALL",
+    )?;
     let bound = match host.get("PortBindings") {
         None | Some(Value::Null) => false,
         Some(Value::Object(m)) => !m.is_empty(),
@@ -387,8 +428,14 @@ pub fn check_inspect(initial: &Value, mode: &str) -> Result<(), Fail> {
         Some(Value::Bool(_)) | Some(Value::Number(_)) => false,
     };
     ensure(!bound, "container publishes ports")?;
-    ensure(host.get("PidsLimit").and_then(Value::as_f64) == Some(256.0), "PidsLimit is not 256")?;
-    ensure(host.get("Memory").and_then(Value::as_f64) == Some(MEMORY), "Memory is not 2 GiB")?;
+    ensure(
+        host.get("PidsLimit").and_then(Value::as_f64) == Some(256.0),
+        "PidsLimit is not 256",
+    )?;
+    ensure(
+        host.get("Memory").and_then(Value::as_f64) == Some(MEMORY),
+        "Memory is not 2 GiB",
+    )?;
     ensure(
         host.get("NanoCpus").and_then(Value::as_f64) == Some(2_000_000_000.0),
         "NanoCpus is not 2 CPUs",
@@ -403,7 +450,8 @@ pub fn check_inspect(initial: &Value, mode: &str) -> Result<(), Fail> {
     )?;
     if mode == "clone" {
         ensure(
-            mount(initial, "/qualification/clone-fixture", "bind").is_some_and(|m| !truthy(m.get("RW"))),
+            mount(initial, "/qualification/clone-fixture", "bind")
+                .is_some_and(|m| !truthy(m.get("RW"))),
             "trusted C fixture is readonly and scoped",
         )?;
     }
@@ -449,14 +497,21 @@ pub fn case_line(mode: &str, result: &Value, worker_seen: bool, maximum: usize) 
 
 /// The caller's last stdout line as JSON (`JSON.parse(output.trim().split('\n').at(-1))`).
 pub fn last_result(output: &str) -> Result<Value, Fail> {
-    let last = output.trim_matches(js_space).split('\n').next_back().unwrap_or("");
+    let last = output
+        .trim_matches(js_space)
+        .split('\n')
+        .next_back()
+        .unwrap_or("");
     serde_json::from_str(last).map_err(|_| "the caller's last line is not JSON".to_owned())
 }
 
 // ---------------------------------------------------------------------------------------------
 // Processes.
 
-fn collect(mut from: impl Read + Send + 'static, cap: usize) -> std::thread::JoinHandle<(Vec<u8>, bool)> {
+fn collect(
+    mut from: impl Read + Send + 'static,
+    cap: usize,
+) -> std::thread::JoinHandle<(Vec<u8>, bool)> {
     std::thread::spawn(move || {
         let mut out = Vec::new();
         let mut buf = [0u8; 8192];
@@ -501,7 +556,10 @@ fn wait_deadline(child: &mut Child, deadline: Duration) -> Result<std::process::
 #[cfg(target_os = "linux")]
 fn terminate(child: &mut Child) {
     if let Ok(pid) = i32::try_from(child.id()) {
-        let _ = nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), nix::sys::signal::Signal::SIGTERM);
+        let _ = nix::sys::signal::kill(
+            nix::unistd::Pid::from_raw(pid),
+            nix::sys::signal::Signal::SIGTERM,
+        );
     }
 }
 
@@ -512,7 +570,12 @@ fn terminate(child: &mut Child) {
 
 /// `execFileSync(program, args, {encoding: 'utf8', timeout: 30000, maxBuffer: 8 MiB})`:
 /// stdout on success; a non-zero exit, a timeout or too much output is an error.
-pub fn run_sync(program: &str, args: &[String], cwd: Option<&Path>, env: &[(&str, &str)]) -> Result<String, Fail> {
+pub fn run_sync(
+    program: &str,
+    args: &[String],
+    cwd: Option<&Path>,
+    env: &[(&str, &str)],
+) -> Result<String, Fail> {
     let mut cmd = Command::new(program);
     cmd.args(args)
         .stdin(Stdio::null())
@@ -533,10 +596,7 @@ pub fn run_sync(program: &str, args: &[String], cwd: Option<&Path>, env: &[(&str
     let (out, over) = reader.join().map_err(|_| "reader thread failed")?;
     ensure(!over, "command output exceeded 8 MiB")?;
     if !status.success() {
-        return fail(format!(
-            "Command failed: {program} {}",
-            args.join(" ")
-        ));
+        return fail(format!("Command failed: {program} {}", args.join(" ")));
     }
     String::from_utf8(out).map_err(|_| "command output is not UTF-8".to_owned())
 }
@@ -549,7 +609,9 @@ fn docker(args: &[&str]) -> Result<String, Fail> {
 fn inspect(id: &str) -> Result<Value, Fail> {
     let text = docker(&["inspect", id])?;
     let all: Value = serde_json::from_str(&text).map_err(|_| "inspect output is not JSON")?;
-    all.get(0).cloned().ok_or_else(|| "inspect returned nothing".to_owned())
+    all.get(0)
+        .cloned()
+        .ok_or_else(|| "inspect returned nothing".to_owned())
 }
 
 fn running(id: &str) -> Result<bool, Fail> {
@@ -572,8 +634,13 @@ fn git(repo: &Path, args: &[&str]) -> Result<String, Fail> {
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .stdin(Stdio::null())
         .stderr(Stdio::inherit());
-    let out = cmd.output().map_err(|e| format!("git: cannot start: {e}"))?;
-    ensure(out.status.success(), &format!("git {} failed", args.join(" ")))?;
+    let out = cmd
+        .output()
+        .map_err(|e| format!("git: cannot start: {e}"))?;
+    ensure(
+        out.status.success(),
+        &format!("git {} failed", args.join(" ")),
+    )?;
     let text = String::from_utf8(out.stdout).map_err(|_| "git output is not UTF-8")?;
     Ok(text.trim_matches(js_space).to_owned())
 }
@@ -621,7 +688,13 @@ fn mkdtemp(prefix: &str) -> Result<PathBuf, Fail> {
             .map_err(|e| format!("random: {e}"))?;
         let suffix: String = raw
             .iter()
-            .map(|b| char::from(*ALPHABET.get(usize::from(*b) % ALPHABET.len()).unwrap_or(&b'x')))
+            .map(|b| {
+                char::from(
+                    *ALPHABET
+                        .get(usize::from(*b) % ALPHABET.len())
+                        .unwrap_or(&b'x'),
+                )
+            })
             .collect();
         let path = PathBuf::from(format!("{prefix}{suffix}"));
         match mkdir(&path, Some(0o700)) {
@@ -679,7 +752,10 @@ pub fn prepare(args: &[String], gha: Option<&str>, gate: Option<&str>) -> Result
     let input: Value = serde_json::from_str(&text).map_err(|_| "profile is not JSON")?;
     let service = check_profile(&input)?;
     let run_id = format!("noevia-native-verifier-{}", random_hex(8)?);
-    let owned = mkdtemp(&format!("{}-", std::env::temp_dir().join(&run_id).display()))?;
+    let owned = mkdtemp(&format!(
+        "{}-",
+        std::env::temp_dir().join(&run_id).display()
+    ))?;
     Ok(Run {
         service,
         image: image.clone(),
@@ -700,7 +776,10 @@ struct Client {
     readers: Vec<std::thread::JoinHandle<()>>,
 }
 
-fn pump(mut from: impl Read + Send + 'static, into: Arc<Mutex<(Vec<u8>, bool)>>) -> std::thread::JoinHandle<()> {
+fn pump(
+    mut from: impl Read + Send + 'static,
+    into: Arc<Mutex<(Vec<u8>, bool)>>,
+) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         let mut buf = [0u8; 8192];
         loop {
@@ -759,7 +838,8 @@ impl Run {
         let Some(path) = fixture.filter(|p| !p.is_empty()) else {
             return Ok(self);
         };
-        let path = std::fs::canonicalize(path).map_err(|e| format!("qualification fixture: {e}"))?;
+        let path =
+            std::fs::canonicalize(path).map_err(|e| format!("qualification fixture: {e}"))?;
         let meta = std::fs::metadata(&path).map_err(|e| format!("qualification fixture: {e}"))?;
         use std::os::unix::fs::PermissionsExt;
         ensure(
@@ -777,13 +857,42 @@ impl Run {
     /// The client container's arguments after `docker`: today's Node client, or the Rust binary
     /// mounted alone (no core checkout, no JS) as the entrypoint. Same name, limits, user,
     /// environment, socket and witness mounts, image, `MODE HEAD`.
-    fn client_args(&self, client_name: &str, socket: &str, proof: &str, mode: &str, head: &str) -> Result<Vec<String>, Fail> {
+    fn client_args(
+        &self,
+        client_name: &str,
+        socket: &str,
+        proof: &str,
+        mode: &str,
+        head: &str,
+    ) -> Result<Vec<String>, Fail> {
         let socket_mount = format!("type=volume,src={socket},dst=/run/noevia-verify,readonly");
         let mut args: Vec<String> = [
-            "run", "--interactive", "--rm", "--name", client_name, "--pull", "never", "--read-only", "--network", "none", "--user", "0:0",
-            "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--pids-limit", "128", "--memory", "512m", "--cpus", "1",
-            "--env", "NOEVIA_NATIVE_VERIFIER_QUALIFICATION=1",
-            "--mount", socket_mount.as_str(),
+            "run",
+            "--interactive",
+            "--rm",
+            "--name",
+            client_name,
+            "--pull",
+            "never",
+            "--read-only",
+            "--network",
+            "none",
+            "--user",
+            "0:0",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges:true",
+            "--pids-limit",
+            "128",
+            "--memory",
+            "512m",
+            "--cpus",
+            "1",
+            "--env",
+            "NOEVIA_NATIVE_VERIFIER_QUALIFICATION=1",
+            "--mount",
+            socket_mount.as_str(),
         ]
         .iter()
         .map(|s| (*s).to_owned())
@@ -792,26 +901,49 @@ impl Run {
             None => {
                 let tests = |f: &str| path_str(&self.tests.join(f));
                 args.push("--mount".into());
-                args.push(format!("type=bind,src={},dst=/reviewed-core/server,readonly", path_str(&self.core.join("server"))?));
+                args.push(format!(
+                    "type=bind,src={},dst=/reviewed-core/server,readonly",
+                    path_str(&self.core.join("server"))?
+                ));
                 for (file, dst) in [
                     ("native-verifier-client.cjs", "client.cjs"),
-                    ("native-verifier-assertions.cjs", "native-verifier-assertions.cjs"),
+                    (
+                        "native-verifier-assertions.cjs",
+                        "native-verifier-assertions.cjs",
+                    ),
                     ("native-verifier-cancel.cjs", "native-verifier-cancel.cjs"),
                 ] {
                     args.push("--mount".into());
-                    args.push(format!("type=bind,src={},dst=/qualification/{dst},readonly", tests(file)?));
+                    args.push(format!(
+                        "type=bind,src={},dst=/qualification/{dst},readonly",
+                        tests(file)?
+                    ));
                 }
-                vec!["--entrypoint".to_owned(), "node".to_owned(), self.image.clone(), "/qualification/client.cjs".to_owned()]
+                vec![
+                    "--entrypoint".to_owned(),
+                    "node".to_owned(),
+                    self.image.clone(),
+                    "/qualification/client.cjs".to_owned(),
+                ]
             }
             Some(bin) => {
                 args.push("--mount".into());
-                args.push(format!("type=bind,src={},dst=/qualification/client,readonly", path_str(bin)?));
-                vec!["--entrypoint".to_owned(), "/qualification/client".to_owned(), self.image.clone()]
+                args.push(format!(
+                    "type=bind,src={},dst=/qualification/client,readonly",
+                    path_str(bin)?
+                ));
+                vec![
+                    "--entrypoint".to_owned(),
+                    "/qualification/client".to_owned(),
+                    self.image.clone(),
+                ]
             }
         };
         if witnessed(mode) {
             args.push("--mount".into());
-            args.push(format!("type=volume,src={proof},dst=/qualification-proof,readonly"));
+            args.push(format!(
+                "type=volume,src={proof},dst=/qualification-proof,readonly"
+            ));
         }
         args.extend(entrypoint);
         args.push(mode.to_owned());
@@ -839,9 +971,8 @@ impl Run {
     fn all_cases(&self, out: &mut dyn Write) -> Result<usize, Fail> {
         let fixture = format!("{}-fixture", self.run_id);
         let dest = path_str(&self.owned.join("clone-fixture"))?;
-        let copied = docker(&["create", "--name", &fixture, &self.fixture_image]).and_then(|_| {
-            docker(&["cp", &format!("{fixture}:/native-verifier-clone"), &dest])
-        });
+        let copied = docker(&["create", "--name", &fixture, &self.fixture_image])
+            .and_then(|_| docker(&["cp", &format!("{fixture}:/native-verifier-clone"), &dest]));
         let removed = docker(&["rm", "-f", &fixture]);
         // As in Node's `finally`, a failed removal replaces the create/copy error.
         removed?;
@@ -869,7 +1000,10 @@ impl Run {
         mkdir(&repo, Some(0o755))?;
         git(&repo, &["init", "--quiet", "-b", "main"])?;
         if self.fixture.is_none() {
-            copy(&self.tests.join("native-verifier-command.cjs"), &repo.join("verify.cjs"))?;
+            copy(
+                &self.tests.join("native-verifier-command.cjs"),
+                &repo.join("verify.cjs"),
+            )?;
             copy(
                 &self.tests.join("native-verifier-output.cjs"),
                 &repo.join("native-verifier-output.cjs"),
@@ -877,31 +1011,58 @@ impl Run {
         }
         std::fs::write(
             repo.join("case.txt"),
-            if mode == "copy-deadline" { "pass" } else { mode },
+            if mode == "copy-deadline" {
+                "pass"
+            } else {
+                mode
+            },
         )
         .map_err(|e| format!("case.txt: {e}"))?;
         if mode == "clone" {
-            copy(&self.owned.join("clone-fixture"), &repo.join("clone-fixture"))?;
+            copy(
+                &self.owned.join("clone-fixture"),
+                &repo.join("clone-fixture"),
+            )?;
             chmod(&repo.join("clone-fixture"), 0o755)?;
         }
         git(&repo, &["add", "."])?;
-        git(&repo, &["commit", "--quiet", "-m", "owned synthetic fixture"])?;
+        git(
+            &repo,
+            &["commit", "--quiet", "-m", "owned synthetic fixture"],
+        )?;
         let head = git(&repo, &["rev-parse", "HEAD"])?;
         if mode == "hostile-config" {
             git(&repo, &["config", "alias.synthetic", "!echo MUST_NOT_RUN"])?;
         }
         let compose_file = case_compose(&self.service, mode, &self.image, &name, &paths)?;
         let config = work.join("compose.json");
-        std::fs::write(&config, compose_file.to_string()).map_err(|e| format!("compose.json: {e}"))?;
+        std::fs::write(&config, compose_file.to_string())
+            .map_err(|e| format!("compose.json: {e}"))?;
         let config = path_str(&config)?;
         let compose = |args: &[&str]| {
-            let mut all = vec!["compose", "-p", name.as_str(), "-f", config.as_str(), "--profile", "code"];
+            let mut all = vec![
+                "compose",
+                "-p",
+                name.as_str(),
+                "-f",
+                config.as_str(),
+                "--profile",
+                "code",
+            ];
             all.extend_from_slice(args);
             docker(&all)
         };
         let mut client: Option<Client> = None;
         let mut client_created = false;
-        let body = self.case_body(mode, &name, &head, &compose, &mut client, &mut client_created, out);
+        let body = self.case_body(
+            mode,
+            &name,
+            &head,
+            &compose,
+            &mut client,
+            &mut client_created,
+            out,
+        );
         let body = match body {
             Ok(()) => Ok(()),
             Err(e) => {
@@ -960,10 +1121,32 @@ impl Run {
                 &proof,
             ])?;
             docker(&[
-                "run", "--rm", "--pull", "never", "--network", "none", "--read-only", "--user", "0:0",
-                "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--pids-limit", "32", "--memory", "256m", "--cpus", "1",
-                "--mount", &format!("type=volume,src={proof},dst=/proof"), "--entrypoint", "node", &self.image,
-                "-e", "require(\"fs\").chmodSync(\"/proof\",0o1777)",
+                "run",
+                "--rm",
+                "--pull",
+                "never",
+                "--network",
+                "none",
+                "--read-only",
+                "--user",
+                "0:0",
+                "--cap-drop",
+                "ALL",
+                "--security-opt",
+                "no-new-privileges:true",
+                "--pids-limit",
+                "32",
+                "--memory",
+                "256m",
+                "--cpus",
+                "1",
+                "--mount",
+                &format!("type=volume,src={proof},dst=/proof"),
+                "--entrypoint",
+                "node",
+                &self.image,
+                "-e",
+                "require(\"fs\").chmodSync(\"/proof\",0o1777)",
             ])?;
         }
         compose(&["up", "-d", "--no-build", "code-verify"])?;
@@ -982,10 +1165,26 @@ impl Run {
                 "GID0 refuses before binding",
             )?;
             let absent = docker(&[
-                "run", "--rm", "--pull", "never", "--network", "none", "--read-only", "--user", "0:0",
-                "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true",
-                "--mount", &format!("type=volume,src={socket},dst=/run/noevia-verify,readonly"),
-                "--entrypoint", "node", &self.image, "-e", "if(require(\"fs\").existsSync(\"/run/noevia-verify/verify.sock\"))process.exit(1)",
+                "run",
+                "--rm",
+                "--pull",
+                "never",
+                "--network",
+                "none",
+                "--read-only",
+                "--user",
+                "0:0",
+                "--cap-drop",
+                "ALL",
+                "--security-opt",
+                "no-new-privileges:true",
+                "--mount",
+                &format!("type=volume,src={socket},dst=/run/noevia-verify,readonly"),
+                "--entrypoint",
+                "node",
+                &self.image,
+                "-e",
+                "if(require(\"fs\").existsSync(\"/run/noevia-verify/verify.sock\"))process.exit(1)",
             ])?;
             ensure(absent.is_empty(), "the refused verifier left a socket")?;
         } else {
@@ -1008,14 +1207,23 @@ impl Run {
             if let Some(s) = child.stderr.take() {
                 readers.push(pump(s, err_buf.clone()));
             }
-            *client_slot = Some(Client { child, out: out_buf, err: err_buf, readers });
+            *client_slot = Some(Client {
+                child,
+                out: out_buf,
+                err: err_buf,
+                readers,
+            });
             let client = client_slot.as_mut().ok_or("client slot")?;
             let end = Instant::now() + CLIENT_DEADLINE;
             let (mut worker_seen, mut maximum, mut stopped, mut server_ended, mut cancel_sent) =
                 (false, 0usize, false, false, false);
             let mut status = None;
             while Instant::now() < end {
-                if let Some(s) = client.child.try_wait().map_err(|e| format!("client wait: {e}"))? {
+                if let Some(s) = client
+                    .child
+                    .try_wait()
+                    .map_err(|e| format!("client wait: {e}"))?
+                {
                     status = Some(s);
                     break;
                 }
@@ -1035,7 +1243,11 @@ impl Run {
                         }
                     }
                 }
-                let command = if self.fixture.is_some() { FIXTURE_COMMAND } else { NODE_COMMAND };
+                let command = if self.fixture.is_some() {
+                    FIXTURE_COMMAND
+                } else {
+                    NODE_COMMAND
+                };
                 let (seen, count) = read_top_with(&tasks, command);
                 worker_seen |= seen;
                 maximum = maximum.max(count);
@@ -1057,7 +1269,9 @@ impl Run {
             let Some(status) = status else {
                 let (o, _) = text_of(&client.out);
                 let (e, _) = text_of(&client.err);
-                return fail(format!("owned client exceeded qualification deadline: {o}{e}"));
+                return fail(format!(
+                    "owned client exceeded qualification deadline: {o}{e}"
+                ));
             };
             for r in client.readers.drain(..) {
                 let _ = r.join();
@@ -1066,23 +1280,40 @@ impl Run {
             let (errors, over_err) = text_of(&client.err);
             ensure(!over_out && !over_err, "the caller's output exceeded 1 MiB")?;
             if status.code() != Some(0) {
-                return fail(format!("the caller exited {:?}: {output}{errors}", status.code()));
+                return fail(format!(
+                    "the caller exited {:?}: {output}{errors}",
+                    status.code()
+                ));
             }
             let result = last_result(&output)?;
-            ensure(str_eq(result.get("case"), mode), "the caller answered another case")?;
+            ensure(
+                str_eq(result.get("case"), mode),
+                "the caller answered another case",
+            )?;
             if mode == "disconnect" || mode == "shutdown" {
-                ensure(worker_seen, "cancellation must happen during actual command execution")?;
+                ensure(
+                    worker_seen,
+                    "cancellation must happen during actual command execution",
+                )?;
             }
             if mode == "saturation" {
-                ensure(maximum >= 250, "actual pids-cap pressure was not established")?;
+                ensure(
+                    maximum >= 250,
+                    "actual pids-cap pressure was not established",
+                )?;
             }
             if truthy(result.get("report")) {
                 // A receipt plus a still-live init, with no workers, is stronger than teardown alone.
                 let top = docker(&["top", &id, "-eo", "pid,ppid,uid,args"])?;
                 let lines: Vec<&str> = top.trim_matches(js_space).split('\n').collect();
-                ensure(lines.len() == 2, "owned descendants/pipe holders must be gone before reply")?;
                 ensure(
-                    lines.get(1).is_some_and(|l| l.contains("code-verify-native")),
+                    lines.len() == 2,
+                    "owned descendants/pipe holders must be gone before reply",
+                )?;
+                ensure(
+                    lines
+                        .get(1)
+                        .is_some_and(|l| l.contains("code-verify-native")),
                     "the remaining task is not the verifier",
                 )?;
                 docker(&["kill", "--signal", "TERM", &id])?;
@@ -1160,7 +1391,10 @@ mod tests {
 
     #[test]
     fn caps_normalise_and_sort() -> Result<(), Fail> {
-        assert_eq!(caps(Some(&json!(["cap_setuid", "SETGID"])))?, strings(&["SETGID", "SETUID"]));
+        assert_eq!(
+            caps(Some(&json!(["cap_setuid", "SETGID"])))?,
+            strings(&["SETGID", "SETUID"])
+        );
         assert!(caps(Some(&json!("ALL"))).is_err());
         assert!(caps(None).is_err());
         Ok(())
@@ -1179,12 +1413,24 @@ mod tests {
             ("/services/code-verify/ports", json!(["8030:8030"])),
             ("/services/code-verify/pid", json!("host")),
             ("/services/code-verify/cap_drop", json!(["NET_RAW"])),
-            ("/services/code-verify/security_opt", json!(["seccomp:unconfined"])),
+            (
+                "/services/code-verify/security_opt",
+                json!(["seccomp:unconfined"]),
+            ),
             ("/services/code-verify/pids_limit", json!(512)),
             ("/services/code-verify/cpus", json!("4")),
-            ("/services/code-verify/environment/VERIFY_SOCKET", json!("/tmp/s")),
-            ("/services/code-verify/environment/VERIFY_TEST_USER", json!("0:0")),
-            ("/services/code-verify/environment/VERIFY_GIT_USER", json!("1002:01")),
+            (
+                "/services/code-verify/environment/VERIFY_SOCKET",
+                json!("/tmp/s"),
+            ),
+            (
+                "/services/code-verify/environment/VERIFY_TEST_USER",
+                json!("0:0"),
+            ),
+            (
+                "/services/code-verify/environment/VERIFY_GIT_USER",
+                json!("1002:01"),
+            ),
             ("/services/code-verify/volumes/0/read_only", json!(false)),
             ("/services/code-verify/volumes/1/read_only", json!(true)),
             ("/services/code-verify/volumes/1/type", json!("bind")),
@@ -1196,7 +1442,11 @@ mod tests {
         }
         // Accepted spellings the script also accepts.
         let mut ok = good.clone();
-        set(&mut ok, "/services/code-verify/security_opt", json!(["label:disable", "no-new-privileges"]))?;
+        set(
+            &mut ok,
+            "/services/code-verify/security_opt",
+            json!(["label:disable", "no-new-privileges"]),
+        )?;
         set(&mut ok, "/services/code-verify/cpus", json!("2.0"))?;
         set(&mut ok, "/services/code-verify/ports", json!([]))?;
         set(&mut ok, "/services/code-verify/privileged", json!(false))?;
@@ -1218,7 +1468,10 @@ mod tests {
         assert_eq!(at(&s, "/image"), json!("img"));
         assert_eq!(at(&s, "/build"), Value::Null);
         assert_eq!(at(&s, "/restart"), Value::Null);
-        assert_eq!(at(&s, "/environment/CODE_VERIFY"), json!("synthetic|node verify.cjs"));
+        assert_eq!(
+            at(&s, "/environment/CODE_VERIFY"),
+            json!("synthetic|node verify.cjs")
+        );
         assert_eq!(at(&s, "/environment/CODE_VERIFY_WALL_MS"), json!("15000"));
         assert_eq!(at(&s, "/environment/VERIFY_GIT_USER"), json!("1002:1005"));
         assert_eq!(
@@ -1228,17 +1481,36 @@ mod tests {
                 {"type": "volume", "source": "socket", "target": "/run/noevia-verify"}
             ])
         );
-        assert_eq!(at(&pass, "/volumes"), json!({"socket": {"name": "R-0-socket"}}));
-        for (mode, wall) in [("timeout", "1500"), ("saturation", "1500"), ("copy-deadline", "1")] {
+        assert_eq!(
+            at(&pass, "/volumes"),
+            json!({"socket": {"name": "R-0-socket"}})
+        );
+        for (mode, wall) in [
+            ("timeout", "1500"),
+            ("saturation", "1500"),
+            ("copy-deadline", "1"),
+        ] {
             let c = case_compose(&service, mode, "img", "R-1", &paths())?;
-            assert_eq!(at(&c, "/services/code-verify/environment/CODE_VERIFY_WALL_MS"), json!(wall));
+            assert_eq!(
+                at(&c, "/services/code-verify/environment/CODE_VERIFY_WALL_MS"),
+                json!(wall)
+            );
         }
         let early = case_compose(&service, "admission-early-control", "img", "R-2", &paths())?;
-        assert_eq!(at(&early, "/services/code-verify/environment/CODE_VERIFY"), json!("synthetic|/bin/false"));
+        assert_eq!(
+            at(&early, "/services/code-verify/environment/CODE_VERIFY"),
+            json!("synthetic|/bin/false")
+        );
         assert_eq!(at(&early, "/volumes/proof"), json!({"name": "R-2-proof"}));
-        assert_eq!(at(&early, "/services/code-verify/volumes/2/target"), json!("/qualification-proof"));
+        assert_eq!(
+            at(&early, "/services/code-verify/volumes/2/target"),
+            json!("/qualification-proof")
+        );
         let gid = case_compose(&service, "root-gid", "img", "R-3", &paths())?;
-        assert_eq!(at(&gid, "/services/code-verify/environment/VERIFY_TEST_USER"), json!("1003:0"));
+        assert_eq!(
+            at(&gid, "/services/code-verify/environment/VERIFY_TEST_USER"),
+            json!("1003:0")
+        );
         let desc = case_compose(&service, "copy-descendant", "img", "R-4", &paths())?;
         assert_eq!(
             at(&desc, "/services/code-verify/volumes/3"),
@@ -1249,7 +1521,10 @@ mod tests {
             json!("/qualification/bin:/usr/local/bin:/usr/bin:/bin")
         );
         let clone = case_compose(&service, "clone", "img", "R-5", &paths())?;
-        assert_eq!(at(&clone, "/services/code-verify/volumes/2/source"), json!("/o/clone-fixture"));
+        assert_eq!(
+            at(&clone, "/services/code-verify/volumes/2/source"),
+            json!("/o/clone-fixture")
+        );
         assert_eq!(at(&clone, "/volumes/proof"), Value::Null);
         assert_eq!(CASES.iter().filter(|m| witnessed(m)).count(), 4);
         Ok(())
@@ -1259,7 +1534,10 @@ mod tests {
     fn rust_fixture_selector_changes_only_the_command_and_its_mounts() -> Result<(), Fail> {
         let service = check_profile(&profile()?)?;
         let at = |v: &Value, p: &str| v.pointer(p).cloned().unwrap_or(Value::Null);
-        let rust = CasePaths { fixture: Some(PathBuf::from("/b/code-verify-fixture")), ..paths() };
+        let rust = CasePaths {
+            fixture: Some(PathBuf::from("/b/code-verify-fixture")),
+            ..paths()
+        };
         let bin = json!({"type": "bind", "source": "/b/code-verify-fixture", "target": FIXTURE_COMMAND, "read_only": true});
         for mode in CASES {
             let node = case_compose(&service, mode, "img", "R-9", &paths())?;
@@ -1268,28 +1546,56 @@ mod tests {
             if mode == "admission-early-control" {
                 assert_eq!(command, json!("synthetic|/bin/false"));
             } else {
-                assert_eq!(command, json!("synthetic|/qualification/bin/verify-fixture"), "{mode}");
+                assert_eq!(
+                    command,
+                    json!("synthetic|/qualification/bin/verify-fixture"),
+                    "{mode}"
+                );
             }
-            let Some(Value::Array(volumes)) = with.pointer_mut("/services/code-verify/volumes") else {
+            let Some(Value::Array(volumes)) = with.pointer_mut("/services/code-verify/volumes")
+            else {
                 return fail("no volumes");
             };
-            let index = volumes.iter().position(|v| *v == bin).ok_or("fixture is not mounted")?;
+            let index = volumes
+                .iter()
+                .position(|v| *v == bin)
+                .ok_or("fixture is not mounted")?;
             volumes.remove(index);
             if mode == "copy-descendant" {
                 // The Git wrapper is the same binary under argv[0] `git`.
-                let git = volumes.iter_mut().find(|v| v.get("target") == Some(&json!("/qualification/bin/git"))).ok_or("no git")?;
+                let git = volumes
+                    .iter_mut()
+                    .find(|v| v.get("target") == Some(&json!("/qualification/bin/git")))
+                    .ok_or("no git")?;
                 assert_eq!(git.get("source"), Some(&json!("/b/code-verify-fixture")));
                 *git = json!({"type": "bind", "source": "/c/code-sandbox/tests/native-verifier-git-wrapper.cjs", "target": "/qualification/bin/git", "read_only": true});
             }
-            if let Some(Value::Object(env)) = with.pointer_mut("/services/code-verify/environment") {
-                env.insert("CODE_VERIFY".into(), at(&node, "/services/code-verify/environment/CODE_VERIFY"));
+            if let Some(Value::Object(env)) = with.pointer_mut("/services/code-verify/environment")
+            {
+                env.insert(
+                    "CODE_VERIFY".into(),
+                    at(&node, "/services/code-verify/environment/CODE_VERIFY"),
+                );
             }
             assert_eq!(with, node, "{mode}: only the command and its mounts differ");
         }
-        assert_eq!(read_top_with("H\n9 1 1003 /qualification/bin/verify-fixture\n", FIXTURE_COMMAND), (true, 1));
+        assert_eq!(
+            read_top_with(
+                "H\n9 1 1003 /qualification/bin/verify-fixture\n",
+                FIXTURE_COMMAND
+            ),
+            (true, 1)
+        );
         // The escaped descendant runs under another argv[0], so it never counts as the command.
-        assert_eq!(read_top_with("H\n9 1 1003 node verify.cjs\n12 1 1003 verify-fixture-hold\n", FIXTURE_COMMAND), (false, 2));
-        let mut good = json!({"Mounts": [{"Destination": FIXTURE_COMMAND, "Type": "bind", "RW": false}]});
+        assert_eq!(
+            read_top_with(
+                "H\n9 1 1003 node verify.cjs\n12 1 1003 verify-fixture-hold\n",
+                FIXTURE_COMMAND
+            ),
+            (false, 2)
+        );
+        let mut good =
+            json!({"Mounts": [{"Destination": FIXTURE_COMMAND, "Type": "bind", "RW": false}]});
         check_fixture_mount(&good)?;
         if let Some(rw) = good.pointer_mut("/Mounts/0/RW") {
             *rw = json!(true);
@@ -1304,22 +1610,35 @@ mod tests {
     fn with_fixture_checks_the_binary() {
         use std::os::unix::fs::PermissionsExt;
         assert!(run_for(None).with_fixture(None).unwrap().fixture.is_none());
-        assert!(run_for(None).with_fixture(Some("")).unwrap().fixture.is_none());
+        assert!(run_for(None)
+            .with_fixture(Some(""))
+            .unwrap()
+            .fixture
+            .is_none());
         let dir = tempfile::tempdir().unwrap();
         let bin = dir.path().join("code-verify-fixture");
         std::fs::write(&bin, b"#!/bin/sh\n").unwrap();
         std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o700)).unwrap();
         let path = bin.to_str().unwrap();
-        assert!(run_for(None).with_fixture(Some(path)).is_err(), "owner-only is not runnable by uid 1003");
+        assert!(
+            run_for(None).with_fixture(Some(path)).is_err(),
+            "owner-only is not runnable by uid 1003"
+        );
         std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
         let run = run_for(None).with_fixture(Some(path)).unwrap();
         assert_eq!(run.fixture, Some(std::fs::canonicalize(&bin).unwrap()));
-        assert!(run_for(None).with_fixture(Some(dir.path().to_str().unwrap())).is_err());
-        assert!(run_for(None).with_fixture(Some("/nonexistent/qa-fixture")).is_err());
+        assert!(run_for(None)
+            .with_fixture(Some(dir.path().to_str().unwrap()))
+            .is_err());
+        assert!(run_for(None)
+            .with_fixture(Some("/nonexistent/qa-fixture"))
+            .is_err());
         let comma = dir.path().join("a,b");
         std::fs::write(&comma, b"x").unwrap();
         std::fs::set_permissions(&comma, std::fs::Permissions::from_mode(0o755)).unwrap();
-        assert!(run_for(None).with_fixture(Some(comma.to_str().unwrap())).is_err());
+        assert!(run_for(None)
+            .with_fixture(Some(comma.to_str().unwrap()))
+            .is_err());
     }
 
     #[test]
@@ -1352,25 +1671,54 @@ mod tests {
     #[test]
     fn top_and_result_lines() -> Result<(), Fail> {
         assert_eq!(read_top(""), (false, 0));
-        assert_eq!(read_top("PID PPID UID COMMAND\n1 0 0 code-verify-native\n"), (false, 1));
-        assert_eq!(read_top("H\n1 0 0 x\n9 1 1003 node verify.cjs\n"), (true, 2));
         assert_eq!(
-            case_line("pass", &json!({"case": "pass", "status": "verified"}), true, 3),
+            read_top("PID PPID UID COMMAND\n1 0 0 code-verify-native\n"),
+            (false, 1)
+        );
+        assert_eq!(
+            read_top("H\n1 0 0 x\n9 1 1003 node verify.cjs\n"),
+            (true, 2)
+        );
+        assert_eq!(
+            case_line(
+                "pass",
+                &json!({"case": "pass", "status": "verified"}),
+                true,
+                3
+            ),
             r#"{"case":"pass","result":"verified","workerSeen":true,"maximumTasks":3}"#
         );
         assert_eq!(
-            case_line("partial", &json!({"case": "partial", "status": ""}), false, 0),
+            case_line(
+                "partial",
+                &json!({"case": "partial", "status": ""}),
+                false,
+                0
+            ),
             r#"{"case":"partial","result":"no-answer","workerSeen":false,"maximumTasks":0}"#
         );
-        assert_eq!(last_result("noise\n{\"case\":\"x\"}\n\n")?, json!({"case": "x"}));
+        assert_eq!(
+            last_result("noise\n{\"case\":\"x\"}\n\n")?,
+            json!({"case": "x"})
+        );
         assert!(last_result("{\"case\":\"x\"}\nnoise").is_err());
         Ok(())
     }
 
     #[test]
     fn gate_comes_first() {
-        let args = vec!["p".to_owned(), "i".to_owned(), "/".to_owned(), "f".to_owned()];
-        for (gha, gate) in [(None, Some("1")), (Some("true"), None), (Some("1"), Some("1")), (Some("true"), Some("true"))] {
+        let args = vec![
+            "p".to_owned(),
+            "i".to_owned(),
+            "/".to_owned(),
+            "f".to_owned(),
+        ];
+        for (gha, gate) in [
+            (None, Some("1")),
+            (Some("true"), None),
+            (Some("1"), Some("1")),
+            (Some("true"), Some("true")),
+        ] {
             assert_eq!(
                 prepare(&args, gha, gate).err().as_deref(),
                 Some("owned isolated GitHub Linux qualification required")
@@ -1396,13 +1744,37 @@ mod tests {
     #[allow(clippy::unwrap_used)]
     fn client_args_node_default_and_rust_selector() {
         let base = [
-            "run", "--interactive", "--rm", "--name", "n-client", "--pull", "never", "--read-only", "--network", "none", "--user", "0:0",
-            "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true", "--pids-limit", "128", "--memory", "512m", "--cpus", "1",
-            "--env", "NOEVIA_NATIVE_VERIFIER_QUALIFICATION=1",
-            "--mount", "type=volume,src=n-socket,dst=/run/noevia-verify,readonly",
+            "run",
+            "--interactive",
+            "--rm",
+            "--name",
+            "n-client",
+            "--pull",
+            "never",
+            "--read-only",
+            "--network",
+            "none",
+            "--user",
+            "0:0",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges:true",
+            "--pids-limit",
+            "128",
+            "--memory",
+            "512m",
+            "--cpus",
+            "1",
+            "--env",
+            "NOEVIA_NATIVE_VERIFIER_QUALIFICATION=1",
+            "--mount",
+            "type=volume,src=n-socket,dst=/run/noevia-verify,readonly",
         ];
         // Unset: today's Node client, in the order the Node qualifier writes it.
-        let node = run_for(None).client_args("n-client", "n-socket", "n-proof", "copy-deadline", "abc").unwrap();
+        let node = run_for(None)
+            .client_args("n-client", "n-socket", "n-proof", "copy-deadline", "abc")
+            .unwrap();
         let mut want: Vec<&str> = base.to_vec();
         want.extend([
             "--mount", "type=bind,src=/qa/core/server,dst=/reviewed-core/server,readonly",
@@ -1419,8 +1791,13 @@ mod tests {
             .unwrap();
         let mut want: Vec<&str> = base.to_vec();
         want.extend([
-            "--mount", "type=bind,src=/qa/bin/code-verify-qualify-client,dst=/qualification/client,readonly",
-            "--entrypoint", "/qualification/client", "qa-image", "pass", "abc",
+            "--mount",
+            "type=bind,src=/qa/bin/code-verify-qualify-client,dst=/qualification/client,readonly",
+            "--entrypoint",
+            "/qualification/client",
+            "qa-image",
+            "pass",
+            "abc",
         ]);
         assert_eq!(rust, want);
     }
@@ -1431,22 +1808,37 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         assert!(run_for(None).with_client(None).unwrap().client.is_none());
-        assert!(run_for(None).with_client(Some("")).unwrap().client.is_none());
+        assert!(run_for(None)
+            .with_client(Some(""))
+            .unwrap()
+            .client
+            .is_none());
         let bin = dir.path().join("client");
         std::fs::write(&bin, "x").unwrap();
         std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o644)).unwrap();
         let bin_text = bin.to_str().unwrap();
         assert!(run_for(None).with_client(Some(bin_text)).is_err());
         std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let chosen = run_for(None).with_client(Some(bin_text)).unwrap().client.unwrap();
+        let chosen = run_for(None)
+            .with_client(Some(bin_text))
+            .unwrap()
+            .client
+            .unwrap();
         assert_eq!(chosen, std::fs::canonicalize(&bin).unwrap());
-        assert!(run_for(None).with_client(Some(dir.path().to_str().unwrap())).is_err());
-        assert!(run_for(None).with_client(Some("/qa/missing/client")).is_err());
+        assert!(run_for(None)
+            .with_client(Some(dir.path().to_str().unwrap()))
+            .is_err());
+        assert!(run_for(None)
+            .with_client(Some("/qa/missing/client"))
+            .is_err());
         let comma = dir.path().join("a,b");
         std::fs::write(&comma, "x").unwrap();
         std::fs::set_permissions(&comma, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(
-            run_for(None).with_client(Some(comma.to_str().unwrap())).err().unwrap(),
+            run_for(None)
+                .with_client(Some(comma.to_str().unwrap()))
+                .err()
+                .unwrap(),
             "Docker mount source cannot contain a comma"
         );
     }
