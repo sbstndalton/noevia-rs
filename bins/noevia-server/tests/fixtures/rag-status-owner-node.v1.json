@@ -1,0 +1,212 @@
+{
+ "protocol": "rust-embedding-worker-v1",
+ "ragState": [
+  {
+   "name": "available",
+   "state": {
+    "ragAvailable": true,
+    "retrieval": "available"
+   }
+  },
+  {
+   "name": "degraded",
+   "state": {
+    "ragAvailable": true,
+    "retrieval": "degraded"
+   }
+  },
+  {
+   "name": "off",
+   "state": {
+    "ragAvailable": true,
+    "retrieval": "off"
+   }
+  },
+  {
+   "name": "unavailable word",
+   "state": {
+    "ragAvailable": false,
+    "retrieval": "unavailable"
+   }
+  },
+  {
+   "name": "unknown word",
+   "state": {
+    "ragAvailable": true,
+    "retrieval": "unavailable"
+   }
+  },
+  {
+   "name": "probe throws",
+   "state": {
+    "ragAvailable": true,
+    "retrieval": "unavailable"
+   }
+  }
+ ],
+ "snapshots": [
+  {
+   "name": "available",
+   "everyMs": 10000,
+   "now": 1700000000123,
+   "state": {
+    "ragAvailable": true,
+    "retrieval": "available"
+   },
+   "mode": "600",
+   "body": "{\"version\":1,\"kind\":\"rag-status\",\"writtenAt\":1700000000123,\"everyMs\":10000,\"ragAvailable\":true,\"retrieval\":\"available\"}"
+  },
+  {
+   "name": "degraded fast",
+   "everyMs": 1000,
+   "now": 1700000000456,
+   "state": {
+    "ragAvailable": true,
+    "retrieval": "degraded"
+   },
+   "mode": "600",
+   "body": "{\"version\":1,\"kind\":\"rag-status\",\"writtenAt\":1700000000456,\"everyMs\":1000,\"ragAvailable\":true,\"retrieval\":\"degraded\"}"
+  },
+  {
+   "name": "state cannot override the header",
+   "everyMs": 10000,
+   "now": 1700000000789,
+   "state": {
+    "ragAvailable": false,
+    "retrieval": "off",
+    "version": 9,
+    "kind": "x",
+    "writtenAt": 1,
+    "everyMs": 2
+   },
+   "mode": "600",
+   "body": "{\"version\":1,\"kind\":\"rag-status\",\"writtenAt\":1700000000789,\"everyMs\":10000,\"ragAvailable\":false,\"retrieval\":\"off\"}"
+  }
+ ],
+ "intervals": [
+  {
+   "input": null,
+   "every": 10000
+  },
+  {
+   "input": "",
+   "every": 10000
+  },
+  {
+   "input": "10000",
+   "every": 10000
+  },
+  {
+   "input": "999",
+   "every": 10000
+  },
+  {
+   "input": "1000",
+   "every": 1000
+  },
+  {
+   "input": "300000",
+   "every": 300000
+  },
+  {
+   "input": "300001",
+   "every": 10000
+  },
+  {
+   "input": "abc",
+   "every": 10000
+  },
+  {
+   "input": "2500x",
+   "every": 2500
+  }
+ ],
+ "owner": [
+  {
+   "name": "idle owner",
+   "handled": true,
+   "reply": {
+    "status": 200,
+    "body": {
+     "protocol": "rust-embedding-worker-v1",
+     "start": "start-0001",
+     "nodeWorkersStopped": true,
+     "indexOutboxStopped": true,
+     "mediaWorkersStopped": true,
+     "foregroundBusy": false
+    }
+   }
+  },
+  {
+   "name": "foreground busy",
+   "handled": true,
+   "reply": {
+    "status": 200,
+    "body": {
+     "protocol": "rust-embedding-worker-v1",
+     "start": "start-0001",
+     "nodeWorkersStopped": true,
+     "indexOutboxStopped": true,
+     "mediaWorkersStopped": true,
+     "foregroundBusy": true
+    }
+   }
+  },
+  {
+   "name": "wrong method",
+   "handled": true,
+   "reply": {
+    "status": 404,
+    "body": {
+     "error": "Not found"
+    }
+   }
+  },
+  {
+   "name": "wrong token",
+   "handled": true,
+   "reply": {
+    "status": 404,
+    "body": {
+     "error": "Not found"
+    }
+   }
+  },
+  {
+   "name": "not loopback",
+   "handled": true,
+   "reply": {
+    "status": 404,
+    "body": {
+     "error": "Not found"
+    }
+   }
+  },
+  {
+   "name": "proxied request",
+   "handled": true,
+   "reply": {
+    "status": 404,
+    "body": {
+     "error": "Not found"
+    }
+   }
+  },
+  {
+   "name": "other path",
+   "handled": false,
+   "reply": null
+  },
+  {
+   "name": "stopped owner",
+   "handled": true,
+   "reply": {
+    "status": 404,
+    "body": {
+     "error": "Not found"
+    }
+   }
+  }
+ ],
+ "start": "start-0001"
+}

@@ -59,11 +59,23 @@ fn try_start(
             })
             .unwrap_or(default)
     };
+    let native = crate::rag_status_native::switch_on(&get);
+    let http = if native {
+        http.with_native_owner()
+    } else {
+        http
+    };
     let http = http.with_admission(
         &format!("http://{}", app.config.upstream.authority()),
         &pairing.token,
     )?;
-    runtime::start_with_documents(
+    let published = native.then(|| crate::rag_status_native::Sources {
+        root: store.root.clone(),
+        seed: store.seed.clone(),
+        http: http.clone(),
+        service_url: get("EMBEDDING_SERVICE_URL"),
+    });
+    let worker = runtime::start_with_documents(
         store,
         http,
         format!("http://{}", app.config.upstream.authority()),
@@ -83,8 +95,12 @@ fn try_start(
                     as std::sync::Arc<dyn server_projects::extract::Engine + Send + Sync>
             }) as embedding_worker::media_runtime::EngineFactory
         }),
-    )
-    .map(Some)
+    )?;
+    // Node publishes this file today; with the switch on, the front is the only publisher.
+    if let Some(sources) = published {
+        crate::rag_status_native::start(sources, &get);
+    }
+    Ok(Some(worker))
 }
 
 /// Optional retrieval can fail without taking sign-in/chat/the front down.

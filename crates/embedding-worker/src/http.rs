@@ -27,11 +27,19 @@ struct Proof {
 pub struct Http {
     admission: Option<Arc<Admission>>,
     proof: Option<Arc<Proof>>,
+    native_owner: bool,
     client: Client,
     loader: Option<Url>,
     loader_token: Option<Zeroizing<String>>,
     inference: Url,
     inference_token: Option<Zeroizing<String>>,
+}
+/// Core's owner reply (`rust-embedding-background.cjs` `handle`) for a trusted front, as a status and body.
+pub fn owner_reply(start: &str, foreground_busy: bool) -> (u16, Value) {
+    (
+        200,
+        serde_json::json!({"protocol":"rust-embedding-worker-v1","start":start,"nodeWorkersStopped":true,"indexOutboxStopped":true,"mediaWorkersStopped":true,"foregroundBusy":foreground_busy}),
+    )
 }
 fn err() -> String {
     "embedding HTTP unavailable".into()
@@ -104,6 +112,7 @@ impl Http {
         Ok(Self {
             admission: None,
             proof: None,
+            native_owner: false,
             client: Client::builder()
                 .no_proxy()
                 .redirect(reqwest::redirect::Policy::none())
@@ -128,6 +137,14 @@ impl Http {
             token: Zeroizing::new(token.into()),
             start: start.into(),
         }));
+        self
+    }
+    /// `NOEVIA_RUST_EMBED_OWNER`: this front confirms its own ownership instead of asking Core's
+    /// `GET /internal/embedding-worker-owner`. The reply is the one Core's `createOwner().handle`
+    /// gives a trusted front (recorded in `tests/fixtures/rag-status-owner-node.v1.json`): no Node
+    /// worker, index outbox or media worker runs when Node is gone, so all three are stopped.
+    pub fn with_native_owner(mut self) -> Self {
+        self.native_owner = true;
         self
     }
     pub fn with_admission(mut self, core: &str, token: &str) -> Result<Self, String> {
@@ -225,19 +242,25 @@ impl Http {
         }
         Ok(served_ids(&body))
     }
+    /// Core's owner reply, or (`with_native_owner`) the same reply from this front, with no request.
+    async fn owner(&self, base: &str, token: &str, start: &str) -> Result<(u16, Value), String> {
+        if self.native_owner {
+            return Ok(owner_reply(start, crate::foreground::busy()));
+        }
+        self.request(
+            api(&url(base)?, "/internal/embedding-worker-owner")?,
+            Method::GET,
+            headers(Some(token), "x-noevia-store-token")?,
+            None,
+            Duration::from_secs(3),
+            8192,
+        )
+        .await
+    }
     /// Internal pairing proof. Core must authenticate this endpoint and return a
     /// proof bound to this front's start, after refusing its own worker startup.
     pub async fn ownership(&self, base: &str, token: &str, start: &str) -> Result<(), String> {
-        let (status, body) = self
-            .request(
-                api(&url(base)?, "/internal/embedding-worker-owner")?,
-                Method::GET,
-                headers(Some(token), "x-noevia-store-token")?,
-                None,
-                Duration::from_secs(3),
-                8192,
-            )
-            .await?;
+        let (status, body) = self.owner(base, token, start).await?;
         if status != 200
             || body.get("protocol").and_then(Value::as_str) != Some("rust-embedding-worker-v1")
             || body.get("start").and_then(Value::as_str) != Some(start)
@@ -248,16 +271,7 @@ impl Http {
         Ok(())
     }
     pub async fn outbox_ready(&self, base: &str, token: &str, start: &str) -> Result<bool, String> {
-        let (status, body) = self
-            .request(
-                api(&url(base)?, "/internal/embedding-worker-owner")?,
-                Method::GET,
-                headers(Some(token), "x-noevia-store-token")?,
-                None,
-                Duration::from_secs(3),
-                8192,
-            )
-            .await?;
+        let (status, body) = self.owner(base, token, start).await?;
         Ok(status == 200
             && body.get("protocol").and_then(Value::as_str) == Some("rust-embedding-worker-v1")
             && body.get("nodeWorkersStopped") == Some(&Value::Bool(true))
@@ -273,16 +287,7 @@ impl Http {
         start: &str,
         foreground: bool,
     ) -> Result<bool, String> {
-        let (status, body) = self
-            .request(
-                api(&url(base)?, "/internal/embedding-worker-owner")?,
-                Method::GET,
-                headers(Some(token), "x-noevia-store-token")?,
-                None,
-                Duration::from_secs(3),
-                8192,
-            )
-            .await?;
+        let (status, body) = self.owner(base, token, start).await?;
         Ok(status == 200
             && body.get("protocol").and_then(Value::as_str) == Some("rust-embedding-worker-v1")
             && body.get("start").and_then(Value::as_str) == Some(start)

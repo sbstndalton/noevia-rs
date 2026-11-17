@@ -130,6 +130,7 @@ pub mod provider_routes;
 pub mod provider_test_routes;
 pub mod prune_missing;
 pub mod public_pages;
+pub mod rag_status_native;
 pub mod reasoning_settings_routes;
 pub mod reply;
 pub mod reranker_routes;

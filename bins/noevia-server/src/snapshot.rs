@@ -162,7 +162,7 @@ impl<T> Drop for Reading<T> {
 
 /// The marker's age in ms at `now_ms`, or `None` when there is no marker (missing, or not a plain
 /// file). Negative: the marker is dated in the future.
-fn marker_age(file: &Path, now_ms: i64) -> Option<i64> {
+pub(crate) fn marker_age(file: &Path, now_ms: i64) -> Option<i64> {
     let meta = std::fs::symlink_metadata(file).ok()?;
     if !meta.is_file() {
         return None;
@@ -177,7 +177,7 @@ fn marker_age(file: &Path, now_ms: i64) -> Option<i64> {
 
 /// Whether a marker of this age says Node should be publishing (core: `-skew <= age < window`, with
 /// the same few seconds of clock skew as a snapshot's).
-fn live(age: Option<i64>) -> bool {
+pub(crate) fn live(age: Option<i64>) -> bool {
     age.is_some_and(|a| (-SKEW_MS..DEMAND_WINDOW_MS).contains(&a))
 }
 
