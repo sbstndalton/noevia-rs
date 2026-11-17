@@ -1103,11 +1103,10 @@ fn archive_extracts_only_the_pinned_export() {
 
 #[test]
 fn archive_tree_matches_gnu_tar() {
-    if Command::new("tar")
+    if !Command::new("tar")
         .arg("--version")
         .output()
-        .map(|o| o.status.success())
-        != Ok(true)
+        .is_ok_and(|o| o.status.success())
     {
         println!("skipped: GNU tar is not installed");
         return;

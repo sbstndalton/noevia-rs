@@ -129,7 +129,10 @@ pub enum Tok {
     MaybeZeros,
 }
 
-fn class_of(tok: Tok) -> Option<(fn(char) -> bool, usize)> {
+/// A character class and the least number of characters it must match.
+type Class = (fn(char) -> bool, usize);
+
+fn class_of(tok: Tok) -> Option<Class> {
     fn zero(c: char) -> bool {
         c == '0'
     }
