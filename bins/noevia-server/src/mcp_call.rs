@@ -411,8 +411,10 @@ pub async fn execute<B: Backend>(b: &B, limits: &Mutex<RateLimit>, req: &Request
             ""
         }
     );
+    // noevia#3003: the server-wide back-off of the in-process server does not hold its storage
+    // tools; the front's storage hook claims them first, and only another tool is refused.
     let cooling = limited(limits, |l| l.remaining(&rate_key, b.now_ms()));
-    if cooling > 0.0 {
+    if cooling > 0.0 && !(inapp.is_some() && own_storage_tool(name)) {
         return Answer::plain(tool_rate_limit::cooling_down_text(name, cooling));
     }
     let native = match &inapp {
@@ -439,6 +441,9 @@ pub async fn execute<B: Backend>(b: &B, limits: &Mutex<RateLimit>, req: &Request
     // server's rate limit. Its error texts repeat the person's file names (a "Rate limit notes.md"
     // that already exists), and the back-off key of the in-process server is server-wide.
     let own_storage = native.is_some() && own_storage_tool(name);
+    if cooling > 0.0 && !own_storage {
+        return Answer::plain(tool_rate_limit::cooling_down_text(name, cooling));
+    }
     let mut outcome = match native {
         Some(result) => Ok(result),
         None => b.call(&server, &headers, name, &req.arguments).await,
