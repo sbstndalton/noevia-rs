@@ -322,7 +322,12 @@ async fn the_version_cut_switch_reaches_the_search() {
         let (w, env, wanted) = (&w, &env, wanted.clone());
         async move {
             let knobs: HashMap<String, String> = value
-                .map(|v| (project_retrieval::search::VERSION_CUT_ENV.to_owned(), v.to_owned()))
+                .map(|v| {
+                    (
+                        project_retrieval::search::VERSION_CUT_ENV.to_owned(),
+                        v.to_owned(),
+                    )
+                })
                 .into_iter()
                 .collect();
             let (observed, bench) = (Mutex::new(None), Mutex::new(Chain::default()));

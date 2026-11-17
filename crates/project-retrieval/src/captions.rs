@@ -168,7 +168,12 @@ mod tests {
             !has_captions(&conn).unwrap(),
             "a refused write makes no table"
         );
-        assert!(write(&conn, "qa-image-hash", "QA caption", Some("qa-vision")));
+        assert!(write(
+            &conn,
+            "qa-image-hash",
+            "QA caption",
+            Some("qa-vision")
+        ));
         assert_eq!(
             read(&conn, "qa-image-hash"),
             Some(Caption {

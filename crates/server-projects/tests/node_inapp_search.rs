@@ -12,7 +12,12 @@
 //!
 //! The fixture is recorded on the builder (node is not run on the dev host). Until it is committed
 //! this test passes without it, unless `INAPP_SEARCH_ORACLE_REQUIRED=1`, which the build script sets.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use js_json::{wtf16, JValue};
 use server_projects::inapp_search::{begin, finish_with, Step};
@@ -96,6 +101,13 @@ fn every_recorded_call_is_cores_answer_or_left_to_core() {
         }
     }
     eprintln!("node_inapp_search: {answered} answered without a search, {searched} searched, {core} core's");
-    assert!(answered >= 10 && searched >= 20 && core >= 4, "{answered}/{searched}/{core}");
-    assert_eq!(2 * safe_calls, cases.len(), "half the calls are the switch's");
+    assert!(
+        answered >= 10 && searched >= 20 && core >= 4,
+        "{answered}/{searched}/{core}"
+    );
+    assert_eq!(
+        2 * safe_calls,
+        cases.len(),
+        "half the calls are the switch's"
+    );
 }

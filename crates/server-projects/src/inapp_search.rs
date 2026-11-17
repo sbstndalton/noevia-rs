@@ -189,7 +189,9 @@ mod tests {
     }
 
     fn project(files: &str) -> JValue {
-        args(&format!(r#"{{"id":"qa-proj","name":"QA","files":{files}}}"#))
+        args(&format!(
+            r#"{{"id":"qa-proj","name":"QA","files":{files}}}"#
+        ))
     }
 
     fn text(v: &JValue) -> (String, bool) {
@@ -208,18 +210,39 @@ mod tests {
 
     #[test]
     fn query_follows_js_string_coercion_and_trim() {
-        assert_eq!(query_of(&args(r#"{"query":"  qa budget \n"}"#)).as_deref(), Some("qa budget"));
-        assert_eq!(query_of(&args(r#"{"query":"\ufeffqa\u00a0"}"#)).as_deref(), Some("qa"));
+        assert_eq!(
+            query_of(&args(r#"{"query":"  qa budget \n"}"#)).as_deref(),
+            Some("qa budget")
+        );
+        assert_eq!(
+            query_of(&args(r#"{"query":"\ufeffqa\u00a0"}"#)).as_deref(),
+            Some("qa")
+        );
         // NEL is not JS white space.
-        assert_eq!(query_of(&args(r#"{"query":"\u0085qa"}"#)).as_deref(), Some("\u{85}qa"));
+        assert_eq!(
+            query_of(&args(r#"{"query":"\u0085qa"}"#)).as_deref(),
+            Some("\u{85}qa")
+        );
         assert_eq!(query_of(&args(r#"{"query":0}"#)).as_deref(), Some(""));
         assert_eq!(query_of(&args(r#"{"query":false}"#)).as_deref(), Some(""));
         assert_eq!(query_of(&args(r#"{"query":null}"#)).as_deref(), Some(""));
         assert_eq!(query_of(&args(r#"{}"#)).as_deref(), Some(""));
-        assert_eq!(query_of(&args(r#"{"query":12.5}"#)).as_deref(), Some("12.5"));
-        assert_eq!(query_of(&args(r#"{"query":1e21}"#)).as_deref(), Some("1e+21"));
-        assert_eq!(query_of(&args(r#"{"query":true}"#)).as_deref(), Some("true"));
-        assert_eq!(query_of(&args(r#"{"query":{"a":1}}"#)).as_deref(), Some("[object Object]"));
+        assert_eq!(
+            query_of(&args(r#"{"query":12.5}"#)).as_deref(),
+            Some("12.5")
+        );
+        assert_eq!(
+            query_of(&args(r#"{"query":1e21}"#)).as_deref(),
+            Some("1e+21")
+        );
+        assert_eq!(
+            query_of(&args(r#"{"query":true}"#)).as_deref(),
+            Some("true")
+        );
+        assert_eq!(
+            query_of(&args(r#"{"query":{"a":1}}"#)).as_deref(),
+            Some("[object Object]")
+        );
         assert_eq!(
             query_of(&args(r#"{"query":[" a",null,[1,[2]],{},"b "]}"#)).as_deref(),
             Some("a,,1,2,[object Object],b")
@@ -262,12 +285,12 @@ mod tests {
             Step::Search { query: "qa".into() }
         );
         // A reserved character in the arguments, a files value the filter throws on: core's.
+        assert_eq!(begin(Some(&p), &args(r#"{"query":"􏠀"}"#)), Step::Core);
         assert_eq!(
-            begin(Some(&p), &args(r#"{"query":"􏠀"}"#)),
-            Step::Core
-        );
-        assert_eq!(
-            begin(Some(&project(r#""QA-notes.md""#)), &args(r#"{"query":"qa"}"#)),
+            begin(
+                Some(&project(r#""QA-notes.md""#)),
+                &args(r#"{"query":"qa"}"#)
+            ),
             Step::Core
         );
         assert_eq!(
@@ -331,7 +354,10 @@ mod tests {
         let over = "a".repeat(8000);
         let (t, _) = text(&finish(&p, "qa", &pairs(&[("QA.md", &over)])).unwrap());
         assert!(t.ends_with("\n…[truncated]"));
-        assert_eq!(t.encode_utf16().count(), 8000 + "\n…[truncated]".encode_utf16().count());
+        assert_eq!(
+            t.encode_utf16().count(),
+            8000 + "\n…[truncated]".encode_utf16().count()
+        );
         // An astral character counted as two units, cut whole when it ends before the cap.
         let astral = format!("{}{}", "a".repeat(8000 - 13 - 2), "\u{1F600}");
         let (t, _) = text(&finish(&p, "qa", &pairs(&[("QA.md", &astral)])).unwrap());
@@ -339,7 +365,10 @@ mod tests {
         // The cap through the middle of one: JS leaves a lone surrogate, which core's server sends
         // and the front's client refuses: core's.
         let cut = format!("{}{}b", "a".repeat(8000 - 13 - 1), "\u{1F600}");
-        assert_eq!(finish_with(&p, "qa", &pairs(&[("QA.md", &cut)]), false), None);
+        assert_eq!(
+            finish_with(&p, "qa", &pairs(&[("QA.md", &cut)]), false),
+            None
+        );
     }
 
     // Core mcp-internal-clip-2853-2854.test.cjs, the same cases.
@@ -349,7 +378,10 @@ mod tests {
         let p = project(r#"[{"name":"QA.md"}]"#);
         let cut = format!("{}{}b", "a".repeat(8000 - 13 - 1), "\u{1F600}");
         let (t, e) = text(&finish_with(&p, "qa", &pairs(&[("QA.md", &cut)]), true).unwrap());
-        assert_eq!(t, format!("[from QA.md] {}{MARK}", "a".repeat(8000 - 13 - 1)));
+        assert_eq!(
+            t,
+            format!("[from QA.md] {}{MARK}", "a".repeat(8000 - 13 - 1))
+        );
         assert!(!e);
         // A pair ending exactly at the cap stays whole; an exact fit is not marked.
         let whole = format!("{}{}", "a".repeat(8000 - 13 - 2), "\u{1F600}");
@@ -373,18 +405,32 @@ mod tests {
         let (t, _) = text(&finish_with(&p, &astral, &[], true).unwrap());
         assert_eq!(
             t,
-            format!("Nothing in this project matched \"{}{MARK}", "q".repeat(8000 - 33 - 1))
+            format!(
+                "Nothing in this project matched \"{}{MARK}",
+                "q".repeat(8000 - 33 - 1)
+            )
         );
         // A lone surrogate already in a hit (not made by the cut) stays core's with the switch on.
         let lone = format!("x{}", js_json::wtf16::lone_char(0xD83D).unwrap());
-        assert_eq!(finish_with(&p, "qa", &pairs(&[("QA.md", &lone)]), true), None);
+        assert_eq!(
+            finish_with(&p, "qa", &pairs(&[("QA.md", &lone)]), true),
+            None
+        );
     }
 
     #[test]
     fn the_clip_switch_is_exactly_one() {
         use crate::file_read::clip_safe_from;
         assert!(clip_safe_from(Some("1")));
-        for off in [None, Some(""), Some("0"), Some("true"), Some("on"), Some(" 1"), Some("1 ")] {
+        for off in [
+            None,
+            Some(""),
+            Some("0"),
+            Some("true"),
+            Some("on"),
+            Some(" 1"),
+            Some("1 "),
+        ] {
             assert!(!clip_safe_from(off), "{off:?}");
         }
     }

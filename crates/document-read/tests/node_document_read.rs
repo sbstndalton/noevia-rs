@@ -301,7 +301,10 @@ fn the_safe_page_cut_is_cores_answer_except_at_a_halved_pair() {
         fails.check("readPages (safe)", &input, &want, &read_recorded(got));
     }
     let _ = std::fs::remove_dir_all(&dir);
-    eprintln!("{halved} of {} recorded pieces end on a halved pair", cases.len());
+    eprintln!(
+        "{halved} of {} recorded pieces end on a halved pair",
+        cases.len()
+    );
     fails.finish(cases.len());
 }
 
@@ -338,8 +341,16 @@ fn the_safe_page_cut_pages_through_a_pair_whole() {
     };
     let today = read(0.0, false);
     assert_eq!(today.next_offset, Some(16.0));
-    assert_eq!(units16(&today.text).last(), Some(&0xD83D), "today's lone high half");
-    assert_eq!(read(16.0, false).text.chars().count(), 3, "lone low half + cd");
+    assert_eq!(
+        units16(&today.text).last(),
+        Some(&0xD83D),
+        "today's lone high half"
+    );
+    assert_eq!(
+        read(16.0, false).text.chars().count(),
+        3,
+        "lone low half + cd"
+    );
     let first = read(0.0, true);
     assert_eq!(first.text, "[Page 1; ok]\nab");
     assert_eq!(first.next_offset, Some(15.0));
@@ -349,7 +360,10 @@ fn the_safe_page_cut_pages_through_a_pair_whole() {
     assert_eq!(format!("{}{}", first.text, second.text), block);
     // The same read without the switch is read_pages, byte for byte.
     assert_eq!(
-        read_pages(&file, &one, &one, &JValue::Num(0.0), 16, |_| Ok(page.clone())).unwrap(),
+        read_pages(&file, &one, &one, &JValue::Num(0.0), 16, |_| Ok(
+            page.clone()
+        ))
+        .unwrap(),
         today
     );
 }
@@ -363,8 +377,16 @@ fn the_pair_safe_end_rule() {
     assert_eq!(pair_safe_end(&s, 1, 2, true), 2, "never an empty piece");
     assert_eq!(pair_safe_end(&s, 0, 4, true), 4, "the end of the text");
     let lone: Vec<u16> = vec![0x61, 0xD83D];
-    assert_eq!(pair_safe_end(&lone, 0, 2, true), 2, "a text ending on a lone half is kept");
+    assert_eq!(
+        pair_safe_end(&lone, 0, 2, true),
+        2,
+        "a text ending on a lone half is kept"
+    );
     let early: Vec<u16> = vec![0x61, 0xD83D, 0x62];
-    assert_eq!(pair_safe_end(&early, 0, 2, true), 1, "core's rule: any high half, as charCodeAt");
+    assert_eq!(
+        pair_safe_end(&early, 0, 2, true),
+        1,
+        "core's rule: any high half, as charCodeAt"
+    );
     assert_eq!(pair_safe_end(&s, 0, 0, true), 0);
 }

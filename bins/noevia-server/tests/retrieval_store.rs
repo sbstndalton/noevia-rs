@@ -615,7 +615,10 @@ async fn files_context_images_are_nodes_recorded_rows_of_the_requests_files() {
                 .unwrap();
             let status = res.status().as_u16();
             let bytes = res.into_body().collect().await.unwrap().to_bytes();
-            (status, serde_json::from_slice::<Value>(&bytes).unwrap_or(Value::Null))
+            (
+                status,
+                serde_json::from_slice::<Value>(&bytes).unwrap_or(Value::Null),
+            )
         }
     };
     assert_eq!(post(None, body(json!(USER))).await.0, 401);
@@ -633,7 +636,10 @@ async fn files_context_images_are_nodes_recorded_rows_of_the_requests_files() {
         )
     };
     assert_eq!(norm(&got["images"]["hits"]), norm(&keep(&out["images"])));
-    assert_eq!(norm(&got["images"]["indexed"]), norm(&keep(&out["indexed"])));
+    assert_eq!(
+        norm(&got["images"]["indexed"]),
+        norm(&keep(&out["indexed"]))
+    );
     assert!(!got["images"]["hits"].as_array().unwrap().is_empty());
     assert!(got["images"]["hits"]
         .as_array()
@@ -656,7 +662,11 @@ async fn files_context_images_are_nodes_recorded_rows_of_the_requests_files() {
         .cloned()
         .collect();
     assert_eq!(norm(&Value::Array(placed)), norm(&Value::Array(excerpts)));
-    assert_eq!(r.embeds.load(Ordering::SeqCst), 1, "one query embed for both halves");
+    assert_eq!(
+        r.embeds.load(Ordering::SeqCst),
+        1,
+        "one query embed for both halves"
+    );
     // No account: the shared index is Node's.
     let (status, got) = post(Some(TOKEN), body(Value::Null)).await;
     assert_eq!((status, got), (200, json!({ "defer": "shared index" })));
@@ -696,6 +706,14 @@ async fn a_stalled_embedding_service_ends_in_a_deadline_deferral() {
         took >= STORE_DEADLINE && took < STORE_DEADLINE + Duration::from_secs(4),
         "{took:?}"
     );
-    assert_eq!(taken.load(Ordering::SeqCst), 1, "the query embed was sent once");
-    assert_eq!(r.embeds.load(Ordering::SeqCst), 0, "the answering stub was not asked");
+    assert_eq!(
+        taken.load(Ordering::SeqCst),
+        1,
+        "the query embed was sent once"
+    );
+    assert_eq!(
+        r.embeds.load(Ordering::SeqCst),
+        0,
+        "the answering stub was not asked"
+    );
 }

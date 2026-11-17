@@ -378,7 +378,10 @@ fn read(dir: &Path, project: Option<&JValue>, args: &JValue, safe: bool) -> Opti
             v => v,
         };
         let text = content(dir, project_id, f)?;
-        return Some(done(read_skill(view, f, &skill, &text, offset, safe)?, false));
+        return Some(done(
+            read_skill(view, f, &skill, &text, offset, safe)?,
+            false,
+        ));
     }
     let attachment = f.get("attachment");
     if attachment.get("state").as_str() == Some("stored") {
@@ -417,9 +420,15 @@ fn read(dir: &Path, project: Option<&JValue>, args: &JValue, safe: bool) -> Opti
             v => v,
         };
         return Some(
-            match document_read::read_pages_with(f, start, end, offset, TOOL_RESULT_CAP, safe, |v| {
-                document_read::stored_result(dir, project_id, v)
-            }) {
+            match document_read::read_pages_with(
+                f,
+                start,
+                end,
+                offset,
+                TOOL_RESULT_CAP,
+                safe,
+                |v| document_read::stored_result(dir, project_id, v),
+            ) {
                 Ok(out) => done(
                     format!(
                         "{}\n{}{}",
@@ -473,7 +482,8 @@ pub(crate) fn text_result(text: String, is_error: bool) -> JValue {
 }
 
 /// mcp-internal-tools.cjs `requireProject`'s refusal, as the in-app server answers a throw.
-pub(crate) const NO_PROJECT: &str = "ERROR: this chat is not in a project, so there are no project files";
+pub(crate) const NO_PROJECT: &str =
+    "ERROR: this chat is not in a project, so there are no project files";
 
 /// The switch both sides read for the in-app project tools' clip (noevia#2853/#2854): only `1`
 /// turns the fix on; core mcp-internal-tools.cjs `clipProject` reads the same variable.
@@ -767,20 +777,38 @@ mod tests {
             other => panic!("not answered here: {other:?}"),
         };
         let head = format!("File \"QA-cut.md\" ({} chars):\n\n", TOOL_RESULT_CAP + 2);
-        let today = text(read_project_file_with(&dir, Some(&project), &args("QA-cut.md"), false));
-        assert_eq!(units(&today)[units(&head).len() + TOOL_RESULT_CAP - 1], 0xD83D);
+        let today = text(read_project_file_with(
+            &dir,
+            Some(&project),
+            &args("QA-cut.md"),
+            false,
+        ));
+        assert_eq!(
+            units(&today)[units(&head).len() + TOOL_RESULT_CAP - 1],
+            0xD83D
+        );
         assert_eq!(
             text(read_project_file(&dir, Some(&project), &args("QA-cut.md"))),
             today,
             "the switch is unset in tests: today's cut"
         );
         assert_eq!(
-            text(read_project_file_with(&dir, Some(&project), &args("QA-cut.md"), true)),
+            text(read_project_file_with(
+                &dir,
+                Some(&project),
+                &args("QA-cut.md"),
+                true
+            )),
             format!("{head}{}\n…[truncated]", "x".repeat(TOOL_RESULT_CAP - 1))
         );
         for safe in [false, true] {
             assert_eq!(
-                text(read_project_file_with(&dir, Some(&project), &args("QA-fit.md"), safe)),
+                text(read_project_file_with(
+                    &dir,
+                    Some(&project),
+                    &args("QA-fit.md"),
+                    safe
+                )),
                 format!(
                     "File \"QA-fit.md\" ({TOOL_RESULT_CAP} chars):\n\n{}\u{1F600}",
                     "x".repeat(TOOL_RESULT_CAP - 2)
@@ -847,8 +875,16 @@ mod tests {
             tail.trim_end_matches('.').parse().unwrap()
         };
         let probe = project(skill(None));
-        let end = end_of(&text(read_project_file_with(&dir, Some(&probe), &at(0), false)));
-        assert!(end > units(head).len() + 2 && end < 8000, "the cut lands in the body ({end})");
+        let end = end_of(&text(read_project_file_with(
+            &dir,
+            Some(&probe),
+            &at(0),
+            false,
+        )));
+        assert!(
+            end > units(head).len() + 2 && end < 8000,
+            "the cut lands in the body ({end})"
+        );
         let p = project(skill(Some(end - 1)));
         let today = text(read_project_file_with(&dir, Some(&p), &at(0), false));
         assert_eq!(end_of(&today), end);
@@ -861,7 +897,10 @@ mod tests {
         assert_eq!(end_of(&safe), end - 1);
         assert!(safe.contains("x\nSkill is not loaded in full."), "{safe}");
         let next = text(read_project_file_with(&dir, Some(&p), &at(end - 1), true));
-        assert!(next.contains("\n\n\u{1F600}x"), "the next part starts with the pair");
+        assert!(
+            next.contains("\n\n\u{1F600}x"),
+            "the next part starts with the pair"
+        );
 
         // A stored page whose 8 000-unit piece halves an emoji ("[Page 1; ok]\n" is 13 units).
         let version = "e".repeat(64);
@@ -891,7 +930,10 @@ mod tests {
             ("startPage", JValue::Num(1.0)),
         ]);
         let today = text(read_project_file_with(&dir, Some(&pdf), &pages, false));
-        assert!(today.ends_with(&format!("\nContinue with offset {TOOL_RESULT_CAP}")), "{today}");
+        assert!(
+            today.ends_with(&format!("\nContinue with offset {TOOL_RESULT_CAP}")),
+            "{today}"
+        );
         let safe = text(read_project_file_with(&dir, Some(&pdf), &pages, true));
         assert!(
             safe.ends_with(&format!("x\nContinue with offset {}", TOOL_RESULT_CAP - 1)),
@@ -908,7 +950,11 @@ mod tests {
         let halved = format!("{}\u{1F600}b", "a".repeat(TOOL_RESULT_CAP - 1));
         let today = clip_with(&halved, false);
         assert_eq!(units(&today).len(), TOOL_RESULT_CAP + units(MARK).len());
-        assert_eq!(units(&today)[TOOL_RESULT_CAP - 1], 0xD83D, "today's lone high half");
+        assert_eq!(
+            units(&today)[TOOL_RESULT_CAP - 1],
+            0xD83D,
+            "today's lone high half"
+        );
         assert_eq!(
             clip_with(&halved, true),
             format!("{}{MARK}", "a".repeat(TOOL_RESULT_CAP - 1))

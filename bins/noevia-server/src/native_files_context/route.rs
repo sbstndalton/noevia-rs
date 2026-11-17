@@ -207,7 +207,10 @@ impl Images {
             .iter()
             .filter_map(|r| row_value(r).map(JValue::obj))
             .collect();
-        JValue::obj([("hits", JValue::Arr(hits)), ("indexed", JValue::Arr(indexed))])
+        JValue::obj([
+            ("hits", JValue::Arr(hits)),
+            ("indexed", JValue::Arr(indexed)),
+        ])
     }
 }
 

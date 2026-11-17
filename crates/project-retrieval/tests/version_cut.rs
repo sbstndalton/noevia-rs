@@ -124,9 +124,8 @@ fn in_sql_is_the_unbounded_window_and_changes_only_the_cut_case() {
                 .into_iter()
                 .take(TOP_K)
                 .collect();
-            let fixed = triples(
-                search_cut(&conn, target, &query, TOP_K, &v, VersionCut::InSql).unwrap(),
-            );
+            let fixed =
+                triples(search_cut(&conn, target, &query, TOP_K, &v, VersionCut::InSql).unwrap());
             assert_eq!(fixed, unbounded, "{name}/{note}");
             assert_eq!(
                 search_cut(&conn, target, &query, TOP_K, &v, VersionCut::AfterLimit).unwrap(),
@@ -403,7 +402,10 @@ fn node_recorded_cut_matches() {
         let v = versions(&s["versions"]);
         assert!(!v.is_empty(), "{q}: the recording has pending versions");
         let query = query_of(s);
-        for (key, cut) in [("today", VersionCut::AfterLimit), ("in_sql", VersionCut::InSql)] {
+        for (key, cut) in [
+            ("today", VersionCut::AfterLimit),
+            ("in_sql", VersionCut::InSql),
+        ] {
             let got = triples(search_cut(&conn, target, &query, TOP_K, &v, cut).unwrap());
             assert_eq!(tie_sorted(got), tie_sorted(node(&s[key])), "{q}/{key}");
         }

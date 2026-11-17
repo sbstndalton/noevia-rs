@@ -916,8 +916,10 @@ mod tests {
         );
         assert_eq!(r.search_versions, None, "core sent none");
         let r = Request::from_json_with(
-            &js_json::parse(r#"{"server":"s","name":"t","searchVersions":{"a.md":"v1","b.md":null}}"#)
-                .unwrap(),
+            &js_json::parse(
+                r#"{"server":"s","name":"t","searchVersions":{"a.md":"v1","b.md":null}}"#,
+            )
+            .unwrap(),
             true,
         )
         .unwrap();

@@ -163,8 +163,18 @@ pub struct Knobs {
 
 impl Knobs {
     pub fn from_lookup(get: &impl Fn(&str) -> Option<String>) -> Knobs {
-        let timeout = clamp_int(get("RETRIEVAL_PROBE_TIMEOUT_MS").as_deref(), 2500, 200, 5000);
-        let ttl_ms = clamp_int(get("RETRIEVAL_PROBE_TTL_MS").as_deref(), 45000, 200, 300_000);
+        let timeout = clamp_int(
+            get("RETRIEVAL_PROBE_TIMEOUT_MS").as_deref(),
+            2500,
+            200,
+            5000,
+        );
+        let ttl_ms = clamp_int(
+            get("RETRIEVAL_PROBE_TTL_MS").as_deref(),
+            45000,
+            200,
+            300_000,
+        );
         Knobs {
             timeout: Duration::from_millis(timeout.unsigned_abs()),
             ttl_ms,
@@ -324,7 +334,11 @@ impl Status {
                 .and_then(|b| serde_json::from_slice(&b).ok()),
         })
         .await;
-        let Ok(Disk { config: Ok(config), status }) = disk else {
+        let Ok(Disk {
+            config: Ok(config),
+            status,
+        }) = disk
+        else {
             return (true, Word::Degraded);
         };
         let target = config.active;

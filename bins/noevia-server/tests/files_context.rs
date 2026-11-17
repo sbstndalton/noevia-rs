@@ -411,8 +411,15 @@ async fn the_route_answers_what_answer_answers_with_one_embed() {
     assert_eq!(r.embeds.load(Ordering::SeqCst), 1);
     let (status, got) = route(&r.app, &route_body(&r.want, &r.query, json!({}))).await;
     assert_eq!(status, 200);
-    assert_eq!(r.embeds.load(Ordering::SeqCst), 2, "the route searched once");
-    assert_eq!(got, json!({ "text": block, "placed": placed, "injected": injected }));
+    assert_eq!(
+        r.embeds.load(Ordering::SeqCst),
+        2,
+        "the route searched once"
+    );
+    assert_eq!(
+        got,
+        json!({ "text": block, "placed": placed, "injected": injected })
+    );
 }
 
 #[tokio::test]
@@ -427,10 +434,21 @@ async fn compose_only_over_nodes_hits_never_embeds_and_matches_the_search() {
         .iter()
         .map(|h| json!({ "file": h["file"], "body": h["body"], "score": h["score"] }))
         .collect();
-    let (status, got) = route(&r.app, &route_body(&r.want, &r.query, json!({ "hits": hits }))).await;
+    let (status, got) = route(
+        &r.app,
+        &route_body(&r.want, &r.query, json!({ "hits": hits })),
+    )
+    .await;
     assert_eq!(status, 200);
-    assert_eq!(r.embeds.load(Ordering::SeqCst), before, "compose only: no embed");
-    assert_eq!(got, json!({ "text": block, "placed": placed, "injected": injected }));
+    assert_eq!(
+        r.embeds.load(Ordering::SeqCst),
+        before,
+        "compose only: no embed"
+    );
+    assert_eq!(
+        got,
+        json!({ "text": block, "placed": placed, "injected": injected })
+    );
 }
 
 #[tokio::test]
@@ -464,10 +482,16 @@ async fn the_route_defers_off_and_refuses_a_malformed_body() {
     assert_eq!((status, got), (200, json!({ "defer": "off" })));
     assert_eq!(off.embeds.load(Ordering::SeqCst), 0);
     let (status, got) = route(&off.app, br#"{"user":null}"#).await;
-    assert_eq!((status, got), (400, json!({ "error": "projectId required" })));
+    assert_eq!(
+        (status, got),
+        (400, json!({ "error": "projectId required" }))
+    );
     let on = rig("on", Some(false)).await;
-    let (status, got) =
-        route(&on.app, &route_body(&on.want, &on.query, json!({ "user": null }))).await;
+    let (status, got) = route(
+        &on.app,
+        &route_body(&on.want, &on.query, json!({ "user": null })),
+    )
+    .await;
     assert_eq!((status, got), (200, json!({ "defer": "shared index" })));
     assert_eq!(on.embeds.load(Ordering::SeqCst), 0);
 }
@@ -504,6 +528,14 @@ async fn a_stalled_embedding_service_ends_in_a_deadline_deferral() {
         took >= STORE_DEADLINE && took < STORE_DEADLINE + Duration::from_secs(4),
         "{took:?}"
     );
-    assert_eq!(taken.load(Ordering::SeqCst), 1, "the query embed was sent once");
-    assert_eq!(r.embeds.load(Ordering::SeqCst), 0, "the answering stub was not asked");
+    assert_eq!(
+        taken.load(Ordering::SeqCst),
+        1,
+        "the query embed was sent once"
+    );
+    assert_eq!(
+        r.embeds.load(Ordering::SeqCst),
+        0,
+        "the answering stub was not asked"
+    );
 }

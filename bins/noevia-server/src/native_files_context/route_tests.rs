@@ -49,20 +49,62 @@ fn malformed_bodies_are_refused_with_the_reason() {
     for (raw, want) in [
         ("not json", "invalid JSON"),
         ("[]", "invalid JSON"),
-        (r#"{"user":"","projectId":"p","query":"q","files":[]}"#, "user must be a non-empty string or null"),
-        (r#"{"user":7,"projectId":"p","query":"q","files":[]}"#, "user must be a non-empty string or null"),
-        (r#"{"user":null,"query":"q","files":[]}"#, "projectId required"),
-        (r#"{"user":null,"projectId":"p","query":1,"files":[]}"#, "query must be a string"),
-        (r#"{"user":null,"projectId":"p","query":"q","files":{}}"#, "files must be an array"),
-        (r#"{"user":null,"projectId":"p","query":"q","files":[{}],"external":[]}"#, "external must be an array as long as files"),
-        (r#"{"user":null,"projectId":"p","query":"q","files":[{}],"external":[1]}"#, "external must be a boolean"),
-        (r#"{"user":null,"projectId":"p","query":"q","files":[],"attached":"yes"}"#, "attached must be a boolean"),
-        (r#"{"user":null,"projectId":"p","query":"q","files":[],"images":1}"#, "images must be a boolean"),
-        (r#"{"user":null,"projectId":"p","query":"q","files":[],"hits":{}}"#, "hits must be an array"),
-        (r#"{"user":null,"projectId":"p","query":"q","files":[],"versions":[]}"#, "versions must be an object"),
-        (r#"{"user":null,"projectId":"p","query":"q","files":[],"versions":{"a.md":1}}"#, "versions must be strings or null"),
-        (r#"{"user":null,"projectId":"p","query":"q","files":[],"hits":[{"file":"a","body":"b"}]}"#, "hits must be {file, body, score} each"),
-        (r#"{"user":null,"projectId":"p","query":"q","files":[],"hits":[{"file":"a","body":"b","score":"1"}]}"#, "hits must be {file, body, score} each"),
+        (
+            r#"{"user":"","projectId":"p","query":"q","files":[]}"#,
+            "user must be a non-empty string or null",
+        ),
+        (
+            r#"{"user":7,"projectId":"p","query":"q","files":[]}"#,
+            "user must be a non-empty string or null",
+        ),
+        (
+            r#"{"user":null,"query":"q","files":[]}"#,
+            "projectId required",
+        ),
+        (
+            r#"{"user":null,"projectId":"p","query":1,"files":[]}"#,
+            "query must be a string",
+        ),
+        (
+            r#"{"user":null,"projectId":"p","query":"q","files":{}}"#,
+            "files must be an array",
+        ),
+        (
+            r#"{"user":null,"projectId":"p","query":"q","files":[{}],"external":[]}"#,
+            "external must be an array as long as files",
+        ),
+        (
+            r#"{"user":null,"projectId":"p","query":"q","files":[{}],"external":[1]}"#,
+            "external must be a boolean",
+        ),
+        (
+            r#"{"user":null,"projectId":"p","query":"q","files":[],"attached":"yes"}"#,
+            "attached must be a boolean",
+        ),
+        (
+            r#"{"user":null,"projectId":"p","query":"q","files":[],"images":1}"#,
+            "images must be a boolean",
+        ),
+        (
+            r#"{"user":null,"projectId":"p","query":"q","files":[],"hits":{}}"#,
+            "hits must be an array",
+        ),
+        (
+            r#"{"user":null,"projectId":"p","query":"q","files":[],"versions":[]}"#,
+            "versions must be an object",
+        ),
+        (
+            r#"{"user":null,"projectId":"p","query":"q","files":[],"versions":{"a.md":1}}"#,
+            "versions must be strings or null",
+        ),
+        (
+            r#"{"user":null,"projectId":"p","query":"q","files":[],"hits":[{"file":"a","body":"b"}]}"#,
+            "hits must be {file, body, score} each",
+        ),
+        (
+            r#"{"user":null,"projectId":"p","query":"q","files":[],"hits":[{"file":"a","body":"b","score":"1"}]}"#,
+            "hits must be {file, body, score} each",
+        ),
     ] {
         assert_eq!(parse(raw.as_bytes()), Err(want.to_owned()), "{raw}");
     }
@@ -76,9 +118,11 @@ fn versions_parse_as_the_search_route_takes_them() {
     assert_eq!(b.versions.len(), 2);
     assert_eq!(b.versions.get("a.md"), Some(&Some("v2".to_owned())));
     assert_eq!(b.versions.get("b.md"), Some(&None));
-    assert!(body(r#"{"user":null,"projectId":"p","query":"q","files":[]}"#)
-        .versions
-        .is_empty());
+    assert!(
+        body(r#"{"user":null,"projectId":"p","query":"q","files":[]}"#)
+            .versions
+            .is_empty()
+    );
 }
 
 #[test]
@@ -146,8 +190,12 @@ fn compose_places_small_files_whole_and_names_only_the_named_one() {
         ),
         "{text}"
     );
-    let JValue::Arr(placed) = placed else { panic!() };
-    let JValue::Arr(injected) = injected else { panic!() };
+    let JValue::Arr(placed) = placed else {
+        panic!()
+    };
+    let JValue::Arr(injected) = injected else {
+        panic!()
+    };
     // #1457: both injected, only the named one reported.
     assert_eq!(injected.len(), 2);
     assert_eq!(placed.len(), 1);
@@ -171,7 +219,9 @@ fn compose_uses_nodes_hits_for_a_large_file_and_never_searches_itself() {
         panic!("{out:?}");
     };
     // The permitted hit only, as an excerpt with its score; the head is not added after hits.
-    let JValue::Arr(placed) = placed else { panic!() };
+    let JValue::Arr(placed) = placed else {
+        panic!()
+    };
     assert_eq!(placed.len(), 1);
     assert_eq!(placed[0].get("kind").as_str(), Some("excerpt"));
     assert_eq!(placed[0].get("score").as_num(), Some(0.5));
@@ -193,7 +243,9 @@ fn compose_without_hits_for_a_large_file_places_its_head() {
     else {
         panic!("{out:?}");
     };
-    let JValue::Arr(injected) = injected else { panic!() };
+    let JValue::Arr(injected) = injected else {
+        panic!()
+    };
     assert_eq!(injected.len(), 1);
     assert_eq!(injected[0].get("kind").as_str(), Some("file"));
     assert!(injected[0].get("body").as_str().unwrap().len() < big.len());
@@ -201,8 +253,13 @@ fn compose_without_hits_for_a_large_file_places_its_head() {
 
 #[test]
 fn compose_defers_images_and_throws_on_a_nullish_file() {
-    let b = body(r#"{"user":null,"projectId":"p","query":"q","files":[{"name":"a.md","content":"x"}],"images":true,"hits":[]}"#);
-    assert_eq!(reply(&block_on(compose(&b, vec![]))), r#"{"defer":"images"}"#);
+    let b = body(
+        r#"{"user":null,"projectId":"p","query":"q","files":[{"name":"a.md","content":"x"}],"images":true,"hits":[]}"#,
+    );
+    assert_eq!(
+        reply(&block_on(compose(&b, vec![]))),
+        r#"{"defer":"images"}"#
+    );
     let b = body(r#"{"user":null,"projectId":"p","query":"q","files":[null],"hits":[]}"#);
     assert_eq!(reply(&block_on(compose(&b, vec![]))), r#"{"threw":true}"#);
 }
@@ -246,7 +303,11 @@ fn found(text: Vec<Hit>) -> WithImages {
 }
 
 /// Runs [`answer_images_with`], counting searches.
-fn run_images(b: &Body, rag: bool, answer: Outcome<WithImages>) -> ((Native, Option<Images>), usize) {
+fn run_images(
+    b: &Body,
+    rag: bool,
+    answer: Outcome<WithImages>,
+) -> ((Native, Option<Images>), usize) {
     let asked = std::cell::Cell::new(0);
     let out = block_on(answer_images_with(b, rag, 120_000, |_| {
         asked.set(asked.get() + 1);
@@ -279,8 +340,12 @@ fn images_search_runs_for_small_files_too_and_keeps_only_the_requests_files() {
     else {
         panic!("{native:?}");
     };
-    let JValue::Arr(injected) = injected else { panic!() };
-    assert!(injected.iter().all(|e| e.get("kind").as_str() == Some("file")));
+    let JValue::Arr(injected) = injected else {
+        panic!()
+    };
+    assert!(injected
+        .iter()
+        .all(|e| e.get("kind").as_str() == Some("file")));
     let reply = reply_with(&native, Some(&images));
     assert!(
         reply.ends_with(r#","images":{"hits":[{"file":"qa-a.png","kind":"image","meta":{"source":"qa-a.png","page":2},"label":"label qa-a.png","hash":"img:qa","score":0.7}],"indexed":[{"file":"qa-a.png","kind":"image","meta":{"source":"qa-a.png"}}]}}"#),
@@ -300,7 +365,10 @@ fn images_with_a_large_file_place_the_text_half_as_excerpts() {
         score: 0.5,
     }];
     let ((native, images), _) = run_images(&b, true, Outcome::Hits(found(text)));
-    assert!(images.unwrap().found.images.is_empty(), "no image of the request's files");
+    assert!(
+        images.unwrap().found.images.is_empty(),
+        "no image of the request's files"
+    );
     let Native::Answer(Answer::Answered {
         reported: Some((placed, _)),
         ..
@@ -308,20 +376,30 @@ fn images_with_a_large_file_place_the_text_half_as_excerpts() {
     else {
         panic!();
     };
-    let JValue::Arr(placed) = placed else { panic!() };
+    let JValue::Arr(placed) = placed else {
+        panic!()
+    };
     assert_eq!(placed.len(), 1);
     assert_eq!(placed[0].get("kind").as_str(), Some("excerpt"));
 }
 
 #[test]
 fn images_without_an_index_call_no_on_images_and_a_deferral_defers() {
-    let b = body(r#"{"user":"u1","projectId":"p","query":"q","files":[{"name":"a.md","content":"x"}],"images":true}"#);
+    let b = body(
+        r#"{"user":"u1","projectId":"p","query":"q","files":[{"name":"a.md","content":"x"}],"images":true}"#,
+    );
     let ((native, images), asked) = run_images(&b, false, Outcome::Hits(WithImages::default()));
     assert_eq!((asked, images), (0, None));
-    assert!(matches!(native, Native::Answer(Answer::Answered { block: Some(_), .. })));
+    assert!(matches!(
+        native,
+        Native::Answer(Answer::Answered { block: Some(_), .. })
+    ));
     assert!(!reply(&native).contains("\"images\""));
     let ((native, images), _) = run_images(&b, true, Outcome::Defer("shared engine target"));
-    assert_eq!((native, images), (Native::Defer("shared engine target"), None));
+    assert_eq!(
+        (native, images),
+        (Native::Defer("shared engine target"), None)
+    );
     let b = body(r#"{"user":"u1","projectId":"p","query":"q","files":[null],"images":true}"#);
     let ((native, _), asked) = run_images(&b, true, Outcome::Hits(WithImages::default()));
     assert_eq!((native, asked), (Native::Answer(Answer::Threw), 0));

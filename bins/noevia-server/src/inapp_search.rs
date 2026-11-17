@@ -274,9 +274,10 @@ async fn search(
     // front deleted (an outbox tombstone, the project still listed while its delete runs) has no
     // hits, as native_files_context.rs's route asks them.
     let (d, u, p) = (data_dir.to_path_buf(), user.to_owned(), project.to_owned());
-    let open = tokio::task::spawn_blocking(move || crate::native_files_context::searchable(&d, &u, &p))
-        .await
-        .unwrap_or(false);
+    let open =
+        tokio::task::spawn_blocking(move || crate::native_files_context::searchable(&d, &u, &p))
+            .await
+            .unwrap_or(false);
     if !open {
         return Outcome::Hits(Vec::new());
     }
@@ -388,9 +389,14 @@ mod tests {
             )
         );
         assert_eq!(asked.load(Ordering::SeqCst), 1);
-        let none = answer_with(&data, USER, Some("qa-proj"), &args(r#"{"query":"qa"}"#), yes, |_, _| async {
-            Outcome::Hits(vec![hit("QA-removed.md", "stale row")])
-        })
+        let none = answer_with(
+            &data,
+            USER,
+            Some("qa-proj"),
+            &args(r#"{"query":"qa"}"#),
+            yes,
+            |_, _| async { Outcome::Hits(vec![hit("QA-removed.md", "stale row")]) },
+        )
         .await
         .unwrap();
         assert_eq!(
@@ -416,9 +422,16 @@ mod tests {
                 )
             );
         }
-        let r = answer_with(&data, USER, Some("qa-proj"), &args(r#"{"query":" "}"#), yes, never)
-            .await
-            .unwrap();
+        let r = answer_with(
+            &data,
+            USER,
+            Some("qa-proj"),
+            &args(r#"{"query":" "}"#),
+            yes,
+            never,
+        )
+        .await
+        .unwrap();
         assert_eq!(text(&r), ("ERROR: a query is required".into(), true));
         let _ = std::fs::remove_dir_all(&data);
     }
@@ -428,9 +441,20 @@ mod tests {
         let data = data_dir("core");
         let q = args(r#"{"query":"qa"}"#);
         // A disabled or removed account, an account without a directory, a long id.
-        assert_eq!(answer_with(&data, USER, Some("qa-proj"), &q, |_| false, never).await, None);
         assert_eq!(
-            answer_with(&data, "0000aaaa-1111-2222-3333-444455550000", Some("qa-proj"), &q, yes, never).await,
+            answer_with(&data, USER, Some("qa-proj"), &q, |_| false, never).await,
+            None
+        );
+        assert_eq!(
+            answer_with(
+                &data,
+                "0000aaaa-1111-2222-3333-444455550000",
+                Some("qa-proj"),
+                &q,
+                yes,
+                never
+            )
+            .await,
             None
         );
         assert_eq!(
@@ -438,10 +462,16 @@ mod tests {
             None
         );
         // core's TypeError on a files value that is not an array.
-        assert_eq!(answer_with(&data, USER, Some("qa-bad"), &q, yes, never).await, None);
+        assert_eq!(
+            answer_with(&data, USER, Some("qa-bad"), &q, yes, never).await,
+            None
+        );
         // A body past core's listener's 256 KiB.
         let big = JValue::obj([("query", JValue::Str("q".repeat(300 * 1024)))]);
-        assert_eq!(answer_with(&data, USER, Some("qa-proj"), &big, yes, never).await, None);
+        assert_eq!(
+            answer_with(&data, USER, Some("qa-proj"), &big, yes, never).await,
+            None
+        );
         // A search that defers.
         assert_eq!(
             answer_with(&data, USER, Some("qa-proj"), &q, yes, |_, _| async {
@@ -485,7 +515,11 @@ mod tests {
         )
         .await;
         assert_eq!(r, None);
-        assert_eq!(asked.load(Ordering::SeqCst), 1, "the search ran until the stop");
+        assert_eq!(
+            asked.load(Ordering::SeqCst),
+            1,
+            "the search ran until the stop"
+        );
         assert!(gone.load(Ordering::SeqCst), "the search was dropped");
         assert!(
             began.elapsed() < std::time::Duration::from_secs(1),
@@ -533,10 +567,17 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_search_past_the_deadline_is_cores() {
         let data = data_dir("slow");
-        let r = answer_with(&data, USER, Some("qa-proj"), &args(r#"{"query":"qa"}"#), yes, |_, _| async {
-            tokio::time::sleep(DEADLINE + std::time::Duration::from_secs(1)).await;
-            Outcome::Hits(vec![hit("QA-notes.md", "late")])
-        })
+        let r = answer_with(
+            &data,
+            USER,
+            Some("qa-proj"),
+            &args(r#"{"query":"qa"}"#),
+            yes,
+            |_, _| async {
+                tokio::time::sleep(DEADLINE + std::time::Duration::from_secs(1)).await;
+                Outcome::Hits(vec![hit("QA-notes.md", "late")])
+            },
+        )
         .await;
         assert_eq!(r, None);
         let _ = std::fs::remove_dir_all(&data);

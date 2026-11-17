@@ -123,7 +123,8 @@ fn versions_json(versions: &Versions) -> String {
         .map(|(file, want)| {
             (
                 file.clone(),
-                want.as_ref().map_or(Value::Null, |v| Value::String(v.clone())),
+                want.as_ref()
+                    .map_or(Value::Null, |v| Value::String(v.clone())),
             )
         })
         .collect();
@@ -655,7 +656,15 @@ mod tests {
     #[test]
     fn version_cut_switch_is_exactly_one() {
         assert_eq!(VersionCut::from_env(Some("1")), VersionCut::InSql);
-        for off in [None, Some(""), Some("0"), Some("true"), Some(" 1"), Some("1 "), Some("on")] {
+        for off in [
+            None,
+            Some(""),
+            Some("0"),
+            Some("true"),
+            Some(" 1"),
+            Some("1 "),
+            Some("on"),
+        ] {
             assert_eq!(VersionCut::from_env(off), VersionCut::AfterLimit, "{off:?}");
         }
         assert_eq!(VersionCut::default(), VersionCut::AfterLimit);
