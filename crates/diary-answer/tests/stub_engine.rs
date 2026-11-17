@@ -81,6 +81,15 @@ fn message_matches(rust: &str, python: &str) -> bool {
     }
 }
 
+/// #2940: a streamed case whose first reply the stream now retries; the pinned recording sent it
+/// once. Covered by `stream_retries_a_cold_start_failure_over_http` until the fixtures are recorded again.
+fn stream_retry_changed(case: &Value) -> bool {
+    let first = &case["responses"][0];
+    case["mode"] == json!("stream")
+        && case["retries"].as_i64().unwrap_or(0) > 1
+        && first[0].as_u64().is_some_and(|s| s >= 500)
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn recorded_completions_over_http() -> TestResult {
     let fx: Value = serde_json::from_str(include_str!("../../diary-core/tests/llm-fixtures.json"))?;
@@ -98,6 +107,7 @@ async fn recorded_completions_over_http() -> TestResult {
             .iter()
             .any(|r| r[1] == json!("raise") || r[0] == json!(204) || r[0] == json!(304))
             || !case["abandon_after"].is_null()
+            || stream_retry_changed(case)
         {
             continue;
         }
@@ -359,4 +369,77 @@ async fn a_spent_budget_never_calls() {
 
 fn unreachable_call() -> u8 {
     7
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn stream_retries_a_cold_start_failure_over_http() -> TestResult {
+    // #2940: a model still loading answers 503 first; the streamed exchange retries and answers once.
+    let sse = "data: {\"choices\":[{\"delta\":{\"content\":\"QA synthetic answer\"}}]}\n\n\
+               data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+    let stub = Arc::new(Mutex::new(Stub::default()));
+    let base = serve(stub.clone()).await?;
+    let messages = json!([{"role": "user", "content": "QA question"}]);
+    for (responses, posts, ok) in [
+        (
+            json!([
+                [503, "text/plain", "Loading model"],
+                [200, "text/event-stream", sse]
+            ]),
+            2,
+            true,
+        ),
+        (
+            json!([[400, "text/plain", "no"], [200, "text/event-stream", sse]]),
+            1,
+            false,
+        ),
+        (
+            json!([
+                [503, "text/plain", "a"],
+                [503, "text/plain", "b"],
+                [503, "text/plain", "c"]
+            ]),
+            3,
+            false,
+        ),
+    ] {
+        {
+            let mut s = stub.lock().unwrap_or_else(|e| e.into_inner());
+            s.responses = responses.as_array().cloned().unwrap_or_default();
+            s.sent.clear();
+        }
+        let waits = Arc::new(Mutex::new(Vec::new()));
+        let client = Client::new(Config {
+            base_url: base.clone(),
+            chat_model: "qa-chat".into(),
+            max_retries: 3,
+            retry_backoff_s: 0.5,
+            ..Config::default()
+        })?
+        .with_sleep(recorder(waits.clone()));
+        let mut events: Vec<Event> = Vec::new();
+        let mut emit = |e: Event| events.push(e);
+        let got = client
+            .chat_stream(&messages, &mut emit, 0.7, None, None)
+            .await;
+        assert_eq!(
+            stub.lock().unwrap_or_else(|e| e.into_inner()).sent.len(),
+            posts
+        );
+        assert_eq!(got.is_ok(), ok, "{got:?}");
+        if ok {
+            assert_eq!(
+                got.map(|r| r.content).unwrap_or_default(),
+                "QA synthetic answer"
+            );
+            assert_eq!(*waits.lock().unwrap_or_else(|e| e.into_inner()), vec![0.5]);
+        } else if posts == 3 {
+            assert!(matches!(got, Err(LlmError::Status(503))));
+            assert_eq!(
+                *waits.lock().unwrap_or_else(|e| e.into_inner()),
+                vec![0.5, 1.0]
+            );
+        }
+    }
+    Ok(())
 }

@@ -230,6 +230,20 @@ impl Transport for Fake {
     }
 }
 
+/// #2940: a streamed case whose first reply is one the stream now retries. The recording
+/// (pinned Python, before the retry) sent it once; these cases are covered by the #2940 tests
+/// until the fixtures are recorded again.
+fn stream_retry_changed(case: &Value) -> bool {
+    let first = &case["responses"][0];
+    case["mode"] == json!("stream")
+        && case["retries"].as_i64().unwrap_or(0) > 1
+        && (first[0]
+            .as_u64()
+            .is_some_and(|s| s >= 500 && first[1] != json!("raise"))
+            || (first[1] == json!("raise")
+                && matches!(first[2].as_str(), Some("ConnectError" | "ConnectTimeout"))))
+}
+
 fn message_matches(rust: &str, python: &str) -> bool {
     // httpx exception text (URLs, reason phrases) is not reproduced: compare up to the colon.
     match python.split_once(" attempts: ") {
@@ -246,6 +260,9 @@ fn completions_match_python() -> TestResult {
     let messages = json!([{"role": "user", "content": "QA question"}]);
     for case in cases {
         let name = case["name"].as_str().unwrap_or("?");
+        if stream_retry_changed(case) {
+            continue;
+        }
         let mode = match case["mode"].as_str() {
             Some("stream") => Mode::Stream,
             Some("cancellable") => Mode::Cancellable,
@@ -407,4 +424,121 @@ fn decoders_are_chunking_independent() -> TestResult {
         }
     }
     Ok(())
+}
+
+fn stream_call<'a>(messages: &'a Value, retries: i64, abandoned: &'a dyn Fn() -> bool) -> Call<'a> {
+    Call {
+        mode: Mode::Stream,
+        model: "qa-chat",
+        messages,
+        temperature: 0.7,
+        max_tokens: None,
+        reasoning_tokens: llm::DEFAULT_MAX_REASONING_TOKENS,
+        stop: None,
+        max_retries: retries,
+        retry_backoff_s: 0.5,
+        abandoned,
+    }
+}
+
+const QA_SSE: &str = "data: {\"choices\":[{\"delta\":{\"content\":\"QA synthetic answer\"}}]}\n\n\
+                      data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+
+fn fake(responses: Value) -> Fake {
+    Fake {
+        responses: responses.as_array().cloned().unwrap_or_default(),
+        sent: Vec::new(),
+        sleeps: Vec::new(),
+        posts: Rc::new(Cell::new(0)),
+    }
+}
+
+#[test]
+fn stream_retries_a_cold_start_failure_2940() -> TestResult {
+    let messages = json!([{"role": "user", "content": "QA question"}]);
+    for first in [
+        json!([0, "raise", "ConnectError"]),
+        json!([0, "raise", "ConnectTimeout"]),
+        json!([503, "text/plain", "Loading model"]),
+        json!([500, "text/plain", "synthetic"]),
+    ] {
+        let mut t = fake(json!([first, [200, "text/event-stream", QA_SSE]]));
+        let mut events = Vec::new();
+        let reply = llm::run(
+            &mut t,
+            &stream_call(&messages, 3, &|| false),
+            &mut events,
+            &mut || {},
+        )
+        .map_err(|e| format!("{first}: {e:?}"))?;
+        assert_eq!(reply.content, "QA synthetic answer", "{first}");
+        assert_eq!(t.sent.len(), 2, "{first}");
+        assert_eq!(t.sleeps, vec![0.5], "{first}");
+        let answers: Vec<Value> = events
+            .iter()
+            .map(llm::Event::to_json)
+            .filter(|e| e["type"] == json!("answer"))
+            .collect();
+        assert_eq!(
+            answers,
+            vec![json!({"type": "answer", "text": "QA synthetic answer"})]
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn stream_retries_are_bounded_and_keep_the_last_failure_2940() {
+    let messages = json!([{"role": "user", "content": "QA question"}]);
+    let mut t = fake(json!([
+        [0, "raise", "ConnectError"],
+        [0, "raise", "ConnectError"],
+        [0, "raise", "ConnectError"]
+    ]));
+    let got = llm::run(
+        &mut t,
+        &stream_call(&messages, 3, &|| false),
+        &mut Vec::new(),
+        &mut || {},
+    );
+    assert!(
+        matches!(got, Err(LlmError::Transport("ConnectError"))),
+        "{got:?}"
+    );
+    assert_eq!(t.sent.len(), 3);
+    assert_eq!(t.sleeps, vec![0.5, 1.0]);
+}
+
+#[test]
+fn stream_does_not_retry_a_client_error_or_a_given_up_call_2940() {
+    let messages = json!([{"role": "user", "content": "QA question"}]);
+    for status in [400u16, 404, 429] {
+        let mut t = fake(json!([
+            [status, "text/plain", "no"],
+            [200, "text/event-stream", QA_SSE]
+        ]));
+        let got = llm::run(
+            &mut t,
+            &stream_call(&messages, 3, &|| false),
+            &mut Vec::new(),
+            &mut || {},
+        );
+        assert!(
+            matches!(got, Err(LlmError::Status(s)) if s == status),
+            "{got:?}"
+        );
+        assert_eq!(t.sent.len(), 1);
+    }
+    let mut t = fake(json!([
+        [503, "text/plain", "Loading model"],
+        [200, "text/event-stream", QA_SSE]
+    ]));
+    let got = llm::run(
+        &mut t,
+        &stream_call(&messages, 3, &|| true),
+        &mut Vec::new(),
+        &mut || {},
+    );
+    assert!(matches!(got, Err(LlmError::Status(503))), "{got:?}");
+    assert_eq!(t.sent.len(), 1);
 }
