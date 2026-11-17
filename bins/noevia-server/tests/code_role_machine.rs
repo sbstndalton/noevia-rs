@@ -158,7 +158,10 @@ async fn the_planner_pins_and_calls_on_the_code_role_s_machine_with_no_credentia
     let session = e.pin_model(pin("qa-task-1", None)).await.unwrap();
     assert_eq!(session.model, "qa-coder");
     // The pinned machine key is the relay's target key: the pipeline Executor's `expect`.
-    assert_eq!(session.machine.as_deref(), Some(code_machine::key_of(&t).as_str()));
+    assert_eq!(
+        session.machine.as_deref(),
+        Some(code_machine::key_of(&t).as_str())
+    );
     let relay = code_machine::CodeTarget { machine: t.clone() }.relay();
     let relay_key = code_engine_relay::target_key(Some(&relay));
     assert_eq!(session.machine, relay_key);

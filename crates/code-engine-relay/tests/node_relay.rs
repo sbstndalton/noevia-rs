@@ -301,7 +301,10 @@ async fn drain(mut r: Relayed<Up>) -> JValue {
         ("status", JValue::Num(f64::from(status))),
         ("contentType", JValue::Str(content_type)),
         ("cacheControl", text("no-store")),
-        ("body", JValue::Str(String::from_utf8_lossy(&body).into_owned())),
+        (
+            "body",
+            JValue::Str(String::from_utf8_lossy(&body).into_owned()),
+        ),
     ])
 }
 
@@ -346,7 +349,10 @@ async fn replay(fx: &JValue, sc: &JValue) -> Vec<String> {
     let name = s(sc.get("name"));
     let targets = fx.get("targets");
     let readies = match sc.get("ready") {
-        JValue::Arr(list) => list.iter().map(|k| ready_of(fx.get("readies").get(&s(k)))).collect(),
+        JValue::Arr(list) => list
+            .iter()
+            .map(|k| ready_of(fx.get("readies").get(&s(k))))
+            .collect(),
         k => vec![ready_of(fx.get("readies").get(&s(k)))],
     };
     let world = Arc::new(Mutex::new(World {
@@ -481,7 +487,10 @@ async fn replay(fx: &JValue, sc: &JValue) -> Vec<String> {
                 }
             }
             let forwarded = world.lock().unwrap().sent.len() - before;
-            out.push(obj(vec![("hold", obj(vec![("forwarded", num(forwarded))]))]));
+            out.push(obj(vec![(
+                "hold",
+                obj(vec![("forwarded", num(forwarded))]),
+            )]));
         } else if step.get("release").as_bool() == Some(true) {
             world.lock().unwrap().held.clear();
             let mut answers = Vec::new();
@@ -577,7 +586,12 @@ async fn the_relay_answers_as_core_s_recording() {
             for o in outs {
                 let r = o.get("request");
                 if r.get("cut").as_bool() != Some(true) && r.is_object() {
-                    assert_eq!(r.get("cacheControl").as_str(), Some("no-store"), "{}", show(o));
+                    assert_eq!(
+                        r.get("cacheControl").as_str(),
+                        Some("no-store"),
+                        "{}",
+                        show(o)
+                    );
                 }
                 if let JValue::Arr(f) = o.get("forwarded") {
                     for f in f {

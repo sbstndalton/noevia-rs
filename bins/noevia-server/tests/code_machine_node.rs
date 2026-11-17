@@ -116,7 +116,11 @@ async fn front_machines_answer_ready_and_context_as_core_s_recording() {
     let JValue::Arr(scenarios) = fx.get("machines").get("scenarios") else {
         panic!("the fixture has no machine scenarios");
     };
-    assert!(scenarios.len() >= 15, "{} machine scenarios", scenarios.len());
+    assert!(
+        scenarios.len() >= 15,
+        "{} machine scenarios",
+        scenarios.len()
+    );
     let mut diffs = Vec::new();
     for sc in scenarios {
         let name = s(sc.get("name"));
@@ -142,7 +146,10 @@ async fn front_machines_answer_ready_and_context_as_core_s_recording() {
             got.push(("code".into(), JValue::Str(c.clone())));
         }
         if let Some(e) = &ready.error {
-            got.push(("error".into(), JValue::Str(e.replace(&port.to_string(), "{port}"))));
+            got.push((
+                "error".into(),
+                JValue::Str(e.replace(&port.to_string(), "{port}")),
+            ));
         }
         let got = JValue::Obj(got);
         let want = sc.get("ready");

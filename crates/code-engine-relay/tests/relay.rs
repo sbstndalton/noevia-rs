@@ -956,7 +956,10 @@ async fn a_slow_head_is_dropped_and_connections_are_capped() {
     let head = String::from_utf8_lossy(&out).to_ascii_lowercase();
     assert!(head.starts_with("http/1.1 408"), "{head}");
     assert!(head.contains("connection: close"), "{head}");
-    assert!(fake.sent.lock().unwrap().is_empty(), "nothing reached the machine");
+    assert!(
+        fake.sent.lock().unwrap().is_empty(),
+        "nothing reached the machine"
+    );
     lease.close();
 
     // Two connections open: a third is closed at once.
@@ -991,7 +994,10 @@ async fn an_idle_keep_alive_connection_closes_after_the_keep_alive_timeout() {
     let started = std::time::Instant::now();
     let mut out = Vec::new();
     let closed = tokio::time::timeout(Duration::from_secs(5), s.read_to_end(&mut out)).await;
-    assert!(closed.is_ok(), "the idle connection was kept past the keep-alive timeout");
+    assert!(
+        closed.is_ok(),
+        "the idle connection was kept past the keep-alive timeout"
+    );
     let took = started.elapsed();
     let head = String::from_utf8_lossy(&out).to_ascii_lowercase();
     assert!(head.starts_with("http/1.1 4"), "{head}");
@@ -1071,7 +1077,10 @@ async fn the_target_function_runs_off_the_async_tasks() {
     let relay = Relay::new(o);
     // The proof is the thread: the target function ran on the blocking pool, not on this
     // current-thread runtime's only worker (noevia#2733 item 4: no sleep, no tick count).
-    let lease = relay.open_for("qa-a", "blocking-1", None, None).await.unwrap();
+    let lease = relay
+        .open_for("qa-a", "blocking-1", None, None)
+        .await
+        .unwrap();
     let ran_on = *seen.lock().unwrap();
     assert!(ran_on.is_some(), "the target function was not called");
     assert_ne!(ran_on, Some(std::thread::current().id()));
