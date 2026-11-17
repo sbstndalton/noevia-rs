@@ -49,6 +49,7 @@ pub mod diary_routes;
 pub mod edit_target_native;
 pub mod embedding_admin_routes;
 pub mod embedding_background;
+pub mod embedding_service_state;
 pub mod export_routes;
 pub mod extraction;
 pub mod feature_context;
