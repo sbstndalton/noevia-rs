@@ -275,9 +275,26 @@ impl Client {
             self.cfg.reasoning_tokens,
             None,
         );
-        let resp = self.send(&payload).await?;
-        let mut sink: Option<&mut (dyn FnMut(Event) + Send)> = Some(&mut *emit);
-        let c = read_stream(resp, &model, max_tokens, &mut sink, progress).await?;
+        // #2940: retried while the engine has not answered yet (diary_core::llm::before_answer);
+        // nothing was emitted before such a failure. The last failure is returned unchanged.
+        let mut attempt = 0i64;
+        let c = loop {
+            let outcome = match self.send(&payload).await {
+                Ok(resp) => {
+                    let mut sink: Option<&mut (dyn FnMut(Event) + Send)> = Some(&mut *emit);
+                    read_stream(resp, &model, max_tokens, &mut sink, progress).await
+                }
+                Err(e) => Err(e),
+            };
+            match outcome {
+                Ok(c) => break c,
+                Err(e) if llm::before_answer(&e) && attempt < self.cfg.max_retries - 1 => {
+                    self.wait(attempt).await;
+                    attempt += 1;
+                }
+                Err(e) => return Err(e),
+            }
+        };
         let mut events = Vec::new();
         let reply = llm::finish_chat_stream(c, &mut events);
         for e in events {

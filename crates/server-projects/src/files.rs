@@ -148,16 +148,32 @@ fn entries(dir: &Path) -> Vec<(String, std::path::PathBuf)> {
         .collect()
 }
 
-fn remove(path: &Path) {
-    match std::fs::remove_file(path) {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => eprintln!("[documents] cleanup failed: {}", e.kind()),
+/// document-sources.cjs `prune(workspace, project)`. noevia#2798: nothing is removed while another
+/// operation of the project holds a marker ([`crate::in_progress`]); `project` must have been read
+/// under the projects.json lock held across this call, or after it (see [`document_entries`]).
+pub(crate) fn prune_documents(dir: &Path, project: &JValue) {
+    let id = project.get("id").as_str().unwrap_or("");
+    let present = document_entries(dir, id);
+    if crate::in_progress::busy(dir, id) {
+        return;
     }
+    prune_listed_documents(dir, project, present, None);
 }
 
-/// document-sources.cjs `prune(workspace, project)`.
-pub(crate) fn prune_documents(dir: &Path, project: &JValue) {
+/// Step 1 of [`crate::in_progress`]'s rule for a cleanup that reads its list itself: the stored
+/// originals of `id` a cleanup may remove, listed BEFORE the marker check (then the list is read).
+pub(crate) fn document_entries(dir: &Path, id: &str) -> Vec<(String, std::path::PathBuf)> {
+    entries(&crate::lifecycle::documents_dir(dir, id))
+}
+
+/// [`prune_documents`]' removal, of the files `present` lists only.
+/// `read_at`: for a list read without the projects.json lock, its stamp taken before the read.
+pub(crate) fn prune_listed_documents(
+    dir: &Path,
+    project: &JValue,
+    present: Vec<(String, std::path::PathBuf)>,
+    read_at: Option<&crate::in_progress::ListStamp>,
+) {
     let id = project.get("id").as_str().unwrap_or("");
     let mut keep = BTreeSet::new();
     if let JValue::Arr(files) = project.get("files") {
@@ -200,17 +216,24 @@ pub(crate) fn prune_documents(dir: &Path, project: &JValue) {
             && b.len() > 64
             && keep.contains(&format!("{head}.json"))
     };
-    for (name, path) in entries(&crate::lifecycle::documents_dir(dir, id)) {
-        if !keep.contains(&name) && !kept_figure(&name) {
-            remove(&path);
-        }
-    }
+    let victims = present
+        .into_iter()
+        .filter(|(name, _)| !keep.contains(name) && !kept_figure(name))
+        .map(|(_, path)| path)
+        .collect();
+    crate::in_progress::remove_unless_busy(dir, id, victims, read_at);
 }
 
 /// uploads.cjs `prune(workspace, project)`, on the project in the list (its assets lists changed
 /// in place); the files it removes are removed here too.
+/// noevia#2798: as [`prune_documents`], nothing changes while another operation holds a marker.
 pub(crate) fn prune_uploads(dir: &Path, project: &mut JValue, now_ms: i64) {
     let id = project.get("id").as_str().unwrap_or("").to_owned();
+    let uploads_present = entries(&crate::lifecycle::uploads_dir(dir, &id));
+    let assets_present = entries(&store::asset_dir(dir, &id));
+    if crate::in_progress::busy(dir, &id) {
+        return;
+    }
     let files: Vec<JValue> = match project.get("files") {
         JValue::Arr(a) => a.clone(),
         _ => Vec::new(),
@@ -220,11 +243,11 @@ pub(crate) fn prune_uploads(dir: &Path, project: &mut JValue, now_ms: i64) {
         .filter_map(|f| f.get("attachment").get("id").as_str().map(str::to_owned))
         .filter(|s| !s.is_empty())
         .collect();
-    for (name, path) in entries(&crate::lifecycle::uploads_dir(dir, &id)) {
-        if !keep.contains(&name) {
-            remove(&path);
-        }
-    }
+    let mut victims: Vec<std::path::PathBuf> = uploads_present
+        .into_iter()
+        .filter(|(name, _)| !keep.contains(name))
+        .map(|(_, path)| path)
+        .collect();
     let live: BTreeSet<String> = files
         .iter()
         .filter_map(|f| f.get("name").as_str().map(str::to_owned))
@@ -269,8 +292,7 @@ pub(crate) fn prune_uploads(dir: &Path, project: &mut JValue, now_ms: i64) {
         .filter_map(|a| a.get("id").as_str().map(str::to_owned))
         .collect();
     store::set(project, "assets", JValue::Arr(current));
-    let asset_dir = store::asset_dir(dir, &id);
-    let names: Vec<(String, std::path::PathBuf)> = entries(&asset_dir)
+    let names: Vec<(String, std::path::PathBuf)> = assets_present
         .into_iter()
         .filter(|(n, _)| !current_ids.contains(n))
         .collect();
@@ -283,11 +305,13 @@ pub(crate) fn prune_uploads(dir: &Path, project: &mut JValue, now_ms: i64) {
     } else {
         store::set(project, "retiredAssets", JValue::Arr(retired));
     }
-    for (name, path) in names {
-        if !referenced.contains(&name) {
-            remove(&path);
-        }
-    }
+    victims.extend(
+        names
+            .into_iter()
+            .filter(|(name, _)| !referenced.contains(name))
+            .map(|(_, path)| path),
+    );
+    crate::in_progress::remove_unless_busy(dir, &id, victims, None);
 }
 
 /// uploads.cjs `referencedAssets`: the candidate ids named anywhere in the project's transcripts.

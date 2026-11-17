@@ -587,6 +587,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "code-engine-relay"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "getrandom 0.3.4",
+ "hex",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "js-json",
+ "sha2",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "code-harness"
 version = "0.1.0"
 dependencies = [
@@ -2270,6 +2288,7 @@ dependencies = [
  "diary-corpus-parse",
  "diary-corpus-write",
  "diary-index-transform",
+ "diary-operator",
  "diary-retrieval",
  "diary-storage-backoff",
  "diary-workspace-export",
@@ -2424,6 +2443,7 @@ dependencies = [
  "code-pipeline",
  "code-verify",
  "context-fit",
+ "current-time",
  "dav-parse",
  "drive-tools",
  "edit-target-lookup",
@@ -4054,6 +4074,16 @@ dependencies = [
  "dav-parse",
  "proptest",
  "serde_json",
+]
+
+[[package]]
+name = "storage-tools"
+version = "0.1.0"
+dependencies = [
+ "js-json",
+ "server-storage-reads",
+ "storage-path",
+ "zeroize",
 ]
 
 [[package]]

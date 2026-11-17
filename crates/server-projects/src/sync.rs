@@ -468,6 +468,8 @@ fn run_locked(env: &SyncEnv<'_>, engine: &Budgeted<'_>) -> Result<(Reply, Stats,
     let Some(project) = project else {
         return Err(changed());
     };
+    // noevia#2798: marked as in progress until the record is saved (crate::in_progress).
+    let _op = crate::in_progress::hold(&dir, env.project);
     staging::sweep(&dir);
     let storage_ref: Option<&dyn SourceStorage> = env.storage.remote();
     let had_uploads = reply::has_uploads(&project);

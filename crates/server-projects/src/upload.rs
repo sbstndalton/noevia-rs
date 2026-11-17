@@ -384,6 +384,33 @@ pub(crate) fn restore_job(
     }
 }
 
+/// `withSourceLock`'s end (`pruneDocuments`) for an operation whose list core never wrote back: the
+/// stored originals and images no source points at go; the list is written only when that changed
+/// the project (core's prune never writes it). Text writes, document uploads, re-extraction.
+pub(crate) fn prune_if_changed(dir: &Path, ctx: Ctx<'_>, id: &str) {
+    let r = store::update(dir, ctx.switch, |projects| {
+        let Some(p) = store::find_mut(projects, id) else {
+            return ((), false);
+        };
+        let before = p.clone();
+        crate::files::prune_documents(dir, p);
+        crate::files::prune_uploads(dir, p, ctx.now_ms);
+        // prune_uploads always assigns `assets`; an empty list where there was none is no change.
+        if matches!(before.get("assets"), JValue::Undefined)
+            && matches!(p.get("assets"), JValue::Arr(a) if a.is_empty())
+        {
+            if let JValue::Obj(items) = p {
+                items.retain(|(k, _)| k != "assets");
+            }
+        }
+        let changed = *p != before;
+        ((), changed)
+    });
+    if let Err(e) = r {
+        eprintln!("noevia-server: a project cleanup could not be saved: {e:?}");
+    }
+}
+
 /// `withSourceLock`'s end: the stored originals and images no source points at go (#1914).
 pub(crate) fn prune(dir: &Path, ctx: Ctx<'_>, project: &str) {
     let r = store::update(dir, ctx.switch, |projects| {
@@ -454,6 +481,8 @@ fn organized(env: &Env<'_>, dir: &Path, id: &str, body: &JValue, input_name_raw:
         return project_documents::busy_reply();
     };
     let env = &Env { ctx, ..*env };
+    // noevia#2798: marked as in progress until the record is saved (crate::in_progress).
+    let op = crate::in_progress::hold(dir, id);
     let reply = organized_locked(
         env,
         dir,
@@ -465,6 +494,7 @@ fn organized(env: &Env<'_>, dir: &Path, id: &str, body: &JValue, input_name_raw:
         importing.then_some(import_rel.as_str()),
     );
     prune(dir, ctx, id);
+    drop(op);
     reply
 }
 
@@ -810,8 +840,11 @@ fn legacy(
         return project_documents::busy_reply();
     };
     let env = &Env { ctx, ..*env };
+    // noevia#2798: marked as in progress until the record is saved (crate::in_progress).
+    let op = crate::in_progress::hold(dir, id);
     let reply = legacy_locked(env, dir, id, body, raw_name, bytes);
     prune(dir, ctx, id);
+    drop(op);
     reply
 }
 

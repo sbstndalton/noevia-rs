@@ -386,11 +386,19 @@ pub fn mark_indexing(file: &mut JValue) {
     }
 }
 
-/// withSourceLock's prune once the operation ends, against the list as it is on disk (#1914).
+/// withSourceLock's prune once the operation ends, against the list as it is on disk (#1914). The
+/// files are listed before the marker check and the list is read after it (noevia#2798,
+/// [`crate::in_progress`]).
 pub fn prune_now(dir: &std::path::Path, id: &str) {
+    let present = crate::files::document_entries(dir, id);
+    if crate::in_progress::busy(dir, id) {
+        return;
+    }
+    // Read without the lock: a record saved between this read and the removal is caught by the stamp.
+    let read_at = crate::in_progress::list_stamp(dir);
     if let Ok(projects) = crate::store::read(dir) {
         if let Some(p) = crate::store::find(&projects, id) {
-            crate::files::prune_documents(dir, p);
+            crate::files::prune_listed_documents(dir, p, present, Some(&read_at));
         }
     }
 }
