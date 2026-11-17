@@ -149,6 +149,9 @@ pub struct Front {
     /// Shift 4, step 6 (DIARY_RUST_EXCHANGE=on): what the exchange reads of this process's own
     /// configuration, handed to the App at install. Unset: every exchange is the child's.
     exchange_setup: OnceLock<Arc<crate::exchange::Setup>>,
+    /// DIARY_RUST_LOCAL_EXCHANGE=on: the same reading, for POST /api/local-exchange. Unset: every
+    /// local exchange is the child's.
+    local_exchange_setup: OnceLock<Arc<crate::exchange::Setup>>,
     /// DIARY_RUST_CONFIG=on: this process installed its own start-up config; the child's POST is
     /// compared and acknowledged, never installed.
     own_installed: std::sync::atomic::AtomicBool,
@@ -179,6 +182,7 @@ impl Front {
             own_config: OnceLock::new(),
             recovery_here: false,
             exchange_setup: OnceLock::new(),
+            local_exchange_setup: OnceLock::new(),
             own_installed: std::sync::atomic::AtomicBool::new(false),
             http,
         }
@@ -187,6 +191,11 @@ impl Front {
     /// DIARY_RUST_EXCHANGE=on: the exchange settings this process read at start.
     pub fn set_exchange_setup(&self, setup: crate::exchange::Setup) {
         let _ = self.exchange_setup.set(Arc::new(setup));
+    }
+
+    /// DIARY_RUST_LOCAL_EXCHANGE=on: the exchange settings this process read at start.
+    pub fn set_local_exchange_setup(&self, setup: crate::exchange::Setup) {
+        let _ = self.local_exchange_setup.set(Arc::new(setup));
     }
 
     /// DIARY_RUST_RECOVERY=on (needs the embedding owner here: DIARY_RUST_EMBEDDING=on in the
@@ -233,6 +242,9 @@ impl Front {
         app.write_wait = Some(self.write_wait);
         if let Some(setup) = self.exchange_setup.get() {
             let _ = app.exchange.set(setup.clone());
+        }
+        if let Some(setup) = self.local_exchange_setup.get() {
+            let _ = app.local_exchange.set(setup.clone());
         }
         let app = Arc::new(app);
         if self.app.get().is_some() {
@@ -518,6 +530,62 @@ pub async fn public(front: Arc<Front>, req: Request<Body>) -> Response<Body> {
                             return resp;
                         }
                     }
+                }
+            }
+        }
+    }
+    // POST /api/local-exchange (DIARY_RUST_LOCAL_EXCHANGE=on): an exchange over the files the
+    // request carries, never the tenant's stored corpus. Served here for a writer tenant of this
+    // process whose credentials hold; everything else (and whatever local_exchange.rs does not
+    // reproduce) is the child's, before any effect.
+    if parts.method == Method::POST && path == "/api/local-exchange" {
+        if let Some(setup) = app.local_exchange.get().cloned() {
+            let tenant = stamp_tenant(&parts.headers);
+            let credited = matches!(server::check_auth(&app, &parts.headers), Ok(true))
+                && (app.tenant_key.is_empty() || asserted);
+            // An id that is no UUID is nobody's: Python answers its 400 after the credentials.
+            let mine = tenant
+                .as_ref()
+                .is_none_or(|uid| front.is_writer(uid) && !app.writers.is_fenced(uid));
+            // FastAPI reads the body as JSON only under a JSON media type.
+            let bounded = parts.headers.contains_key("content-type")
+                && json_media(&parts.headers)
+                && (buffered.is_some()
+                    || declared_length(&parts.headers)
+                        .is_some_and(|n| n <= server::MAX_BODY as u64)
+                        && !parts.headers.contains_key("transfer-encoding"));
+            if credited && mine && bounded {
+                let bytes = match (buffered.take(), stream.take()) {
+                    (Some(b), _) => b,
+                    (None, Some(s)) => match tokio::time::timeout(
+                        BODY_DEADLINE,
+                        axum::body::to_bytes(s, server::MAX_BODY),
+                    )
+                    .await
+                    {
+                        Ok(Ok(b)) => b,
+                        Ok(Err(_)) => return raw(413, TOO_LARGE),
+                        Err(_) => return raw(408, BODY_TIMEOUT),
+                    },
+                    (None, None) => axum::body::Bytes::new(),
+                };
+                buffered = Some(bytes.clone());
+                let parsed = tokio::task::spawn_blocking(move || {
+                    crate::local_exchange::parse(&bytes, tenant.is_some())
+                })
+                .await
+                .ok()
+                .flatten();
+                match parsed {
+                    Some(crate::local_exchange::Parsed::Reply(resp)) => return resp,
+                    Some(crate::local_exchange::Parsed::Run(request)) => {
+                        if let Some(resp) =
+                            crate::local_exchange::serve(app.clone(), setup, *request).await
+                        {
+                            return resp;
+                        }
+                    }
+                    None => {}
                 }
             }
         }
@@ -1087,6 +1155,18 @@ pub async fn run(args: Args) -> u8 {
             Err(e) => eprintln!(
                 "noevia-diary: {}: the configuration cannot be read here ({e}); the child answers every exchange",
                 crate::exchange::SWITCH
+            ),
+        }
+    }
+    if std::env::var(crate::local_exchange::SWITCH)
+        .map(|v| v.trim().eq_ignore_ascii_case("on"))
+        .unwrap_or(false)
+    {
+        match own_exchange_setup() {
+            Ok(setup) => front.set_local_exchange_setup(setup),
+            Err(e) => eprintln!(
+                "noevia-diary: {}: the configuration cannot be read here ({e}); the child answers every local exchange",
+                crate::local_exchange::SWITCH
             ),
         }
     }

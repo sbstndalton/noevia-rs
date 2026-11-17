@@ -13,6 +13,7 @@ pub mod exchange;
 pub mod front;
 pub mod health;
 pub mod lease;
+pub mod local_exchange;
 pub mod managed;
 pub mod py;
 pub mod recovery;

@@ -106,6 +106,9 @@ pub struct App {
     pub exchange: std::sync::OnceLock<Arc<crate::exchange::Setup>>,
     /// The exchange sessions this process holds (Python `SESSIONS`).
     pub sessions: Arc<crate::exchange::Sessions>,
+    /// DIARY_RUST_LOCAL_EXCHANGE=on (main mode): the same reading of the configuration, for
+    /// POST /api/local-exchange (local_exchange.rs). Unset: every local exchange is the child's.
+    pub local_exchange: std::sync::OnceLock<Arc<crate::exchange::Setup>>,
 }
 
 impl App {
@@ -139,6 +142,7 @@ impl App {
             save_embedder: std::sync::OnceLock::new(),
             exchange: std::sync::OnceLock::new(),
             sessions: Arc::default(),
+            local_exchange: std::sync::OnceLock::new(),
         }
     }
 }

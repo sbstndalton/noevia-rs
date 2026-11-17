@@ -2287,6 +2287,7 @@ dependencies = [
  "diary-core",
  "diary-corpus-parse",
  "diary-corpus-write",
+ "diary-entity-focus",
  "diary-index-transform",
  "diary-operator",
  "diary-retrieval",

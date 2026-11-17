@@ -30,6 +30,7 @@ diary-corpus-parse = { path = "../../crates/diary-corpus-parse" }
 diary-workspace-export = { path = "../../crates/diary-workspace-export" }
 diary-corpus-write = { path = "../../crates/diary-corpus-write" }
 diary-core = { path = "../../crates/diary-core" }
+diary-entity-focus = { path = "../../crates/diary-entity-focus" }
 diary-answer = { path = "../../crates/diary-answer" }
 diary-retrieval = { path = "../../crates/diary-retrieval" }
 diary-operator = { path = "../../crates/diary-operator" }

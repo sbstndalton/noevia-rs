@@ -161,7 +161,22 @@ pub enum ListError {
     Template,
 }
 
-pub fn list_months(store: &Managed, l: &Layout) -> Result<Vec<MonthItem>, ListError> {
+/// A backend's directory listing (`backend.list_dir`): the managed store, or the in-memory files
+/// of a local-only exchange.
+pub trait Listing {
+    fn list_dir(&self, path: &str) -> Result<Vec<crate::managed::Entry>, crate::managed::Error>;
+}
+
+impl Listing for Managed {
+    fn list_dir(&self, path: &str) -> Result<Vec<crate::managed::Entry>, crate::managed::Error> {
+        Managed::list_dir(self, path)
+    }
+}
+
+pub fn list_months<S: Listing + ?Sized>(
+    store: &S,
+    l: &Layout,
+) -> Result<Vec<MonthItem>, ListError> {
     if l.daily {
         return Ok(list_daily_months(store, l));
     }
@@ -268,7 +283,7 @@ pub(crate) fn daily_name(name: &str, month: &str, year: u32) -> Option<u32> {
     py::digits(rest, 1, 2)
 }
 
-fn list_daily_months(store: &Managed, l: &Layout) -> Vec<MonthItem> {
+fn list_daily_months<S: Listing + ?Sized>(store: &S, l: &Layout) -> Vec<MonthItem> {
     let run = || -> Result<Vec<MonthItem>, crate::managed::Error> {
         let mut months = Vec::new();
         for year_entry in store.list_dir(&join(&[&l.entries_prefix]))? {
@@ -449,8 +464,18 @@ pub(crate) fn day_text_with(
     let Some(text) = text.filter(|t| !t.is_empty()) else {
         return String::new();
     };
+    render_day_text(&text, day, max_chars, include_markers)
+}
+
+/// The day's section of one (non-empty) document, as `get_day_text` renders it.
+pub(crate) fn render_day_text(
+    text: &str,
+    day: NaiveDate,
+    max_chars: i64,
+    include_markers: bool,
+) -> String {
     let header = canonical_day_header(day);
-    for d in diary_corpus_parse::parse_diary(&text) {
+    for d in diary_corpus_parse::parse_diary(text) {
         if d.header != header {
             continue;
         }

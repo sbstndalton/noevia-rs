@@ -71,7 +71,7 @@ pub const SESSION_TTL: Duration = Duration::from_secs(24 * 60 * 60);
 /// child's.
 const TRACE_FLAG: &str = "DIARY_RETRIEVAL_TRACE";
 const TRACE_HEADER: &str = "x-diary-retrieval-trace";
-const INVALID_ENTRY: &str = "Invalid diary date/time; include a timezone offset";
+pub(crate) const INVALID_ENTRY: &str = "Invalid diary date/time; include a timezone offset";
 
 /// What the exchange reads of the configuration (this process's own reading, at start).
 pub struct Setup {
@@ -299,12 +299,7 @@ pub fn parse(bytes: &[u8], trace_requested: bool) -> Option<Parsed> {
     };
     let stream = body.get("stream") == Some(&Value::Bool(true))
         && body.get("diary_events") == Some(&Value::Bool(true));
-    let extra = match (body.get("extrasEnabled"), body.get("extraContext")) {
-        (Some(Value::Bool(true)), Some(Value::String(s))) => {
-            diary_core::pyconv::slice(s, None, Some(12000))
-        }
-        _ => String::new(),
-    };
+    let extra = optional_reference(&body);
     let entry = entry_target(&body)?;
     Some(Parsed {
         last,
@@ -316,9 +311,19 @@ pub fn parse(bytes: &[u8], trace_requested: bool) -> Option<Parsed> {
     })
 }
 
+/// `optional_reference(body)`.
+pub(crate) fn optional_reference(body: &Map<String, Value>) -> String {
+    match (body.get("extrasEnabled"), body.get("extraContext")) {
+        (Some(Value::Bool(true)), Some(Value::String(s))) => {
+            diary_core::pyconv::slice(s, None, Some(12000))
+        }
+        _ => String::new(),
+    }
+}
+
 /// `_replayable_history`: the answered exchanges of the client's earlier turns, the last 16
 /// messages, starting on a question.
-fn replayable_history(messages: &[Value]) -> Vec<Value> {
+pub(crate) fn replayable_history(messages: &[Value]) -> Vec<Value> {
     let raw: Vec<Value> = messages
         .iter()
         .filter(|m| {
@@ -355,7 +360,7 @@ fn truthy(v: Option<&Value>) -> bool {
 }
 
 /// `entry_target(body)`; None where `fromisoformat` might read the value differently.
-fn entry_target(body: &Map<String, Value>) -> Option<EntryTarget> {
+pub(crate) fn entry_target(body: &Map<String, Value>) -> Option<EntryTarget> {
     let raw = body.get("entryTime");
     let now = if truthy(raw) {
         match raw {
@@ -454,7 +459,7 @@ struct Completion<'a> {
     diary: Diary<'a>,
 }
 
-fn json_response(status: u16, body: Vec<u8>) -> Response<Body> {
+pub(crate) fn json_response(status: u16, body: Vec<u8>) -> Response<Body> {
     Response::builder()
         .status(status)
         .header("content-type", "application/json")
@@ -474,7 +479,7 @@ fn error_response(status: u16, message: &str, kind: &str, code: Option<&str>) ->
 }
 
 /// HTTPException(400, detail): `{"detail": ...}`.
-fn detail(status: u16, text: &str) -> Response<Body> {
+pub(crate) fn detail(status: u16, text: &str) -> Response<Body> {
     json_response(
         status,
         serde_json::to_vec(&serde_json::json!({"detail": text})).unwrap_or_default(),
@@ -555,7 +560,7 @@ fn failure_response(e: &ExchangeError) -> Response<Body> {
 }
 
 /// The stream's error event (exchange_stream's except clauses).
-fn failure_event(e: &ExchangeError) -> Value {
+pub(crate) fn failure_event(e: &ExchangeError) -> Value {
     let failure = match e {
         ExchangeError::Timeout { nothing_saved, .. } => Failure::Timeout {
             nothing_saved: *nothing_saved,
@@ -722,7 +727,7 @@ fn ready(app: &App, uid: &str) -> Option<Ready> {
 
 /// The served chat model of one client, or "" (the client then refuses the call: Python's
 /// ModelNotServed / unreachable engine fails the call the same way).
-async fn served(app: &App, aux: bool) -> String {
+pub(crate) async fn served(app: &App, aux: bool) -> String {
     let Some(models) = app.models.as_ref() else {
         return String::new();
     };
@@ -736,7 +741,7 @@ async fn served(app: &App, aux: bool) -> String {
     resolved.map(|(m, _)| m).unwrap_or_default()
 }
 
-fn client(app: &App, setup: &Setup, aux: bool, model: String) -> Option<Client> {
+pub(crate) fn client(app: &App, setup: &Setup, aux: bool, model: String) -> Option<Client> {
     let models = app.models.as_ref()?;
     let c = if aux {
         &models.aux.cfg
@@ -954,65 +959,77 @@ impl Run {
     /// reader that goes away does not stop the exchange (its save is journaled); later events
     /// are dropped.
     fn stream(self) -> Response<Body> {
-        let (tx, rx) = tokio::sync::mpsc::channel::<Bytes>(streaming::QUEUE_LIMIT);
-        // Unbounded: the exchange emits from inside its runtime calls, where it must not block
-        // (Python's queue holds 256 and waits; named difference: no wait here).
-        let (events_tx, mut events_rx) = tokio::sync::mpsc::unbounded_channel::<Option<Value>>();
-        let handle = tokio::runtime::Handle::current();
-        // The writer: frames from the events, keep-alives while idle.
-        let frames = tx.clone();
-        handle.spawn(async move {
-            let _ = frames.send(Bytes::from(streaming::STATUS_FRAME)).await;
-            loop {
-                let next = tokio::time::timeout(
-                    Duration::from_secs(streaming::KEEP_ALIVE_AFTER_S),
-                    events_rx.recv(),
-                )
-                .await;
-                let frame = match next {
-                    Err(_) => streaming::KEEP_ALIVE_FRAME.to_owned(),
-                    Ok(None | Some(None)) => break,
-                    Ok(Some(Some(event))) => streaming::frame(&event),
-                };
-                if frames.send(Bytes::from(frame)).await.is_err() {
-                    // The reader went away: keep draining so the exchange never waits.
-                    while let Some(Some(_)) = events_rx.recv().await {}
-                    break;
-                }
-            }
-        });
-        drop(tx);
-        let worker = handle.clone();
-        handle.spawn_blocking(move || {
-            let sink = events_tx.clone();
-            let mut emit = |e: Value| {
-                if streaming::shown(&e) {
-                    let _ = sink.send(Some(e));
-                }
-            };
+        stream_of(move |worker, emit| {
             // work(emit): _recover_state (done: the tenant is recovered here), the session seed.
             let session = self.sessions.get(&self.uid, &self.parsed.session_id);
             seed(&session, &self.parsed.prior);
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                self.exchange(&worker, Some(&mut emit))
-            }));
-            let last = match &result {
-                Ok(Ok(r)) => vec![streaming::result_event(r), streaming::done_event()],
-                Ok(Err(e)) => vec![failure_event(e)],
-                // Python's `except Exception`: the generic error event.
-                Err(_) => vec![streaming::error_event(Failure::Other)],
-            };
-            for e in last {
-                let _ = events_tx.send(Some(e));
+            match self.exchange(worker, Some(emit)) {
+                Ok(r) => vec![streaming::result_event(&r), streaming::done_event()],
+                Err(e) => vec![failure_event(&e)],
             }
-            let _ = events_tx.send(None);
-        });
-        let mut resp = Response::builder().status(200);
-        for (k, v) in streaming::HEADERS {
-            resp = resp.header(k, v);
-        }
-        resp.body(Body::new(Frames(rx))).unwrap_or_default()
+        })
     }
+}
+
+/// `exchange_stream(work)` around `work` (run on a blocking thread; it returns the stream's last
+/// events: `diary` and `done`, or one error event). A `work` that panics ends the stream with the
+/// generic error event (Python's `except Exception`).
+pub(crate) fn stream_of<W>(work: W) -> Response<Body>
+where
+    W: FnOnce(&tokio::runtime::Handle, &mut (dyn FnMut(Value) + Send)) -> Vec<Value>
+        + Send
+        + 'static,
+{
+    let (tx, rx) = tokio::sync::mpsc::channel::<Bytes>(streaming::QUEUE_LIMIT);
+    // Unbounded: the exchange emits from inside its runtime calls, where it must not block
+    // (Python's queue holds 256 and waits; named difference: no wait here).
+    let (events_tx, mut events_rx) = tokio::sync::mpsc::unbounded_channel::<Option<Value>>();
+    let handle = tokio::runtime::Handle::current();
+    // The writer: frames from the events, keep-alives while idle.
+    let frames = tx.clone();
+    handle.spawn(async move {
+        let _ = frames.send(Bytes::from(streaming::STATUS_FRAME)).await;
+        loop {
+            let next = tokio::time::timeout(
+                Duration::from_secs(streaming::KEEP_ALIVE_AFTER_S),
+                events_rx.recv(),
+            )
+            .await;
+            let frame = match next {
+                Err(_) => streaming::KEEP_ALIVE_FRAME.to_owned(),
+                Ok(None | Some(None)) => break,
+                Ok(Some(Some(event))) => streaming::frame(&event),
+            };
+            if frames.send(Bytes::from(frame)).await.is_err() {
+                // The reader went away: keep draining so the exchange never waits.
+                while let Some(Some(_)) = events_rx.recv().await {}
+                break;
+            }
+        }
+    });
+    drop(tx);
+    let worker = handle.clone();
+    handle.spawn_blocking(move || {
+        let sink = events_tx.clone();
+        let mut emit = |e: Value| {
+            if streaming::shown(&e) {
+                let _ = sink.send(Some(e));
+            }
+        };
+        let result =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&worker, &mut emit)));
+        // Python's `except Exception`: the generic error event.
+        let last = result.unwrap_or_else(|_| vec![streaming::error_event(Failure::Other)]);
+        for e in last {
+            let _ = events_tx.send(Some(e));
+        }
+        let _ = events_tx.send(None);
+    });
+    let mut resp = Response::builder().status(200);
+    for (k, v) in streaming::HEADERS {
+        resp = resp.header(k, v);
+    }
+    resp.body(Body::new(Frames(rx))).unwrap_or_default()
 }
 
 /// The stream's body: the frames the writer sends, until it drops its sender. Dropping the body
