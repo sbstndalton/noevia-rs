@@ -245,11 +245,17 @@ impl Script {
     }
 
     fn chat_asked(&self, recorded: &JValue, chat_id: Option<&str>) {
-        assert_eq!(
-            chat_id,
-            self.case.get("input").get("body").get("chatId").as_str(),
-            "the chat a skills bridge names"
-        );
+        // chat.cjs's chatId: the frame's (a Diary extras turn's is made up for it), else the request's.
+        let frame = self
+            .case
+            .get("handoff")
+            .get("prepared")
+            .get("chat")
+            .get("id");
+        let want = frame
+            .as_str()
+            .or_else(|| self.case.get("input").get("body").get("chatId").as_str());
+        assert_eq!(chat_id, want, "the chat a skills bridge names");
         if !matches!(recorded, JValue::Undefined) {
             assert_eq!(recorded.as_str(), chat_id, "the chat the scrub ran for");
         }
@@ -996,7 +1002,17 @@ impl Keep for Script {
     }
 
     fn delete_unlisted(&self, chat: &str) {
-        self.store("transcripts.deleteChat", vec![("chatId", js::s(chat))]);
+        // The store's delete of a chat no list holds, as core calls it (handleChatTurn's finally).
+        self.store(
+            "transcripts.deleteChat",
+            vec![
+                ("chatId", js::s(chat)),
+                (
+                    "options",
+                    js::obj([("kind", js::s("unlisted")), ("origin", js::s("turn"))]),
+                ),
+            ],
+        );
     }
 }
 
@@ -1242,7 +1258,18 @@ fn the_native_continuation_is_node_after_the_cut() {
             let JValue::Arr(stores) = c.get("stores") else {
                 panic!()
             };
-            let want: Vec<String> = stores[earlier..].iter().map(js::stringify).collect();
+            let mut want: Vec<String> = stores[earlier..].iter().map(js::stringify).collect();
+            // Named difference (track R16, deleted_chat_read): Node removes a chat deleted while its turn ran in
+            // handleChatTurn's finally, which runs before the response's `finish` gives the model lease back; the
+            // native turn gives the lease back as it ends, and its turn end (after.rs) removes the chat after that.
+            // Nothing outside the process sees the order.
+            if let [.., delete, release] = want.as_mut_slice() {
+                if delete.starts_with(r#"{"op":"transcripts.deleteChat""#)
+                    && release.starts_with(r#"{"op":"lease.release""#)
+                {
+                    std::mem::swap(delete, release);
+                }
+            }
             let got: Vec<String> = script
                 .stores
                 .lock()
@@ -1254,9 +1281,20 @@ fn the_native_continuation_is_node_after_the_cut() {
             let JValue::Obj(files) = c.get("files") else {
                 panic!()
             };
-            let mine = script.files.lock().unwrap().clone();
+            // A Diary extras preparation's record (diary-conversations/) is core's own: the front feeds it through
+            // core's diary-journal op (track R16), whose events the front's end-to-end test compares.
+            let core_own = |k: &str| k.starts_with("diary-conversations/");
+            let mine: BTreeMap<String, String> = script
+                .files
+                .lock()
+                .unwrap()
+                .clone()
+                .into_iter()
+                .filter(|(k, _)| !core_own(k))
+                .collect();
             let want: BTreeMap<String, String> = files
                 .iter()
+                .filter(|(k, _)| !core_own(k))
                 .map(|(k, v)| (k.clone(), js::stringify(v)))
                 .collect();
             assert_eq!(mine, want, "{name}: workspace files");
@@ -1264,7 +1302,8 @@ fn the_native_continuation_is_node_after_the_cut() {
         ran.push(name);
     }
     eprintln!("native replay ran: {ran:?}");
-    assert_eq!(ran.len(), 158, "{ran:?}");
+    // R15's 158, and track R16's four: a deleted chat, two Diary turns, a Diary extras preparation.
+    assert_eq!(ran.len(), 162, "{ran:?}");
 }
 
 /// A tool the account blocks is not offered: no request lists it, and the model's call of it anyway is
