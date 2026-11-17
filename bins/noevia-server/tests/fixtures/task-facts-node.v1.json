@@ -1,0 +1,8955 @@
+{
+ "version": 1,
+ "sources": {
+  "features.cjs": "64d0e779a891c95b0b59ed85f1418504154344c23725044e06c88abff826f444",
+  "rust-task-facts.cjs": "a1b6b765e9be9378e1fe95d16d19a6227806bc2c288f529fc3629c44e659030c",
+  "rust-browser-executor.cjs": "a94461031c88829bb69593891153e85ef39d6833a097b9bb054579c6521d3d6d",
+  "trusted-front.cjs": "c575577e02642657e3fdd8615e54c1d2f150d2874a04897676554357c27ce7ea"
+ },
+ "cases": [
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "off",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "off",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "off",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "off",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": " YES ",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": null,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "false",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "TRUE",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": 1,
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": " true",
+   "engine": null,
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": null,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "false",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "TRUE",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": 1,
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": " true",
+   "engine": " \t",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": null,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "false",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": 1,
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": " true",
+   "engine": "﻿",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": null,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "false",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": 1,
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": " true",
+   "engine": "",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true,
+    "owner": "front"
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": true
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "false",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": "TRUE",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": 1,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "",
+   "stored": " true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": false,
+   "status": 200,
+   "body": {
+    "enabled": false
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": null,
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": null,
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": null,
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": null,
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": null,
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  },
+  {
+   "surface": "code",
+   "admin": true,
+   "env": "true",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  },
+  {
+   "surface": "code",
+   "admin": false,
+   "env": "true",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": true,
+   "env": "true",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  },
+  {
+   "surface": "browser",
+   "admin": false,
+   "env": "true",
+   "stored": "true",
+   "engine": "ws://qa-chromium.invalid:9222",
+   "broken": true,
+   "status": 503,
+   "body": {
+    "error": "Task facts are unavailable."
+   }
+  }
+ ]
+}
