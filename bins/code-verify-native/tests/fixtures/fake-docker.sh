@@ -5,7 +5,9 @@
 # client-exit, top-error).
 set -u
 S="$FAKE_DOCKER_STATE"; F="${FAKE_DOCKER_FAULT:-}"
-{ printf '%s\037' "$@"; printf '\n'; } >> "$S/log"
+# One write per call: the client's `run` and the first `top` are logged by two processes at once, and
+# a line written in two pieces would be split by the other's.
+printf '%s\n' "$(printf '%s\037' "$@")" >> "$S/log"
 case "$1" in
 compose)
   for a in "$@"; do
