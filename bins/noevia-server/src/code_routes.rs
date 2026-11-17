@@ -42,7 +42,24 @@
 //!
 //! Named differences (each refused, never run differently):
 //! - the Code role on an inference machine (core's relay, #1853) is refused with 409, for the
-//!   Planner and the review too (so no role call ever goes to a machine);
+//!   Planner and the review too (so no role call ever goes to a machine); with
+//!   `NOEVIA_RUST_CODE_RELAY=1` (council p4, code_machine.rs) a direct task runs through the
+//!   front's relay instead, and (council p6) the Planner preparation and the review run on the
+//!   same machine through the role engine's `machines`. On a machine the role's endpoint is the
+//!   start's, and a move of the Code role is seen at each role call's `ready` (Node's call-time
+//!   `model_mismatch` code and text, without its `role.model_refused` log line). A relay refusal
+//!   (no relay port, the role moved, another model named, the machine unreachable or serving
+//!   another model) then answers the start with 409 and Node's text, where Node starts the task
+//!   and fails it with the same text; the relay's log events name the project rather than the
+//!   task (the task id is made after the engine is resolved);
+//! - a direct task's Planner review on a machine (council p14) pins at review time on the start's
+//!   machine, so a Code role moved during the run leaves the change unreviewed with the role
+//!   engine's `model_mismatch` text; Node pins the review afresh on wherever the role is then
+//!   and reviews the change with that model (noevia#2800 item 1). A direct task's relay lease
+//!   ends with the agent's run, before the review card, as Node's `runExecutor` closes it; a
+//!   Planner task's start lease ends when the task starts and each run opens its own with the
+//!   Planner's machine as `expect` ([`FrontRunRelay`], noevia#2800 item 3), as Node's do; each
+//!   closes just after the run's release rather than just before it;
 //! - the inference budget check (core `modelManager.loadRefusal`) is core's, asked over its bridge:
 //!   when core cannot answer, the Planner's pin is refused as over budget ([`BUDGET_UNCHECKED`])
 //!   rather than pinned unchecked;
@@ -76,6 +93,7 @@
 //! Code actions are answered only when core says the front owns them (`owner: 'front'` on the
 //! facts bridge); a core that still runs Code tasks itself gets 503, never a second writer.
 use crate::code_egress::Issuer;
+use crate::code_machine;
 use crate::task_routes::{self, Facts};
 use crate::{identity::Rejection, reply, App};
 use axum::{
@@ -544,22 +562,94 @@ pub fn role_endpoint(facts: &JValue) -> Option<role_engine::Endpoint> {
     })
 }
 
+/// This start's role engine endpoint: core's `role` fact; or, when the front runs the Code role on
+/// an inference machine itself (council p6: the relay switch on and the start resolved there),
+/// core's `codeRoleEndpoint` for that machine with the machine for the role engine's `machines`.
+/// `None`: no role engine for this start (Node's "not set up" / "no reviewer configured").
+pub fn role_of(
+    app: &App,
+    facts: &JValue,
+) -> Option<(role_engine::Endpoint, Option<code_machine::MachineRole>)> {
+    if facts.get("machine").as_bool() == Some(true) {
+        let (owner, target) = code_machine::front_machine_of(facts)?;
+        let state = app.code_relay.get().and_then(Clone::clone)?;
+        let endpoint = code_machine::role_endpoint_on(&target);
+        return Some((endpoint, Some(state.role(&owner, target))));
+    }
+    Some((role_endpoint(facts)?, None))
+}
+
 impl FrontPipeline {
     /// This start's Code role engine (core's `role` fact) and its key, or `None` without one.
     fn roles(&self, resolved: &Resolved) -> Option<(EngineRoles<FrontRoles>, Option<String>)> {
-        let endpoint = role_endpoint(resolved.facts.as_ref()?)?;
+        let app = self.app.upgrade()?;
+        let (endpoint, machine) = role_of(&app, resolved.facts.as_ref()?)?;
         let client = model_stream::client().ok()?;
         let engine_key = endpoint.api_key.clone();
         let engine = role_engine::RoleEngine::new(FrontRoles {
             endpoint,
             app: self.app.clone(),
             client,
+            machine,
         });
         let roles = EngineRoles {
             engine: Arc::new(engine),
             blocking: Arc::new(role_engine::Blocking::with_handle(self.rt.clone())),
         };
         Some((roles, engine_key))
+    }
+}
+
+/// Council p14 (noevia#2800 item 3): a Planner task on a machine opens the relay for each run, as
+/// core's runExecutor does (`relay.open({ taskId, model, expect: machine })`, closed in its
+/// `finally`), instead of holding the start's lease for the whole task.
+struct FrontRunRelay {
+    state: Arc<code_machine::RelayState>,
+    owner: String,
+    blocking: role_engine::Blocking,
+}
+
+impl code_harness::pipeline_host::RunRelay for FrontRunRelay {
+    fn open(
+        &self,
+        task_id: &str,
+        model: Option<&str>,
+        expect: Option<&str>,
+    ) -> Result<(Engine, Lease), Fail> {
+        let opened =
+            self.blocking.block_on(
+                self.state
+                    .open_expecting(&self.owner, task_id, model, expect),
+            );
+        match opened {
+            Ok(opened) => Ok((
+                Engine {
+                    base_url: Some(opened.base_url.clone()),
+                    api_key: Some(opened.token.clone()),
+                    model: Some(opened.model.clone()),
+                    context_tokens: opened.context_tokens,
+                },
+                Box::new(RelayHeld(Some(opened))) as Lease,
+            )),
+            Err(r) => {
+                // Pinned on a machine with the role back here: code-harness.cjs's own words
+                // (the relay's are for a start).
+                let message = if r
+                    .message
+                    .starts_with("The Code role moved back to this machine")
+                {
+                    code_harness::pipeline_host::MOVED_BACK.to_string()
+                } else {
+                    r.message
+                };
+                Err(Fail {
+                    status: None,
+                    message: message.clone(),
+                    public_message: Some(message),
+                    result: JValue::Undefined,
+                })
+            }
+        }
     }
 }
 
@@ -580,7 +670,14 @@ impl Setup for FrontPipeline {
     fn reviewer(&self, resolved: &Resolved) -> Arc<dyn Reviewer> {
         // No `role` fact from core: Node's "no reviewer configured". A role fact but no reviewer
         // (the HTTP client could not be built): review_gate's `Unreachable`.
-        if resolved.facts.as_ref().and_then(role_endpoint).is_none() {
+        let configured = self.app.upgrade().is_some_and(|app| {
+            resolved
+                .facts
+                .as_ref()
+                .and_then(|f| role_of(&app, f))
+                .is_some()
+        });
+        if !configured {
             return Arc::new(Unconfigured);
         }
         match self.roles(resolved) {
@@ -590,6 +687,20 @@ impl Setup for FrontPipeline {
             )),
             None => Arc::new(Unreachable),
         }
+    }
+
+    fn run_relay(
+        &self,
+        resolved: &Resolved,
+    ) -> Option<Arc<dyn code_harness::pipeline_host::RunRelay>> {
+        let app = self.app.upgrade()?;
+        let (owner, _) = code_machine::front_machine_of(resolved.facts.as_ref()?)?;
+        let state = app.code_relay.get().and_then(Clone::clone)?;
+        Some(Arc::new(FrontRunRelay {
+            state,
+            owner,
+            blocking: role_engine::Blocking::with_handle(self.rt.clone()),
+        }))
     }
 
     fn create(&self, parts: Parts, resolved: &Resolved) -> Option<driver::Deps> {
@@ -619,11 +730,28 @@ impl Setup for FrontPipeline {
 /// The role engine's dependencies in the front (core index.cjs `createRoleEngine({...})`): this
 /// start's endpoint, the front's HTTP client (no redirect, no proxy), the sidecars' models as
 /// the keep-list (core's facts), the roles file beside models.ini, core's budget check, no
-/// admission (production passes none) and no machines (refused before any start).
+/// admission (production passes none) and, on a machine the front runs the Code role on (council
+/// p6), that machine as `machines` (chat-machines.cjs `ready`, `fetch`, `connectError`); elsewhere
+/// no machines.
 pub struct FrontRoles {
     endpoint: role_engine::Endpoint,
     app: std::sync::Weak<App>,
     client: reqwest::Client,
+    machine: Option<code_machine::MachineRole>,
+}
+
+impl FrontRoles {
+    /// A role engine's dependencies on the Code role's machine alone (no App: no keep-list, no
+    /// roles file, no budget check, none of which a machine pin reads). For tests of the machine
+    /// path through the front's own adapters.
+    pub fn on_machine(machine: code_machine::MachineRole) -> FrontRoles {
+        FrontRoles {
+            endpoint: code_machine::role_endpoint_on(&machine.target),
+            app: std::sync::Weak::new(),
+            client: reqwest::Client::new(),
+            machine: Some(machine),
+        }
+    }
 }
 
 /// A response body, chunk by chunk.
@@ -719,6 +847,44 @@ impl role_engine::Deps for FrontRoles {
         }
     }
 
+    fn has_machines(&self) -> bool {
+        self.machine.is_some()
+    }
+
+    async fn machine_ready(&self, target: &JValue) -> Result<role_engine::MachineReady, ()> {
+        match &self.machine {
+            Some(m) => Ok(m.ready(target).await),
+            None => Err(()),
+        }
+    }
+
+    async fn machine_fetch(
+        &self,
+        req: role_engine::Request,
+        cancel: role_engine::Cancel,
+    ) -> Result<role_engine::Response<FrontBody>, role_engine::TransportError> {
+        let Some(m) = &self.machine else {
+            return Err(transport("no machine"));
+        };
+        let sent = tokio::select! {
+            r = m.machines.role_fetch(&req) => r?,
+            () = cancel.cancelled() => return Err(transport("aborted")),
+        };
+        Ok(role_engine::Response {
+            status: sent.status().as_u16(),
+            body: FrontBody(Some(sent)),
+        })
+    }
+
+    fn machine_connect_error(
+        &self,
+        target: &JValue,
+        error: &role_engine::TransportError,
+    ) -> Option<String> {
+        let m = self.machine.as_ref()?;
+        Some(m.machines.role_connect_error(target, error))
+    }
+
     fn log(&self, entry: JValue) {
         log_code(&entry);
     }
@@ -802,6 +968,7 @@ async fn resolve(
     user: String,
     project: String,
     record: JValue,
+    model: Option<String>,
 ) -> Result<Resolved, Fail> {
     use crate::code_facts::{self, Mode};
     let down = || fail(503, UNAVAILABLE);
@@ -819,7 +986,7 @@ async fn resolve(
         }
     };
     if facts.get("machine").as_bool() == Some(true) {
-        return Err(fail(409, ON_A_MACHINE));
+        return on_a_machine(&app, &user, record, model.as_deref(), facts).await;
     }
     let e = facts.get("engine");
     let text = |v: &JValue| v.as_str().filter(|s| !s.is_empty()).map(str::to_string);
@@ -841,6 +1008,101 @@ async fn resolve(
         context: facts.get("context").as_str().unwrap_or("").to_string(),
         facts: Some(facts),
     })
+}
+
+/// The Code role is on an inference machine (core said `machine: true`). Without the relay
+/// (`NOEVIA_RUST_CODE_RELAY` unset) this is the 409 it always was. With it, the harness is given the
+/// relay (code_machine.rs) for this run: its URL, a token that lives as long as the run (held by
+/// the start's gate, closed when the gate is dropped at the run's end) and the machine's model; no
+/// local inference lease and no tune pause (core: "a task whose Code role is on a machine does not
+/// use this machine's engine"). A relay refusal is the start's answer with its code and text
+/// (Node's `publicMessage`), as core's executor throws it.
+///
+/// The Planner preparation and the review run on the same machine (council p6, the role engine's
+/// machine pin): core gives no `role` fact on a machine, so the front keeps the lease's target in
+/// the facts ([`code_machine::FRONT_MACHINE`]) and builds core's `codeRoleEndpoint` for it
+/// ([`role_of`]); the pipeline's Executor is checked against the lease's key.
+async fn on_a_machine(
+    app: &Arc<App>,
+    user: &str,
+    record: JValue,
+    model: Option<&str>,
+    facts: JValue,
+) -> Result<Resolved, Fail> {
+    let Some(state) = app.code_relay.get().and_then(Clone::clone) else {
+        return Err(fail(409, ON_A_MACHINE));
+    };
+    let task = record.get("id").as_str().unwrap_or("").to_string();
+    let opened = state.open(user, &task, model).await.map_err(|r| Fail {
+        status: Some(409),
+        message: r.message.clone(),
+        public_message: Some(r.message),
+        result: JValue::Undefined,
+    })?;
+    let engine = Engine {
+        base_url: Some(opened.base_url.clone()),
+        api_key: Some(opened.token.clone()),
+        model: Some(opened.model.clone()),
+        context_tokens: opened.context_tokens,
+    };
+    // Council p6: the start's machine for its Planner and review (the role engine's machine pin)
+    // and the pipeline Executor's `expect` (code_harness `FRONT_MACHINE`).
+    let mut facts = facts;
+    if let JValue::Obj(items) = &mut facts {
+        let target = state.machines.full_target(&opened.target);
+        wtf16::set(
+            items,
+            code_machine::FRONT_MACHINE,
+            code_machine::front_machine_fact(user, &target),
+        );
+    }
+    let gate = MachineGate {
+        lease: std::sync::Mutex::new(Some(opened)),
+    };
+    Ok(Resolved {
+        engine: Some(engine),
+        inference: Some(Arc::new(gate)),
+        context: facts.get("context").as_str().unwrap_or("").to_string(),
+        facts: Some(facts),
+    })
+}
+
+/// A machine task's gate: no local inference lease and never paused (core's `enter: () => () =>
+/// {}`, `paused: () => false` on a machine). It carries the run's relay lease: [`enter`] hands it
+/// to the executor, which holds it for the run and drops it at the end (closing it, as core's
+/// `finally` closes `relayLease`); a start that never reaches its run closes it with the gate.
+///
+/// [`enter`]: code_harness::service::Inference::enter
+struct MachineGate {
+    lease: std::sync::Mutex<Option<code_engine_relay::Opened>>,
+}
+
+/// The relay lease as the run holds it: closed when the agent's run ends (core code-harness.cjs
+/// `runExecutor`'s `finally` closes `relayLease` before the review gate), or with the task at the
+/// latest. A dropped `Opened` closes itself.
+struct RelayHeld(#[allow(dead_code)] Option<code_engine_relay::Opened>);
+
+impl code_harness::executor::Holding for RelayHeld {
+    fn run_ended(&mut self) {
+        self.0 = None;
+    }
+}
+
+impl code_harness::service::Inference for MachineGate {
+    fn enter(&self) -> Result<Lease, Fail> {
+        let taken = self
+            .lease
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        Ok(match taken {
+            Some(opened) => Box::new(RelayHeld(Some(opened))),
+            None => Box::new(()),
+        })
+    }
+    fn paused(&self) -> bool {
+        false
+    }
 }
 
 fn fail(status: u16, message: &str) -> Fail {
@@ -869,12 +1131,19 @@ async fn start(
             id: &project_id,
             record: &record,
         };
+        // The task's model as the executor reads it (`String(body.model)` when truthy): a machine
+        // task naming another model is refused by the relay (code-harness.cjs `relay.open`).
+        let model = match body.get("model") {
+            v if v.truthy() => to_js_string(v).ok(),
+            _ => None,
+        };
         let resolve = || {
             rt.block_on(resolve(
                 Arc::clone(&app),
                 user.clone(),
                 project_id.clone(),
                 record.clone(),
+                model.clone(),
             ))
         };
         service.start(&dir, Some(&user), &project, &resolve, &body)

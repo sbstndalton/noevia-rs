@@ -16,6 +16,7 @@ use code_engine_relay::{
     Upstream,
 };
 use js_json::{wtf16, JValue};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -138,7 +139,7 @@ fn rig_with(f: impl FnOnce(&mut Options<Fake>), fake: Fake) -> Rig {
     let l = Arc::clone(&logs);
     let mut o = Options::new(
         Arc::clone(&fake),
-        Arc::new(move || w.lock().unwrap().clone()),
+        Arc::new(move |_: &str| w.lock().unwrap().clone()),
         Some("http://egress:8095/v1".into()),
     );
     o.log = Arc::new(move |e| l.lock().unwrap().push(e));
@@ -925,7 +926,7 @@ async fn a_slow_head_is_dropped_and_connections_are_capped() {
         max_connections: 2,
         ..bind::SERVER_LIMITS
     };
-    let (addr, relay, _fake) = listening(rig(), limits).await;
+    let (addr, relay, fake) = listening(rig(), limits).await;
     // A head that never ends is dropped after the head timeout.
     let mut slow = TcpStream::connect(addr).await.unwrap();
     slow.write_all(b"POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\n")
@@ -935,7 +936,8 @@ async fn a_slow_head_is_dropped_and_connections_are_capped() {
     let closed = tokio::time::timeout(Duration::from_secs(3), slow.read_to_end(&mut out)).await;
     assert!(closed.is_ok(), "slowloris kept");
 
-    // A body that never completes, with a live token: dropped after the request timeout, no answer.
+    // A body that never completes, with a live token: after the request timeout, Node's 408 and
+    // the connection closes (noevia#2676 item 5).
     let lease = relay.open("slow-body", None, None).await.unwrap();
     let mut stalled = TcpStream::connect(addr).await.unwrap();
     stalled
@@ -951,7 +953,11 @@ async fn a_slow_head_is_dropped_and_connections_are_capped() {
     let mut out = Vec::new();
     let closed = tokio::time::timeout(Duration::from_secs(3), stalled.read_to_end(&mut out)).await;
     assert!(closed.is_ok(), "a stalled body kept its connection");
-    assert!(out.is_empty(), "{}", String::from_utf8_lossy(&out));
+    let head = String::from_utf8_lossy(&out).to_ascii_lowercase();
+    assert!(head.starts_with("http/1.1 408"), "{head}");
+    assert!(head.contains("connection: close"), "{head}");
+    assert!(fake.sent.lock().unwrap().is_empty(), "nothing reached the machine");
+    lease.close();
 
     // Two connections open: a third is closed at once.
     let _a = TcpStream::connect(addr).await.unwrap();
@@ -964,4 +970,110 @@ async fn a_slow_head_is_dropped_and_connections_are_capped() {
     )
     .await;
     assert_eq!(over, "", "the connection over the limit got an answer");
+}
+
+/// noevia#2676 item 5: a keep-alive connection with nothing in flight closes once
+/// `keepAliveTimeout` has passed since its last answer (Node's 5 s), not at the head timeout.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_idle_keep_alive_connection_closes_after_the_keep_alive_timeout() {
+    let limits = bind::Limits {
+        headers_timeout: Duration::from_secs(20),
+        keep_alive_timeout: Duration::from_millis(400),
+        connections_checking_interval: Duration::from_millis(50),
+        ..bind::SERVER_LIMITS
+    };
+    let (addr, _relay, _fake) = listening(rig(), limits).await;
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    // A whole request without a body, answered (no token: refused), the connection kept alive.
+    s.write_all(b"GET /v1/models HTTP/1.1\r\nHost: x\r\n\r\n")
+        .await
+        .unwrap();
+    let started = std::time::Instant::now();
+    let mut out = Vec::new();
+    let closed = tokio::time::timeout(Duration::from_secs(5), s.read_to_end(&mut out)).await;
+    assert!(closed.is_ok(), "the idle connection was kept past the keep-alive timeout");
+    let took = started.elapsed();
+    let head = String::from_utf8_lossy(&out).to_ascii_lowercase();
+    assert!(head.starts_with("http/1.1 4"), "{head}");
+    assert!(!head.contains("connection: close"), "{head}");
+    // Closed by the keep-alive timeout: not before it, and long before the 20 s head timeout.
+    assert!(took >= Duration::from_millis(350), "{took:?}");
+    assert!(took < Duration::from_secs(5), "{took:?}");
+}
+
+/// noevia#2720 item 1: the target is read for the lease's own account. Two accounts' tasks at once
+/// never see each other's target: A's lease keeps relaying while B's roles put Code elsewhere, and
+/// B's lease is refused on B's view only.
+#[tokio::test]
+async fn each_lease_is_rechecked_for_its_own_account() {
+    let fake = Arc::new(Fake::default());
+    let other = Target {
+        machine_id: "qa-m2".into(),
+        machine_name: "QA machine 2".into(),
+        base_url: "http://qa-machine-2.invalid:8080".into(),
+        model: MODEL.into(),
+    };
+    let views: Arc<Mutex<HashMap<String, Target>>> = Arc::default();
+    views.lock().unwrap().insert("qa-a".into(), target());
+    views.lock().unwrap().insert("qa-b".into(), target());
+    let v = Arc::clone(&views);
+    let o = Options::new(
+        Arc::clone(&fake),
+        Arc::new(move |owner: &str| v.lock().unwrap().get(owner).cloned()),
+        Some("http://egress:8095/v1".into()),
+    );
+    let relay = Relay::new(o);
+    let a = relay.open_for("qa-a", "own-a", None, None).await.unwrap();
+    let b = relay.open_for("qa-b", "own-b", None, None).await.unwrap();
+    // B's roles move Code to another machine; A's do not.
+    views.lock().unwrap().insert("qa-b".into(), other);
+    let body = r#"{"messages":[]}"#;
+    let moved = error(
+        409,
+        "The Code role moved to another machine or model during this task; one task runs on one model.",
+        Some("model_mismatch"),
+    );
+    assert_eq!(
+        json(relay.handle(req("POST", CHAT, Some(&b.token), body)).await),
+        moved
+    );
+    // A's request is not refused by B's view (it reaches the machine: the fake's fetch answers).
+    let r = relay.handle(req("POST", CHAT, Some(&a.token), body)).await;
+    assert!(
+        matches!(&r, Reply::Stream(_)),
+        "A's lease was re-checked against B's roles: {r:?}"
+    );
+    drop(r);
+    // An account the target function does not know has no target: refused at open.
+    assert!(relay.open_for("qa-c", "own-c", None, None).await.is_err());
+    // The plain `open` is the empty owner.
+    assert!(relay.open("own-d", None, None).await.is_err());
+    a.close();
+    b.close();
+}
+
+/// noevia#2720 item 2: the target function may block (a settings row, a roles file) without
+/// stalling the listener: it runs on the blocking pool, so a current-thread runtime still makes
+/// progress on other work while it waits.
+#[tokio::test(flavor = "current_thread")]
+async fn the_target_function_runs_off_the_async_tasks() {
+    let fake = Arc::new(Fake::default());
+    let seen: Arc<Mutex<Option<std::thread::ThreadId>>> = Arc::default();
+    let s = Arc::clone(&seen);
+    let o = Options::new(
+        Arc::clone(&fake),
+        Arc::new(move |_: &str| {
+            *s.lock().unwrap() = Some(std::thread::current().id());
+            Some(target())
+        }),
+        Some("http://egress:8095/v1".into()),
+    );
+    let relay = Relay::new(o);
+    // The proof is the thread: the target function ran on the blocking pool, not on this
+    // current-thread runtime's only worker (noevia#2733 item 4: no sleep, no tick count).
+    let lease = relay.open_for("qa-a", "blocking-1", None, None).await.unwrap();
+    let ran_on = *seen.lock().unwrap();
+    assert!(ran_on.is_some(), "the target function was not called");
+    assert_ne!(ran_on, Some(std::thread::current().id()));
+    lease.close();
 }

@@ -10,7 +10,8 @@
 //! The pipeline (`features.codePipeline`, crate code-pipeline) drives the same run in pieces:
 //! [`Executor::claim_run`] (a resume takes the released workspace again), [`Executor::run_turn`]
 //! (one agent turn with the brief, released after) and [`Executor::release_run`]; see
-//! [`crate::pipeline_host`]. Its lease is the pipeline's, held for the whole task.
+//! [`crate::pipeline_host`]. Its lease is the pipeline's, held for the whole task; on an inference
+//! machine each run also opens and closes its own relay lease ([`crate::pipeline_host::RunRelay`]).
 //!
 //! The Planner review of a direct task (`features.plannerReview`) is [`crate::review_gate`]: a
 //! start that carries a reviewer ([`StartRequest::review`], decided once by the host) puts the
@@ -114,6 +115,11 @@ pub trait Holding: Send {
     /// Calls `hook` once if the lease stops covering the run before it is given back (a lease
     /// that cannot be lost ignores it).
     fn on_lost(&mut self, _hook: Box<dyn FnOnce() + Send>) {}
+
+    /// The agent's run is over (code-harness.cjs `runExecutor`'s `finally`), before the review
+    /// gate: what only the run needed is given back now (a machine task's relay lease, which Node
+    /// closes there), the rest when the lease is dropped at the task's end.
+    fn run_ended(&mut self) {}
 }
 
 impl Holding for () {}
@@ -198,6 +204,13 @@ pub struct ClaimRequest<'a> {
 /// [`Executor::run_turn`] or [`Executor::release_run`].
 #[derive(Clone)]
 pub struct RunHandle(Arc<Handle>);
+
+impl RunHandle {
+    /// The task this run is for.
+    pub fn task_id(&self) -> &str {
+        &self.0.task_id
+    }
+}
 
 /// One Code task executor per workspace.
 pub struct Executor {
@@ -643,8 +656,8 @@ impl Executor {
                 let handle = handle.clone();
                 let cancel = cancel.clone();
                 move || {
-                    let _lease = lease;
-                    me.run(&task_id, &handle, &req, guarded, &cancel);
+                    let mut lease = lease;
+                    me.run(&task_id, &handle, &req, guarded, &cancel, &mut lease);
                 }
             });
         if spawned.is_err() {
@@ -756,9 +769,16 @@ impl Executor {
         req: &StartRequest,
         guarded: bool,
         cancel: &Arc<Cancel>,
+        lease: &mut Option<Lease>,
     ) {
         let outcome = catch_unwind(AssertUnwindSafe(|| {
-            let result = self.execute(task_id, handle, req, &req.prompt, guarded, cancel)?;
+            let ran = self.execute(task_id, handle, req, &req.prompt, guarded, cancel);
+            // Node closes a machine task's relay lease in runExecutor's `finally`, so before the
+            // review gate asks anything (here just after the run's release instead of just before).
+            if let Some(held) = lease.as_mut() {
+                held.run_ended();
+            }
+            let result = ran?;
             // A cancelled run is recorded as cancelled below; there is nothing to accept.
             match &req.review {
                 Some(reviewer) if !cancel.is_cancelled() => {

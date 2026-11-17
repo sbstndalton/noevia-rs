@@ -23,7 +23,10 @@
 //! - [`job_value`]: the derived job the driver reads carries `parentId` and `pendingApproval` as
 //!   `null` (the Rust fold does not keep them; the pipeline never reads them).
 //! - A per-turn `machine` (a Planner pinned on an inference machine) is refused as Node's
-//!   `model_mismatch` without a relay: the front refuses a Code role on a machine before any start.
+//!   `model_mismatch` without a relay. With one (council p6, [`PipeHarness::on_machine`]), the
+//!   run's relay lease was opened when the start resolved, so the turn's pinned key is compared
+//!   with that lease's key (Node opens the lease here with `expect: machine` and compares it with
+//!   the target at that moment; the relay re-checks the target on every request either way).
 
 use crate::executor::{ClaimRequest, Engine, Executor, Fail as XFail, Gate, Lease, RunHandle};
 use crate::executor::{StartRequest, INFERENCE_PAUSED};
@@ -50,6 +53,38 @@ pub const PLANNER_PREPARATION: (&str, &str, bool, &str) = (
     true,
     "The Planner plans the task, the coding agent carries it out, the operator\u{2019}s tests verify it and the Planner reviews it, at most twice more, before you accept.",
 );
+/// code-harness.cjs: pinned on a machine, the role is back here.
+pub const MOVED_BACK: &str = "The Code role moved back to this machine during this task, and one task runs on one model. Start the task again.";
+/// code-machine.cjs `open` with `expect` not the target's key.
+pub const MOVED_ELSEWHERE: &str = "The Code role moved to another machine or model during this task, and one task runs on one model. Start the task again.";
+
+/// code-harness.cjs before an Executor turn: `lease` is the run's relay key (`None`: no relay),
+/// `pinned` the turn's `machine` option (`Undefined`: not given, no check; `null`: pinned here).
+pub fn machine_refusal(lease: Option<&str>, pinned: &JValue) -> Option<&'static str> {
+    match (lease, pinned) {
+        (_, JValue::Undefined) => None,
+        (Some(key), JValue::Str(p)) if p == key => None,
+        (Some(_), _) => Some(MOVED_ELSEWHERE),
+        (None, p) if p.truthy() => Some(MOVED_BACK),
+        (None, _) => None,
+    }
+}
+
+/// core code-harness.cjs `runExecutor`'s relay for one run of a start whose Code role is on an
+/// inference machine (`endpoint.relay.open({ taskId, model, expect: machine })`, council p14,
+/// noevia#2800 item 3): the run's engine (the relay's URL, the run's token, the machine's model and
+/// context) and its lease, which ends the token when dropped. Node opens one per run and closes
+/// it in the run's `finally`, so no token is open while the task plans, is verified, reviewed or
+/// audited, or between revisions. A refusal is the run's failure with Node's public message.
+pub trait RunRelay: Send + Sync {
+    fn open(
+        &self,
+        task_id: &str,
+        model: Option<&str>,
+        expect: Option<&str>,
+    ) -> Result<(Engine, Lease), XFail>;
+}
+
 /// code-service.cjs's refusal when the pipeline cannot be built for this start.
 pub const NOT_SET_UP: &str = "The Planner pipeline is not set up on this server.";
 
@@ -332,6 +367,10 @@ fn strings(v: &JValue) -> Vec<String> {
 pub struct PipeHarness {
     pub executor: Arc<Executor>,
     pub engine: Option<Engine>,
+    /// The relay's target key of the run's lease (`None`: this machine's engine).
+    pub machine: Option<String>,
+    /// A relay lease per run ([`RunRelay`]); `None`: every run uses [`PipeHarness::engine`].
+    pub relay: Option<Arc<dyn RunRelay>>,
     handles: Mutex<HashMap<u64, RunHandle>>,
     next: AtomicU64,
 }
@@ -341,10 +380,30 @@ impl PipeHarness {
         PipeHarness {
             executor,
             engine,
+            machine: None,
+            relay: None,
             handles: Mutex::new(HashMap::new()),
             next: AtomicU64::new(1),
         }
     }
+    /// The run's engine is a relay lease on this target key (a start on an inference machine).
+    pub fn on_machine(mut self, key: Option<String>) -> PipeHarness {
+        self.machine = key;
+        self
+    }
+
+    /// Each run opens its own relay lease ([`RunRelay`]) and gives it back when it ends.
+    pub fn with_relay(mut self, relay: Option<Arc<dyn RunRelay>>) -> PipeHarness {
+        self.relay = relay;
+        self
+    }
+
+    /// code-harness.cjs before a turn: `relay.open({ expect: machine })` on a machine, else a
+    /// pinned machine with the role back here is refused. `opts.machine` absent: no check.
+    pub fn machine_refusal(&self, pinned: &JValue) -> Option<&'static str> {
+        machine_refusal(self.machine.as_deref(), pinned)
+    }
+
     fn run(&self, h: driver::RunHandle) -> Option<RunHandle> {
         self.handles
             .lock()
@@ -394,10 +453,26 @@ impl driver::Harness for PipeHarness {
         let Some(run) = self.run(handle) else {
             return Err(Fail::new("No such run"));
         };
-        if opts.get("machine").truthy() {
+        if let Some(text) = self.machine_refusal(opts.get("machine")) {
             self.executor.release_run(&run);
-            return Err(Fail::new("The Code role moved back to this machine during this task, and one task runs on one model. Start the task again."));
+            return Err(Fail::new(text));
         }
+        // Council p14: this run's relay lease, held until the turn is over (Node closes it in
+        // runExecutor's `finally`, just before releaseRun; here just after the release).
+        let (engine, _run_lease) = match &self.relay {
+            None => (self.engine.clone(), None),
+            Some(relay) => {
+                // `expect: machine`: the machine the Planner pinned (not given: no check).
+                let expect = opts.get("machine").as_str();
+                match relay.open(run.task_id(), opts.get("model").as_str(), expect) {
+                    Ok((engine, lease)) => (Some(engine), Some(lease)),
+                    Err(e) => {
+                        self.executor.release_run(&run);
+                        return Err(from_x(e));
+                    }
+                }
+            }
+        };
         let text = |k: &str| opts.get(k).as_str().unwrap_or("").to_string();
         let req = StartRequest {
             prompt: text("prompt"),
@@ -408,7 +483,7 @@ impl driver::Harness for PipeHarness {
             sandbox_kind: text("sandboxKind"),
             prompt_preparation: text("promptPreparation"),
             context: text("context"),
-            engine: self.engine.clone(),
+            engine,
             ..StartRequest::default()
         };
         let cancel = Cancel::new();
@@ -528,6 +603,12 @@ pub trait Setup: Send + Sync {
         _resolved: &crate::service::Resolved,
     ) -> Arc<dyn crate::review_gate::Reviewer> {
         Arc::new(crate::review_gate::Unconfigured)
+    }
+    /// The relay each run of this start opens for itself ([`RunRelay`]), when its Code role is on
+    /// an inference machine the host relays to; `None` (the default): every run uses the start's
+    /// engine and the start's lease.
+    fn run_relay(&self, _resolved: &crate::service::Resolved) -> Option<Arc<dyn RunRelay>> {
+        None
     }
 }
 
@@ -657,5 +738,31 @@ impl<D: role_engine::Deps + 'static> driver::Session for EngineSession<D> {
             Ok(a) => a.to_json(),
             Err(f) => f.to_json(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_executor_turn_s_machine_is_code_harness_s_expect() {
+        let key = "qa-m1|http://10.9.0.5:8080|qa-coder";
+        let on = |p: &JValue| machine_refusal(Some(key), p);
+        let here = |p: &JValue| machine_refusal(None, p);
+        // Not given: no check, on a machine or here.
+        assert_eq!(on(&JValue::Undefined), None);
+        assert_eq!(here(&JValue::Undefined), None);
+        // Pinned on the lease's machine: runs.
+        assert_eq!(on(&s(key)), None);
+        // Pinned elsewhere, or here (`null`) while the lease is on a machine: relay.open's refusal.
+        assert_eq!(
+            on(&s("qa-m2|http://10.9.0.6:8080|qa-coder")),
+            Some(MOVED_ELSEWHERE)
+        );
+        assert_eq!(on(&JValue::Null), Some(MOVED_ELSEWHERE));
+        // No relay: a pinned machine is "moved back here"; `null` runs.
+        assert_eq!(here(&s(key)), Some(MOVED_BACK));
+        assert_eq!(here(&JValue::Null), None);
     }
 }

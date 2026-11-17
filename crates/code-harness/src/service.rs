@@ -189,6 +189,21 @@ pub struct Project<'a> {
     pub record: &'a JValue,
 }
 
+/// The `facts` key under which a host keeps the inference machine a start runs on, when it runs
+/// the Code role there itself (the front, council p6): `{ key, owner, target }`. `key` is the
+/// relay's `targetKey` the run's lease was opened on; a pipeline Executor pinned elsewhere is
+/// refused (code-harness.cjs `relay.open({ expect: machine })`).
+pub const FRONT_MACHINE: &str = "frontMachine";
+
+/// The [`FRONT_MACHINE`] key of a start's facts (`None`: this machine's engine).
+pub fn front_machine_key(facts: Option<&JValue>) -> Option<String> {
+    facts?
+        .get(FRONT_MACHINE)
+        .get("key")
+        .as_str()
+        .map(str::to_string)
+}
+
 /// What the host resolved for one start: the engine and the gate (else the service's own), and the
 /// project's shared context for Code.
 #[derive(Default)]
@@ -859,11 +874,27 @@ impl Service {
             return Err(not_set_up());
         };
         task.context = resolved.context.clone();
+        // Council p14: with a relay per run, the lease the start resolved with ends when the task
+        // starts (its runs open their own), so no token is open while it plans.
+        let relay =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| setup.run_relay(&resolved)))
+                .ok()
+                .flatten();
+        let per_run = relay.is_some();
         let start = Arc::new(StartState {
             signal: Signal::new(),
             phase: Mutex::new(Phase::Queued),
             task: Mutex::new(None),
-            gate: gate.map(|g| Arc::new(move || g.enter()) as crate::executor::Gate),
+            gate: gate.map(|g| {
+                Arc::new(move || {
+                    g.enter().map(|mut lease| {
+                        if per_run {
+                            lease.run_ended();
+                        }
+                        lease
+                    })
+                }) as crate::executor::Gate
+            }),
             lease: Mutex::new(None),
             log: self.options.log.clone(),
             now: self.options.now.clone(),
@@ -876,10 +907,11 @@ impl Service {
                 start: start.clone(),
             }),
             workspaces: Arc::new(PipeWorkspaces(tenant.workspaces.clone())),
-            harness: Arc::new(PipeHarness::new(
-                tenant.executor.clone(),
-                resolved.engine.clone(),
-            )),
+            harness: Arc::new(
+                PipeHarness::new(tenant.executor.clone(), resolved.engine.clone())
+                    .on_machine(front_machine_key(resolved.facts.as_ref()))
+                    .with_relay(relay),
+            ),
             approvals: Arc::new(Asker(self.registry.clone())),
             tree: tenant.workspaces.clone(),
         };

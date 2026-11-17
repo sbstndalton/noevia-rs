@@ -152,6 +152,8 @@ struct CoreState {
     role: Option<Value>,
     /// Core still runs Code tasks itself: its facts name no `owner: 'front'`.
     node_owns: bool,
+    /// Core says the Code role is on an inference machine (`machine: true`, no engine).
+    machine: bool,
     leases: Vec<String>,
     released: Vec<String>,
     /// The leases asked for a gate (`{"gate": …}`: the chat gate's), by id.
@@ -203,6 +205,10 @@ fn core_handler(state: Arc<Mutex<CoreState>>) -> Handler {
                 });
                 if let Some(role) = &st.role {
                     facts["role"] = role.clone();
+                }
+                if st.machine {
+                    facts["engine"] = Value::Null;
+                    facts["machine"] = json!(true);
                 }
                 ok(facts)
             }
@@ -282,12 +288,17 @@ fn model_handler(roles: Arc<Mutex<Vec<&'static str>>>) -> Handler {
 
 // ── the synthetic verifier ──────────────────────────────────────────────────────────────────
 
-async fn verifier(asked: Seen) -> SocketAddr {
+/// Run once, the next time the verifier is asked (council p11: a test moves the Code role there,
+/// after the agent's run and before the review).
+type Hook = Arc<Mutex<Option<Box<dyn FnOnce() + Send>>>>;
+
+async fn verifier(asked: Seen, hook: Hook) -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {
         while let Ok((c, _)) = listener.accept().await {
             let asked = Arc::clone(&asked);
+            let hook = Arc::clone(&hook);
             tokio::spawn(async move {
                 let (r, mut w) = c.into_split();
                 let mut line = String::new();
@@ -295,6 +306,10 @@ async fn verifier(asked: Seen) -> SocketAddr {
                     return;
                 }
                 let q: Value = serde_json::from_str(&line).unwrap();
+                let once = hook.lock().unwrap().take();
+                if let Some(f) = once {
+                    f();
+                }
                 let a = json!({"noevia": "verify-result", "nonce": q["nonce"], "ok": true, "headSha": q["headSha"],
                     "exitCode": 0, "signal": null, "timedOut": false, "tail": "QA ok", "totalBytes": 5});
                 asked
@@ -333,7 +348,13 @@ fn rpc(id: &Value, result: Value) -> String {
     )
 }
 
-async fn sandbox(mode: Arc<Mutex<Agent>>, state: Arc<Mutex<Sandbox>>) -> SocketAddr {
+/// `on_prompt` runs once, the next time the agent commits (council p14: a test moves the Code role
+/// there, during a direct task's run and before its review).
+async fn sandbox(
+    mode: Arc<Mutex<Agent>>,
+    state: Arc<Mutex<Sandbox>>,
+    on_prompt: Hook,
+) -> SocketAddr {
     let ask = fixture(SERVICE)["scenarios"]["cancel-while-waiting"]["script"]
         .as_array()
         .unwrap()
@@ -351,6 +372,7 @@ async fn sandbox(mode: Arc<Mutex<Agent>>, state: Arc<Mutex<Sandbox>>) -> SocketA
         while let Ok((c, _)) = listener.accept().await {
             state.lock().unwrap().open += 1;
             let (mode, state, ask) = (Arc::clone(&mode), Arc::clone(&state), ask.clone());
+            let on_prompt = Arc::clone(&on_prompt);
             tokio::spawn(async move {
                 let (r, mut w) = c.into_split();
                 let mut lines = BufReader::new(r).lines();
@@ -384,6 +406,10 @@ async fn sandbox(mode: Arc<Mutex<Agent>>, state: Arc<Mutex<Sandbox>>) -> SocketA
                                 })
                                 .await
                                 .unwrap();
+                                let once = on_prompt.lock().unwrap().take();
+                                if let Some(f) = once {
+                                    tokio::task::spawn_blocking(f).await.unwrap();
+                                }
                                 rpc(&m["id"], json!({"stopReason": "end_turn"}))
                             }
                         }
@@ -415,6 +441,13 @@ struct Opts {
     harness: bool,
     /// `NOEVIA_RUST_COWORK=1`: the front answers a Cowork start.
     cowork: bool,
+    /// Council p4: core says `machine: true`, the registry's Code role is on this synthetic
+    /// machine, and `NOEVIA_RUST_CODE_RELAY=1` (with a relay port when `relay_port`).
+    relay_machine: Option<SocketAddr>,
+    relay_port: bool,
+    /// Council p6 (noevia#2720 item 5): with `relay_machine` and `relay_port`, leave
+    /// `NOEVIA_RUST_CODE_RELAY` unset (the port is configured, the switch is off).
+    relay_switch_off: bool,
 }
 
 struct Rig {
@@ -426,8 +459,14 @@ struct Rig {
     core_seen: Seen,
     roles: Arc<Mutex<Vec<&'static str>>>,
     verified: Seen,
+    on_verify: Hook,
+    /// Run once when the agent next commits (before its turn ends).
+    on_prompt: Hook,
     agent: Arc<Mutex<Agent>>,
     sandbox: Arc<Mutex<Sandbox>>,
+    relay: Option<Arc<noevia_server::code_machine::RelayState>>,
+    /// The `CODE_ENGINE_RELAY_PORT` the rig configured, if any.
+    relay_port: Option<u16>,
 }
 
 fn seed(data: &Path) {
@@ -474,6 +513,15 @@ async fn rig(o: Opts) -> Rig {
     let data = base.join("data");
     std::fs::create_dir_all(&data).unwrap();
     seed(&data);
+    if let Some(m) = o.relay_machine {
+        Connection::open(server_store::db_path(&data))
+            .unwrap()
+            .execute(
+                "INSERT OR REPLACE INTO settings(key,value) VALUES('inference:machines',?1)",
+                [format!(r#"{{"version":1,"machines":[{{"id":"qa-m","name":"QA machine","address":"http://{}"}}],"assignments":{{"chatCode":{{"machine":"qa-m","port":{},"model":"qa-code"}}}}}}"#, m.ip(), m.port())],
+            )
+            .unwrap();
+    }
     if o.code_machine {
         Connection::open(server_store::db_path(&data))
             .unwrap()
@@ -491,7 +539,10 @@ async fn rig(o: Opts) -> Rig {
     git(&repo, &["add", "."]);
     git(&repo, &["commit", "-qm", "QA first"]);
 
-    let core = Arc::new(Mutex::new(CoreState::default()));
+    let core = Arc::new(Mutex::new(CoreState {
+        machine: o.relay_machine.is_some(),
+        ..CoreState::default()
+    }));
     if o.pipeline || o.review {
         core.lock().unwrap().role = Some(
             json!({"baseUrl": null, "apiKey": null, "model": "qa-model", "external": false, "jsonSchema": false}),
@@ -505,9 +556,16 @@ async fn rig(o: Opts) -> Rig {
         role["baseUrl"] = json!(format!("http://{model_addr}/v1"));
     }
     let verified: Seen = Arc::default();
-    let verify_addr = verifier(Arc::clone(&verified)).await;
+    let on_verify: Hook = Arc::default();
+    let verify_addr = verifier(Arc::clone(&verified), Arc::clone(&on_verify)).await;
     let (agent, sandbox_state) = (Arc::new(Mutex::new(Agent::Commit)), Arc::default());
-    let sandbox_addr = sandbox(Arc::clone(&agent), Arc::clone(&sandbox_state)).await;
+    let on_prompt: Hook = Arc::default();
+    let sandbox_addr = sandbox(
+        Arc::clone(&agent),
+        Arc::clone(&sandbox_state),
+        Arc::clone(&on_prompt),
+    )
+    .await;
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -545,7 +603,22 @@ async fn rig(o: Opts) -> Rig {
     if let Some(mode) = o.facts {
         env.insert("NOEVIA_RUST_ENGINE_FACTS", mode.into());
     }
+    let mut relay_port = None;
+    if o.relay_machine.is_some() {
+        if !o.relay_switch_off {
+            env.insert("NOEVIA_RUST_CODE_RELAY", "1".into());
+        }
+        if o.relay_port {
+            let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let port = free.local_addr().unwrap().port();
+            relay_port = Some(port);
+            env.insert("CODE_ENGINE_RELAY_PORT", port.to_string());
+            env.insert("CODE_ENGINE_RELAY_BIND", "127.0.0.1".into());
+        }
+    }
     let app = noevia_server::App::new(Config::from_lookup(|k| env.get(k).cloned()).unwrap());
+    let relay = noevia_server::code_machine::start(&app, &|k: &str| env.get(k).cloned()).await;
+    let _ = app.code_relay.set(relay.clone());
     tokio::spawn(serve(
         listener,
         app,
@@ -561,8 +634,12 @@ async fn rig(o: Opts) -> Rig {
         core_seen,
         roles,
         verified,
+        on_verify,
+        on_prompt,
         agent,
         sandbox: sandbox_state,
+        relay,
+        relay_port,
     }
 }
 
@@ -1049,6 +1126,24 @@ async fn the_planner_plans_runs_verifies_reviews_and_is_accepted_or_cancelled() 
         };
         let window: Vec<Value> = ours_rows[..=mine].iter().map(|j| norm(j, &pairs)).collect();
         assert_eq!(inputs(&window), inputs(&journal[..=theirs]), "what the report is built from, as Node's");
+        // noevia#2598 item 1: the rows the report's `plan` and `pendingApproval` are read from (the
+        // job's creation, the plan card and its decision) up to the gate, as Node's. Node's rows carry
+        // no approval id; one of ours would be a random uuid, so it is not compared.
+        let plan_rows = |rows: &[Value]| -> Vec<Value> {
+            rows.iter()
+                .filter(|j| matches!(j["type"].as_str(), Some("job.created" | "approval.requested" | "approval.decided")))
+                .map(|j| {
+                    let mut d = j["data"].clone();
+                    if let Some(m) = d.as_object_mut() {
+                        m.remove("id");
+                    }
+                    json!([j["type"], d])
+                })
+                .collect()
+        };
+        let node_plan_rows = plan_rows(&journal[..=theirs]);
+        assert_eq!(node_plan_rows.len(), 3, "the recording's creation, plan card and decision");
+        assert_eq!(plan_rows(&window), node_plan_rows, "the plan and approval rows the report reads, as Node's");
         // The checkpoint the report reads is the job's last: its task, branch and commits as Node's.
         let last_checkpoint = |rows: &[Value]| {
             let c = &rows.iter().rev().find(|j| j["type"] == "checkpoint.created").unwrap()["data"];
@@ -1059,11 +1154,14 @@ async fn the_planner_plans_runs_verifies_reviews_and_is_accepted_or_cancelled() 
         assert_eq!(measured["data"]["measuredBy"], "verifier", "code-verify.cjs's mark");
         let hash = ours_rows[mine]["data"]["reportHash"].clone();
         assert!(hash.as_str().is_some_and(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit())), "{hash}");
+        // noevia#2598 item 3: the gate row's request is reused below; it is the one the pipeline sends.
+        assert_eq!(ours_rows[mine]["data"]["reason"], "Tests passed", "{}", ours_rows[mine]);
         // The hash is the report of exactly the journal compared above: the front's own lines up
         // to the gate, replayed into a fresh store (whose report hash replays Node's in
         // server-projects' task_store fixtures), must hash the same at the same stage request.
         let replayed = {
-            let text = std::fs::read_to_string(r.data.join("users").join(OWNER).join("jobs").join(format!("{task}.jsonl"))).unwrap();
+            let path = r.data.join("users").join(OWNER).join("jobs").join(format!("{task}.jsonl"));
+            let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
             let dir = tempfile::tempdir().unwrap();
             std::fs::create_dir_all(dir.path().join("jobs")).unwrap();
             let lines: String = text.split_inclusive('\n').take(mine).collect();
@@ -1073,7 +1171,16 @@ async fn the_planner_plans_runs_verifies_reviews_and_is_accepted_or_cancelled() 
                 server_projects::task_store::Options { kinds: Some(vec!["code".into()]), ..Default::default() },
             );
             let authority = store.claim_lifecycle_authority().unwrap();
-            let expected = js_json::JValue::Arr(code_pipeline::EXPECTED_ARTIFACTS.iter().map(|a| js_json::JValue::Str((*a).to_owned())).collect());
+            // noevia#2598 item 2: the list Node's code-pipeline.cjs gives the gate, as its recorder
+            // exported it (crates/code-pipeline/tests/fixtures.rs pins the crate's constant to the same
+            // recording), not the constant both sides share.
+            let recorded = node_expected_artifacts();
+            assert_eq!(
+                recorded,
+                code_pipeline::EXPECTED_ARTIFACTS.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>(),
+                "the front's gate list is code-pipeline.cjs's"
+            );
+            let expected = js_json::JValue::Arr(recorded.into_iter().map(js_json::JValue::Str).collect());
             let at = &ours_rows[mine]["data"];
             let request = js_json::JValue::obj([
                 ("from", js_json::JValue::Str(at["from"].as_str().unwrap().to_owned())),
@@ -1082,7 +1189,9 @@ async fn the_planner_plans_runs_verifies_reviews_and_is_accepted_or_cancelled() 
                 ("reason", js_json::JValue::Str("Tests passed".into())),
                 ("expectedArtifacts", expected),
             ]);
-            let row = store.append_authority(&task, "task.stage", request, &authority).unwrap();
+            let row = store
+                .append_authority(&task, "task.stage", request, &authority)
+                .unwrap_or_else(|e| panic!("task {task}: the replayed gate move was refused: {e:?}"));
             let row: Value = serde_json::from_str(&js_json::wtf16::stringify(&row).unwrap()).unwrap();
             row["data"]["reportHash"].clone()
         };
@@ -1735,4 +1844,585 @@ async fn a_cowork_start_for_another_account_s_project_is_not_found() {
         r.quiet().await;
     })
     .await;
+}
+
+/// A synthetic inference machine serving `qa-code`: what it was asked, in order.
+async fn qa_machine() -> (SocketAddr, Seen) {
+    let seen: Seen = Arc::default();
+    let handler: Handler = Arc::new(|_method, path, _body| match path.split('?').next() {
+        Some("/health") => (200, "application/json", "{}".into()),
+        Some("/v1/models") => (
+            200,
+            "application/json",
+            r#"{"data":[{"id":"qa-code"}]}"#.into(),
+        ),
+        Some("/props") => (
+            200,
+            "application/json",
+            r#"{"default_generation_settings":{"n_ctx":16384}}"#.into(),
+        ),
+        _ => (404, "application/json", "{}".into()),
+    });
+    (stub(Arc::clone(&seen), handler).await, seen)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_machine_code_task_without_a_relay_port_gets_node_s_machine_relay_off() {
+    within(async {
+        let (machine, _) = qa_machine().await;
+        let r = rig(Opts {
+            executor: true,
+            relay_machine: Some(machine),
+            ..Opts::default()
+        })
+        .await;
+        let (status, refused) = r.start(json!({"repository": "qa-repo", "prompt": RUN})).await;
+        assert_eq!(status, 409, "{refused}");
+        assert_eq!(
+            refused["error"],
+            json!("The Code role runs on QA machine, but the sandbox has no route to it: web needs CODE_ENGINE_RELAY_PORT (see the code-sandbox override). The task was not started.")
+        );
+        assert_eq!(r.relay.as_ref().unwrap().relay.active(), 0);
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_machine_code_task_runs_through_the_relay_and_its_lease_ends_with_the_run() {
+    within(async {
+        let (machine, asked) = qa_machine().await;
+        let r = rig(Opts {
+            executor: true,
+            relay_machine: Some(machine),
+            relay_port: true,
+            ..Opts::default()
+        })
+        .await;
+        let relay = r.relay.clone().unwrap();
+        let (status, started) = r.run_once().await;
+        assert_eq!(status, 202, "{started}");
+        // Readiness was asked of the machine (health, then the served models), no local lease.
+        let paths: Vec<String> = asked.lock().unwrap().iter().map(|(_, p, _)| p.clone()).collect();
+        assert!(paths.iter().any(|p| p == "/health"), "{paths:?}");
+        assert!(paths.iter().any(|p| p == "/v1/models"), "{paths:?}");
+        assert!(r.core.lock().unwrap().leases.is_empty(), "no inference lease on a machine");
+        // The run is over: its relay lease is closed.
+        assert_eq!(relay.relay.active(), 0);
+        // A named model the machine does not serve is refused (one task, one model).
+        let (status, refused) = r
+            .start(json!({"repository": "qa-repo", "prompt": RUN, "model": "qa-other"}))
+            .await;
+        assert_eq!(status, 409, "{refused}");
+        assert_eq!(
+            refused["error"],
+            json!("This task names qa-other, but the Code role runs qa-code on QA machine. One task runs on one model.")
+        );
+    })
+    .await;
+}
+
+/// noevia#2720 item 5: the relay switch off with a relay port configured binds nothing, reads
+/// nothing and answers a machine start with the same 409 as before the relay existed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_relay_switch_off_binds_nothing_even_with_a_relay_port() {
+    within(async {
+        let (machine, asked) = qa_machine().await;
+        let r = rig(Opts {
+            executor: true,
+            relay_machine: Some(machine),
+            relay_port: true,
+            relay_switch_off: true,
+            ..Opts::default()
+        })
+        .await;
+        assert!(r.relay.is_none(), "no relay without the switch");
+        let port = r.relay_port.unwrap();
+        // Nothing listens on the configured port: this test can take it.
+        std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+        let (status, refused) = r.start(json!({"repository": "qa-repo", "prompt": RUN})).await;
+        assert_eq!(status, 409, "{refused}");
+        assert_eq!(
+            refused["error"],
+            json!("The Code role runs on an inference machine, which this server's native Code executor cannot reach yet. Move the Code role back to this machine, or ask an administrator.")
+        );
+        // The machine was never asked anything.
+        assert!(asked.lock().unwrap().is_empty());
+    })
+    .await;
+}
+
+/// Council p6 (the role engine's machine pin): a Planner pipeline start whose Code role is on an
+/// inference machine plans on that machine with the machine's model, as core's `codeRoleEndpoint`
+/// sends it there; this server's role engine endpoint is never called. Cancelled on its plan card,
+/// it ends as Node's does.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_planner_start_on_a_machine_plans_on_that_machine() {
+    within(async {
+        let answers = fixture(PIPELINE)["standins"]["answers"].clone();
+        let seen: Seen = Arc::default();
+        let handler: Handler = Arc::new(move |_method, path, body| match path.split('?').next() {
+            Some("/health") => (200, "application/json", "{}".into()),
+            Some("/v1/models") => (
+                200,
+                "application/json",
+                r#"{"data":[{"id":"qa-code"}]}"#.into(),
+            ),
+            Some("/props") => (
+                200,
+                "application/json",
+                r#"{"default_generation_settings":{"n_ctx":16384}}"#.into(),
+            ),
+            Some("/v1/chat/completions")
+                if body.to_string().contains("Write a bounded execution plan") =>
+            {
+                (200, "text/event-stream", sse(&answers["planner"]))
+            }
+            _ => (404, "application/json", "{}".into()),
+        });
+        let machine = stub(Arc::clone(&seen), handler).await;
+        let r = rig(Opts {
+            executor: true,
+            pipeline: true,
+            relay_machine: Some(machine),
+            relay_port: true,
+            ..Opts::default()
+        })
+        .await;
+        let (status, started) = r
+            .start(json!({"repository": "qa-repo", "prompt": GREET, "promptPreparation": "planner", "approvePlan": true}))
+            .await;
+        assert_eq!(status, 202, "{started}");
+        let task = started["taskId"].as_str().unwrap().to_string();
+        let card = r.card(&task, "approve_plan").await;
+        assert!(card["id"].is_string(), "{card}");
+        // The plan was asked of the machine, with its model and the stream on.
+        let calls: Vec<Value> = seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, p, _)| p == "/v1/chat/completions")
+            .map(|(_, _, b)| b.clone())
+            .collect();
+        assert_eq!(calls.len(), 1, "one Planner call on the machine");
+        assert_eq!(calls[0]["model"], json!("qa-code"));
+        assert_eq!(calls[0]["stream"], json!(true));
+        // This server's role engine endpoint (core's `role` fact) was never called.
+        assert!(r.roles.lock().unwrap().is_empty());
+        let (status, _) = r
+            .call(OWNER, "POST", &r.code(&format!("/{task}/cancel")), None)
+            .await;
+        assert_eq!(status, 200);
+        assert_eq!(r.ended(&task).await["status"], "cancelled");
+        assert_eq!(r.sandbox.lock().unwrap().prompts, 0, "the cancelled plan never ran the agent");
+    })
+    .await;
+}
+
+/// A synthetic inference machine serving `qa-code` that answers the role engine's three roles as
+/// core's recording did (`standins.answers`), and keeps which role it was asked, in order.
+async fn qa_role_machine() -> (SocketAddr, Seen, Arc<Mutex<Vec<&'static str>>>) {
+    let answers = fixture(PIPELINE)["standins"]["answers"].clone();
+    let (seen, roles): (Seen, Arc<Mutex<Vec<&'static str>>>) = (Arc::default(), Arc::default());
+    let asked = Arc::clone(&roles);
+    let handler: Handler = Arc::new(move |_method, path, body| match path.split('?').next() {
+        Some("/health") => (200, "application/json", "{}".into()),
+        Some("/v1/models") => (
+            200,
+            "application/json",
+            r#"{"data":[{"id":"qa-code"}]}"#.into(),
+        ),
+        Some("/props") => (
+            200,
+            "application/json",
+            r#"{"default_generation_settings":{"n_ctx":16384}}"#.into(),
+        ),
+        Some("/v1/chat/completions") => {
+            let text = body.to_string();
+            let role = if text.contains("You are the Auditor.") {
+                "auditor"
+            } else if text.contains("reviewing a finished code change") {
+                "reviewer"
+            } else if text.contains("Write a bounded execution plan") {
+                "planner"
+            } else {
+                return (404, "application/json", "{}".into());
+            };
+            asked.lock().unwrap().push(role);
+            (200, "text/event-stream", sse(&answers[role]))
+        }
+        _ => (404, "application/json", "{}".into()),
+    });
+    (stub(Arc::clone(&seen), handler).await, seen, roles)
+}
+
+/// Council p9 (p6-3 CONTINUE 3): a Planner pipeline start whose Code role is on an inference
+/// machine runs the whole way there: the plan, the agent's run under the relay lease, the
+/// verifier's measurement, the review and the audit, all with the machine's model and the stream
+/// on, none on this server's role endpoint; approved on its review card it completes as the same
+/// flow does on this machine, and the relay lease is closed once the run is over.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_planner_task_on_a_machine_plans_runs_reviews_and_completes_there() {
+    within(async {
+        let (machine, seen, machine_roles) = qa_role_machine().await;
+        let r = rig(Opts {
+            executor: true,
+            pipeline: true,
+            relay_machine: Some(machine),
+            relay_port: true,
+            ..Opts::default()
+        })
+        .await;
+        let relay = r.relay.clone().unwrap();
+        let (status, started) = r
+            .start(json!({"repository": "qa-repo", "prompt": GREET, "promptPreparation": "planner", "approvePlan": true}))
+            .await;
+        assert_eq!(status, 202, "{started}");
+        let task = started["taskId"].as_str().unwrap().to_string();
+        let branch = started["branch"].as_str().unwrap().to_string();
+        let base = r.base_sha();
+
+        let card = r.card(&task, "approve_plan").await;
+        assert_eq!(*machine_roles.lock().unwrap(), vec!["planner"]);
+        // Council p14 (noevia#2800 item 3): no relay token is open while the task plans; the
+        // lease the start resolved with ended when the task started, as Node opens none before
+        // its first run.
+        assert_eq!(relay.relay.active(), 0, "no relay lease while the task plans");
+        let decide = |id: &str| json!({"decision": "approve", "approvalId": id});
+        let approve = r.code(&format!("/{task}/approve"));
+        let (status, _) = r.call(OWNER, "POST", &approve, Some(decide(card["id"].as_str().unwrap()))).await;
+        assert_eq!(status, 200);
+
+        // The agent committed, the verifier measured that commit, and the review and the audit
+        // were asked of the machine (the same roles, in the same order, as on this machine).
+        let card = r.card(&task, "review_change").await;
+        let head = git(&r.repo, &["rev-parse", &branch]);
+        // The run's own relay lease ended with the run (runExecutor's `finally`), before the
+        // verifier, the review and the audit.
+        assert_eq!(relay.relay.active(), 0, "the run's relay lease ended with the run");
+        assert_ne!(head, base);
+        assert_eq!(r.sandbox.lock().unwrap().prompts, 1);
+        let asked = r.verified.lock().unwrap().clone();
+        assert_eq!(asked.len(), 1);
+        assert_eq!(asked[0].2["headSha"], json!(head));
+        assert_eq!(*machine_roles.lock().unwrap(), vec!["planner", "reviewer", "auditor"]);
+        let calls: Vec<Value> = seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, p, _)| p == "/v1/chat/completions")
+            .map(|(_, _, b)| b.clone())
+            .collect();
+        assert_eq!(calls.len(), 3, "three role calls on the machine");
+        for c in &calls {
+            assert_eq!((&c["model"], &c["stream"]), (&json!("qa-code"), &json!(true)), "{c}");
+        }
+        // This server's role endpoint (core's `role` fact) was never called, and no local
+        // inference lease was taken for a machine task.
+        assert!(r.roles.lock().unwrap().is_empty());
+        assert!(r.core.lock().unwrap().leases.is_empty(), "no inference lease on a machine");
+        assert!(card["evidence"]["completeness"]["reportHash"].is_string(), "{card}");
+
+        let (status, _) = r.call(OWNER, "POST", &approve, Some(decide(card["id"].as_str().unwrap()))).await;
+        assert_eq!(status, 200);
+        let end = r.ended(&task).await;
+        assert_eq!(end["status"], "completed", "{end}");
+        assert_eq!(relay.relay.active(), 0, "the run is over: its relay lease is closed");
+        r.quiet().await;
+    })
+    .await;
+}
+
+/// Council p11 (p9-1 CONTINUE 3): the Code role moves to another machine after the agent's run
+/// and before the Planner's review. Node's outcome, read from core (to be pinned by a recording):
+/// role-engine.cjs `call` refuses the review step with `model_mismatch` and its call-time text
+/// (l.353-357), code-review.cjs answers `fail(code, reason)`, and code-pipeline.cjs writes a
+/// `review.failed` row with that code and reason, moves the task to `blocked` with "The Planner’s
+/// review did not finish: <reason>" and fails the job with the same words (l.316-317, 405-409,
+/// 141). The review is never sent to either machine and no review card is offered.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_code_role_moved_before_the_review_blocks_the_task_with_node_s_words() {
+    within(async {
+        let (machine, _seen, machine_roles) = qa_role_machine().await;
+        let (other, other_seen) = qa_machine().await;
+        let r = rig(Opts {
+            executor: true,
+            pipeline: true,
+            relay_machine: Some(machine),
+            relay_port: true,
+            ..Opts::default()
+        })
+        .await;
+        let relay = r.relay.clone().unwrap();
+        let data = r.data.clone();
+        *r.on_verify.lock().unwrap() = Some(Box::new(move || move_code_role(&data, "qa-m2", other)));
+        let (status, started) = r
+            .start(json!({"repository": "qa-repo", "prompt": GREET, "promptPreparation": "planner", "approvePlan": true}))
+            .await;
+        assert_eq!(status, 202, "{started}");
+        let task = started["taskId"].as_str().unwrap().to_string();
+        let card = r.card(&task, "approve_plan").await;
+        let approve = r.code(&format!("/{task}/approve"));
+        let (status, _) = r
+            .call(OWNER, "POST", &approve, Some(json!({"decision": "approve", "approvalId": card["id"]})))
+            .await;
+        assert_eq!(status, 200);
+
+        let end = r.ended(&task).await;
+        let moved = noevia_server::code_machine::ROLE_MOVED;
+        let blocked = format!("The Planner’s review did not finish: {moved}");
+        assert_eq!(end["status"], "failed", "{end}");
+        assert_eq!(end["error"], json!(blocked), "{end}");
+        assert_eq!(r.sandbox.lock().unwrap().prompts, 1, "the agent ran once");
+        assert_eq!(r.verified.lock().unwrap().len(), 1, "the change was measured");
+        let failed = r.last(&task, "review.failed");
+        assert_eq!((&failed["code"], &failed["reason"]), (&json!("model_mismatch"), &json!(moved)), "{failed}");
+        let stage = r.last(&task, "task.stage");
+        assert_eq!((&stage["to"], &stage["reason"]), (&json!("blocked"), &json!(blocked)), "{stage}");
+        assert!(
+            !r.journal(&task).iter().any(|row| row["type"] == "review.completed"),
+            "no verdict was recorded"
+        );
+        // The review was sent nowhere: the first machine planned only, the second was never asked
+        // for a completion, and this server's role endpoint was never called.
+        assert_eq!(*machine_roles.lock().unwrap(), vec!["planner"]);
+        assert!(other_seen.lock().unwrap().iter().all(|(_, p, _)| p != "/v1/chat/completions"));
+        assert!(r.roles.lock().unwrap().is_empty());
+        assert_eq!(relay.relay.active(), 0, "the run is over: its relay lease is closed");
+        r.quiet().await;
+    })
+    .await;
+}
+
+/// The registry row that puts the Code role on `m` as machine `id`.
+fn move_code_role(data: &Path, id: &str, m: SocketAddr) {
+    Connection::open(server_store::db_path(data))
+        .unwrap()
+        .execute(
+            "INSERT OR REPLACE INTO settings(key,value) VALUES('inference:machines',?1)",
+            [format!(r#"{{"version":1,"machines":[{{"id":"{id}","name":"QA machine two","address":"http://{}"}}],"assignments":{{"chatCode":{{"machine":"{id}","port":{},"model":"qa-code"}}}}}}"#, m.ip(), m.port())],
+        )
+        .unwrap();
+}
+
+/// Council p11 (p9-1 CONTINUE 3, second case): the Code role moves to another machine between
+/// the plan card and its approval. Node's outcome, read from core (to be pinned by a recording):
+/// code-harness.cjs `runExecutor` opens the relay with `expect` = the machine the Planner pinned
+/// (l.136), code-machine.cjs `open` refuses before asking the new machine anything ("The Code role
+/// moved to another machine or model during this task, and one task runs on one model. Start the
+/// task again.", `model_mismatch`), the refusal leaves runExecutor unchanged, and code-pipeline.cjs
+/// blocks with "The coding agent stopped: <its public message>" (l.268-272), then the job fails
+/// with the same words. The agent is never prompted.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_code_role_moved_before_the_plan_is_approved_stops_the_agent_with_node_s_words() {
+    within(async {
+        let (machine, _seen, machine_roles) = qa_role_machine().await;
+        let (other, other_seen) = qa_machine().await;
+        let r = rig(Opts {
+            executor: true,
+            pipeline: true,
+            relay_machine: Some(machine),
+            relay_port: true,
+            ..Opts::default()
+        })
+        .await;
+        let relay = r.relay.clone().unwrap();
+        let (status, started) = r
+            .start(json!({"repository": "qa-repo", "prompt": GREET, "promptPreparation": "planner", "approvePlan": true}))
+            .await;
+        assert_eq!(status, 202, "{started}");
+        let task = started["taskId"].as_str().unwrap().to_string();
+        let card = r.card(&task, "approve_plan").await;
+        move_code_role(&r.data, "qa-m2", other);
+        let approve = r.code(&format!("/{task}/approve"));
+        let (status, _) = r
+            .call(OWNER, "POST", &approve, Some(json!({"decision": "approve", "approvalId": card["id"]})))
+            .await;
+        assert_eq!(status, 200);
+
+        let end = r.ended(&task).await;
+        let stopped = "The coding agent stopped: The Code role moved to another machine or model during this task, and one task runs on one model. Start the task again.";
+        assert_eq!(end["status"], "failed", "{end}");
+        assert_eq!(end["error"], json!(stopped), "{end}");
+        let stage = r.last(&task, "task.stage");
+        assert_eq!((&stage["to"], &stage["reason"]), (&json!("blocked"), &json!(stopped)), "{stage}");
+        assert_eq!(r.sandbox.lock().unwrap().prompts, 0, "the agent was never prompted");
+        assert!(r.verified.lock().unwrap().is_empty(), "nothing was measured");
+        assert_eq!(*machine_roles.lock().unwrap(), vec!["planner"]);
+        assert!(other_seen.lock().unwrap().iter().all(|(_, p, _)| p != "/v1/chat/completions"));
+        assert!(r.roles.lock().unwrap().is_empty());
+        assert_eq!(relay.relay.active(), 0, "no relay lease was left open");
+        r.quiet().await;
+    })
+    .await;
+}
+
+// ── council p14 (p11-3 CONTINUE 3): a direct task's review on the Code role's machine ──────
+
+/// Node's card reason for a reviewed change (code-harness.cjs `reviewGate`).
+const REVIEWED_REASON: &str = "The Planner’s verdict is advice. Accepting records this reviewed head as accepted; nothing is merged automatically.";
+
+/// Node's card reason for a change whose review failed (code-harness.cjs `reviewGate`).
+fn unreviewed_reason(reason: &str) -> String {
+    format!("Not reviewed: {reason} Review the change on its branch yourself before accepting it.")
+}
+
+/// The chat completions a machine was asked for, in order.
+fn completions_of(seen: &Seen) -> Vec<Value> {
+    seen.lock()
+        .unwrap()
+        .iter()
+        .filter(|(_, p, _)| p == "/v1/chat/completions")
+        .map(|(_, _, b)| b.clone())
+        .collect()
+}
+
+/// Council p14: a direct task (no pipeline) with features.plannerReview on, its Code role on an
+/// inference machine. Node's flow, read from core: the run goes through the relay; after the run
+/// code-harness.cjs `reviewGate` asks code-review.cjs `review({ state })` with no session, which
+/// pins for this one task (`roleEngine.pinModel({ taskId })`, l.67-77) on the machine
+/// (role-engine.cjs `pinOnMachine`: `ready()`, no admission, residency or budget) and sends the
+/// one review call there with the machine's model and the stream on; the verdict goes on the
+/// `review_change` card with the "advice" reason, and the owner's approve accepts it
+/// (`review: { reviewed: true, verdict, accepted: true, decision: 'approve', headSha }`). This
+/// server's role endpoint is never called and no local inference lease is taken.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_reviewed_direct_task_on_a_machine_is_reviewed_there_and_accepted() {
+    within(async {
+        let (machine, seen, machine_roles) = qa_role_machine().await;
+        let r = rig(Opts {
+            executor: true,
+            review: true,
+            relay_machine: Some(machine),
+            relay_port: true,
+            ..Opts::default()
+        })
+        .await;
+        let relay = r.relay.clone().unwrap();
+        let (status, started) = r
+            .start(json!({"repository": "qa-repo", "prompt": RUN, "capabilities": ["read_repository", "edit_file"]}))
+            .await;
+        assert_eq!(status, 202, "{started}");
+        let task = started["taskId"].as_str().unwrap().to_string();
+        let branch = started["branch"].as_str().unwrap().to_string();
+
+        let card = r.card(&task, "review_change").await;
+        let head = git(&r.repo, &["rev-parse", &branch]);
+        assert_eq!(r.sandbox.lock().unwrap().prompts, 1, "the agent ran once");
+        assert!(r.verified.lock().unwrap().is_empty(), "a direct task is not measured");
+        assert_eq!(*machine_roles.lock().unwrap(), vec!["reviewer"], "the review alone, on the machine");
+        let calls = completions_of(&seen);
+        assert_eq!(calls.len(), 1, "one review call on the machine");
+        assert_eq!((&calls[0]["model"], &calls[0]["stream"]), (&json!("qa-code"), &json!(true)), "{}", calls[0]);
+        assert!(r.roles.lock().unwrap().is_empty(), "this server's role endpoint was never called");
+        assert!(r.core.lock().unwrap().leases.is_empty(), "no inference lease on a machine");
+        assert_eq!(relay.relay.active(), 0, "the run is over before the review: its relay lease is closed");
+
+        assert_eq!(card["reason"], json!(REVIEWED_REASON), "{card}");
+        assert_eq!(card["review"]["verdict"], "approve", "{card}");
+        assert_eq!(card["arguments"]["headSha"], json!(head));
+        assert_eq!(card["paths"], json!(["src/qa.js"]));
+        let completed = r.last(&task, "review.completed");
+        assert_eq!(completed["headSha"], json!(head), "{completed}");
+        assert!(!r.journal(&task).iter().any(|row| row["type"] == "review.failed"));
+
+        let approve = r.code(&format!("/{task}/approve"));
+        let (status, ok) = r
+            .call(OWNER, "POST", &approve, Some(json!({"decision": "approve", "approvalId": card["id"]})))
+            .await;
+        assert_eq!((status, ok), (200, json!({"ok": true})));
+        let end = r.ended(&task).await;
+        assert_eq!(end["status"], "completed", "{end}");
+        let result = r.last(&task, "job.completed")["result"].clone();
+        assert_eq!(
+            result["review"],
+            json!({"reviewed": true, "verdict": "approve", "accepted": true, "decision": "approve", "headSha": head}),
+            "{result}"
+        );
+        assert_eq!(*machine_roles.lock().unwrap(), vec!["reviewer"], "nothing more was asked");
+        r.quiet().await;
+    })
+    .await;
+}
+
+/// Council p14: a direct task's Code role moves to a second machine while the agent runs, so
+/// before the review. The front refuses the review's pin: the role engine's endpoint is the
+/// start's (code_machine.rs `MachineRole::ready` re-reads where the role is now and answers
+/// `model_mismatch` with the call-time text), code-review's mapping keeps `model_mismatch`, and
+/// the card offers the change unreviewed with that reason; denied, the task completes with
+/// `review: { reviewed: false, verdict: null, accepted: false, decision: 'deny', headSha }`.
+/// Named difference (noevia#2800 item 1): Node pins a review alone afresh at review
+/// time on wherever `codeRoleEndpoint` points then, so it would send this review to the second
+/// machine, a model other than the one that wrote the change. The review is sent nowhere here.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_code_role_moved_before_a_direct_task_s_review_leaves_the_change_unreviewed() {
+    within(async {
+        let (machine, seen, machine_roles) = qa_role_machine().await;
+        let (other, other_seen) = qa_machine().await;
+        let r = rig(Opts {
+            executor: true,
+            review: true,
+            relay_machine: Some(machine),
+            relay_port: true,
+            ..Opts::default()
+        })
+        .await;
+        let relay = r.relay.clone().unwrap();
+        let data = r.data.clone();
+        *r.on_prompt.lock().unwrap() = Some(Box::new(move || move_code_role(&data, "qa-m2", other)));
+        let (status, started) = r
+            .start(json!({"repository": "qa-repo", "prompt": RUN, "capabilities": ["read_repository", "edit_file"]}))
+            .await;
+        assert_eq!(status, 202, "{started}");
+        let task = started["taskId"].as_str().unwrap().to_string();
+        let branch = started["branch"].as_str().unwrap().to_string();
+
+        let card = r.card(&task, "review_change").await;
+        let head = git(&r.repo, &["rev-parse", &branch]);
+        let moved = noevia_server::code_machine::ROLE_MOVED;
+        assert_eq!(card["reason"], json!(unreviewed_reason(moved)), "{card}");
+        assert_eq!(card["arguments"]["headSha"], json!(head));
+        let failed = r.last(&task, "review.failed");
+        assert_eq!((&failed["code"], &failed["reason"]), (&json!("model_mismatch"), &json!(moved)), "{failed}");
+        assert_eq!(failed["headSha"], json!(head), "{failed}");
+        assert!(!r.journal(&task).iter().any(|row| row["type"] == "review.completed"), "no verdict was recorded");
+        // The review was sent nowhere: neither machine was asked for a completion and this
+        // server's role endpoint was never called.
+        assert!(machine_roles.lock().unwrap().is_empty());
+        assert!(completions_of(&seen).is_empty());
+        assert!(other_seen.lock().unwrap().iter().all(|(_, p, _)| p != "/v1/chat/completions"));
+        assert!(r.roles.lock().unwrap().is_empty());
+        assert_eq!(relay.relay.active(), 0, "the run is over: its relay lease is closed");
+
+        let approve = r.code(&format!("/{task}/approve"));
+        let (status, ok) = r
+            .call(OWNER, "POST", &approve, Some(json!({"decision": "deny", "approvalId": card["id"]})))
+            .await;
+        assert_eq!((status, ok), (200, json!({"ok": true})));
+        let end = r.ended(&task).await;
+        assert_eq!(end["status"], "completed", "{end}");
+        let result = r.last(&task, "job.completed")["result"].clone();
+        assert_eq!(
+            result["review"],
+            json!({"reviewed": false, "verdict": null, "accepted": false, "decision": "deny", "headSha": head}),
+            "{result}"
+        );
+        r.quiet().await;
+    })
+    .await;
+}
+
+/// Node's `EXPECTED_ARTIFACTS` (code-pipeline.cjs) as crates/code-pipeline/tools/gen-fixtures.cjs
+/// recorded it into code-pipeline.v1.json (`constants.EXPECTED_ARTIFACTS`; noevia#2598 item 2).
+fn node_expected_artifacts() -> Vec<String> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../crates/code-pipeline/tests/fixtures/code-pipeline.v1.json");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let fixture: Value =
+        serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    fixture["constants"]["EXPECTED_ARTIFACTS"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{}: no constants.EXPECTED_ARTIFACTS", path.display()))
+        .iter()
+        .map(|a| a.as_str().unwrap().to_owned())
+        .collect()
 }
