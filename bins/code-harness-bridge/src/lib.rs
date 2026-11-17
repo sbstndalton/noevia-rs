@@ -431,7 +431,7 @@ impl Bridge {
         self.send(m);
     }
 
-    fn to_harness(&mut self, h: &mut dyn Harness, command: Value) {
+    fn send_harness(&mut self, h: &mut dyn Harness, command: Value) {
         if self.harness_running {
             h.write(&command);
         }
@@ -474,7 +474,7 @@ impl Bridge {
                 if let Some(turn) = self.turn.as_mut() {
                     turn.cancelled = true;
                 }
-                self.to_harness(h, json!({ "type": "abort" }));
+                self.send_harness(h, json!({ "type": "abort" }));
             }
             "initialize" => {
                 let result = json!({
@@ -566,7 +566,7 @@ impl Bridge {
         let key = format!("p{}", self.harness_seq);
         self.harness_pending.insert(key.clone(), call);
         let text = texts.join("\n");
-        self.to_harness(h, json!({ "id": key, "type": "prompt", "message": text }));
+        self.send_harness(h, json!({ "id": key, "type": "prompt", "message": text }));
     }
 
     /// One complete line from the harness.
@@ -682,7 +682,7 @@ impl Bridge {
             m.insert("id".to_owned(), id.clone());
         }
         m.insert(field.to_owned(), value);
-        self.to_harness(h, Value::Object(m));
+        self.send_harness(h, Value::Object(m));
     }
 
     fn refuse_ui(&mut self, h: &mut dyn Harness, id: Option<&Value>, method: &str) {
