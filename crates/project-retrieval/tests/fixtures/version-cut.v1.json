@@ -1,6 +1,6 @@
 {
  "recorder": "crates/project-retrieval/tests/generate_version_cut_fixtures.cjs",
- "rag_sha256": "0e0d1f996ee49db86ab2908b5193c383e7b112d7abe8f1188eed7528282fbefc",
+ "rag_sha256": "f361979bc431fb594b5c2be84df8cbe72c18ee18dc460c5ca7aa5c79bfaee841",
  "node": "v22.23.3",
  "TOP_K": 6,
  "target": {

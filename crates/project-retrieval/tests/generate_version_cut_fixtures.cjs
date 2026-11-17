@@ -130,11 +130,14 @@ const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
     for (const [key, value] of [['today', undefined], ['in_sql', '1']]) {
       if (value === undefined) delete process.env.NOEVIA_SEARCH_VERSIONS_IN_SQL;
       else process.env.NOEVIA_SEARCH_VERSIONS_IN_SQL = value;
+      // Core reads the switch once, when rag.cjs loads (noevia#2891); its test seam reads it again.
+      if (rag._test && typeof rag._test.latchVersionSwitch === 'function') rag._test.latchVersionSwitch();
       lastQuery = null;
       one[key] = await rag.searchProject(project, query, user);
       one.query_vector = lastQuery;
     }
     delete process.env.NOEVIA_SEARCH_VERSIONS_IN_SQL;
+    if (rag._test && typeof rag._test.latchVersionSwitch === 'function') rag._test.latchVersionSwitch();
     searches.push(one);
   }
   if (!searches.some((s) => JSON.stringify(s.today) !== JSON.stringify(s.in_sql))) throw new Error('no search shows #2518: the fixture would prove nothing');
