@@ -81,6 +81,7 @@ pub mod free_chats;
 pub mod history;
 pub mod history_sanitize;
 pub mod import;
+pub mod in_progress;
 pub mod instruction_skills;
 pub mod journal;
 pub mod js;

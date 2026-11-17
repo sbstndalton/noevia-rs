@@ -138,6 +138,10 @@ fn seed(dir: &Path) -> Connection {
 }
 
 async fn front(dir: &Path, extra: &[(&str, &str)]) -> std::net::SocketAddr {
+    front_app(dir, extra).await.0
+}
+
+async fn front_app(dir: &Path, extra: &[(&str, &str)]) -> (std::net::SocketAddr, Arc<App>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let mut env: HashMap<&str, String> = HashMap::from([
@@ -155,7 +159,7 @@ async fn front(dir: &Path, extra: &[(&str, &str)]) -> std::net::SocketAddr {
         Limits::default(),
         std::future::pending(),
     ));
-    addr
+    (addr, app)
 }
 
 fn table<'a>(report: &'a Value, name: &str) -> &'a Value {
@@ -299,4 +303,121 @@ async fn the_front_rotates_every_credential_in_one_request() {
     assert_eq!(status, 200);
     assert_eq!(again["totals"]["rotated"], 0, "{again}");
     assert_eq!(again["totals"]["failed"], 0, "{again}");
+}
+
+fn storage_secret(db: &Connection, user: &str) -> String {
+    db.query_row(
+        "SELECT secret FROM storage_connections WHERE user_id=?1",
+        [user],
+        |r| r.get(0),
+    )
+    .unwrap()
+}
+
+/// noevia#2791: a rotation after the key files were swapped without a restart is refused and
+/// changes nothing; with the key the front started with back in place it runs.
+#[tokio::test]
+async fn a_rotation_after_a_key_swap_without_a_restart_is_refused() {
+    let d = tempfile::tempdir().unwrap();
+    let db = seed(d.path());
+    noevia_server::secrets_rotate_routes::remember_start_keys(d.path());
+    let addr = front(d.path(), &[("NOEVIA_RUST_SECRETS_ROTATE", "1")]).await;
+    let before = storage_secret(&db, A);
+    std::fs::write(d.path().join("secrets.key"), PREVIOUS).unwrap();
+    std::fs::write(d.path().join("secrets.key.previous"), CURRENT).unwrap();
+    assert_eq!(
+        post(addr, ADMIN).await,
+        (
+            409,
+            serde_json::json!({"error": noevia_server::secrets_rotate_routes::RESTART_FIRST})
+        )
+    );
+    assert_eq!(storage_secret(&db, A), before, "nothing was re-sealed");
+    let audits: i64 = db
+        .query_row(
+            "SELECT COUNT(*) FROM audit_events WHERE action='secrets.rotate'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(audits, 0);
+    std::fs::write(d.path().join("secrets.key"), CURRENT).unwrap();
+    std::fs::write(d.path().join("secrets.key.previous"), PREVIOUS).unwrap();
+    assert_eq!(post(addr, ADMIN).await.0, 200);
+    assert_eq!(
+        open_current(&storage_secret(&db, A), Some(A)),
+        "qa-storage-a"
+    );
+}
+
+/// noevia#2790: a sign-in token row is re-sealed under its account's refresh lock, so a refresh in
+/// flight ends first and the tokens it stored are kept, not replaced by the old ones re-sealed.
+#[cfg(feature = "rust-chatgpt-status")]
+#[tokio::test]
+async fn a_token_row_waits_for_a_refresh_in_flight_and_keeps_its_tokens() {
+    let d = tempfile::tempdir().unwrap();
+    let db = seed(d.path());
+    let (addr, app) = front_app(d.path(), &[("NOEVIA_RUST_SECRETS_ROTATE", "1")]).await;
+    let lock = app
+        .chatgpt_oauth
+        .as_ref()
+        .expect("the token broker")
+        .refresh_lock(B);
+    let held = lock.lock().await;
+    let rotation = tokio::spawn(async move { post(addr, ADMIN).await });
+    // The storage rows come first in step 4: once A's is re-sealed, the token rows have been read and
+    // B's write waits for the lock.
+    let resealed = |db: &Connection| {
+        let units: Vec<u16> = storage_secret(db, A).encode_utf16().collect();
+        secret_envelope::open(&CURRENT, None, &units, Some(A.as_bytes())).is_ok()
+    };
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while !resealed(&db) {
+        assert!(std::time::Instant::now() < deadline, "step 4 began");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(
+        !rotation.is_finished(),
+        "the rotation waits for the refresh"
+    );
+    // The refresh stores its new tokens under the current key, then lets go of the lock.
+    let fresh = seal(
+        &CURRENT,
+        5,
+        r#"{"access":"qa-a2","refresh":"qa-r2"}"#,
+        Some(B),
+    );
+    db.execute(
+        "UPDATE chatgpt_oauth_tokens SET data_enc=?1 WHERE user_id=?2",
+        (&fresh, B),
+    )
+    .unwrap();
+    drop(held);
+    let (status, report) = tokio::time::timeout(Duration::from_secs(60), rotation)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(status, 200, "{report}");
+    let now: String = db
+        .query_row(
+            "SELECT data_enc FROM chatgpt_oauth_tokens WHERE user_id=?1",
+            [B],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(now, fresh, "the refresh's tokens are kept");
+    assert!(
+        report["failures"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["table"] == "chatgpt_oauth_tokens"
+                && f["error"] == "changed while rotating; run the rotation again"),
+        "the rotation read the old row and reports the change: {report}"
+    );
+    assert_eq!(
+        open_current(&now, Some(B)),
+        r#"{"access":"qa-a2","refresh":"qa-r2"}"#
+    );
 }

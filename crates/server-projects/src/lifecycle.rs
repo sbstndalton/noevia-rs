@@ -718,6 +718,11 @@ pub fn uploads_dir(dir: &Path, id: &str) -> PathBuf {
     dir.join("project-uploads").join(sha_hex(id))
 }
 
+/// noevia#2798: the in-progress markers of `id`'s operations (core project-operations.cjs `folder`).
+pub fn operations_dir(dir: &Path, id: &str) -> PathBuf {
+    dir.join(crate::in_progress::DIR).join(sha_hex(id))
+}
+
 /// document-sources.cjs `directory(workspace, id)`.
 pub fn documents_dir(dir: &Path, id: &str) -> PathBuf {
     dir.join("project-documents").join(sha_hex(id))
@@ -736,6 +741,29 @@ pub fn rag_files(dir: &Path, id: &str) -> Vec<PathBuf> {
 }
 
 /// Every file directly in `d` (never through a symlink), then `d` itself if that left it empty.
+/// A deleted project's marker folder: the set-aside folders of its cleanups first (real folders only),
+/// then the folder itself; nothing is read through a link.
+fn clear_operations(operations: &Path) {
+    if !std::fs::symlink_metadata(operations).is_ok_and(|m| m.is_dir()) {
+        return;
+    }
+    if let Ok(entries) = std::fs::read_dir(operations) {
+        for entry in entries.flatten() {
+            let aside = entry
+                .file_name()
+                .to_str()
+                .is_some_and(|n| n.starts_with(".pruning-"));
+            if aside && entry.file_type().is_ok_and(|t| t.is_dir()) {
+                clear_dir(&entry.path());
+            }
+        }
+    }
+    clear_dir(operations);
+    if let Some(all) = operations.parent() {
+        let _ = std::fs::remove_dir(all); // only when no other project has markers
+    }
+}
+
 fn clear_dir(d: &Path) {
     let Ok(meta) = std::fs::symlink_metadata(d) else {
         return;
@@ -787,6 +815,9 @@ pub fn remove(ctx: Ctx<'_>, dir: &Path, id: &str, purge_chats: bool) -> Result<b
     clear_dir(&uploads_dir(dir, id));
     clear_dir(&documents_dir(dir, id));
     clear_dir(&store::asset_dir(dir, id));
+    // noevia#2798: the project's operation markers (an operation still running finds its own gone),
+    // and whatever a cleanup of it left set aside.
+    clear_operations(&operations_dir(dir, id));
     let folder = removed
         .get("projectFolder")
         .as_str()
@@ -1084,5 +1115,31 @@ mod tests {
         for bad in ["", ".", "..", "a/b", "a\\b", "a\u{0}"] {
             assert!(rag_files(d, bad).is_empty(), "{bad:?}");
         }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod clear_operations_tests {
+    use super::*;
+
+    #[test]
+    fn a_deleted_projects_markers_and_set_aside_files_go_and_no_link_is_followed() {
+        let root = tempfile::tempdir().unwrap();
+        let ops = operations_dir(root.path(), "qa-p");
+        let left = ops.join(".pruning-front-0-1");
+        std::fs::create_dir_all(&left).unwrap();
+        std::fs::write(left.join("0.d.x.pdf"), "QA x").unwrap();
+        std::fs::write(ops.join("front-0-3"), "").unwrap();
+        let outside = root.path().join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(outside.join("0.d.keep.pdf"), "QA keep").unwrap();
+        std::os::unix::fs::symlink(&outside, ops.join(".pruning-core-0-0")).unwrap();
+        clear_operations(&ops);
+        assert!(!ops.exists(), "the marker folder is gone");
+        assert!(
+            outside.join("0.d.keep.pdf").exists(),
+            "a link is not followed"
+        );
     }
 }

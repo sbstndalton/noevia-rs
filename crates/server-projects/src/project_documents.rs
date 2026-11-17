@@ -248,6 +248,8 @@ fn post_waiting(
     let Some(project) = project else {
         return Reply::error(409, "Project changed; retry.");
     };
+    // noevia#2798: marked as in progress until the record is saved (crate::in_progress).
+    let _op = crate::in_progress::hold(&dir, &id);
     let listed = uploads(&project);
     if listed.len() >= UPLOAD_LIMIT && !listed.iter().any(|f| f.get("name").as_str() == Some(&name))
     {
@@ -345,7 +347,8 @@ fn post_waiting(
         // A newer upload of the name was read now: the older queued job has nothing left to do.
         let _ = extract_queue::clear(&dir, &id, &name);
     }
-    document_ingest::prune_now(&dir, &id);
+    // The whole cleanup, as core's withSourceLock ran it (noevia#2798: one skipped meanwhile is run here).
+    crate::upload::prune_if_changed(&dir, ctx, &id);
     let index = outbox::Job {
         kind: "index",
         project: &id,

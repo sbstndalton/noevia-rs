@@ -175,6 +175,8 @@ pub fn post(ctx: Ctx<'_>, raw_project: &str, body: &[u8], over: bool) -> Reply {
         js::random36(6)
     );
     let assets_dir = store::asset_dir(&dir, &id);
+    // noevia#2798: the image is written before it is listed; no cleanup removes it in between.
+    let _op = crate::in_progress::hold(&dir, &id);
     match write_asset_file(&dir, &assets_dir, &asset_id, &bytes) {
         Ok(()) => {}
         Err(e) if e.kind() == std::io::ErrorKind::NotFound && !dir.exists() => {
