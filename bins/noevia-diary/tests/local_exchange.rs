@@ -371,7 +371,11 @@ async fn local_exchanges_answer_as_the_python_route() {
                 stub.embeddings = 0;
             }
             s.reached.lock().unwrap().clear();
-            let body = expand(&case["request"]);
+            // The bytes Python was sent when they are recorded: they keep the order of `files`.
+            let body = match case["sent"].as_str() {
+                Some(sent) => sent.as_bytes().to_vec(),
+                None => expand(&case["request"]),
+            };
             let sent = body.len();
             let (status, text) = send(
                 &s,
@@ -397,10 +401,12 @@ async fn local_exchanges_answer_as_the_python_route() {
                 .collect();
             if u64::from(status) != case["status"].as_u64().unwrap() {
                 // The usual cause: a chat request that differs from Python's (no recorded reply).
-                assert_eq!(
-                    s.stub.lock().unwrap().seen,
-                    expected,
-                    "{name}: the chat requests (status {status}: {text})"
+                let seen = Value::Array(s.stub.lock().unwrap().seen.clone());
+                let expected = Value::Array(expected.clone());
+                assert!(
+                    seen == expected,
+                    "{name}: the chat requests differ at {} (status {status}: {text})",
+                    first_difference(&seen, &expected, "chat")
                 );
             }
             assert_eq!(
@@ -453,7 +459,14 @@ async fn everything_else_is_the_childs() {
     let none = json!({});
 
     let off = served(&fixture, run, false, json!([uid])).await;
-    let (status, _) = send(&off, &fixture, &none, body.clone(), Some("application/json")).await;
+    let (status, _) = send(
+        &off,
+        &fixture,
+        &none,
+        body.clone(),
+        Some("application/json"),
+    )
+    .await;
     assert_eq!(status, CHILD, "the switch is unset");
     let (status, _) = send(
         &off,
@@ -493,5 +506,44 @@ async fn everything_else_is_the_childs() {
     assert_eq!(status, CHILD, "a tenant being deleted");
     for s in [&off, &other, &on] {
         assert!(s.stub.lock().unwrap().seen.is_empty());
+    }
+}
+
+/// Where two JSON values first differ: the path, and for strings a window around the position.
+fn first_difference(got: &Value, want: &Value, path: &str) -> String {
+    match (got, want) {
+        (Value::Array(a), Value::Array(b)) => {
+            for (i, (x, y)) in a.iter().zip(b).enumerate() {
+                if x != y {
+                    return first_difference(x, y, &format!("{path}[{i}]"));
+                }
+            }
+            format!("{path}: {} items here, {} recorded", a.len(), b.len())
+        }
+        (Value::Object(a), Value::Object(b)) => {
+            for (k, x) in a {
+                match b.get(k) {
+                    Some(y) if x == y => {}
+                    Some(y) => return first_difference(x, y, &format!("{path}.{k}")),
+                    None => return format!("{path}.{k}: only here"),
+                }
+            }
+            let missing: Vec<&String> = b.keys().filter(|k| !a.contains_key(*k)).collect();
+            format!("{path}: recorded keys missing here {missing:?}")
+        }
+        (Value::String(a), Value::String(b)) => {
+            let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+            let at = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+            let window =
+                |s: &[char]| -> String { s.iter().skip(at.saturating_sub(60)).take(160).collect() };
+            format!(
+                "{path} char {at} (lengths {} / {}):\n  here:     {:?}\n  recorded: {:?}",
+                a.len(),
+                b.len(),
+                window(&a),
+                window(&b)
+            )
+        }
+        _ => format!("{path}:\n  here:     {got}\n  recorded: {want}"),
     }
 }

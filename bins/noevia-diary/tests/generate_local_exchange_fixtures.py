@@ -13,7 +13,7 @@ TestClient (no lifespan). The stub engine answers `/v1/models`, `/v1/embeddings`
 exchange asks for none) and `/v1/chat/completions` by fixed rules; every chat request and its
 reply are recorded, so the Rust side replays the replies by request and so checks that it sends
 the same requests. Recorded per case: the request (large ones as a `$files` / `$message_chars`
-rule both sides expand), the headers rule, the status and the JSON reply, the text of a reply
+rule both sides expand; the others also as `sent`, the exact bytes, which keep the key order), the headers rule, the status and the JSON reply, the text of a reply
 that is no JSON, or the stream's events, and the chat requests. `native: false` marks what the
 Rust side leaves to the child. Exchange ids (random UUIDs) are masked. Synthetic text only; no
 real model, no tenant data.
@@ -387,7 +387,10 @@ for label, request, rule, native in CASES:
             reply = {"text": text}
     chat = [{"request": c["request"], "status": c["status"], "reply": c["reply"], "stream": c["stream"]}
             for c in CALLS[start:]]
-    records.append({"case": label, "request": request, "headers": rule, "native": native, "status": status,
+    # The bytes as sent, for requests small enough to keep: a JSON object's key order (the order of
+    # `files`) is part of the request, and a reader that sorts keys would lose it.
+    sent = {} if any(k in request for k in ("$raw", "$files", "$message_chars")) else {"sent": raw}
+    records.append({"case": label, "request": request, **sent, "headers": rule, "native": native, "status": status,
                     **reply, "chat": chat, "embeddings": EMBEDDINGS[0] - embedded})
 
 # The base state as the exchanges used it: its embedding target, prompt, cap and config.

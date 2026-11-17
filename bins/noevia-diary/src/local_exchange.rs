@@ -211,31 +211,31 @@ pub struct Request {
     stream: bool,
 }
 
-/// `MemoryBackend(files)`: Err is the HTTPException it raises.
-fn memory_backend(files: FilesField) -> Result<Vec<(String, String)>, Response<Body>> {
+/// `MemoryBackend(files)`: Err is the status and detail of the HTTPException it raises.
+fn memory_backend(files: FilesField) -> Result<Vec<(String, String)>, (u16, String)> {
     let FilesField::Object(entries) = files else {
-        return Err(exchange::detail(413, TOO_MANY_FILES));
+        return Err((413, TOO_MANY_FILES.to_string()));
     };
     if entries.len() > MAX_FILES {
-        return Err(exchange::detail(413, TOO_MANY_FILES));
+        return Err((413, TOO_MANY_FILES.to_string()));
     }
     let mut total = 0usize;
     let mut out = Vec::with_capacity(entries.len());
     for (path, text) in entries {
         if let Err(message) = workspace::safe_path(&path, false) {
-            return Err(exchange::detail(400, message));
+            return Err((400, message.to_string()));
         }
         let Value::String(text) = text else {
-            return Err(exchange::detail(413, FILE_TOO_LARGE));
+            return Err((413, FILE_TOO_LARGE.to_string()));
         };
         if text.len() > MAX_FILE {
-            return Err(exchange::detail(413, FILE_TOO_LARGE));
+            return Err((413, FILE_TOO_LARGE.to_string()));
         }
         total = total.saturating_add(text.len());
         out.push((path, text));
     }
     if total > MAX_TOTAL {
-        return Err(exchange::detail(413, TOTAL_TOO_LARGE));
+        return Err((413, TOTAL_TOO_LARGE.to_string()));
     }
     Ok(out)
 }
@@ -249,7 +249,9 @@ pub fn parse(bytes: &[u8], tenant: bool) -> Option<Parsed> {
     }
     let files = match memory_backend(body.files) {
         Ok(files) => files,
-        Err(resp) => return Some(Parsed::Reply(resp)),
+        Err((status, message)) => {
+            return Some(Parsed::Reply(exchange::detail(status, &message)));
+        }
     };
     let body = body.fields;
     let message = match body.get("message") {
@@ -501,7 +503,10 @@ impl ExchangeJournal for MemoryJournal<'_> {
         let body = cw::render_exchange(me_text, claude_text, &xid);
         let document = corpus::document_path(l, day);
         let mut files = self.corpus.files();
-        if !files.get(&document).is_some_and(|t| cw::has_marker(t, &xid)) {
+        if !files
+            .get(&document)
+            .is_some_and(|t| cw::has_marker(t, &xid))
+        {
             // A transform that fails leaves the journal row pending: NativeWriteUnavailable.
             let text = cw::append_to_month_text(files.get(&document), day, header, &body)
                 .ok_or_else(|| (true, crate::writes::PENDING_NATIVE.to_string()))?;
@@ -846,7 +851,9 @@ mod tests {
         );
         let entries = f.list_dir("Entries/").unwrap_or_default();
         assert_eq!(entries.len(), 2);
-        assert!(entries.first().is_some_and(|e| e.path == "Entries/2026" && e.is_dir));
+        assert!(entries
+            .first()
+            .is_some_and(|e| e.path == "Entries/2026" && e.is_dir));
     }
 
     #[test]

@@ -73,6 +73,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": \"What did I write about the canal?\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -164,6 +165,7 @@
       "entryTime": "2026-01-06T09:15:00+00:00",
       "files": {}
      },
+     "sent": "{\"message\": \"A first synthetic QA entry.\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {}}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -263,6 +265,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": \"QA-SKIP is the diary formatted right?\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -363,6 +366,7 @@
        }
       ]
      },
+     "sent": "{\"message\": \"With whom?\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"history\": [{\"role\": \"user\", \"content\": \"An unanswered QA question\"}, {\"role\": \"user\", \"content\": \"Did I fly a kite?\"}, {\"role\": \"assistant\", \"content\": \"Yes, the teal one.\"}, \"not a turn\", {\"role\": \"system\", \"content\": \"QA system turn\"}, {\"role\": \"user\", \"content\": 7}, {\"role\": \"assistant\", \"content\": \"A QA reply with no question before the next.\"}]}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -549,6 +553,7 @@
        }
       ]
      },
+     "sent": "{\"message\": \"And the last of them?\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"history\": [{\"role\": \"user\", \"content\": \"QA turn 0\"}, {\"role\": \"assistant\", \"content\": \"QA turn 1\"}, {\"role\": \"user\", \"content\": \"QA turn 2\"}, {\"role\": \"assistant\", \"content\": \"QA turn 3\"}, {\"role\": \"user\", \"content\": \"QA turn 4\"}, {\"role\": \"assistant\", \"content\": \"QA turn 5\"}, {\"role\": \"user\", \"content\": \"QA turn 6\"}, {\"role\": \"assistant\", \"content\": \"QA turn 7\"}, {\"role\": \"user\", \"content\": \"QA turn 8\"}, {\"role\": \"assistant\", \"content\": \"QA turn 9\"}, {\"role\": \"user\", \"content\": \"QA turn 10\"}, {\"role\": \"assistant\", \"content\": \"QA turn 11\"}, {\"role\": \"user\", \"content\": \"QA turn 12\"}, {\"role\": \"assistant\", \"content\": \"QA turn 13\"}, {\"role\": \"user\", \"content\": \"QA turn 14\"}, {\"role\": \"assistant\", \"content\": \"QA turn 15\"}, {\"role\": \"user\", \"content\": \"QA turn 16\"}, {\"role\": \"assistant\", \"content\": \"QA turn 17\"}, {\"role\": \"user\", \"content\": \"QA turn 18\"}, {\"role\": \"assistant\", \"content\": \"QA turn 19\"}, {\"role\": \"user\", \"content\": \"QA turn 20\"}, {\"role\": \"assistant\", \"content\": \"QA turn 21\"}]}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -647,6 +652,7 @@
       "extrasEnabled": true,
       "extraContext": "QA reference: a synthetic note."
      },
+     "sent": "{\"message\": \"Anything to add?\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"extrasEnabled\": true, \"extraContext\": \"QA reference: a synthetic note.\"}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -748,6 +754,7 @@
       },
       "extraContext": "QA reference: not enabled."
      },
+     "sent": "{\"message\": \"Anything to add, unasked?\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"extraContext\": \"QA reference: not enabled.\"}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -845,6 +852,7 @@
       },
       "entryDay": "2026-01-02"
      },
+     "sent": "{\"message\": \"What about the garden?\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"entryDay\": \"2026-01-02\"}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -942,6 +950,7 @@
       },
       "entryDay": "2026-01-05"
      },
+     "sent": "{\"message\": \"A synthetic QA entry for a day without a file.\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"entryDay\": \"2026-01-05\"}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -1045,6 +1054,7 @@
        "Notes/qa-10.md": "The straße by the canal: kite weather.\n"
       }
      },
+     "sent": "{\"message\": \"Where is the Caf\\u00e9 plan? \\u03a3\\u039f\\u03a6\\u039f\\u03a3 stra\\u00dfe, canal kite\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Notes/qa-00.md\": \"Nothing of note in this synthetic QA file.\\n\", \"Notes/qa-01.md\": \"The CANAL was calm. A kite flew.\\n\", \"Notes/qa-02.md\": \"Der Caf\\u00e9-Plan f\\u00fcr QA: Stra\\u00dfe fegen.\\n\", \"Notes/qa-03.md\": \"\\u03a3\\u039f\\u03a6\\u039f\\u03a3 wrote this synthetic line.\\n\", \"Notes/qa-04.md\": \"canal canal canal\\n\", \"Notes/qa-05.md\": \"A kite, a Canal and a caf\\u00e9.\\n\", \"Notes/qa-06.md\": \"\\u03c3\\u03bf\\u03c6\\u03bf\\u03c2 and the STRASSE.\\n\", \"Notes/qa-07.md\": \"Plain filler one.\\n\", \"Notes/qa-08.md\": \"Plain filler two.\\n\", \"Notes/qa-09.md\": \"kite_canal is one word here.\\n\", \"Notes/qa-10.md\": \"The stra\\u00dfe by the canal: kite weather.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -1150,6 +1160,7 @@
        "context/long.md": "QA long context. qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
       }
      },
+     "sent": "{\"message\": \"What do you remember?\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"memory.md\": \"QA root memory.\\n\", \"Context.MD\": \"QA root context, upper-case name.\\n\", \"notes.md\": \"QA root notes: not a memory file.\\n\", \"AI Memory/b.md\": \"QA memory b.\\n\", \"AI Memory/a.md\": \"QA memory a.\\n\", \"AI Memory/empty.md\": \"\", \"AI Memory/deep/c.md\": \"QA memory in a folder: not read.\\n\", \"memory/m.md\": \"QA lower memory.\\n\", \"Memory/M.md\": \"QA upper memory.\\n\", \"context/long.md\": \"QA long context. qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\"}}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -1249,6 +1260,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": \"QA-TRUNC tell me everything\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -1346,6 +1358,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": \"QA-EMPTY say nothing\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 503,
@@ -1397,6 +1410,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": \"QA-CAPPED say nothing, at length\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 503,
@@ -1448,6 +1462,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": \"QA-FAIL break\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 500,
@@ -1493,6 +1508,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": \"QA-AUXFAIL keep it anyway\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -1589,6 +1605,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": \"Does an upper-case tenant id work?\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {
       "uid": "3E7A1C94-52B6-4F08-9A1D-6C5B4E3F2A10"
      },
@@ -1688,6 +1705,7 @@
       },
       "stream": true
      },
+     "sent": "{\"message\": \"Streamed: the kite?\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"stream\": true}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -1818,6 +1836,7 @@
       "files": {},
       "stream": true
      },
+     "sent": "{\"message\": \"Streamed first QA entry.\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {}, \"stream\": true}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -1956,6 +1975,7 @@
       },
       "stream": true
      },
+     "sent": "{\"message\": \"QA-SKIP streamed formatting\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"stream\": true}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -2056,6 +2076,7 @@
       },
       "stream": true
      },
+     "sent": "{\"message\": \"QA-FAIL streamed\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"stream\": true}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -2119,6 +2140,7 @@
       },
       "stream": true
      },
+     "sent": "{\"message\": \"QA-EMPTY streamed\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"stream\": true}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -2185,6 +2207,7 @@
       },
       "stream": true
      },
+     "sent": "{\"message\": \"QA-CAPPED streamed\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"stream\": true}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -2251,6 +2274,7 @@
       },
       "stream": true
      },
+     "sent": "{\"message\": \"QA-TRUNC streamed\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"stream\": true}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -2387,6 +2411,7 @@
       },
       "stream": 1
      },
+     "sent": "{\"message\": \"Stream asked with a 1?\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"stream\": 1}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -2483,6 +2508,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": \"Whose is this?\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {
       "uid": "not-a-tenant"
      },
@@ -2506,6 +2532,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": \"Whose is this?\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {
       "uid": ""
      },
@@ -2523,6 +2550,7 @@
       "message": "No files at all",
       "entryTime": "2026-01-06T09:15:00+00:00"
      },
+     "sent": "{\"message\": \"No files at all\", \"entryTime\": \"2026-01-06T09:15:00+00:00\"}",
      "headers": {},
      "native": true,
      "status": 413,
@@ -2541,6 +2569,7 @@
        "a.md"
       ]
      },
+     "sent": "{\"message\": \"Files as a list\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": [\"a.md\"]}",
      "headers": {},
      "native": true,
      "status": 413,
@@ -2557,6 +2586,7 @@
       "entryTime": "2026-01-06T09:15:00+00:00",
       "files": null
      },
+     "sent": "{\"message\": \"Files null\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": null}",
      "headers": {},
      "native": true,
      "status": 413,
@@ -2632,6 +2662,7 @@
        "a.md": 7
       }
      },
+     "sent": "{\"message\": \"A file that is a number\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"a.md\": 7}}",
      "headers": {},
      "native": true,
      "status": 413,
@@ -2650,6 +2681,7 @@
        "a.txt": "QA"
       }
      },
+     "sent": "{\"message\": \"A text file\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"a.txt\": \"QA\"}}",
      "headers": {},
      "native": true,
      "status": 400,
@@ -2668,6 +2700,7 @@
        ".obsidian/a.md": "QA"
       }
      },
+     "sent": "{\"message\": \"A dotted folder\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\".obsidian/a.md\": \"QA\"}}",
      "headers": {},
      "native": true,
      "status": 400,
@@ -2686,6 +2719,7 @@
        "a/../b.md": "QA"
       }
      },
+     "sent": "{\"message\": \"A parent path\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"a/../b.md\": \"QA\"}}",
      "headers": {},
      "native": true,
      "status": 400,
@@ -2704,6 +2738,7 @@
        "a\\b.md": "QA"
       }
      },
+     "sent": "{\"message\": \"A backslash path\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"a\\\\b.md\": \"QA\"}}",
      "headers": {},
      "native": true,
      "status": 400,
@@ -2723,6 +2758,7 @@
        "bad.txt": "QA"
       }
      },
+     "sent": "{\"message\": \"The first bad entry wins\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"ok.md\": 7, \"bad.txt\": \"QA\"}}",
      "headers": {},
      "native": true,
      "status": 413,
@@ -2743,6 +2779,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 400,
@@ -2764,6 +2801,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": \" \\t\\n\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 400,
@@ -2787,6 +2825,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": [\"QA\"], \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 400,
@@ -2829,6 +2868,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": \"Naive time?\", \"entryTime\": \"2026-01-06T09:15:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 400,
@@ -2851,6 +2891,7 @@
       },
       "entryDay": "2026-01-07"
      },
+     "sent": "{\"message\": \"A day ahead?\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"entryDay\": \"2026-01-07\"}",
      "headers": {},
      "native": true,
      "status": 400,
@@ -2873,6 +2914,7 @@
       },
       "stream": true
      },
+     "sent": "{\"message\": \"Streamed naive\", \"entryTime\": \"2026-01-06T09:15\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"stream\": true}",
      "headers": {},
      "native": true,
      "status": 400,
@@ -2890,6 +2932,7 @@
        "a.txt": "QA"
       }
      },
+     "sent": "{\"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"a.txt\": \"QA\"}}",
      "headers": {},
      "native": true,
      "status": 400,
@@ -2911,6 +2954,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": \"No token\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {
       "auth": false
      },
@@ -2934,6 +2978,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": \"A wrong token\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {
       "auth": "qa-wrong-token"
      },
@@ -3010,6 +3055,7 @@
       },
       "history": null
      },
+     "sent": "{\"message\": \"History null\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"history\": null}",
      "headers": {},
      "native": false,
      "status": 500,
@@ -3030,6 +3076,7 @@
       },
       "history": "QA"
      },
+     "sent": "{\"message\": \"History as text\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"history\": \"QA\"}",
      "headers": {},
      "native": false,
      "status": 200,
@@ -3127,6 +3174,7 @@
       },
       "entryDay": "20260105"
      },
+     "sent": "{\"message\": \"A day in the basic form\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Entries/2026/January/January 2, 2026.md\": \"## Friday, January 2, 2026\\n\\n### 08:30 \\u2014 Garden\\n\\n**Me:** Synthetic QA plan: plant beans by the canal wall.\\n\", \"Entries/2026/January/January 4, 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\", \"Entries/2026/January/January 6, 2026.md\": \"## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}, \"entryDay\": \"20260105\"}",
      "headers": {},
      "native": false,
      "status": 200,
@@ -3237,6 +3285,7 @@
        "AI Memory/notes.md": "QA memory: prefers short answers.\n"
       }
      },
+     "sent": "{\"message\": \"What did I write about the canal?\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Diary - January 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\\n## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\", \"INDEX.md\": \"# QA index\\n\", \"AI Memory/notes.md\": \"QA memory: prefers short answers.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -3328,6 +3377,7 @@
       "entryTime": "2026-01-06T09:15:00+00:00",
       "files": {}
      },
+     "sent": "{\"message\": \"A first synthetic QA month.\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {}}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -3424,6 +3474,7 @@
        "Journal/Diary - January 2026.md": "## Sunday, January 4, 2026\n\n### 18:00 — Kites\n\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\n\n## Tuesday, January 6, 2026\n\n### 07:45 — Morning\n\n**Me:** Synthetic QA walk along the canal before work.\n"
       }
      },
+     "sent": "{\"message\": \"A month file under the base prefix is not listed.\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Journal/Diary - January 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\\n## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -3520,6 +3571,7 @@
        "Diary - December 2025.md": "## Monday, December 1, 2025\n\n### 08:00 — QA\n\n**Me:** Synthetic.\n"
       }
      },
+     "sent": "{\"message\": \"Another month exists already.\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"Diary - December 2025.md\": \"## Monday, December 1, 2025\\n\\n### 08:00 \\u2014 QA\\n\\n**Me:** Synthetic.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -3613,6 +3665,7 @@
        "AI Memory/README.md": "QA's own readme.\n"
       }
      },
+     "sent": "{\"message\": \"One seed file is there already.\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"files\": {\"AI Memory/README.md\": \"QA's own readme.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 200,
@@ -3709,6 +3762,7 @@
        "Diary - January 2026.md": "## Sunday, January 4, 2026\n\n### 18:00 — Kites\n\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\n\n## Tuesday, January 6, 2026\n\n### 07:45 — Morning\n\n**Me:** Synthetic QA walk along the canal before work.\n"
       }
      },
+     "sent": "{\"message\": \"Streamed into the month.\", \"entryTime\": \"2026-01-06T09:15:00+00:00\", \"stream\": true, \"files\": {\"Diary - January 2026.md\": \"## Sunday, January 4, 2026\\n\\n### 18:00 \\u2014 Kites\\n\\n**Me:** Flew the teal kite with Qa Orrin Vell at the quay.\\n\\n## Tuesday, January 6, 2026\\n\\n### 07:45 \\u2014 Morning\\n\\n**Me:** Synthetic QA walk along the canal before work.\\n\"}}",
      "headers": {},
      "native": true,
      "status": 200,
