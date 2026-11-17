@@ -56,6 +56,7 @@ pub mod health;
 pub mod health_routes;
 pub mod identity;
 pub mod idle_unload_read;
+pub mod inapp_search;
 #[cfg(feature = "rust-storage-reads")]
 pub mod inapp_writes;
 pub mod inference_machines;
@@ -135,6 +136,8 @@ pub mod reranker_routes;
 pub mod reranker_settings;
 pub mod research_routes;
 mod residual_fallback;
+/// Native retrieval readiness for `GET /api/health` (council p11; `NOEVIA_RUST_RETRIEVAL`).
+pub mod retrieval_status;
 pub mod routes;
 pub mod routing_default_routes;
 pub mod routing_mode_routes;

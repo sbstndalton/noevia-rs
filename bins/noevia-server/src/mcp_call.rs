@@ -63,11 +63,24 @@ pub struct Request {
     pub write: bool,
     /// core `mcpAuthHeaders()` for this scope: the Nextcloud pass-through, or `None`.
     pub nextcloud: Option<Vec<(String, String)>>,
+    /// For the in-app server's `project_search`: core's wanted versions of the project's files
+    /// (`rag.cjs` `wantedVersions`, a string or `null` each; core mcp-wiring.cjs `searchVersions`
+    /// under NOEVIA_RUST_INAPP_SEARCH=1), or `None` when core sent none (then the search is core's
+    /// server's: inapp_search.rs).
+    pub search_versions: Option<project_retrieval::search::Versions>,
 }
 
 impl Request {
     /// The request body of `POST /v1/mcp/call`.
     pub fn from_json(body: &JValue) -> Result<Request, &'static str> {
+        Request::from_json_with(body, crate::inapp_search::enabled())
+    }
+
+    /// [`Request::from_json`] with the in-app search switch given: with it off, `searchVersions`
+    /// is not read at all (core sends it only under its own NOEVIA_RUST_INAPP_SEARCH=1, and nothing
+    /// here searches without it), so a malformed one no longer refuses every tool call with a 400
+    /// (noevia#2879 item 1).
+    pub fn from_json_with(body: &JValue, inapp_search: bool) -> Result<Request, &'static str> {
         let text = |key: &str, max: usize| match body.get(key) {
             JValue::Str(s) if !s.is_empty() && s.len() <= max => Some(s.clone()),
             _ => None,
@@ -93,6 +106,21 @@ impl Request {
             ),
             _ => return Err("invalid nextcloud"),
         };
+        let search_versions = match body.get("searchVersions") {
+            _ if !inapp_search => None,
+            JValue::Null | JValue::Undefined => None,
+            JValue::Obj(items) => Some(
+                items
+                    .iter()
+                    .map(|(file, want)| match want {
+                        JValue::Str(v) => Ok((file.clone(), Some(v.clone()))),
+                        JValue::Null => Ok((file.clone(), None)),
+                        _ => Err("invalid searchVersions"),
+                    })
+                    .collect::<Result<project_retrieval::search::Versions, _>>()?,
+            ),
+            _ => return Err("invalid searchVersions"),
+        };
         Ok(Request {
             user,
             workspace_user: optional("workspaceUser")?,
@@ -103,6 +131,7 @@ impl Request {
             edit_target: optional("editTarget")?,
             write: body.get("write").as_bool() == Some(true),
             nextcloud,
+            search_versions,
         })
     }
 }
@@ -205,6 +234,20 @@ pub trait Backend: Send + Sync {
         _pid: Option<&str>,
         _name: &str,
         _arguments: &JValue,
+    ) -> impl Future<Output = Option<JValue>> + Send {
+        std::future::ready(None)
+    }
+    /// Retrieval (pool 4): the in-app server's `project_search` answered by this front
+    /// (inapp_search.rs, behind NOEVIA_RUST_INAPP_SEARCH), or `None` for a call to the server as
+    /// before. `uid`/`pid` are what the call's token carries; `versions` is the request's
+    /// `searchVersions`.
+    fn inapp_search(
+        &self,
+        _uid: &str,
+        _pid: Option<&str>,
+        _name: &str,
+        _arguments: &JValue,
+        _versions: Option<&project_retrieval::search::Versions>,
     ) -> impl Future<Output = Option<JValue>> + Send {
         std::future::ready(None)
     }
@@ -428,10 +471,22 @@ pub async fn execute<B: Backend>(b: &B, limits: &Mutex<RateLimit>, req: &Request
             .await
         {
             Some(answer) => Some(answer),
-            None => {
-                b.inapp_read(uid, pid.as_deref(), name, &req.arguments)
+            None => match b
+                .inapp_read(uid, pid.as_deref(), name, &req.arguments)
+                .await
+            {
+                Some(answer) => Some(answer),
+                None => {
+                    b.inapp_search(
+                        uid,
+                        pid.as_deref(),
+                        name,
+                        &req.arguments,
+                        req.search_versions.as_ref(),
+                    )
                     .await
-            }
+                }
+            },
         },
         None => None,
     };
@@ -664,6 +719,23 @@ impl Backend for AppBackend {
         .flatten()
     }
 
+    async fn inapp_search(
+        &self,
+        uid: &str,
+        pid: Option<&str>,
+        name: &str,
+        arguments: &JValue,
+        versions: Option<&project_retrieval::search::Versions>,
+    ) -> Option<JValue> {
+        let mut stop = self.stop.clone();
+        let stopped = async move {
+            // A dropped sender (the request went away) ends the wait as a stop does.
+            let _ = stop.wait_for(|gone| *gone).await;
+        };
+        crate::inapp_search::answer_until(&self.app, uid, pid, name, arguments, versions, stopped)
+            .await
+    }
+
     async fn servers(&self) -> Vec<ServerSpec> {
         self.servers.clone()
     }
@@ -842,15 +914,66 @@ mod tests {
             r.nextcloud,
             Some(vec![("Authorization".to_string(), "Basic x".to_string())])
         );
+        assert_eq!(r.search_versions, None, "core sent none");
+        let r = Request::from_json_with(
+            &js_json::parse(
+                r#"{"server":"s","name":"t","searchVersions":{"a.md":"v1","b.md":null}}"#,
+            )
+            .unwrap(),
+            true,
+        )
+        .unwrap();
+        let want: project_retrieval::search::Versions = [
+            ("a.md".to_string(), Some("v1".to_string())),
+            ("b.md".to_string(), None),
+        ]
+        .into_iter()
+        .collect();
+        assert_eq!(r.search_versions, Some(want));
+        let r = Request::from_json_with(
+            &js_json::parse(r#"{"server":"s","name":"t","searchVersions":null}"#).unwrap(),
+            true,
+        )
+        .unwrap();
+        assert_eq!(r.search_versions, None);
         for bad in [
             r#"{"name":"t"}"#,
             r#"{"server":"s"}"#,
             r#"{"server":"s","name":"t","user":5}"#,
             r#"{"server":"s","name":"t","nextcloud":{"a":1}}"#,
             r#"{"server":"s","name":"t","nextcloud":"x"}"#,
+            r#"{"server":"s","name":"t","searchVersions":"x"}"#,
+            r#"{"server":"s","name":"t","searchVersions":[]}"#,
+            r#"{"server":"s","name":"t","searchVersions":{"a.md":1}}"#,
         ] {
             assert!(
-                Request::from_json(&js_json::parse(bad).unwrap()).is_err(),
+                Request::from_json_with(&js_json::parse(bad).unwrap(), true).is_err(),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn search_versions_are_not_read_with_the_search_switch_off() {
+        // noevia#2879 item 1: with NOEVIA_RUST_INAPP_SEARCH off a malformed searchVersions is ignored
+        // (the call goes on as before), and a well-formed one is not kept either.
+        for body in [
+            r#"{"server":"s","name":"t","searchVersions":"x"}"#,
+            r#"{"server":"s","name":"t","searchVersions":[]}"#,
+            r#"{"server":"s","name":"t","searchVersions":{"a.md":1}}"#,
+            r#"{"server":"s","name":"t","searchVersions":{"a.md":"v1"}}"#,
+        ] {
+            let r = Request::from_json_with(&js_json::parse(body).unwrap(), false)
+                .unwrap_or_else(|e| panic!("{body}: {e}"));
+            assert_eq!(r.search_versions, None, "{body}");
+        }
+        // The other fields are still checked with the switch off.
+        for bad in [
+            r#"{"name":"t","searchVersions":"x"}"#,
+            r#"{"server":"s","name":"t","nextcloud":"x"}"#,
+        ] {
+            assert!(
+                Request::from_json_with(&js_json::parse(bad).unwrap(), false).is_err(),
                 "{bad}"
             );
         }
