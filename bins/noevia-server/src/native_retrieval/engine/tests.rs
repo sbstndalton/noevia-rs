@@ -209,6 +209,12 @@ fn paired_only_with_this_starts_current_snapshot() {
                "service": {"managed": true, "enabled": true}, "serviceAt": at,
                "ownershipStatus": "confirmed"})
     };
+    let set = |snapshot: &mut serde_json::Value, key: &str, value: serde_json::Value| {
+        snapshot
+            .as_object_mut()
+            .unwrap()
+            .insert(key.to_owned(), value);
+    };
     assert!(paired(
         Some(&snap("qa-start", now - 500.0)),
         "qa-start",
@@ -233,11 +239,15 @@ fn paired_only_with_this_starts_current_snapshot() {
     );
     assert!(!paired(Some(&snap("", now)), "", now), "no start id");
     let mut old = snap("qa-start", now);
-    old["protocol"] = json!("rust-embedding-worker-v0");
+    set(&mut old, "protocol", json!("rust-embedding-worker-v0"));
     assert!(!paired(Some(&old), "qa-start", now), "another protocol");
     assert!(!paired(None, "qa-start", now), "no file");
     let mut unconfirmed = snap("qa-start", now);
-    unconfirmed["ownershipStatus"] = json!("ownership unconfirmed since 1799999990000");
+    set(
+        &mut unconfirmed,
+        "ownershipStatus",
+        json!("ownership unconfirmed since 1799999990000"),
+    );
     assert!(
         !paired(Some(&unconfirmed), "qa-start", now),
         "ownership unconfirmed"

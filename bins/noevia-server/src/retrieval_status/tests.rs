@@ -645,10 +645,7 @@ async fn one_reply(reply: Vec<u8>, delay: Duration) -> (String, tokio::task::Joi
         let mut seen = Vec::new();
         let mut buf = [0u8; 4096];
         // Read the head, then the body by its Content-Length.
-        loop {
-            let Ok(n) = sock.read(&mut buf).await else {
-                break;
-            };
+        while let Ok(n) = sock.read(&mut buf).await {
             if n == 0 {
                 break;
             }

@@ -963,9 +963,8 @@ mod tests {
             r#"{"server":"s","name":"t","searchVersions":{"a.md":1}}"#,
             r#"{"server":"s","name":"t","searchVersions":{"a.md":"v1"}}"#,
         ] {
-            let r = Request::from_json_with(&js_json::parse(body).unwrap(), false)
-                .unwrap_or_else(|e| panic!("{body}: {e}"));
-            assert_eq!(r.search_versions, None, "{body}");
+            let r = Request::from_json_with(&js_json::parse(body).unwrap(), false);
+            assert_eq!(r.map(|r| r.search_versions), Ok(None), "{body}");
         }
         // The other fields are still checked with the switch off.
         for bad in [
