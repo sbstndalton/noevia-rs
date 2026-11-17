@@ -51,10 +51,12 @@ fn in_set(b: &u8) -> bool {
 }
 
 /// The script's allow-list, anchored at both ends of the whole string (`$` = the very end):
-/// `([A-Z0-9_]+_IMPL|NOEVIA_FEATURE_[A-Z0-9_]+|LAYA_LOAD_ADVISOR|MODEL_AUTOCONFIG|GGUF_PARSER|
-/// COWORK_CODE_NET_ADDR|COWORK_VERSION|DIARY_VERSION|MODEL_MANAGER_VERSION)`.
+/// `([A-Z0-9_]+_IMPL|NOEVIA_FEATURE_[A-Z0-9_]+|DECISION_LOAD_ADVISOR|LAYA_LOAD_ADVISOR|MODEL_AUTOCONFIG|
+/// GGUF_PARSER|COWORK_CODE_NET_ADDR|COWORK_VERSION|DIARY_VERSION|MODEL_MANAGER_VERSION)`
+/// (`LAYA_LOAD_ADVISOR` is the old alias of `DECISION_LOAD_ADVISOR`).
 pub fn allowed(key: &[u8]) -> bool {
-    const EXACT: [&[u8]; 7] = [
+    const EXACT: [&[u8]; 8] = [
+        b"DECISION_LOAD_ADVISOR",
         b"LAYA_LOAD_ADVISOR",
         b"MODEL_AUTOCONFIG",
         b"GGUF_PARSER",

@@ -18,8 +18,7 @@
 //!   messages) are this program's own lines;
 //! - `mktemp -d` and `install -d -m 0750 -o 0 -g 1006` are done in-process (same name pattern and modes);
 //! - the throwaway tokens come from /dev/urandom directly (same 48 lowercase hex characters); without a readable
-//!   /dev/urandom bash stops before any docker call, while this falls back to a clock-and-pid pattern (the candidate
-//!   has no network, so the tokens only need to be throwaway);
+//!   /dev/urandom both stop with exit 1 before any docker call (this program with its own line);
 //! - the container name carries this process's id, as the script's carries the shell's;
 //! - `grep -i` folds ASCII only (GNU grep in a UTF-8 locale also folds e.g. U+017F into `s`), and a NUL byte in the
 //!   container log never ends a line here;
@@ -380,8 +379,8 @@ pub trait Host {
     /// `date +%s`.
     fn now(&mut self) -> i64;
     fn sleep(&mut self, secs: u64);
-    /// 24 random bytes as 48 lowercase hex characters.
-    fn token(&mut self) -> Vec<u8>;
+    /// 24 random bytes as 48 lowercase hex characters; `None` without a readable /dev/urandom.
+    fn token(&mut self) -> Option<Vec<u8>>;
     /// `mktemp -d`: Err is the stderr line.
     fn mktemp_dir(&mut self) -> Result<Vec<u8>, Vec<u8>>;
     /// `install -d -m 0750 -o 0 -g 1006 DIR`: Err is the stderr line.
@@ -429,8 +428,11 @@ pub fn program(args: &[Vec<u8>], env: &Env, host: &mut dyn Host) -> u8 {
         }
     };
     let name = container_name(&plan.sha, host.pid());
-    let diary_token = host.token();
-    let ui_token = host.token();
+    // Before the trap is set, as in the script: no clean-up call, nothing was started.
+    let (Some(diary_token), Some(ui_token)) = (host.token(), host.token()) else {
+        host.err(b"candidate-boot: /dev/urandom is not readable\n");
+        return 1;
+    };
     let with_egress = !plan.egress_image.is_empty();
     let egress_name = [name.as_slice(), b"-egress"].concat();
     let net_name = [name.as_slice(), b"-net"].concat();
@@ -675,23 +677,12 @@ fn shell_status(s: ExitStatus) -> i32 {
     s.code().unwrap_or_else(|| 128 + s.signal().unwrap_or(0))
 }
 
-fn random_bytes(n: usize) -> Vec<u8> {
+fn random_bytes(n: usize) -> Option<Vec<u8>> {
     let mut buf = vec![0u8; n];
-    if std::fs::File::open("/dev/urandom")
+    std::fs::File::open("/dev/urandom")
         .and_then(|mut f| f.read_exact(&mut buf))
-        .is_err()
-    {
-        // No /dev/urandom: the clock and the pid still make a token nobody can guess before the run.
-        let seed = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0)
-            ^ u128::from(std::process::id());
-        for (i, b) in buf.iter_mut().enumerate() {
-            *b = (seed >> ((i % 16) * 8)) as u8;
-        }
-    }
-    buf
+        .ok()?;
+    Some(buf)
 }
 
 impl Host for CliHost {
@@ -759,18 +750,23 @@ impl Host for CliHost {
         std::thread::sleep(std::time::Duration::from_secs(secs));
     }
 
-    fn token(&mut self) -> Vec<u8> {
-        random_bytes(24)
-            .iter()
-            .flat_map(|b| format!("{b:02x}").into_bytes())
-            .collect()
+    fn token(&mut self) -> Option<Vec<u8>> {
+        Some(
+            random_bytes(24)?
+                .iter()
+                .flat_map(|b| format!("{b:02x}").into_bytes())
+                .collect(),
+        )
     }
 
     fn mktemp_dir(&mut self) -> Result<Vec<u8>, Vec<u8>> {
         const ALNUM: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
         let mut last = None;
         for _ in 0..100 {
-            let suffix: Vec<u8> = random_bytes(10)
+            let Some(random) = random_bytes(10) else {
+                return Err(b"candidate-boot: mktemp: /dev/urandom is not readable\n".to_vec());
+            };
+            let suffix: Vec<u8> = random
                 .iter()
                 .map(|b| {
                     ALNUM

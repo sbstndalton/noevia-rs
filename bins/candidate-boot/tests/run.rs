@@ -29,6 +29,7 @@ struct Fake {
     tokens: u32,
     install_fails: bool,
     mktemp_fails: bool,
+    no_random: bool,
     removed: Vec<Vec<u8>>,
 }
 
@@ -77,9 +78,12 @@ impl Host for Fake {
         self.sleeps.push(secs);
         self.clock += secs as i64;
     }
-    fn token(&mut self) -> Vec<u8> {
+    fn token(&mut self) -> Option<Vec<u8>> {
+        if self.no_random {
+            return None;
+        }
         self.tokens += 1;
-        format!("{:048x}", self.tokens).into_bytes()
+        Some(format!("{:048x}", self.tokens).into_bytes())
     }
     fn mktemp_dir(&mut self) -> Result<Vec<u8>, Vec<u8>> {
         if self.mktemp_fails {
@@ -407,6 +411,20 @@ fn failing_steps_hand_back_their_status() {
     assert_eq!(program(&args(&[SHA]), &egress("0"), &mut f), 1);
     assert!(f.removed.is_empty());
     assert_eq!(lines(&f).len(), 3);
+}
+
+#[test]
+fn without_a_random_source_nothing_is_started() {
+    // The script's tokens are made before its trap: exit 1, no docker call, no clean-up (noevia#2931 item 4).
+    for env in [off("0"), egress("0")] {
+        let mut f = fake();
+        f.no_random = true;
+        assert_eq!(program(&args(&[SHA]), &env, &mut f), 1);
+        assert!(lines(&f).is_empty(), "{:?}", lines(&f));
+        assert!(f.removed.is_empty());
+        assert!(f.stdout.is_empty());
+        assert_eq!(f.stderr, b"candidate-boot: /dev/urandom is not readable\n");
+    }
 }
 
 #[test]
