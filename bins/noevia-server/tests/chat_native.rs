@@ -264,8 +264,13 @@ const REGISTRY_CASES: &[(&str, &str)] = &[
     ("tool_approved", "approve"),
     ("tool_declined", "deny"),
     ("edit_approved", "approve_all"),
-    // The client leaves when the card shows: the question is withdrawn (#679), a late answer finds nothing.
+    // The client leaves when the card shows: the question stays open (#2936); declined from another tab, the
+    // turn ends as recorded (stopped, nothing run), and a second answer finds nothing.
     ("approval_left", "leave"),
+    // #2936, #2490: approved from another tab after the client left, the one call runs and is kept.
+    ("approval_left", "leave_approve"),
+    // #2936: the same text sent again in that chat after the client left: the old card's late approval runs nothing.
+    ("approval_left", "leave_resent"),
     // #2446: approve_all on the coworker page save's once card approves that call only, no grant is stored.
     ("page_save_approved", "approve_all"),
 ];
@@ -1088,8 +1093,14 @@ impl Approvals for TestApprovals {
         let stub = sc.stub("awaitApproval").unwrap_or(JValue::Null);
         if stub.get("left") == &JValue::Bool(true) || stub.get("answer").as_str() == Some("aborted")
         {
+            // #2936: the turn now waits on after its client left; nobody answers this card, so it times out
+            // (the turn then ends as stopped, as recorded).
             sc.leaving.leave.notify_one();
-            return Box::pin(std::future::pending());
+            let leaving = Arc::clone(&sc.leaving);
+            return Box::pin(async move {
+                leaving.wait_gone().await;
+                "timeout".to_string()
+            });
         }
         // A policy that changes while the card is open (`input.policy[tool]: [before, after]`).
         if let JValue::Obj(policy) = sc.case.get("input").get("policy").clone() {
@@ -1262,7 +1273,7 @@ async fn chat(
                 if event.get("type").as_str() == Some("tool_pending")
                     && !decided.iter().any(|(d, _)| *d == id)
                 {
-                    let status = if decision == "leave" {
+                    let status = if decision.starts_with("leave") {
                         leaving.leave.notify_one();
                         0
                     } else {
@@ -1656,7 +1667,7 @@ async fn run_case(
     if let Some(decision) = decide {
         let cards = arr(case.get("approvals")).len();
         if decided.len() != cards
-            || (decision != "leave" && decided.iter().any(|(_, status)| *status != 200))
+            || (!decision.starts_with("leave") && decided.iter().any(|(_, status)| *status != 200))
         {
             return Err(format!(
                 "{decision}: the cards answered {decided:?}, recorded {cards}"
@@ -1683,6 +1694,21 @@ async fn run_case(
                     "approve_all on card {}: a grant is held",
                     js::stringify(&card)
                 ));
+            }
+        }
+        if decision == "leave_approve" {
+            return approved_after_leaving(&f, &script, &decided, chat_id.as_deref()).await;
+        }
+        if decision == "leave_resent" {
+            return approved_after_resend(&f, &script, &decided, chat_id.as_deref()).await;
+        }
+        // #2936: the card a leaving client had open is still answerable (from another tab).
+        if decision == "leave" {
+            for (id, _) in &decided {
+                let late = decide_card(&f, id, "deny").await;
+                if late != 200 {
+                    return Err(format!("{id}: the card left open answered {late}"));
+                }
             }
         }
         // An answered card's question is gone: a second answer finds nothing (404).
@@ -1915,6 +1941,188 @@ async fn run_case(
                 "the kept reply:\n front: {got:?}\n node:  {want:?}"
             ));
         }
+    }
+    Ok(())
+}
+
+/// #2936, #2490: the client left while the card was open, and another tab approves it: the turn runs that one
+/// call (the card's own target check, then the tool), keeps the reply with its result, and asks the model nothing
+/// more. The card's content was listed for the other tab while it waited.
+async fn approved_after_leaving(
+    f: &Front,
+    script: &Shared,
+    decided: &[(String, u16)],
+    chat: Option<&str>,
+) -> Result<(), String> {
+    const RESULT: &str = "QA drive_trash_file result: synthetic-file.txt (1 KB)";
+    let chat = chat.ok_or("no chat")?;
+    let [(id, _)] = decided else {
+        return Err(format!("cards: {decided:?}"));
+    };
+    let open = f
+        .approvals
+        .open_in(&f.user, chat)
+        .map_err(|e| format!("{e:?}"))?;
+    let card = open
+        .first()
+        .and_then(|q| q.card.clone())
+        .unwrap_or_default();
+    if open.len() != 1
+        || card["name"] != "drive_trash_file"
+        || card["target"] != "QA file qa-file-14 (id qa-file-14)"
+    {
+        return Err(format!("listed for the other tab: {open:?}"));
+    }
+    {
+        let mut sc = script.lock().unwrap();
+        let args = "{\"fileId\":\"qa-file-14\"}";
+        sc.bridge.push(js::obj([
+            ("op", js::s("target")),
+            ("name", js::s("drive_trash_file")),
+            ("args", js::s(args)),
+            (
+                "found",
+                js::obj([
+                    ("target", js::s("QA file qa-file-14 (id qa-file-14)")),
+                    ("kind", js::s("drive")),
+                ]),
+            ),
+        ]));
+        sc.bridge.push(js::obj([
+            ("op", js::s("execute")),
+            ("name", js::s("drive_trash_file")),
+            ("args", js::s(args)),
+            ("text", js::s(RESULT)),
+            ("failed", JValue::Bool(false)),
+        ]));
+    }
+    let status = decide_card(f, id, "approve").await;
+    if status != 200 {
+        return Err(format!("approved from another tab: {status}"));
+    }
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    let kept = loop {
+        let now = server_projects::transcript::read(&f.data, &f.user, chat)
+            .map_err(|e| format!("{e:?}"))?;
+        let last = arr(&now.history).last().cloned().unwrap_or(JValue::Null);
+        if last.get("role").as_str() == Some("assistant") || tokio::time::Instant::now() >= deadline
+        {
+            break last;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    let call = arr(kept.get("toolCalls"))
+        .first()
+        .cloned()
+        .unwrap_or(JValue::Null);
+    if call.get("result").as_str() != Some(RESULT) || call.get("status").as_str() != Some("done") {
+        return Err(format!("the kept reply: {}", js::stringify(&kept)));
+    }
+    {
+        let sc = script.lock().unwrap();
+        if sc.executions != ["drive_trash_file"] || !sc.errors.is_empty() || !sc.bridge.is_empty() {
+            return Err(format!(
+                "ran {:?}, errors {:?}, left over {:?}",
+                sc.executions,
+                sc.errors,
+                texts(&sc.bridge, "", (0.0, 0.0))
+            ));
+        }
+        if sc.engine_bodies.len() != 1 {
+            return Err(format!(
+                "{} model rounds: the turn asked the model again",
+                sc.engine_bodies.len()
+            ));
+        }
+        if !f
+            .approvals
+            .open_in(&f.user, chat)
+            .map_err(|e| format!("{e:?}"))?
+            .is_empty()
+        {
+            return Err("the card is still listed".into());
+        }
+    }
+    if decide_card(f, id, "approve").await != 404 {
+        return Err("answered twice".into());
+    }
+    Ok(())
+}
+
+/// #2936: the client left while the card was open, and the same text was then sent again in that chat (a newer
+/// turn): approving the old card from another tab answers 200 but runs nothing (the old turn records its call as
+/// stopped, as for a left card), since the transcript no longer ends where the old turn started.
+async fn approved_after_resend(
+    f: &Front,
+    script: &Shared,
+    decided: &[(String, u16)],
+    chat: Option<&str>,
+) -> Result<(), String> {
+    let chat = chat.ok_or("no chat")?;
+    let [(id, _)] = decided else {
+        return Err(format!("cards: {decided:?}"));
+    };
+    let before =
+        server_projects::transcript::read(&f.data, &f.user, chat).map_err(|e| format!("{e:?}"))?;
+    let mut history = arr(&before.history);
+    let last = history.last().cloned().unwrap_or(JValue::Null);
+    if last.get("role").as_str() != Some("user") {
+        return Err(format!(
+            "the transcript before: {}",
+            js::stringify(&before.history)
+        ));
+    }
+    history.push(last.clone());
+    server_projects::transcript::write(
+        &f.data,
+        &f.user,
+        chat,
+        &history,
+        &server_projects::transcript::Base::Any,
+        None,
+    )
+    .map_err(|e| format!("{e:?}"))?;
+    let status = decide_card(f, id, "approve").await;
+    if status != 200 {
+        return Err(format!("approved from another tab: {status}"));
+    }
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while !f
+        .approvals
+        .open_in(&f.user, chat)
+        .map_err(|e| format!("{e:?}"))?
+        .is_empty()
+        && tokio::time::Instant::now() < deadline
+    {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    // The old turn ends as recorded for a left card (stopped, its call not run); only that record is added.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    let now = loop {
+        let now = server_projects::transcript::read(&f.data, &f.user, chat)
+            .map_err(|e| format!("{e:?}"))?;
+        if arr(&now.history).len() > history.len() || tokio::time::Instant::now() >= deadline {
+            break arr(&now.history);
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    let call = now
+        .last()
+        .map(|kept| arr(kept.get("toolCalls")))
+        .and_then(|calls| calls.first().cloned())
+        .unwrap_or(JValue::Null);
+    if now.len() != history.len() + 1
+        || now.get(..history.len()) != Some(history.as_slice())
+        || call.get("status").as_str() != Some("stopped")
+    {
+        return Err(format!(
+            "the transcript after: {}",
+            js::stringify(&JValue::Arr(now))
+        ));
+    }
+    let sc = script.lock().unwrap();
+    if !sc.executions.is_empty() || !sc.errors.is_empty() {
+        return Err(format!("ran {:?}, errors {:?}", sc.executions, sc.errors));
     }
     Ok(())
 }

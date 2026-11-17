@@ -176,12 +176,17 @@ async fn list(app: &Arc<App>, req: Request<Body>, path: String) -> Response<Body
     let pending: Vec<serde_json::Value> = open
         .into_iter()
         .map(|q| {
-            serde_json::json!({
+            let mut v = serde_json::json!({
                 "id": q.id,
                 "kind": q.kind.name(),
                 "once": q.once,
                 "expiresInMs": u64::try_from(q.expires_in.as_millis()).unwrap_or(u64::MAX),
-            })
+            });
+            // #2936, #2490: what the card shows, so this tab can show it again and answer it.
+            if let (Some(card), Some(fields)) = (q.card, v.as_object_mut()) {
+                fields.insert("card".into(), card);
+            }
+            v
         })
         .collect();
     reply::json(
