@@ -32,7 +32,7 @@ use std::sync::Arc;
 pub const PATH: &str = "/api/auto-roles";
 pub const SNAPSHOT_FILE: &str = "auto-roles-snapshot.json";
 pub const SNAPSHOT_KIND: &str = "auto-roles";
-const FILE: &str = "auto-roles.json";
+pub(crate) const FILE: &str = "auto-roles.json";
 /// core auto-roles-check.cjs `LABELS`, in its key order.
 const ROLES: [&str; 5] = ["fast", "smart", "vision", "code", "creative"];
 

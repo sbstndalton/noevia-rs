@@ -4,6 +4,11 @@
 //! are compared with core's `prepared` frame and one line says whether they are the same. Nothing
 //! uses them: the turn runs from core's frame as before, and the shadow never delays it (it runs on
 //! a blocking thread after the turn has started, at most [`MAX_RUNNING`] at a time, the rest skipped).
+//! Its memory and time are bounded: a turn whose account has a file over [`MAX_FILE_BYTES`] is
+//! skipped (`skip size`) before any file is read, and a shadow not done within [`DEADLINE`] is
+//! reported as `failed deadline` (its thread keeps its place among the [`MAX_RUNNING`] until it
+//! ends, so a stuck one is never joined by more than one other). A shadow that panics is reported
+//! as `failed panic`.
 //!
 //! The line holds no text of the turn: `chat prepare shadow: match`, `skip <reason>`,
 //! `failed <reason>` or `diff field=<f> message=<i> unit=<u> ours=<n> core=<n>`, `f` one of `messages`,
@@ -18,6 +23,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
 use bytes::Bytes;
 use chat_prepare::shadow::{compare, Catalogue, Settings, ShadowTurn, Verdict};
@@ -33,6 +39,12 @@ const HISTORY_CAP: usize = 1000;
 /// Shadows running at once; one more is skipped (`skip busy`).
 pub const MAX_RUNNING: usize = 2;
 static RUNNING: AtomicUsize = AtomicUsize::new(0);
+/// The largest account file a shadow reads; a turn of an account with a larger one is skipped
+/// (`skip size`). Core's own stores stay far below it (settings, instructions, memory, the
+/// project and chat lists), so a larger file is damage or abuse, not a turn to compare.
+pub const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
+/// How long one shadow may take before it is reported as `failed deadline`.
+pub const DEADLINE: Duration = Duration::from_secs(30);
 
 /// Which accounts' turns are prepared in shadow.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -110,7 +122,7 @@ pub(crate) fn spawn(app: Arc<App>, user_dir: PathBuf, body: Bytes, frame: JValue
     // What native preparation would answer a Manual turn with: the front's own copy, at hand-off.
     let last_loaded = app.config.maint.last_loaded();
     drop(tokio::spawn(async move {
-        let _ = tokio::task::spawn_blocking(move || {
+        let work = tokio::task::spawn_blocking(move || {
             // allToolboxes(), as the front's catalogue stands (None: not current).
             let tools = quiet_tools(&app);
             // index.cjs: chatFramingEnabled() and brainContext.enabled() (brainContext and chatFraming).
@@ -132,10 +144,62 @@ pub(crate) fn spawn(app: Arc<App>, user_dir: PathBuf, body: Bytes, frame: JValue
             };
             let verdict = run(&user_dir, &body, &frame, facts);
             drop(slot);
-            eprintln!("chat prepare shadow: {}", verdict.line());
-        })
-        .await;
+            verdict
+        });
+        eprintln!(
+            "chat prepare shadow: {}",
+            outcome(work, DEADLINE).await.line()
+        );
     }));
+}
+
+/// The one verdict of a shadow: its own, `failed panic` when its thread panicked (or was never
+/// run), `failed deadline` when it is not done in `deadline` (the thread is left to end by itself;
+/// what it finds then is dropped).
+async fn outcome(work: tokio::task::JoinHandle<Verdict>, deadline: Duration) -> Verdict {
+    match tokio::time::timeout(deadline, work).await {
+        Ok(Ok(verdict)) => verdict,
+        Ok(Err(_)) => Verdict::Failed("panic"),
+        Err(_) => Verdict::Failed("deadline"),
+    }
+}
+
+/// The account files one shadow reads (`project`: the turn names a project, so the project list
+/// is read too).
+fn account_files(project: bool) -> impl Iterator<Item = &'static str> {
+    [
+        "account-instructions.json",
+        "account-memory.json",
+        server_projects::chats::FREE_CHATS_FILE,
+        crate::auto_roles_routes::FILE,
+    ]
+    .into_iter()
+    .chain(project.then_some(server_projects::store::PROJECTS_FILE))
+}
+
+/// Whether one of `files` in `user_dir` is larger than `cap` (a missing or unreadable one is not:
+/// its read says so itself).
+fn over_cap(user_dir: &Path, files: impl Iterator<Item = &'static str>, cap: u64) -> bool {
+    files
+        .into_iter()
+        .any(|name| std::fs::metadata(user_dir.join(name)).is_ok_and(|m| m.len() > cap))
+}
+
+/// The file's bytes, never more than `cap` + 1 of them read (an error: missing, unreadable, or
+/// longer than `cap`, as when it grew after [`over_cap`] looked).
+fn read_capped(path: &Path, cap: u64) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?
+        .take(cap.saturating_add(1))
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > cap {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "over the cap",
+        ));
+    }
+    Ok(bytes)
 }
 
 /// The catalogue as the turn's tool questions read it; a build without the front's MCP discovery
@@ -310,8 +374,14 @@ pub struct Facts<'a> {
     pub last_loaded: Option<&'a str>,
 }
 
-/// One shadow preparation: the account's files read as core reads them.
+/// One shadow preparation: the account's files read as core reads them, none over
+/// [`MAX_FILE_BYTES`].
 pub fn run(user_dir: &Path, body: &[u8], frame: &JValue, facts: Facts<'_>) -> Verdict {
+    run_capped(user_dir, body, frame, facts, MAX_FILE_BYTES)
+}
+
+/// [`run`] with the file cap given.
+fn run_capped(user_dir: &Path, body: &[u8], frame: &JValue, facts: Facts<'_>, cap: u64) -> Verdict {
     let Facts {
         time_zone,
         flags,
@@ -326,12 +396,20 @@ pub fn run(user_dir: &Path, body: &[u8], frame: &JValue, facts: Facts<'_>) -> Ve
     else {
         return Verdict::Skip("body");
     };
-    let read = |name: &str| std::fs::read(user_dir.join(name)).ok();
+    if over_cap(
+        user_dir,
+        account_files(body.get("projectId").as_str().is_some()),
+        cap,
+    ) {
+        return Verdict::Skip("size");
+    }
+    let read = |name: &str| read_capped(&user_dir.join(name), cap).ok();
     let instructions = read("account-instructions.json");
     let memory = read("account-memory.json");
     // freeChats(): the list as stored (read as core reads a JSON file); no file is the empty list,
     // an unreadable one `None` (the shadow then skips a turn with chat framing on).
-    let free_chats = match std::fs::read(user_dir.join(server_projects::chats::FREE_CHATS_FILE)) {
+    let free_chats = match read_capped(&user_dir.join(server_projects::chats::FREE_CHATS_FILE), cap)
+    {
         Ok(bytes) => chat_prepare::js::parse_file(&bytes),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(JValue::Arr(Vec::new())),
         Err(_) => None,
@@ -567,6 +645,82 @@ mod tests {
             Verdict::Skip("body")
         );
         assert_eq!(run(&dir, b"{}", &frame, unknown), Verdict::Skip("frame"));
+    }
+
+    /// noevia#2980: no file of the account is read when one of those the shadow would read is over
+    /// the cap; the project list only counts for a turn that names a project.
+    #[test]
+    fn an_account_file_over_the_cap_is_skipped_before_any_read() {
+        let frame = JValue::Null;
+        let unknown = Facts {
+            time_zone: "UTC",
+            flags: Flags::default(),
+            tools: None,
+            settings: None,
+            last_loaded: None,
+        };
+        for name in account_files(false) {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join(name), vec![b' '; 65]).unwrap();
+            assert_eq!(
+                run_capped(dir.path(), b"{}", &frame, unknown, 64),
+                Verdict::Skip("size"),
+                "{name}"
+            );
+            // At the cap it is read as before (this frame is then the reason).
+            assert_eq!(
+                run_capped(dir.path(), b"{}", &frame, unknown, 65),
+                Verdict::Skip("frame"),
+                "{name}"
+            );
+        }
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join(server_projects::store::PROJECTS_FILE),
+            vec![b' '; 65],
+        )
+        .unwrap();
+        assert_eq!(
+            run_capped(dir.path(), b"{}", &frame, unknown, 64),
+            Verdict::Skip("frame"),
+            "a free chat reads no project list"
+        );
+        assert_eq!(
+            run_capped(
+                dir.path(),
+                br#"{"projectId":"qa-project"}"#,
+                &frame,
+                unknown,
+                64
+            ),
+            Verdict::Skip("size")
+        );
+        // A file that grew after the size was looked at is not read past the cap either.
+        let path = dir.path().join("account-memory.json");
+        std::fs::write(&path, vec![b' '; 65]).unwrap();
+        assert!(read_capped(&path, 64).is_err());
+        assert_eq!(read_capped(&path, 65).unwrap().len(), 65);
+    }
+
+    /// noevia#2980: a shadow that panics, and one that is not done in time, each leave their own
+    /// verdict line; one that ends in time leaves its own.
+    #[tokio::test]
+    async fn a_panicked_and_a_late_shadow_are_each_reported() {
+        let ok = tokio::task::spawn_blocking(|| Verdict::Match);
+        assert_eq!(outcome(ok, Duration::from_secs(5)).await, Verdict::Match);
+        let panicked = tokio::task::spawn_blocking(|| -> Verdict { panic!("qa shadow panic") });
+        let verdict = outcome(panicked, Duration::from_secs(5)).await;
+        assert_eq!(verdict, Verdict::Failed("panic"));
+        assert_eq!(verdict.line(), "failed panic");
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let late = tokio::task::spawn_blocking(move || {
+            let _ = held.recv();
+            Verdict::Match
+        });
+        let verdict = outcome(late, Duration::from_millis(50)).await;
+        assert_eq!(verdict, Verdict::Failed("deadline"));
+        assert_eq!(verdict.line(), "failed deadline");
+        drop(release);
     }
 
     /// Recorded free-chat hand-offs (crates/chat-prepare's node-shadow.v1.json) prepared from the files
