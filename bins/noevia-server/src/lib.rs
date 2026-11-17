@@ -24,10 +24,10 @@ pub mod chat_edge;
 #[cfg(feature = "rust-storage-reads")]
 pub mod chat_facts_native;
 pub mod chat_framing_suggest;
+pub mod chat_machine;
 pub mod chat_mirror;
 pub mod chat_native;
 pub mod chat_prepare_shadow;
-pub mod chat_machine;
 pub mod chat_provider;
 pub mod chat_turn;
 pub mod chat_wire;
