@@ -1236,6 +1236,14 @@ async fn approvals_op(
                     ),
                 };
             }
+            // Native revocation: the registry is the only executor, so Node's grant/redeem is refused
+            // (a Node-redeemed grant could otherwise outlive a completed revoke).
+            if op != "revoke" && app.config.approval_revocation.is_native() {
+                return reply(
+                    StatusCode::OK,
+                    &json!({"granted": false, "redeemed": false, "code": "APPROVAL_NATIVE"}),
+                );
+            }
             // Re-review 689d17a P1-2: a caller that does not name the redeem protocol (a Core from
             // before tickets, which would read a ticketed answer as plain approval) gets no grant.
             if text("protocol").ok().flatten().as_deref()

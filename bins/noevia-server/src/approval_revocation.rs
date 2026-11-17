@@ -15,7 +15,7 @@ pub struct Revoker {
     base: String,
     token: Option<HeaderValue>,
     cleanup: Arc<Semaphore>,
-    /// NOEVIA_RUST_APPROVAL_REVOKE: this front's registry is the only executor, so there is no Node epoch to advance.
+    /// NOEVIA_RUST_APPROVAL_REVOKE: this front's registry is the only executor for deletes; Node's grant/redeem is refused.
     native: bool,
 }
 impl std::fmt::Debug for Revoker {
@@ -52,8 +52,14 @@ impl Revoker {
         self.native = on;
         self
     }
-    pub async fn ack(&self, user: &str, chat: Option<&str>) -> Result<(), Pending> {
-        if self.native {
+    /// True when this front's registry owns revocation, so Node's approval executor is refused.
+    pub fn is_native(&self) -> bool {
+        self.native
+    }
+    /// `delete` fences (chat/project deletes) are fully owned by the native registry; an invalidation
+    /// fence is never acknowledged natively and goes to Node like the unset case.
+    pub async fn ack(&self, user: &str, chat: Option<&str>, delete: bool) -> Result<(), Pending> {
+        if self.native && delete {
             return Ok(());
         }
         let client = self.client.as_ref().ok_or(Pending)?;
@@ -95,10 +101,18 @@ impl Revoker {
 impl crate::App {
     /// Only the requested scope gates completion. Its generation is captured before the await;
     /// a concurrent newer invalidation cannot be retired by this acknowledgement.
-    async fn target_approval_fence(&self, user: &str, chat: Option<&str>) -> Result<(), Pending> {
+    async fn target_approval_fence(
+        &self,
+        user: &str,
+        chat: Option<&str>,
+        delete: bool,
+    ) -> Result<(), Pending> {
         tokio::time::timeout(Duration::from_secs(2), async {
             let cover = self.approvals.covering_fence().map_err(|_| Pending)?;
-            self.config.approval_revocation.ack(user, chat).await?;
+            self.config
+                .approval_revocation
+                .ack(user, chat, delete)
+                .await?;
             self.approvals
                 .acknowledge_through(user, chat, cover.through)
                 .map_err(|_| Pending)
@@ -122,7 +136,7 @@ impl crate::App {
                     return;
                 };
                 for (user, chat) in cover.chats {
-                    if revoker.ack(&user, Some(&chat)).await.is_ok() {
+                    if revoker.ack(&user, Some(&chat), false).await.is_ok() {
                         let _ = registry.acknowledge_through(&user, Some(&chat), cover.through);
                     }
                 }
@@ -139,7 +153,7 @@ impl crate::App {
     ) -> Result<(), Pending> {
         tokio::time::timeout(Duration::from_secs(2), async {
             while generation.is_some() {
-                self.target_approval_fence(user, Some(chat)).await?;
+                self.target_approval_fence(user, Some(chat), false).await?;
                 generation = self
                     .approvals
                     .pending_invalidation(user, chat)
@@ -155,7 +169,7 @@ impl crate::App {
 
     pub async fn revoke_approvals(&self, user: &str, chat: &str) -> Result<bool, Pending> {
         let revoked = self.approvals.revoke(user, chat);
-        self.target_approval_fence(user, Some(chat)).await?;
+        self.target_approval_fence(user, Some(chat), true).await?;
         self.drain_approval_invalidations();
         Ok(revoked)
     }
@@ -165,7 +179,7 @@ impl crate::App {
         project: &str,
     ) -> Result<usize, Pending> {
         let revoked = self.approvals.revoke_project(user, project);
-        self.target_approval_fence(user, None).await?;
+        self.target_approval_fence(user, None, true).await?;
         self.drain_approval_invalidations();
         Ok(revoked)
     }

@@ -125,6 +125,23 @@ pub async fn front_with_node(reachable: bool) -> Front {
     .await
 }
 pub async fn front_with_upstream(upstream: String, node: Arc<Node>) -> Front {
+    front_with_env(upstream, node, &[]).await
+}
+/// A front with the native approval-revocation switch set (Node stays reachable to prove it is not used).
+pub async fn front_native() -> Front {
+    let (node_addr, node) = node().await;
+    front_with_env(
+        format!("http://{node_addr}"),
+        node,
+        &[("NOEVIA_RUST_APPROVAL_REVOKE", "1")],
+    )
+    .await
+}
+pub async fn front_with_env(
+    upstream: String,
+    node: Arc<Node>,
+    extra: &[(&'static str, &str)],
+) -> Front {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().to_path_buf();
     let c = Connection::open(server_store::db_path(&data)).unwrap();
@@ -145,6 +162,9 @@ pub async fn front_with_upstream(upstream: String, node: Arc<Node>) -> Front {
     env.insert("NOEVIA_FEATURE_NATIVE_CLIENT_AUTH", "true".into());
     env.insert("TRUST_PROXY", "true".into());
     env.insert("NOEVIA_PROJECT_STORE_TOKEN", STORE_TOKEN.into());
+    for (k, v) in extra {
+        env.insert(k, (*v).to_owned());
+    }
     let mut app = noevia_server::App::new(Config::from_lookup(|k| env.get(k).cloned()).unwrap());
     Arc::get_mut(&mut app).unwrap().storage_child =
         Some(env!("CARGO_BIN_EXE_noevia-server").into());

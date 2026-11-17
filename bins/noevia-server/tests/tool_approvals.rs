@@ -976,3 +976,75 @@ async fn the_open_question_read_is_the_owners_and_refuses_before_reading() {
         (200, json!({"cancelled":true}))
     );
 }
+
+#[tokio::test]
+async fn native_revocation_refuses_nodes_grant_and_redeem_so_no_write_follows_a_revoke() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let f = front_native().await;
+    let b = f.binding("qa-one", "space:free").await;
+    let extra = json!({"chat":"qa-one","scope":"space:free","binding":b});
+    assert_eq!(f.open("ap-native", "write", extra).await.0, 200);
+    assert_eq!(
+        f.decide("ap-native", r#"{"decision":"approve_all"}"#)
+            .await
+            .0,
+        200
+    );
+    // The grant exists in the registry, but Node's check and redeem get nothing: no ticket to hold open.
+    for (op, extra) in [("granted", json!({})), ("redeem", json!({"ticket":"t-1"}))] {
+        let mut payload = json!({"user":f.user,"chat":"qa-one","scope":"space:free","binding":b,"protocol":PROTOCOL});
+        payload
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        let (status, answer) = f.op(&format!("approvals/{op}"), payload).await;
+        assert_eq!(status, 200, "{answer}");
+        assert_eq!(answer["code"], json!("APPROVAL_NATIVE"), "{answer}");
+        assert_ne!(answer["granted"], json!(true), "{answer}");
+        assert_ne!(answer["redeemed"], json!(true), "{answer}");
+    }
+    // Revocation completes without Node, and a write-path check after it is still refused.
+    let (status, answer) = f
+        .op("approvals/revoke", json!({"user":f.user,"chat":"qa-one"}))
+        .await;
+    assert_eq!(
+        (status, &answer["revoked"]),
+        (200, &json!(true)),
+        "{answer}"
+    );
+    assert!(!f.granted("qa-one", "space:free", &b).await);
+    assert_eq!(f.node.calls.load(SeqCst), 0, "Node was never consulted");
+}
+
+#[tokio::test]
+async fn native_ack_covers_only_delete_fences_and_forwards_invalidations() {
+    // A peer nothing listens on: only a fence the registry fully owns may complete.
+    let dead = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", dead.local_addr().unwrap());
+    drop(dead);
+    let revoker = noevia_server::approval_revocation::Revoker::new(base, Some("synthetic".into()))
+        .native(true);
+    assert!(revoker.ack("qa-owner", Some("qa-c1"), true).await.is_ok());
+    assert!(revoker.ack("qa-owner", None, true).await.is_ok());
+    assert!(
+        revoker.ack("qa-owner", Some("qa-c1"), false).await.is_err(),
+        "an invalidation fence must not be acknowledged natively"
+    );
+}
+
+#[tokio::test]
+async fn native_invalidation_fence_is_forwarded_to_node_and_a_delete_fence_is_not() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let (addr, node) = node().await;
+    let revoker = noevia_server::approval_revocation::Revoker::new(
+        format!("http://{addr}"),
+        Some(STORE_TOKEN.into()),
+    )
+    .native(true);
+    assert!(revoker.ack("qa-owner", Some("qa-c1"), true).await.is_ok());
+    assert_eq!(node.calls.load(SeqCst), 0);
+    assert!(revoker.ack("qa-owner", Some("qa-c1"), false).await.is_ok());
+    assert_eq!(node.calls.load(SeqCst), 1, "invalidation goes to Node");
+    node.refuse.store(true, SeqCst);
+    assert!(revoker.ack("qa-owner", Some("qa-c1"), false).await.is_err());
+}
