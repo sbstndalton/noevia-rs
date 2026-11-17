@@ -73,6 +73,9 @@ pub enum Route {
     /// GET /api/chats/search?q= (#1450, `rust-chat-search`): the ids of the user's chats whose text
     /// holds the query (crates/server-projects `workspace::search`).
     ChatSearch,
+    /// GET /api/workspace/search?q= (sbstndalton/noevia#2953), only under NOEVIA_PROJECT_TEXT_SEARCH=1:
+    /// the user's project files whose text holds the query (crates/server-projects `file_search`).
+    FileSearch,
     /// GET /api/chats/{chatId}/export (#1471, `rust-chat-export`): one chat as a Markdown file
     /// (crates/server-projects `chat_download`, crates/server-export `single`).
     ChatExport {
@@ -506,6 +509,12 @@ pub async fn serve(
                 .browser
                 .refuses(parts.method.as_str(), &path)
                 .then_some(Route::BrowserRefused)
+        })
+        .or_else(|| {
+            (app.config.project_text_search
+                && parts.method == axum::http::Method::GET
+                && path == crate::routes::PROJECT_TEXT_SEARCH)
+                .then_some(Route::FileSearch)
         });
     let Some(route) = route else {
         return app
@@ -624,6 +633,7 @@ pub async fn serve(
         | Route::Retention
         | Route::Workspace
         | Route::ChatSearch
+        | Route::FileSearch
         | Route::ChatExport { .. }
         | Route::DeleteFreeChat { .. }
         | Route::DeleteChat { .. }
@@ -930,6 +940,7 @@ pub async fn serve(
             (Route::Retention, _) => retention::get(ctx),
             (Route::Workspace, _) => workspace::get(ctx),
             (Route::ChatSearch, _) => workspace::search(ctx, &search),
+            (Route::FileSearch, _) => server_projects::file_search::search(ctx, &search),
             (Route::ChatExport { chat }, _) => chat_export(ctx, &chat),
             (Route::MoveChat { chat }, Some(b)) => {
                 chat_move::post(ctx, &chat, &b.bytes, b.over, &start_id)

@@ -1234,6 +1234,14 @@ path = "/api/workspace"
 owner = "rust"
 methods = ["GET"]
 
+# sbstndalton/noevia#2953: the project file text search. Node never had this path, and with the
+# front's NOEVIA_PROJECT_TEXT_SEARCH unset it is answered like any path nobody names (Node's 404), so
+# the row is Node's; `1` makes the GET the front's (bins/noevia-server lib.rs, project_routes.rs,
+# crates/server-projects file_search.rs). Listed for the web client.
+[[route]]
+path = "/api/workspace/search"
+owner = "node"
+
 # Non-/api pages (M1). Node answers these before its static fallback, so they stay Node's.
 # sbstndalton/noevia#2190: the public pages and the device approval page are the front's
 # (bins/noevia-server public_pages.rs); Node refuses them (core rust-public-pages.cjs). The other

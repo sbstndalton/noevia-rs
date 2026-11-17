@@ -1265,6 +1265,15 @@ async fn answer(app: Arc<App>, conn: serve::Conn, req: Request<Body>) -> Respons
     {
         return chat_detach::serve(&app, req).await;
     }
+    // sbstndalton/noevia#2953: with NOEVIA_PROJECT_TEXT_SEARCH=1 the front answers
+    // GET /api/workspace/search (project_routes.rs); unset, it stays an unowned path, Node's.
+    if native.is_none()
+        && app.config.project_text_search
+        && req.method() == axum::http::Method::GET
+        && whatwg.as_deref().unwrap_or(&path) == routes::PROJECT_TEXT_SEARCH
+    {
+        native = Some(routes::Native::Projects);
+    }
     // Track R12: the front answers POST /api/admin/secrets/rotate (secrets_rotate_routes.rs, no
     // routes-file row); NOEVIA_RUST_SECRETS_ROTATE is retired, Node no longer rotates.
     #[cfg(feature = "rust-storage-reads")]
