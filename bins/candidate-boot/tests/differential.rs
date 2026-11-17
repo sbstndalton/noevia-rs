@@ -6,20 +6,33 @@
 //! container name's pid, the throwaway tokens and the key directory path are normalised after checking their form.
 //! Needs bash >= 4; without it the test says so and skips, except with CI or CANDIDATE_BOOT_ORACLE_REQUIRED=1 set,
 //! where it fails. CANDIDATE_BOOT_CASES sets the number of generated scenarios (default 200).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 
-const ORACLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/oracle/candidate-boot.sh");
+const ORACLE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/oracle/candidate-boot.sh"
+);
 const BIN: &str = env!("CARGO_BIN_EXE_candidate-boot");
 
 fn have_bash() -> bool {
-    let ok = Command::new("bash").arg("-c").arg("[ ${BASH_VERSINFO[0]} -ge 4 ]").status().is_ok_and(|s| s.success());
+    let ok = Command::new("bash")
+        .arg("-c")
+        .arg("[ ${BASH_VERSINFO[0]} -ge 4 ]")
+        .status()
+        .is_ok_and(|s| s.success());
     if !ok {
         assert!(
-            std::env::var_os("CI").is_none() && std::env::var_os("CANDIDATE_BOOT_ORACLE_REQUIRED").is_none(),
+            std::env::var_os("CI").is_none()
+                && std::env::var_os("CANDIDATE_BOOT_ORACLE_REQUIRED").is_none(),
             "the differential needs bash >= 4 on PATH"
         );
         eprintln!("skip - the differential needs bash >= 4 on PATH");
@@ -28,7 +41,10 @@ fn have_bash() -> bool {
 }
 
 fn is_root() -> bool {
-    Command::new("id").arg("-u").output().is_ok_and(|o| o.stdout.trim_ascii() == b"0")
+    Command::new("id")
+        .arg("-u")
+        .output()
+        .is_ok_and(|o| o.stdout.trim_ascii() == b"0")
 }
 
 // ── a deterministic generator (no dependency) ───────────────────────────────────────────────────
@@ -112,7 +128,10 @@ struct Case {
 
 impl Case {
     fn new(args: &[&str]) -> Self {
-        Case { args: args.iter().map(|s| s.to_string()).collect(), ..Case::default() }
+        Case {
+            args: args.iter().map(|s| s.to_string()).collect(),
+            ..Case::default()
+        }
     }
     fn env(mut self, k: &str, v: &str) -> Self {
         self.env.push((k.into(), v.into()));
@@ -140,8 +159,15 @@ fn replace_hex_after(text: &str, key: &str, len: usize, with: &str) -> String {
         let (head, tail) = rest.split_at(i + key.len());
         out.push_str(head);
         let hex: String = tail.chars().take_while(|c| c.is_ascii_hexdigit()).collect();
-        assert_eq!(hex.len(), len, "token after {key} is not {len} hex characters: {tail:.80}");
-        assert!(hex.chars().all(|c| !c.is_ascii_uppercase()), "token is not lowercase");
+        assert_eq!(
+            hex.len(),
+            len,
+            "token after {key} is not {len} hex characters: {tail:.80}"
+        );
+        assert!(
+            hex.chars().all(|c| !c.is_ascii_uppercase()),
+            "token is not lowercase"
+        );
         out.push_str(with);
         rest = &tail[hex.len()..];
     }
@@ -200,9 +226,19 @@ fn run_side(case: &Case, root: &Path, side: &str, fix: &Path, stub_dir: &Path) -
     } else {
         Command::new(BIN)
     };
-    let path = format!("{}:{}", stub_dir.display(), std::env::var("PATH").unwrap_or_default());
-    cmd.args(&case.args).env_clear().env("PATH", path).env("LC_ALL", "C").env("TMPDIR", &tmp);
-    cmd.env("STUB_FIX", fix).env("STUB_LOG", &log).env("STUB_STATE", &state);
+    let path = format!(
+        "{}:{}",
+        stub_dir.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    cmd.args(&case.args)
+        .env_clear()
+        .env("PATH", path)
+        .env("LC_ALL", "C")
+        .env("TMPDIR", &tmp);
+    cmd.env("STUB_FIX", fix)
+        .env("STUB_LOG", &log)
+        .env("STUB_STATE", &state);
     for (k, v) in &case.env {
         cmd.env(k, v);
     }
@@ -214,8 +250,10 @@ fn run_side(case: &Case, root: &Path, side: &str, fix: &Path, stub_dir: &Path) -
         let s = replace_hex_after(&s, "UI_AUTH_TOKEN=", 48, "TOKEN");
         replace_keydir(&s, &tmp)
     };
-    let mut tmp_left: Vec<String> =
-        std::fs::read_dir(&tmp).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    let mut tmp_left: Vec<String> = std::fs::read_dir(&tmp)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
     tmp_left.sort();
     Seen {
         status: out.status.code(),
@@ -256,18 +294,34 @@ fn check(case: &Case, label: &str) {
     }
     let mut bash = run_side(case, root.path(), "bash", &fix, &stub_dir);
     // bash's own warning for a NUL byte in `$(...)` (the crate drops the byte silently, as bash does).
-    bash.stderr = bash.stderr.lines().filter(|l| !l.contains("ignored null byte")).map(|l| format!("{l}\n")).collect();
+    bash.stderr = bash
+        .stderr
+        .lines()
+        .filter(|l| !l.contains("ignored null byte"))
+        .map(|l| format!("{l}\n"))
+        .collect();
     let rust = run_side(case, root.path(), "rust", &fix, &stub_dir);
     let ctx = format!("{label}: {case:?}");
-    assert_eq!(rust.status, bash.status, "status, {ctx}\nbash stderr: {}\nrust stderr: {}", bash.stderr, rust.stderr);
+    assert_eq!(
+        rust.status, bash.status,
+        "status, {ctx}\nbash stderr: {}\nrust stderr: {}",
+        bash.stderr, rust.stderr
+    );
     assert_eq!(rust.stdout, bash.stdout, "stdout, {ctx}");
     assert_eq!(rust.calls, bash.calls, "docker calls, {ctx}");
     assert_eq!(rust.tmp_left, bash.tmp_left, "temp dir left, {ctx}");
-    assert!(rust.tmp_left.is_empty(), "the key directory was not removed, {ctx}");
+    assert!(
+        rust.tmp_left.is_empty(),
+        "the key directory was not removed, {ctx}"
+    );
     if own_stderr(&bash.stderr) {
         assert_eq!(rust.stderr, bash.stderr, "stderr, {ctx}");
     } else {
-        assert!(!rust.stderr.is_empty(), "bash wrote a foreign stderr line and the crate none, {ctx}: {}", bash.stderr);
+        assert!(
+            !rust.stderr.is_empty(),
+            "bash wrote a foreign stderr line and the crate none, {ctx}: {}",
+            bash.stderr
+        );
     }
 }
 
@@ -275,7 +329,8 @@ const SHA: &str = "0123abc";
 const READY: &[u8] = br#"{"ready":true,"version":"0123abc"}"#;
 
 fn off(c: Case) -> Case {
-    c.env("CANDIDATE_EGRESS", "off").env("CANDIDATE_WAIT_SECONDS", "0")
+    c.env("CANDIDATE_EGRESS", "off")
+        .env("CANDIDATE_WAIT_SECONDS", "0")
 }
 
 #[test]
@@ -301,7 +356,9 @@ fn usage_and_option_rules() {
         Case::new(&[SHA]).env("CANDIDATE_EGRESS", "OFF"),
         Case::new(&[SHA]).env("CANDIDATE_EGRESS", ""),
         Case::new(&[SHA]).env("CANDIDATE_EGRESS_IMAGE", ""),
-        Case::new(&[SHA]).env("CANDIDATE_FRONT", "x").env("CANDIDATE_WAIT_SECONDS", "x"),
+        Case::new(&[SHA])
+            .env("CANDIDATE_FRONT", "x")
+            .env("CANDIDATE_WAIT_SECONDS", "x"),
         Case::new(&[SHA]).env("CANDIDATE_WAIT_SECONDS", "x"),
     ];
     for (i, c) in cases.iter().enumerate() {
@@ -323,21 +380,41 @@ fn boots_without_egress() {
         off(Case::new(&[SHA])).file("exec.1", b"{\"ready\":false,\"version\":\"0123abc\"}"),
         off(Case::new(&[SHA])).file("exec.1", b"line1 \"version\":\"0123abc\"\n\"ready\":true\n"),
         off(Case::new(&[SHA])).file("exec.1", b"\"ready\":t\0rue \"version\":\"0123abc\""),
-        off(Case::new(&[SHA])).file("exec.1", READY).file("exec.1.status", b"1"),
+        off(Case::new(&[SHA]))
+            .file("exec.1", READY)
+            .file("exec.1.status", b"1"),
         off(Case::new(&[SHA])).file("exec.1", b""),
         off(Case::new(&[SHA])).file("inspect", b"false\n"),
         off(Case::new(&[SHA])).file("inspect", b"fail\n"),
         off(Case::new(&[SHA])).file("inspect", b"TRUE\n"),
-        off(Case::new(&[SHA])).file("exec.1", READY).file("logs.1", b"Error one\nfine\nEROFS: x\nfatal\nok\nlast error"),
-        off(Case::new(&[SHA])).file("exec.1", READY).file("logs.1", b"out\n").file("logs.1.err", b"ERROR on stderr\n"),
-        off(Case::new(&[SHA])).file("exec.1", b"nope").file("logs.1", b"error\n\n\nerror\n"),
-        off(Case::new(&[SHA])).file("run.1.status", b"125").file("run.1.err", b"stub: no such image\n"),
+        off(Case::new(&[SHA])).file("exec.1", READY).file(
+            "logs.1",
+            b"Error one\nfine\nEROFS: x\nfatal\nok\nlast error",
+        ),
+        off(Case::new(&[SHA]))
+            .file("exec.1", READY)
+            .file("logs.1", b"out\n")
+            .file("logs.1.err", b"ERROR on stderr\n"),
+        off(Case::new(&[SHA]))
+            .file("exec.1", b"nope")
+            .file("logs.1", b"error\n\n\nerror\n"),
+        off(Case::new(&[SHA]))
+            .file("run.1.status", b"125")
+            .file("run.1.err", b"stub: no such image\n"),
         off(Case::new(&[SHA])).file("run.1.status", b"1"),
-        off(Case::new(&[SHA])).file("exec.1", READY).file("rm.status", b"1"),
-        off(Case::new(&[SHA])).env("CANDIDATE_WAIT_SECONDS", "00").file("exec.1", b"x"),
-        off(Case::new(&[SHA])).env("CANDIDATE_WAIT_SECONDS", "08").file("exec.1", READY),
+        off(Case::new(&[SHA]))
+            .file("exec.1", READY)
+            .file("rm.status", b"1"),
+        off(Case::new(&[SHA]))
+            .env("CANDIDATE_WAIT_SECONDS", "00")
+            .file("exec.1", b"x"),
+        off(Case::new(&[SHA]))
+            .env("CANDIDATE_WAIT_SECONDS", "08")
+            .file("exec.1", READY),
         off(Case::new(&[SHA])).env("CANDIDATE_WAIT_SECONDS", "09"),
-        off(Case::new(&[SHA])).env("CANDIDATE_WAIT_SECONDS", "019").file("inspect", b"false\n"),
+        off(Case::new(&[SHA]))
+            .env("CANDIDATE_WAIT_SECONDS", "019")
+            .file("inspect", b"false\n"),
     ];
     for (i, c) in cases.iter().enumerate() {
         check(c, &format!("no egress {i}"));
@@ -349,21 +426,44 @@ fn boots_beside_egress() {
     if !have_bash() {
         return;
     }
-    let eg = |c: Case| c.env("CANDIDATE_EGRESS_IMAGE", "noevia-egress:qa").env("CANDIDATE_WAIT_SECONDS", "0");
+    let eg = |c: Case| {
+        c.env("CANDIDATE_EGRESS_IMAGE", "noevia-egress:qa")
+            .env("CANDIDATE_WAIT_SECONDS", "0")
+    };
     let ok_logs = br#"{"event":"egress.control_ready","ok":true}"#;
     let cases = [
-        eg(Case::new(&[SHA])).file("exec.1", READY).file("logs.1", ok_logs),
-        eg(Case::new(&[SHA])).file("exec.1", READY).file("logs.1", b"").file("logs.1.err", ok_logs),
-        eg(Case::new(&[SHA])).file("exec.1", READY).file("logs.1", b"no ready line"),
+        eg(Case::new(&[SHA]))
+            .file("exec.1", READY)
+            .file("logs.1", ok_logs),
+        eg(Case::new(&[SHA]))
+            .file("exec.1", READY)
+            .file("logs.1", b"")
+            .file("logs.1.err", ok_logs),
+        eg(Case::new(&[SHA]))
+            .file("exec.1", READY)
+            .file("logs.1", b"no ready line"),
         eg(Case::new(&[SHA])).file("exec.1", b"not yet"),
-        eg(Case::new(&[SHA])).env("CANDIDATE_EGRESS", "off").file("exec.1", READY).file("logs.1", ok_logs),
-        eg(Case::new(&[SHA])).file("netcreate.status", b"1").file("netcreate.err", b"stub: network exists\n"),
+        eg(Case::new(&[SHA]))
+            .env("CANDIDATE_EGRESS", "off")
+            .file("exec.1", READY)
+            .file("logs.1", ok_logs),
+        eg(Case::new(&[SHA]))
+            .file("netcreate.status", b"1")
+            .file("netcreate.err", b"stub: network exists\n"),
         eg(Case::new(&[SHA])).file("run.1.status", b"125"),
-        eg(Case::new(&[SHA])).file("run.2.status", b"126").file("run.2.err", b"stub: web failed\n"),
-        eg(Case::new(&[SHA])).env("CANDIDATE_WAIT_SECONDS", "08").file("exec.1", READY),
+        eg(Case::new(&[SHA]))
+            .file("run.2.status", b"126")
+            .file("run.2.err", b"stub: web failed\n"),
+        eg(Case::new(&[SHA]))
+            .env("CANDIDATE_WAIT_SECONDS", "08")
+            .file("exec.1", READY),
     ];
     for (i, c) in cases.iter().enumerate() {
-        let label = if is_root() { format!("egress {i}") } else { format!("egress {i} (not root: install fails on both)") };
+        let label = if is_root() {
+            format!("egress {i}")
+        } else {
+            format!("egress {i} (not root: install fails on both)")
+        };
         check(c, &label);
     }
 }
@@ -376,11 +476,22 @@ fn waits_and_retries() {
     }
     let cases = [
         // ready on the second probe
-        Case::new(&[SHA]).env("CANDIDATE_EGRESS", "off").env("CANDIDATE_WAIT_SECONDS", "4").file("exec.1", b"").file("exec.2", READY),
+        Case::new(&[SHA])
+            .env("CANDIDATE_EGRESS", "off")
+            .env("CANDIDATE_WAIT_SECONDS", "4")
+            .file("exec.1", b"")
+            .file("exec.2", READY),
         // never ready: probes at 0 and 2 s, then the deadline
-        Case::new(&[SHA]).env("CANDIDATE_EGRESS", "off").env("CANDIDATE_WAIT_SECONDS", "2").file("exec.1", b"starting"),
+        Case::new(&[SHA])
+            .env("CANDIDATE_EGRESS", "off")
+            .env("CANDIDATE_WAIT_SECONDS", "2")
+            .file("exec.1", b"starting"),
         // the container stops after the first probe
-        Case::new(&[SHA]).env("CANDIDATE_EGRESS", "off").env("CANDIDATE_WAIT_SECONDS", "4").file("inspect", b"true\nfalse\n").file("exec.1", b"x"),
+        Case::new(&[SHA])
+            .env("CANDIDATE_EGRESS", "off")
+            .env("CANDIDATE_WAIT_SECONDS", "4")
+            .file("inspect", b"true\nfalse\n")
+            .file("exec.1", b"x"),
     ];
     for (i, c) in cases.iter().enumerate() {
         check(c, &format!("wait {i}"));
@@ -402,10 +513,19 @@ fn generated_scenarios() {
     if !have_bash() {
         return;
     }
-    let n: usize = std::env::var("CANDIDATE_BOOT_CASES").ok().and_then(|v| v.parse().ok()).unwrap_or(200);
+    let n: usize = std::env::var("CANDIDATE_BOOT_CASES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(200);
     let mut rng = Rng(0x5eed_c0de_2026_1115);
     let nines = "9".repeat(40);
-    let shas: [&str; 5] = ["0123abc", "deadbeefcafe", "0000000", nines.as_str(), "abcdef01"];
+    let shas: [&str; 5] = [
+        "0123abc",
+        "deadbeefcafe",
+        "0000000",
+        nines.as_str(),
+        "abcdef01",
+    ];
     let bodies: [&[u8]; 8] = [
         b"",
         b"{\"ready\":true}",
@@ -429,20 +549,33 @@ fn generated_scenarios() {
         let sha = rng.pick(&shas);
         let mut c = Case::new(&[sha]);
         if rng.chance(30) {
-            c.args.push(rng.pick(&["", "img:qa", "cowork-web:other"]).to_string());
+            c.args
+                .push(rng.pick(&["", "img:qa", "cowork-web:other"]).to_string());
         }
         let egress = rng.chance(35);
         if egress {
-            c = c.env("CANDIDATE_EGRESS_IMAGE", rng.pick(&["noevia-egress:qa", "e:1"]));
+            c = c.env(
+                "CANDIDATE_EGRESS_IMAGE",
+                rng.pick(&["noevia-egress:qa", "e:1"]),
+            );
         } else {
             c = c.env("CANDIDATE_EGRESS", "off");
         }
-        c = c.env("CANDIDATE_WAIT_SECONDS", rng.pick(&["0", "0", "0", "00", "000", "08"]));
+        c = c.env(
+            "CANDIDATE_WAIT_SECONDS",
+            rng.pick(&["0", "0", "0", "00", "000", "08"]),
+        );
         if rng.chance(20) {
-            c = c.file("inspect", rng.pick(&["false\n", "fail\n", "true\n", "true \n"]).as_bytes());
+            c = c.file(
+                "inspect",
+                rng.pick(&["false\n", "fail\n", "true\n", "true \n"])
+                    .as_bytes(),
+            );
         }
         let body = bodies[rng.below(bodies.len())];
-        let body: Vec<u8> = String::from_utf8_lossy(body).replace("SHA", sha).into_bytes();
+        let body: Vec<u8> = String::from_utf8_lossy(body)
+            .replace("SHA", sha)
+            .into_bytes();
         c = c.file("exec.1", &body);
         if rng.chance(15) {
             c = c.file("exec.1.status", rng.pick(&["0", "1", "137"]).as_bytes());
@@ -453,7 +586,10 @@ fn generated_scenarios() {
         }
         if rng.chance(10) {
             let which = if egress { rng.pick(&["1", "2"]) } else { "1" };
-            c = c.file(&format!("run.{which}.status"), rng.pick(&["1", "125", "127"]).as_bytes());
+            c = c.file(
+                &format!("run.{which}.status"),
+                rng.pick(&["1", "125", "127"]).as_bytes(),
+            );
         }
         if egress && rng.chance(8) {
             c = c.file("netcreate.status", b"1");
@@ -469,6 +605,8 @@ fn generated_scenarios() {
 #[test]
 fn oracle_is_the_pinned_copy() {
     let text = std::fs::read(ORACLE).unwrap();
-    assert!(text.starts_with(b"#!/usr/bin/env bash\n# Synthetic candidate boot of a web image (#1416)"));
+    assert!(
+        text.starts_with(b"#!/usr/bin/env bash\n# Synthetic candidate boot of a web image (#1416)")
+    );
     assert_eq!(text.iter().filter(|b| **b == b'\n').count(), 143);
 }

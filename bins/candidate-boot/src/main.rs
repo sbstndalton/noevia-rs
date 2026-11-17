@@ -9,7 +9,10 @@ use candidate_boot::{program, CliHost, Env};
 
 fn main() -> ExitCode {
     let env = Env::from_process();
-    let args: Vec<Vec<u8>> = std::env::args_os().skip(1).map(|a| a.as_bytes().to_vec()).collect();
+    let args: Vec<Vec<u8>> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.as_bytes().to_vec())
+        .collect();
     let mut host = CliHost::new(&env);
     ExitCode::from(program(&args, &env, &mut host))
 }

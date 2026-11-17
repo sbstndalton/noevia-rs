@@ -65,14 +65,23 @@ pub struct Env(pub Vec<(Vec<u8>, Vec<u8>)>);
 
 impl Env {
     pub fn from_process() -> Self {
-        Env(std::env::vars_os().map(|(k, v)| (k.into_vec(), v.into_vec())).collect())
+        Env(std::env::vars_os()
+            .map(|(k, v)| (k.into_vec(), v.into_vec()))
+            .collect())
     }
     pub fn from_pairs(pairs: &[(&str, &str)]) -> Self {
-        Env(pairs.iter().map(|(k, v)| (k.as_bytes().to_vec(), v.as_bytes().to_vec())).collect())
+        Env(pairs
+            .iter()
+            .map(|(k, v)| (k.as_bytes().to_vec(), v.as_bytes().to_vec()))
+            .collect())
     }
     /// The last value set for `name` (as the shell sees it).
     pub fn get(&self, name: &str) -> Option<&[u8]> {
-        self.0.iter().rev().find(|(k, _)| k == name.as_bytes()).map(|(_, v)| v.as_slice())
+        self.0
+            .iter()
+            .rev()
+            .find(|(k, _)| k == name.as_bytes())
+            .map(|(_, v)| v.as_slice())
     }
     /// `${NAME:-default}`: unset or empty is the default.
     fn or<'a>(&'a self, name: &str, default: &'a [u8]) -> &'a [u8] {
@@ -118,24 +127,38 @@ pub fn plan(args: &[Vec<u8>], env: &Env) -> Result<Plan, Vec<u8>> {
     }
     let wait = env.or("CANDIDATE_WAIT_SECONDS", WAIT_DEFAULT).to_vec();
     if wait.is_empty() || !wait.iter().all(u8::is_ascii_digit) {
-        return Err(b"candidate-boot: CANDIDATE_WAIT_SECONDS must be a whole number of seconds\n".to_vec());
+        return Err(
+            b"candidate-boot: CANDIDATE_WAIT_SECONDS must be a whole number of seconds\n".to_vec(),
+        );
     }
     let egress_image = env.or("CANDIDATE_EGRESS_IMAGE", b"").to_vec();
     if egress_image.is_empty() && env.or("CANDIDATE_EGRESS", b"") != b"off" {
         return Err(b"candidate-boot: set CANDIDATE_EGRESS_IMAGE to qualify the egress path, or CANDIDATE_EGRESS=off to skip it (#2226)\n".to_vec());
     }
-    Ok(Plan { sha, image, front, wait, egress_image })
+    Ok(Plan {
+        sha,
+        image,
+        front,
+        wait,
+        egress_image,
+    })
 }
 
 /// `[[ $sha =~ ^[0-9a-f]{7,40}$ ]]`.
 pub fn is_sha(s: &[u8]) -> bool {
-    (7..=40).contains(&s.len()) && s.iter().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b))
+    (7..=40).contains(&s.len())
+        && s.iter()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(b))
 }
 
 /// The value of a digits-only word in `$(( ))`: a leading 0 makes it octal, and an 8 or 9 then is bash's
 /// "value too great for base" error. Overflow wraps, as bash's 64-bit arithmetic does.
 pub fn bash_digits(word: &[u8]) -> Result<i64, Vec<u8>> {
-    let base: i64 = if word.len() > 1 && word.first() == Some(&b'0') { 8 } else { 10 };
+    let base: i64 = if word.len() > 1 && word.first() == Some(&b'0') {
+        8
+    } else {
+        10
+    };
     let mut v: i64 = 0;
     for b in word {
         let d = i64::from(b.wrapping_sub(b'0'));
@@ -171,7 +194,9 @@ pub fn error_lines(log: &[u8]) -> usize {
     body.split(|b| *b == b'\n')
         .filter(|line| {
             let l = line.to_ascii_lowercase();
-            [b"error".as_slice(), b"erofs", b"fatal"].iter().any(|w| contains(&l, w))
+            [b"error".as_slice(), b"erofs", b"fatal"]
+                .iter()
+                .any(|w| contains(&l, w))
         })
         .count()
 }
@@ -192,19 +217,58 @@ fn kv(k: &str, v: &[u8]) -> Vec<u8> {
 
 /// `cowork-candidate-<sha>-<pid>`.
 pub fn container_name(sha: &[u8], pid: u32) -> Vec<u8> {
-    [b"cowork-candidate-".as_slice(), sha, b"-", pid.to_string().as_bytes()].concat()
+    [
+        b"cowork-candidate-".as_slice(),
+        sha,
+        b"-",
+        pid.to_string().as_bytes(),
+    ]
+    .concat()
 }
 
 /// `docker run` of the disposable egress listener.
-pub fn egress_run_args(egress_name: &[u8], net_name: &[u8], key_dir: &[u8], egress_image: &[u8]) -> Vec<Vec<u8>> {
+pub fn egress_run_args(
+    egress_name: &[u8],
+    net_name: &[u8],
+    key_dir: &[u8],
+    egress_image: &[u8],
+) -> Vec<Vec<u8>> {
     let key_vol = [key_dir, b"/key:", KEY_MOUNT.as_bytes(), b":ro"].concat();
     let key_file = [KEY_MOUNT.as_bytes(), b"/current.key"].concat();
-    let mut a = words(&[b"run", b"-d", b"--name", egress_name, b"--network", net_name, b"--network-alias"]);
-    a.extend(words(&[b"egress-rs-code", b"--read-only", b"--cap-drop", b"ALL", b"--security-opt", b"no-new-privileges"]));
+    let mut a = words(&[
+        b"run",
+        b"-d",
+        b"--name",
+        egress_name,
+        b"--network",
+        net_name,
+        b"--network-alias",
+    ]);
+    a.extend(words(&[
+        b"egress-rs-code",
+        b"--read-only",
+        b"--cap-drop",
+        b"ALL",
+        b"--security-opt",
+        b"no-new-privileges",
+    ]));
     a.extend(words(&[b"--group-add", b"1006", b"-v", &key_vol]));
-    a.extend(words(&[b"-e", b"CODE_EGRESS_BIND=egress-rs-code", b"-e", b"CODE_EGRESS_PORT=8040"]));
-    a.extend(words(&[b"-e", &kv("CODE_EGRESS_CONTROL_KEY_FILE", &key_file)]));
-    a.extend(words(&[b"-e", b"CODE_EGRESS_CONTROL_KEY_UID=0", b"-e", b"CODE_EGRESS_CONTROL_KEY_GID=1006"]));
+    a.extend(words(&[
+        b"-e",
+        b"CODE_EGRESS_BIND=egress-rs-code",
+        b"-e",
+        b"CODE_EGRESS_PORT=8040",
+    ]));
+    a.extend(words(&[
+        b"-e",
+        &kv("CODE_EGRESS_CONTROL_KEY_FILE", &key_file),
+    ]));
+    a.extend(words(&[
+        b"-e",
+        b"CODE_EGRESS_CONTROL_KEY_UID=0",
+        b"-e",
+        b"CODE_EGRESS_CONTROL_KEY_GID=1006",
+    ]));
     a.extend(words(&[egress_image, b"--native-control-v1"]));
     a
 }
@@ -221,19 +285,69 @@ pub fn web_run_args(
 ) -> Vec<Vec<u8>> {
     let data_dir = [DATA_ROOT.as_bytes(), b"/ui-data"].concat();
     let data_tmpfs = [DATA_ROOT.as_bytes(), b":size=256m,mode=0777"].concat();
-    let mut a = words(&[b"run", b"-d", b"--name", name, b"--network", net_name.unwrap_or(b"none")]);
-    a.extend(words(&[b"--read-only", b"--cap-drop", b"ALL", b"--security-opt", b"no-new-privileges"]));
-    a.extend(words(&[b"--tmpfs", b"/tmp:size=64m,mode=1777", b"--tmpfs", &data_tmpfs]));
-    a.extend(words(&[b"-e", &kv("UI_DATA_DIR", &data_dir), b"-e", b"UI_PORT=8021", b"-e", &kv("NOEVIA_FRONT", front)]));
-    a.extend(words(&[b"-e", b"PUBLIC_ORIGIN=http://127.0.0.1:8021", b"-e", b"LEGACY_AUTH_COMPAT=false"]));
-    a.extend(words(&[b"-e", &kv("DIARY_AUTH_TOKEN", diary_token), b"-e", &kv("UI_AUTH_TOKEN", ui_token)]));
+    let mut a = words(&[
+        b"run",
+        b"-d",
+        b"--name",
+        name,
+        b"--network",
+        net_name.unwrap_or(b"none"),
+    ]);
+    a.extend(words(&[
+        b"--read-only",
+        b"--cap-drop",
+        b"ALL",
+        b"--security-opt",
+        b"no-new-privileges",
+    ]));
+    a.extend(words(&[
+        b"--tmpfs",
+        b"/tmp:size=64m,mode=1777",
+        b"--tmpfs",
+        &data_tmpfs,
+    ]));
+    a.extend(words(&[
+        b"-e",
+        &kv("UI_DATA_DIR", &data_dir),
+        b"-e",
+        b"UI_PORT=8021",
+        b"-e",
+        &kv("NOEVIA_FRONT", front),
+    ]));
+    a.extend(words(&[
+        b"-e",
+        b"PUBLIC_ORIGIN=http://127.0.0.1:8021",
+        b"-e",
+        b"LEGACY_AUTH_COMPAT=false",
+    ]));
+    a.extend(words(&[
+        b"-e",
+        &kv("DIARY_AUTH_TOKEN", diary_token),
+        b"-e",
+        &kv("UI_AUTH_TOKEN", ui_token),
+    ]));
     if let Some(dir) = key_dir {
         let key_vol = [dir, b"/key:", KEY_MOUNT.as_bytes()].concat();
         let key_file = [KEY_MOUNT.as_bytes(), b"/current.key"].concat();
         a.extend(words(&[b"--cap-add", b"CHOWN", b"-v", &key_vol]));
-        a.extend(words(&[b"-e", b"CODE_EGRESS_PORT=8040", b"-e", b"CODE_EGRESS_IMPL=rust"]));
-        a.extend(words(&[b"-e", b"CODE_EGRESS_RUST_HOST=egress-rs-code", b"-e", &kv("CODE_EGRESS_CONTROL_KEY_FILE", &key_file)]));
-        a.extend(words(&[b"-e", b"CODE_EGRESS_KEY_UID=0", b"-e", b"CODE_EGRESS_KEY_GID=1006"]));
+        a.extend(words(&[
+            b"-e",
+            b"CODE_EGRESS_PORT=8040",
+            b"-e",
+            b"CODE_EGRESS_IMPL=rust",
+        ]));
+        a.extend(words(&[
+            b"-e",
+            b"CODE_EGRESS_RUST_HOST=egress-rs-code",
+            b"-e",
+            &kv("CODE_EGRESS_CONTROL_KEY_FILE", &key_file),
+        ]));
+        a.extend(words(&[
+            b"-e",
+            b"CODE_EGRESS_KEY_UID=0",
+            b"-e",
+            b"CODE_EGRESS_KEY_GID=1006",
+        ]));
     }
     a.push(image.to_vec());
     a
@@ -320,8 +434,21 @@ pub fn program(args: &[Vec<u8>], env: &Env, host: &mut dyn Host) -> u8 {
     let with_egress = !plan.egress_image.is_empty();
     let egress_name = [name.as_slice(), b"-egress"].concat();
     let net_name = [name.as_slice(), b"-net"].concat();
-    let mut trap = Cleanup { name: name.clone(), egress: with_egress.then(|| (egress_name.clone(), net_name.clone())), key_dir: Vec::new() };
-    let status = boot(&plan, &name, &diary_token, &ui_token, &egress_name, &net_name, &mut trap, host);
+    let mut trap = Cleanup {
+        name: name.clone(),
+        egress: with_egress.then(|| (egress_name.clone(), net_name.clone())),
+        key_dir: Vec::new(),
+    };
+    let status = boot(
+        &plan,
+        &name,
+        &diary_token,
+        &ui_token,
+        &egress_name,
+        &net_name,
+        &mut trap,
+        host,
+    );
     trap.run(host);
     status
 }
@@ -362,11 +489,21 @@ fn boot(
             host.err(&line);
             return 1;
         }
-        let s = host.docker(&words(&[b"network", b"create", b"--internal", net_name]), Wiring::Step).status;
+        let s = host
+            .docker(
+                &words(&[b"network", b"create", b"--internal", net_name]),
+                Wiring::Step,
+            )
+            .status;
         if s != 0 {
             return exit_byte(s);
         }
-        let s = host.docker(&egress_run_args(egress_name, net_name, &trap.key_dir, &plan.egress_image), Wiring::Step).status;
+        let s = host
+            .docker(
+                &egress_run_args(egress_name, net_name, &trap.key_dir, &plan.egress_image),
+                Wiring::Step,
+            )
+            .status;
         if s != 0 {
             return exit_byte(s);
         }
@@ -399,7 +536,10 @@ fn boot(
     let mut ready = false;
     let version = [br#""version":""#.as_slice(), &plan.sha, b"\""].concat();
     loop {
-        let inspect = host.docker(&words(&[b"inspect", b"-f", b"{{.State.Running}}", name]), Wiring::Capture);
+        let inspect = host.docker(
+            &words(&[b"inspect", b"-f", b"{{.State.Running}}", name]),
+            Wiring::Capture,
+        );
         let mut running = inspect.stdout;
         if inspect.status != 0 {
             running.extend_from_slice(b"false\n");
@@ -407,7 +547,10 @@ fn boot(
         if substitution(running) != b"true" {
             break;
         }
-        let probe = host.docker(&words(&[b"exec", name, b"node", b"-e", PROBE.as_bytes()]), Wiring::Capture);
+        let probe = host.docker(
+            &words(&[b"exec", name, b"node", b"-e", PROBE.as_bytes()]),
+            Wiring::Capture,
+        );
         body = substitution(probe.stdout);
         if contains(&body, br#""ready":true"#) && contains(&body, &version) {
             ready = true;
@@ -439,7 +582,8 @@ fn boot(
         }
     }
 
-    let errors = error_lines(&host.docker(&words(&[b"logs", name]), Wiring::Merged).stdout).to_string();
+    let errors =
+        error_lines(&host.docker(&words(&[b"logs", name]), Wiring::Merged).stdout).to_string();
     let errors = errors.as_bytes();
     if ready {
         let egress_said = if with_egress {
@@ -449,16 +593,36 @@ fn boot(
         };
         if egress_ready {
             let line = [
-                b"ok: ".as_slice(), &plan.image, b" ready at ", &plan.sha, b" (", &body, b"), error lines: ", errors,
-                b" (front ", &plan.front, b", egress ", &egress_said, b")\n",
+                b"ok: ".as_slice(),
+                &plan.image,
+                b" ready at ",
+                &plan.sha,
+                b" (",
+                &body,
+                b"), error lines: ",
+                errors,
+                b" (front ",
+                &plan.front,
+                b", egress ",
+                &egress_said,
+                b")\n",
             ]
             .concat();
             host.out(&line);
             return 0;
         }
         let line = [
-            b"error: ".as_slice(), &plan.image, b" has no authenticated egress Ready beside ", &plan.egress_image,
-            b" within ", &plan.wait, b"s (front ", &plan.front, b", error lines: ", errors, b")\n",
+            b"error: ".as_slice(),
+            &plan.image,
+            b" has no authenticated egress Ready beside ",
+            &plan.egress_image,
+            b" within ",
+            &plan.wait,
+            b"s (front ",
+            &plan.front,
+            b", error lines: ",
+            errors,
+            b")\n",
         ]
         .concat();
         host.err(&line);
@@ -466,8 +630,19 @@ fn boot(
     }
     let answer: &[u8] = if body.is_empty() { b"none" } else { &body };
     let line = [
-        b"error: ".as_slice(), &plan.image, b" not ready at ", &plan.sha, b" within ", &plan.wait, b"s (front ",
-        &plan.front, b", last answer: ", answer, b", error lines: ", errors, b")\n",
+        b"error: ".as_slice(),
+        &plan.image,
+        b" not ready at ",
+        &plan.sha,
+        b" within ",
+        &plan.wait,
+        b"s (front ",
+        &plan.front,
+        b", last answer: ",
+        answer,
+        b", error lines: ",
+        errors,
+        b")\n",
     ]
     .concat();
     host.err(&line);
@@ -489,7 +664,10 @@ impl CliHost {
             Some(t) if !t.is_empty() => PathBuf::from(OsString::from_vec(t.to_vec())),
             _ => PathBuf::from("/tmp"),
         };
-        CliHost { docker: OsString::from("docker"), tmpdir }
+        CliHost {
+            docker: OsString::from("docker"),
+            tmpdir,
+        }
     }
 }
 
@@ -499,9 +677,15 @@ fn shell_status(s: ExitStatus) -> i32 {
 
 fn random_bytes(n: usize) -> Vec<u8> {
     let mut buf = vec![0u8; n];
-    if std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut buf)).is_err() {
+    if std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut buf))
+        .is_err()
+    {
         // No /dev/urandom: the clock and the pid still make a token nobody can guess before the run.
-        let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
             ^ u128::from(std::process::id());
         for (i, b) in buf.iter_mut().enumerate() {
             *b = (seed >> ((i % 16) * 8)) as u8;
@@ -513,18 +697,29 @@ fn random_bytes(n: usize) -> Vec<u8> {
 impl Host for CliHost {
     fn docker(&mut self, args: &[Vec<u8>], wiring: Wiring) -> Out {
         let mut cmd = Command::new(&self.docker);
-        cmd.args(args.iter().map(|a| OsString::from_vec(a.clone()))).stdin(Stdio::inherit());
+        cmd.args(args.iter().map(|a| OsString::from_vec(a.clone())))
+            .stdin(Stdio::inherit());
         let result = match wiring {
             Wiring::Quiet | Wiring::Step => {
                 cmd.stdout(Stdio::null());
-                cmd.stderr(if wiring == Wiring::Quiet { Stdio::null() } else { Stdio::inherit() });
-                cmd.status().map(|s| Out { status: shell_status(s), stdout: Vec::new() })
+                cmd.stderr(if wiring == Wiring::Quiet {
+                    Stdio::null()
+                } else {
+                    Stdio::inherit()
+                });
+                cmd.status().map(|s| Out {
+                    status: shell_status(s),
+                    stdout: Vec::new(),
+                })
             }
             Wiring::Capture => cmd
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null())
                 .output()
-                .map(|o| Out { status: shell_status(o.status), stdout: o.stdout }),
+                .map(|o| Out {
+                    status: shell_status(o.status),
+                    stdout: o.stdout,
+                }),
             Wiring::Merged => (|| -> std::io::Result<Out> {
                 let (mut reader, writer) = std::io::pipe()?;
                 cmd.stdout(writer.try_clone()?).stderr(writer);
@@ -532,14 +727,24 @@ impl Host for CliHost {
                 drop(cmd);
                 let mut stdout = Vec::new();
                 reader.read_to_end(&mut stdout)?;
-                Ok(Out { status: shell_status(child.wait()?), stdout })
+                Ok(Out {
+                    status: shell_status(child.wait()?),
+                    stdout,
+                })
             })(),
         };
         result.unwrap_or_else(|e: std::io::Error| {
             if wiring == Wiring::Step {
                 let _ = writeln!(std::io::stderr(), "candidate-boot: docker: {e}");
             }
-            Out { status: if e.kind() == std::io::ErrorKind::NotFound { 127 } else { 126 }, stdout: Vec::new() }
+            Out {
+                status: if e.kind() == std::io::ErrorKind::NotFound {
+                    127
+                } else {
+                    126
+                },
+                stdout: Vec::new(),
+            }
         })
     }
 
@@ -555,15 +760,25 @@ impl Host for CliHost {
     }
 
     fn token(&mut self) -> Vec<u8> {
-        random_bytes(24).iter().flat_map(|b| format!("{b:02x}").into_bytes()).collect()
+        random_bytes(24)
+            .iter()
+            .flat_map(|b| format!("{b:02x}").into_bytes())
+            .collect()
     }
 
     fn mktemp_dir(&mut self) -> Result<Vec<u8>, Vec<u8>> {
         const ALNUM: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
         let mut last = None;
         for _ in 0..100 {
-            let suffix: Vec<u8> =
-                random_bytes(10).iter().map(|b| ALNUM.get(usize::from(*b) % ALNUM.len()).copied().unwrap_or(b'X')).collect();
+            let suffix: Vec<u8> = random_bytes(10)
+                .iter()
+                .map(|b| {
+                    ALNUM
+                        .get(usize::from(*b) % ALNUM.len())
+                        .copied()
+                        .unwrap_or(b'X')
+                })
+                .collect();
             let mut leaf = b"tmp.".to_vec();
             leaf.extend_from_slice(&suffix);
             let path = self.tmpdir.join(OsString::from_vec(leaf));
@@ -571,21 +786,40 @@ impl Host for CliHost {
                 Ok(()) => return Ok(path.into_os_string().into_vec()),
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => last = Some(e),
                 Err(e) => {
-                    return Err(format!("candidate-boot: mktemp: failed to create a directory in {}: {e}\n", self.tmpdir.display())
-                        .into_bytes())
+                    return Err(format!(
+                        "candidate-boot: mktemp: failed to create a directory in {}: {e}\n",
+                        self.tmpdir.display()
+                    )
+                    .into_bytes())
                 }
             }
         }
-        Err(format!("candidate-boot: mktemp: no free name in {}: {}\n", self.tmpdir.display(), last.map(|e| e.to_string()).unwrap_or_default())
-            .into_bytes())
+        Err(format!(
+            "candidate-boot: mktemp: no free name in {}: {}\n",
+            self.tmpdir.display(),
+            last.map(|e| e.to_string()).unwrap_or_default()
+        )
+        .into_bytes())
     }
 
     fn install_key_dir(&mut self, dir: &[u8]) -> Result<(), Vec<u8>> {
         let path = Path::new(std::ffi::OsStr::from_bytes(dir));
-        let fail = |what: &str, e: std::io::Error| format!("candidate-boot: install: cannot {what} {}: {e}\n", path.display()).into_bytes();
-        std::fs::DirBuilder::new().recursive(true).mode(0o750).create(path).map_err(|e| fail("create directory", e))?;
-        std::os::unix::fs::chown(path, Some(KEY_UID), Some(KEY_GID)).map_err(|e| fail("change ownership of", e))?;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o750)).map_err(|e| fail("change permissions of", e))
+        let fail = |what: &str, e: std::io::Error| {
+            format!(
+                "candidate-boot: install: cannot {what} {}: {e}\n",
+                path.display()
+            )
+            .into_bytes()
+        };
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o750)
+            .create(path)
+            .map_err(|e| fail("create directory", e))?;
+        std::os::unix::fs::chown(path, Some(KEY_UID), Some(KEY_GID))
+            .map_err(|e| fail("change ownership of", e))?;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o750))
+            .map_err(|e| fail("change permissions of", e))
     }
 
     fn remove_tree(&mut self, dir: &[u8]) {

@@ -1,11 +1,17 @@
 //! The script's rules over a fake host: no docker, no bash, a fake clock. These pin what the differential checks by
 //! comparison (argument lists, clean-up order, the wait loop's deadline, exit statuses) as plain expectations.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 
 use std::collections::VecDeque;
 
 use candidate_boot::{
-    bash_digits, container_name, error_lines, is_sha, plan, program, substitution, Env, Host, Out, Wiring, PROBE,
+    bash_digits, container_name, error_lines, is_sha, plan, program, substitution, Env, Host, Out,
+    Wiring, PROBE,
 };
 
 #[derive(Default)]
@@ -35,19 +41,32 @@ fn next(q: &mut VecDeque<Out>) -> Out {
 }
 
 fn ok(text: &str) -> Out {
-    Out { status: 0, stdout: text.as_bytes().to_vec() }
+    Out {
+        status: 0,
+        stdout: text.as_bytes().to_vec(),
+    }
 }
 
 impl Host for Fake {
     fn docker(&mut self, args: &[Vec<u8>], wiring: Wiring) -> Out {
-        let line = args.iter().map(|a| String::from_utf8_lossy(a).into_owned()).collect::<Vec<_>>().join(" ");
+        let line = args
+            .iter()
+            .map(|a| String::from_utf8_lossy(a).into_owned())
+            .collect::<Vec<_>>()
+            .join(" ");
         self.calls.push((line, wiring));
         match args[0].as_slice() {
             b"inspect" => next(&mut self.inspect),
             b"exec" => next(&mut self.exec),
             b"logs" => next(&mut self.logs),
-            b"run" => Out { status: self.run_status.pop_front().unwrap_or(0), stdout: Vec::new() },
-            b"network" if args[1] == b"create" => Out { status: self.net_status, stdout: Vec::new() },
+            b"run" => Out {
+                status: self.run_status.pop_front().unwrap_or(0),
+                stdout: Vec::new(),
+            },
+            b"network" if args[1] == b"create" => Out {
+                status: self.net_status,
+                stdout: Vec::new(),
+            },
             _ => Out::default(),
         }
     }
@@ -99,15 +118,24 @@ fn args(a: &[&str]) -> Vec<Vec<u8>> {
 }
 
 fn off(wait: &str) -> Env {
-    Env::from_pairs(&[("CANDIDATE_EGRESS", "off"), ("CANDIDATE_WAIT_SECONDS", wait)])
+    Env::from_pairs(&[
+        ("CANDIDATE_EGRESS", "off"),
+        ("CANDIDATE_WAIT_SECONDS", wait),
+    ])
 }
 
 fn egress(wait: &str) -> Env {
-    Env::from_pairs(&[("CANDIDATE_EGRESS_IMAGE", "noevia-egress:qa"), ("CANDIDATE_WAIT_SECONDS", wait)])
+    Env::from_pairs(&[
+        ("CANDIDATE_EGRESS_IMAGE", "noevia-egress:qa"),
+        ("CANDIDATE_WAIT_SECONDS", wait),
+    ])
 }
 
 fn fake() -> Fake {
-    let mut f = Fake { clock: 1_000, ..Fake::default() };
+    let mut f = Fake {
+        clock: 1_000,
+        ..Fake::default()
+    };
     f.inspect.push_back(ok("true\n"));
     f
 }
@@ -154,7 +182,11 @@ fn plan_defaults() {
     assert_eq!(p.front, b"rust");
     assert_eq!(p.wait, b"120");
     assert!(p.egress_image.is_empty());
-    let p = plan(&args(&[SHA, "img:1"]), &Env::from_pairs(&[("CANDIDATE_FRONT", ""), ("CANDIDATE_EGRESS_IMAGE", "e")])).unwrap();
+    let p = plan(
+        &args(&[SHA, "img:1"]),
+        &Env::from_pairs(&[("CANDIDATE_FRONT", ""), ("CANDIDATE_EGRESS_IMAGE", "e")]),
+    )
+    .unwrap();
     assert_eq!(p.image, b"img:1");
     assert_eq!(p.egress_image, b"e");
 }
@@ -170,10 +202,18 @@ fn ready_without_egress() {
         format!("ok: cowork-web:0123abc ready at 0123abc ({READY}), error lines: 2 (front rust, egress NOT qualified)\n")
     );
     let calls = lines(&f);
-    assert!(calls[0].starts_with(&format!("run -d --name {NAME} --network none --read-only --cap-drop ALL")));
-    assert!(calls[0].contains(&format!("-e DIARY_AUTH_TOKEN={:048x} -e UI_AUTH_TOKEN={:048x}", 1, 2)));
+    assert!(calls[0].starts_with(&format!(
+        "run -d --name {NAME} --network none --read-only --cap-drop ALL"
+    )));
+    assert!(calls[0].contains(&format!(
+        "-e DIARY_AUTH_TOKEN={:048x} -e UI_AUTH_TOKEN={:048x}",
+        1, 2
+    )));
     assert!(calls[0].ends_with(" -e LEGACY_AUTH_COMPAT=false -e DIARY_AUTH_TOKEN=000000000000000000000000000000000000000000000001 -e UI_AUTH_TOKEN=000000000000000000000000000000000000000000000002 cowork-web:0123abc"));
-    assert_eq!(calls[1], format!("inspect -f {{{{.State.Running}}}} {NAME}"));
+    assert_eq!(
+        calls[1],
+        format!("inspect -f {{{{.State.Running}}}} {NAME}")
+    );
     assert_eq!(calls[2], format!("exec {NAME} node -e {PROBE}"));
     assert_eq!(calls[3], format!("logs {NAME}"));
     assert_eq!(calls[4], format!("rm -f {NAME}"));
@@ -192,7 +232,10 @@ fn deadline_and_polls() {
     f.exec.push_back(ok("starting"));
     assert_eq!(program(&args(&[SHA]), &off("5"), &mut f), 1);
     assert_eq!(f.sleeps, vec![2, 2, 2]);
-    assert_eq!(lines(&f).iter().filter(|l| l.starts_with("exec ")).count(), 4);
+    assert_eq!(
+        lines(&f).iter().filter(|l| l.starts_with("exec ")).count(),
+        4
+    );
     assert_eq!(
         String::from_utf8(f.stderr).unwrap(),
         "error: cowork-web:0123abc not ready at 0123abc within 5s (front rust, last answer: starting, error lines: 0)\n"
@@ -202,7 +245,9 @@ fn deadline_and_polls() {
     f.exec.push_back(ok(""));
     assert_eq!(program(&args(&[SHA]), &off("010"), &mut f), 1);
     assert_eq!(f.sleeps.len(), 4);
-    assert!(String::from_utf8(f.stderr).unwrap().contains("within 010s (front rust, last answer: none,"));
+    assert!(String::from_utf8(f.stderr)
+        .unwrap()
+        .contains("within 010s (front rust, last answer: none,"));
 }
 
 #[test]
@@ -240,24 +285,40 @@ fn invalid_octal_wait_leaves_the_deadline_unset() {
     let mut f = fake();
     f.inspect = VecDeque::from([ok("false")]);
     assert_eq!(program(&args(&[SHA]), &off("08"), &mut f), 1);
-    assert!(String::from_utf8(f.stderr).unwrap().contains("not ready at 0123abc within 08s"));
+    assert!(String::from_utf8(f.stderr)
+        .unwrap()
+        .contains("not ready at 0123abc within 08s"));
 }
 
 #[test]
 fn container_stops() {
     let mut f = fake();
-    f.inspect = VecDeque::from([ok("true\n"), Out { status: 1, stdout: Vec::new() }]);
+    f.inspect = VecDeque::from([
+        ok("true\n"),
+        Out {
+            status: 1,
+            stdout: Vec::new(),
+        },
+    ]);
     f.exec.push_back(ok("x"));
     assert_eq!(program(&args(&[SHA]), &off("30"), &mut f), 1);
-    assert_eq!(lines(&f).iter().filter(|l| l.starts_with("exec ")).count(), 1);
-    assert!(String::from_utf8(f.stderr).unwrap().contains("last answer: x,"));
+    assert_eq!(
+        lines(&f).iter().filter(|l| l.starts_with("exec ")).count(),
+        1
+    );
+    assert!(String::from_utf8(f.stderr)
+        .unwrap()
+        .contains("last answer: x,"));
 }
 
 #[test]
 fn egress_pair_calls_and_cleanup_order() {
     let mut f = fake();
     f.exec.push_back(ok(READY));
-    f.logs = VecDeque::from([ok("nothing yet\n"), ok("{\"event\":\"egress.control_ready\"}\n")]);
+    f.logs = VecDeque::from([
+        ok("nothing yet\n"),
+        ok("{\"event\":\"egress.control_ready\"}\n"),
+    ]);
     assert_eq!(program(&args(&[SHA]), &egress("10"), &mut f), 0);
     let calls = lines(&f);
     let net = format!("{NAME}-net");
@@ -283,7 +344,14 @@ fn egress_pair_calls_and_cleanup_order() {
     // ready on the first probe, egress Ready on the second look (one sleep), then the error count
     assert_eq!(f.sleeps, vec![2]);
     let n = calls.len();
-    assert_eq!(&calls[n - 3..], &[format!("rm -f {NAME}"), format!("rm -f {eg}"), format!("network rm {net}")]);
+    assert_eq!(
+        &calls[n - 3..],
+        &[
+            format!("rm -f {NAME}"),
+            format!("rm -f {eg}"),
+            format!("network rm {net}")
+        ]
+    );
     assert_eq!(f.removed, vec![b"/tmp/tmp.AAAAAAAAAA".to_vec()]);
     assert_eq!(
         String::from_utf8(f.stdout).unwrap(),
@@ -323,7 +391,14 @@ fn failing_steps_hand_back_their_status() {
     let mut f = fake();
     f.install_fails = true;
     assert_eq!(program(&args(&[SHA]), &egress("0"), &mut f), 1);
-    assert_eq!(lines(&f), vec![format!("rm -f {NAME}"), format!("rm -f {NAME}-egress"), format!("network rm {NAME}-net")]);
+    assert_eq!(
+        lines(&f),
+        vec![
+            format!("rm -f {NAME}"),
+            format!("rm -f {NAME}-egress"),
+            format!("network rm {NAME}-net")
+        ]
+    );
     assert_eq!(f.removed.len(), 1);
     assert_eq!(f.stderr, b"install failed\n");
     // mktemp: 1, no key dir to remove

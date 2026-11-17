@@ -9,7 +9,10 @@ use std::process::ExitCode;
 use seed_search_trusted::{program, CliDocker};
 
 fn main() -> ExitCode {
-    let args: Vec<Vec<u8>> = std::env::args_os().skip(1).map(|a| a.as_bytes().to_vec()).collect();
+    let args: Vec<Vec<u8>> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.as_bytes().to_vec())
+        .collect();
     let run = program(&args, &mut CliDocker);
     let _ = std::io::stdout().lock().write_all(&run.stdout);
     let _ = std::io::stderr().lock().write_all(&run.stderr);

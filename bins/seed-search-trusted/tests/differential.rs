@@ -4,7 +4,12 @@
 //! script's own lines), the docker call, the files left in the config directory with their bytes and modes, and no
 //! temporary file left. Needs bash >= 4 and jq; without them the test says so and skips, except with CI or
 //! SEED_TRUSTED_ORACLE_REQUIRED=1, where it fails.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -12,15 +17,26 @@ use std::process::Command;
 
 use seed_search_trusted::{docker_args, is_image_ref, lists_ok, CODE};
 
-const ORACLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/oracle/seed-search-trusted.sh");
+const ORACLE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/oracle/seed-search-trusted.sh"
+);
 const BIN: &str = env!("CARGO_BIN_EXE_seed-search-trusted");
 
 fn have_tools() -> bool {
-    let bash = Command::new("bash").arg("-c").arg("[ ${BASH_VERSINFO[0]} -ge 4 ]").status().is_ok_and(|s| s.success());
-    let jq = Command::new("jq").arg("--version").output().is_ok_and(|o| o.status.success());
+    let bash = Command::new("bash")
+        .arg("-c")
+        .arg("[ ${BASH_VERSINFO[0]} -ge 4 ]")
+        .status()
+        .is_ok_and(|s| s.success());
+    let jq = Command::new("jq")
+        .arg("--version")
+        .output()
+        .is_ok_and(|o| o.status.success());
     if !(bash && jq) {
         assert!(
-            std::env::var_os("CI").is_none() && std::env::var_os("SEED_TRUSTED_ORACLE_REQUIRED").is_none(),
+            std::env::var_os("CI").is_none()
+                && std::env::var_os("SEED_TRUSTED_ORACLE_REQUIRED").is_none(),
             "the differential needs bash >= 4 and jq on PATH"
         );
         eprintln!("skip - the differential needs bash >= 4 and jq on PATH");
@@ -59,7 +75,9 @@ struct Seen {
 }
 
 fn tree(dir: &Path, rel: &str, out: &mut Vec<(String, u32, Vec<u8>)>) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
     let mut entries: Vec<_> = rd.map(|e| e.unwrap()).collect();
     entries.sort_by_key(|e| e.file_name());
     for e in entries {
@@ -71,12 +89,28 @@ fn tree(dir: &Path, rel: &str, out: &mut Vec<(String, u32, Vec<u8>)>) {
             None => name.clone(),
         };
         if meta.is_dir() {
-            out.push((format!("{shown}/"), meta.permissions().mode() & 0o7777, Vec::new()));
+            out.push((
+                format!("{shown}/"),
+                meta.permissions().mode() & 0o7777,
+                Vec::new(),
+            ));
             tree(&e.path(), &format!("{name}/"), out);
         } else if meta.file_type().is_symlink() {
-            out.push((shown, 0, std::fs::read_link(e.path()).unwrap().to_string_lossy().into_owned().into_bytes()));
+            out.push((
+                shown,
+                0,
+                std::fs::read_link(e.path())
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned()
+                    .into_bytes(),
+            ));
         } else {
-            out.push((shown, meta.permissions().mode() & 0o7777, std::fs::read(e.path()).unwrap()));
+            out.push((
+                shown,
+                meta.permissions().mode() & 0o7777,
+                std::fs::read(e.path()).unwrap(),
+            ));
         }
     }
 }
@@ -91,7 +125,9 @@ fn run_side(case: &Case, root: &Path, side: &str, stub: &Path, fix: &Path) -> Se
     match case.pre {
         "file" => std::fs::write(dir.join("search-trusted.json"), b"{\"old\":1}\n").unwrap(),
         "dir" => std::fs::create_dir(dir.join("search-trusted.json")).unwrap(),
-        "dangling" => std::os::unix::fs::symlink("missing.json", dir.join("search-trusted.json")).unwrap(),
+        "dangling" => {
+            std::os::unix::fs::symlink("missing.json", dir.join("search-trusted.json")).unwrap()
+        }
         _ => {}
     }
     let log = base.join("calls.log");
@@ -104,8 +140,17 @@ fn run_side(case: &Case, root: &Path, side: &str, stub: &Path, fix: &Path) -> Se
     } else {
         Command::new(BIN)
     };
-    let path = format!("{}:{}", stub.display(), std::env::var("PATH").unwrap_or_default());
-    cmd.args(&args).env_clear().env("PATH", path).env("LC_ALL", "C").env("STUB_FIX", fix).env("STUB_LOG", &log);
+    let path = format!(
+        "{}:{}",
+        stub.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    cmd.args(&args)
+        .env_clear()
+        .env("PATH", path)
+        .env("LC_ALL", "C")
+        .env("STUB_FIX", fix)
+        .env("STUB_LOG", &log);
     let out = cmd.output().unwrap();
     let norm = |s: &[u8]| String::from_utf8_lossy(s).replace(&d, "{dir}");
     let mut t = Vec::new();
@@ -121,7 +166,16 @@ fn run_side(case: &Case, root: &Path, side: &str, stub: &Path, fix: &Path) -> Se
 
 fn own(stderr: &str) -> String {
     // other programs' lines (mktemp, mv, chmod, bash) are a named difference
-    stderr.lines().filter(|l| l.starts_with("seed-search-trusted.sh: ") || l.starts_with("usage: ") || l.starts_with("stub: ")).filter(|l| !l.contains(": docker: ")).map(|l| format!("{l}\n")).collect()
+    stderr
+        .lines()
+        .filter(|l| {
+            l.starts_with("seed-search-trusted.sh: ")
+                || l.starts_with("usage: ")
+                || l.starts_with("stub: ")
+        })
+        .filter(|l| !l.contains(": docker: "))
+        .map(|l| format!("{l}\n"))
+        .collect()
 }
 
 fn check(case: &Case) {
@@ -143,7 +197,11 @@ fn check(case: &Case) {
     }
     let bash = run_side(case, root.path(), "bash", &stub, &fix);
     let rust = run_side(case, root.path(), "rust", &stub, &fix);
-    assert_eq!(rust.status, bash.status, "status, {case:?}\nbash: {}\nrust: {}", bash.stderr, rust.stderr);
+    assert_eq!(
+        rust.status, bash.status,
+        "status, {case:?}\nbash: {}\nrust: {}",
+        bash.stderr, rust.stderr
+    );
     assert_eq!(rust.stdout, bash.stdout, "stdout, {case:?}");
     assert_eq!(own(&rust.stderr), own(&bash.stderr), "stderr, {case:?}");
     assert_eq!(rust.calls, bash.calls, "docker call, {case:?}");
@@ -153,7 +211,11 @@ fn check(case: &Case) {
 const GOOD: &[u8] = b"{\n \"quantisers\": [\n  \"qa-quant\"\n ],\n \"labs\": [\n  \"qa-lab-a\",\n  \"qa-lab-b\"\n ]\n}\n";
 
 fn case(args: &[&str]) -> Case {
-    Case { args: args.iter().map(|s| s.to_string()).collect(), out: Some(GOOD.to_vec()), ..Case::default() }
+    Case {
+        args: args.iter().map(|s| s.to_string()).collect(),
+        out: Some(GOOD.to_vec()),
+        ..Case::default()
+    }
 }
 
 #[test]
@@ -216,12 +278,23 @@ fn image_output() {
         b"Traceback (most recent call last):\n",
     ];
     for o in outs {
-        check(&Case { out: Some(o.to_vec()), ..case(&["img:qa", "{dir}"]) });
+        check(&Case {
+            out: Some(o.to_vec()),
+            ..case(&["img:qa", "{dir}"])
+        });
     }
     for status in [1, 2, 125, 127] {
-        check(&Case { status: Some(status), err: Some("stub: no such image\n"), ..case(&["img:qa", "{dir}"]) });
+        check(&Case {
+            status: Some(status),
+            err: Some("stub: no such image\n"),
+            ..case(&["img:qa", "{dir}"])
+        });
     }
-    check(&Case { status: Some(1), out: None, ..case(&["img:qa", "{dir}", "--force"]) });
+    check(&Case {
+        status: Some(1),
+        out: None,
+        ..case(&["img:qa", "{dir}", "--force"])
+    });
 }
 
 #[test]
@@ -230,10 +303,16 @@ fn shape_rules() {
     assert!(lists_ok(b" {\"quantisers\":[\"b\"],\"labs\":[\"a\"]} \n"));
     assert!(!lists_ok(b""));
     assert!(!lists_ok(b"{} {}"));
-    assert!(!lists_ok(b"{\"labs\":[\"a\"],\"quantisers\":[\"b\"],\"labs\":[]}"));
-    assert!(lists_ok(b"{\"labs\":[],\"quantisers\":[\"b\"],\"labs\":[\"a\"]}"));
+    assert!(!lists_ok(
+        b"{\"labs\":[\"a\"],\"quantisers\":[\"b\"],\"labs\":[]}"
+    ));
+    assert!(lists_ok(
+        b"{\"labs\":[],\"quantisers\":[\"b\"],\"labs\":[\"a\"]}"
+    ));
     assert!(!lists_ok(b"{\"labs\":[\"a\"],\"quantisers\":[\"\"]}"));
-    assert!(!lists_ok(b"{\"labs\":[\"a\"],\"quantisers\":[\"b\"],\"0\":[\"c\"]}"));
+    assert!(!lists_ok(
+        b"{\"labs\":[\"a\"],\"quantisers\":[\"b\"],\"0\":[\"c\"]}"
+    ));
     assert!(!lists_ok(b"{\"labs\":[\"\xff\"],\"quantisers\":[\"b\"]}"));
     assert!(is_image_ref(b"a"));
     assert!(is_image_ref(b"registry.local:5000/team/mm@sha256:00ff"));
@@ -250,5 +329,8 @@ fn shape_rules() {
 #[test]
 fn code_is_the_scripts() {
     let script = std::fs::read_to_string(ORACLE).unwrap();
-    assert!(script.contains(&format!("code='{CODE}'")), "CODE differs from the script's code='...' block");
+    assert!(
+        script.contains(&format!("code='{CODE}'")),
+        "CODE differs from the script's code='...' block"
+    );
 }

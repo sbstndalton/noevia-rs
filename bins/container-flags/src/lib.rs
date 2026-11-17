@@ -36,7 +36,10 @@ const ME: &[u8] = b"flags.sh: ";
 pub fn is_container_name(s: &[u8]) -> bool {
     match s.split_first() {
         Some((first, rest)) => {
-            first.is_ascii_alphanumeric() && rest.iter().all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(b))
+            first.is_ascii_alphanumeric()
+                && rest
+                    .iter()
+                    .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(b))
         }
         None => false,
     }
@@ -148,10 +151,14 @@ fn env_entries(top: &Value) -> Result<Vec<&Value>, &'static str> {
 /// when jq stopped with a runtime error.
 fn filter(top: &Value, keys_only: bool, want: &[&[u8]]) -> (Vec<String>, bool) {
     let mut out = Vec::new();
-    let Ok(entries) = env_entries(top) else { return (out, true) };
+    let Ok(entries) = env_entries(top) else {
+        return (out, true);
+    };
     for entry in entries {
         // `index("=")` and the slices need a string; anything else ends in an error before an output.
-        let Value::String(s) = entry else { return (out, true) };
+        let Value::String(s) = entry else {
+            return (out, true);
+        };
         let (k, v) = match s.split_once('=') {
             Some((k, v)) => (k, v),
             None => (s.as_str(), ""),
@@ -162,34 +169,56 @@ fn filter(top: &Value, keys_only: bool, want: &[&[u8]]) -> (Vec<String>, bool) {
         if !want.is_empty() && !want.contains(&k.as_bytes()) {
             continue;
         }
-        out.push(if keys_only { k.to_owned() } else { format!("{k}={v}") });
+        out.push(if keys_only {
+            k.to_owned()
+        } else {
+            format!("{k}={v}")
+        });
     }
     (out, false)
 }
 
 /// The script run as a program.
 pub fn program(args: &[Vec<u8>], docker: &mut dyn Docker) -> Run {
-    let usage = || Run { status: 2, stderr: USAGE.to_vec(), ..Run::default() };
+    let usage = || Run {
+        status: 2,
+        stderr: USAGE.to_vec(),
+        ..Run::default()
+    };
     let mut rest = args;
     let mut keys_only = false;
     if rest.first().map(Vec::as_slice) == Some(&b"--keys"[..]) {
         keys_only = true;
         rest = rest.get(1..).unwrap_or_default();
     }
-    let Some((container, keys)) = rest.split_first() else { return usage() };
+    let Some((container, keys)) = rest.split_first() else {
+        return usage();
+    };
     if container.is_empty() || container.first() == Some(&b'-') {
         return usage();
     }
     if !is_container_name(container) {
-        return Run { status: 2, stderr: line(&[b"bad container name"]), ..Run::default() };
+        return Run {
+            status: 2,
+            stderr: line(&[b"bad container name"]),
+            ..Run::default()
+        };
     }
     for k in keys {
         if !allowed(k) {
-            return Run { status: 2, stderr: line(&[b"refusing key not on the allow-list: ", k]), ..Run::default() };
+            return Run {
+                status: 2,
+                stderr: line(&[b"refusing key not on the allow-list: ", k]),
+                ..Run::default()
+            };
         }
     }
     let Some(mut json) = docker.inspect(container) else {
-        return Run { status: 1, stderr: line(&[b"docker inspect failed for ", container]), ..Run::default() };
+        return Run {
+            status: 1,
+            stderr: line(&[b"docker inspect failed for ", container]),
+            ..Run::default()
+        };
     };
     // `json="$(...)"`: NUL bytes are dropped and trailing newlines stripped.
     json.retain(|b| *b != 0);
@@ -226,5 +255,9 @@ pub fn program(args: &[Vec<u8>], docker: &mut dyn Docker) -> Run {
         let _ = stdout.write_all(l.as_bytes());
         stdout.push(b'\n');
     }
-    Run { status, stdout, stderr }
+    Run {
+        status,
+        stdout,
+        stderr,
+    }
 }

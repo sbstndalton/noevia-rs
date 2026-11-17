@@ -48,7 +48,10 @@ print(text)";
 pub fn is_image_ref(s: &[u8]) -> bool {
     match s.split_first() {
         Some((first, rest)) => {
-            first.is_ascii_alphanumeric() && rest.iter().all(|b| b.is_ascii_alphanumeric() || b"_.:/@-".contains(b))
+            first.is_ascii_alphanumeric()
+                && rest
+                    .iter()
+                    .all(|b| b.is_ascii_alphanumeric() || b"_.:/@-".contains(b))
         }
         None => false,
     }
@@ -57,8 +60,21 @@ pub fn is_image_ref(s: &[u8]) -> bool {
 /// The `docker run` arguments.
 pub fn docker_args(image: &[u8]) -> Vec<Vec<u8>> {
     let mut a: Vec<Vec<u8>> = [
-        "run", "--rm", "--pull", "never", "--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt",
-        "no-new-privileges", "--memory", "256m", "--entrypoint", "python",
+        "run",
+        "--rm",
+        "--pull",
+        "never",
+        "--network",
+        "none",
+        "--read-only",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--memory",
+        "256m",
+        "--entrypoint",
+        "python",
     ]
     .iter()
     .map(|w| w.as_bytes().to_vec())
@@ -71,13 +87,22 @@ pub fn docker_args(image: &[u8]) -> Vec<Vec<u8>> {
 /// The script's `jq -se` filter: exactly one JSON value, an object whose keys are exactly `labs` and
 /// `quantisers`, each a non-empty array of non-empty strings.
 pub fn lists_ok(output: &[u8]) -> bool {
-    let Ok(text) = std::str::from_utf8(output) else { return false };
-    let Ok(JValue::Obj(items)) = js_json::parse(text) else { return false };
+    let Ok(text) = std::str::from_utf8(output) else {
+        return false;
+    };
+    let Ok(JValue::Obj(items)) = js_json::parse(text) else {
+        return false;
+    };
     let mut keys: Vec<&str> = items.iter().map(|(k, _)| k.as_str()).collect();
     keys.sort_unstable();
     keys == ["labs", "quantisers"]
         && items.iter().all(|(_, v)| match v {
-            JValue::Arr(xs) => !xs.is_empty() && xs.iter().all(|x| matches!(x, JValue::Str(s) if !s.is_empty())),
+            JValue::Arr(xs) => {
+                !xs.is_empty()
+                    && xs
+                        .iter()
+                        .all(|x| matches!(x, JValue::Str(s) if !s.is_empty()))
+            }
             _ => false,
         })
 }
@@ -117,11 +142,23 @@ fn mktemp(dir: &[u8]) -> Option<(PathBuf, File)> {
     const ALNUM: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     for _ in 0..100 {
         let mut raw = [0u8; 6];
-        std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut raw)).ok()?;
+        std::fs::File::open("/dev/urandom")
+            .and_then(|mut f| f.read_exact(&mut raw))
+            .ok()?;
         let mut path = [dir, b"/.search-trusted."].concat();
-        path.extend(raw.iter().map(|b| ALNUM.get(usize::from(*b) % ALNUM.len()).copied().unwrap_or(b'X')));
+        path.extend(raw.iter().map(|b| {
+            ALNUM
+                .get(usize::from(*b) % ALNUM.len())
+                .copied()
+                .unwrap_or(b'X')
+        }));
         let path = PathBuf::from(OsString::from_vec(path));
-        match std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path) {
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&path)
+        {
             Ok(f) => return Some((path, f)),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(_) => return None,
@@ -158,7 +195,11 @@ fn line(parts: &[&[u8]]) -> Vec<u8> {
 
 /// The script run as a program.
 pub fn program(args: &[Vec<u8>], docker: &mut dyn Docker) -> Run {
-    let usage = || Run { status: 2, stderr: USAGE.to_vec(), ..Run::default() };
+    let usage = || Run {
+        status: 2,
+        stderr: USAGE.to_vec(),
+        ..Run::default()
+    };
     let (image, dir, force) = match args {
         [i, d] => (i, d, &[][..]),
         [i, d, f] => (i, d, f.as_slice()),
@@ -168,33 +209,65 @@ pub fn program(args: &[Vec<u8>], docker: &mut dyn Docker) -> Run {
         return usage();
     }
     if !is_image_ref(image) {
-        return Run { status: 2, stderr: line(&[b"bad image reference"]), ..Run::default() };
+        return Run {
+            status: 2,
+            stderr: line(&[b"bad image reference"]),
+            ..Run::default()
+        };
     }
     if !os(dir).is_dir() {
-        return Run { status: 2, stderr: line(&[dir, b" is not a directory"]), ..Run::default() };
+        return Run {
+            status: 2,
+            stderr: line(&[dir, b" is not a directory"]),
+            ..Run::default()
+        };
     }
     let target = [dir.as_slice(), b"/search-trusted.json"].concat();
     if os(&target).exists() && force != b"--force" {
-        return Run { status: 0, stdout: line(&[&target, b" exists; left unchanged (use --force to replace)"]), ..Run::default() };
+        return Run {
+            status: 0,
+            stdout: line(&[&target, b" exists; left unchanged (use --force to replace)"]),
+            ..Run::default()
+        };
     }
-    let fail = |msg: Vec<u8>| Run { status: 1, stderr: msg, ..Run::default() };
+    let fail = |msg: Vec<u8>| Run {
+        status: 1,
+        stderr: msg,
+        ..Run::default()
+    };
     let Some((tmp, file)) = mktemp(dir) else {
         return fail(line(&[b"cannot create a temporary file in ", dir]));
     };
     let result = (|| {
         if docker.run(&docker_args(image), file) != 0 {
-            return Err(line(&[b"reading the lists from ", image, b" failed; nothing written"]));
+            return Err(line(&[
+                b"reading the lists from ",
+                image,
+                b" failed; nothing written",
+            ]));
         }
         let ok = std::fs::read(&tmp).map(|b| lists_ok(&b)).unwrap_or(false);
         if !ok {
-            return Err(line(&[b"unexpected output from ", image, b"; nothing written"]));
+            return Err(line(&[
+                b"unexpected output from ",
+                image,
+                b"; nothing written",
+            ]));
         }
         std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o644))
             .and_then(|()| mv(&tmp, os(&target)))
             .map_err(|_| line(&[b"could not write ", &target, b"; nothing written"]))
     })();
     match result {
-        Ok(()) => Run { status: 0, stdout: line(&[b"wrote ", &target, b"; restart the model manager to load it"]), ..Run::default() },
+        Ok(()) => Run {
+            status: 0,
+            stdout: line(&[
+                b"wrote ",
+                &target,
+                b"; restart the model manager to load it",
+            ]),
+            ..Run::default()
+        },
         Err(msg) => {
             let _ = std::fs::remove_file(&tmp);
             fail(msg)
