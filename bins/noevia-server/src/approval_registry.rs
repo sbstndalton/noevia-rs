@@ -1465,6 +1465,91 @@ mod tests {
         }
     }
 
+    /// Revoke-on-delete, replayed from a fixture recorded from core's revokeChatGrant
+    /// (tools/gen-approval-revoke-fixture.cjs): what each revoke returns and which grants survive.
+    #[tokio::test]
+    async fn revoke_replays_the_recorded_core_cases() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../contracts/http/approval-revoke.v1.json"
+        ))
+        .unwrap();
+        let scope = fixture.get("scope").and_then(Value::as_str).unwrap();
+        let cases = fixture.get("cases").and_then(Value::as_array).unwrap();
+        assert_eq!(cases.len(), 7);
+        let pairs = |v: &Value| -> Vec<(String, String)> {
+            v.as_array()
+                .unwrap()
+                .iter()
+                .map(|p| {
+                    let p = p.as_array().unwrap();
+                    (
+                        p.first().and_then(Value::as_str).unwrap().to_owned(),
+                        p.get(1).and_then(Value::as_str).unwrap().to_owned(),
+                    )
+                })
+                .collect()
+        };
+        for case in cases {
+            let name = case.get("name").and_then(Value::as_str).unwrap();
+            let (dir, live) = store();
+            let r = Registry::new(Some(live));
+            let mut bindings = Vec::new();
+            let grants = pairs(&case["grants"]);
+            for user in [OWNER, OTHER] {
+                let chats: Vec<String> = grants
+                    .iter()
+                    .filter(|(u, _)| u == user)
+                    .map(|(_, c)| format!(r#"{{"id":"{c}","title":"Synthetic"}}"#))
+                    .collect();
+                let u = server_projects::store::user_dir(dir.path(), user).unwrap();
+                std::fs::write(
+                    u.join(server_projects::chats::FREE_CHATS_FILE),
+                    format!("[{}]", chats.join(",")),
+                )
+                .unwrap();
+            }
+            for (i, (user, chat)) in grants.into_iter().enumerate() {
+                let b = binding(&user, &chat, scope, json!({"kind":"free"}), "0");
+                let id = format!("q{i}");
+                r.open(write_q(
+                    &id,
+                    &user,
+                    Some(&chat),
+                    Some(scope),
+                    Some(b.clone()),
+                ))
+                .unwrap();
+                let live = r.grant_context(&user, &id);
+                r.decide(&user, &id, "approve_all", false, live.as_ref())
+                    .unwrap();
+                assert_eq!(r.wait(&user, &id).await, Ok(Outcome::Approve), "{name}");
+                bindings.push((user, chat, b));
+            }
+            let revoked: Vec<bool> = pairs(&case["revoke"])
+                .iter()
+                .map(|(user, chat)| r.revoke(user, chat))
+                .collect();
+            let want: Vec<bool> = case["revoked"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_bool().unwrap())
+                .collect();
+            assert_eq!(revoked, want, "{name}: revoke results");
+            let after: Vec<bool> = bindings
+                .iter()
+                .map(|(user, chat, b)| r.granted(user, chat, scope, Some(b)))
+                .collect();
+            let want: Vec<bool> = case["after"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_bool().unwrap())
+                .collect();
+            assert_eq!(after, want, "{name}: surviving grants");
+        }
+    }
+
     #[tokio::test]
     async fn approve_all_without_chat_scope_or_binding_approves_once() {
         let (_d, live) = store();

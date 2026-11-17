@@ -464,7 +464,11 @@ impl Config {
             approval_revocation: crate::approval_revocation::Revoker::new(
                 format!("http://{}", upstream.authority()),
                 get("NOEVIA_PROJECT_STORE_TOKEN"),
-            ),
+            )
+            .native(matches!(
+                get("NOEVIA_RUST_APPROVAL_REVOKE").as_deref(),
+                Some("1" | "true")
+            )),
             upstream,
             dist: get("NOEVIA_WEB_DIST")
                 .filter(|d| !d.is_empty())

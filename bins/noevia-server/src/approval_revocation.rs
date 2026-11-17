@@ -15,6 +15,8 @@ pub struct Revoker {
     base: String,
     token: Option<HeaderValue>,
     cleanup: Arc<Semaphore>,
+    /// NOEVIA_RUST_APPROVAL_REVOKE: this front's registry is the only executor, so there is no Node epoch to advance.
+    native: bool,
 }
 impl std::fmt::Debug for Revoker {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -41,9 +43,19 @@ impl Revoker {
             base,
             token,
             cleanup: Arc::new(Semaphore::new(1)),
+            native: false,
         }
     }
+    /// Unset keeps today's Node acknowledgement; set, the registry's own record is the whole barrier.
+    #[must_use]
+    pub fn native(mut self, on: bool) -> Self {
+        self.native = on;
+        self
+    }
     pub async fn ack(&self, user: &str, chat: Option<&str>) -> Result<(), Pending> {
+        if self.native {
+            return Ok(());
+        }
         let client = self.client.as_ref().ok_or(Pending)?;
         let token = self.token.as_ref().ok_or(Pending)?;
         // Covers response body consumption as well as connection and response headers.
