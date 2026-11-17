@@ -23,7 +23,10 @@
 //! or that the front could not hand on as core's server would ([`crate::file_read`]'s rules: a lone
 //! surrogate, the reply cap, a reserved character in the arguments). The caller then leaves the
 //! call to core's server, so the answer stays core's.
-use crate::file_read::{clip_safe, clip_with, deliverable, reserved_in, text_result, NO_PROJECT};
+use crate::file_read::{
+    clip_safe, clip_with, deliverable, head_chars, reserved_in, text_result, NO_PROJECT,
+    TOOL_RESULT_CAP,
+};
 use js_json::{number_to_string, JValue};
 
 /// The tool this module answers.
@@ -161,20 +164,39 @@ pub fn finish_with(
     safe: bool,
 ) -> Option<JValue> {
     let names = present(project)?;
-    let usable: Vec<String> = hits
+    // Joined only as far as the clip can show (noevia#2990): a body's head of one character more than
+    // the cap holds every unit the cut looks at, and no hit past a full text is copied at all.
+    let (mut joined, mut chars) = (String::new(), 0_usize);
+    let mut any = false;
+    for (file, body) in hits
         .iter()
         .filter(|(file, _)| names.contains(&file.as_str()))
-        .map(|(file, body)| format!("[from {file}] {body}"))
-        .collect();
-    let text = if usable.is_empty() {
+    {
+        if chars > TOOL_RESULT_CAP {
+            break;
+        }
+        if any {
+            joined.push_str("\n\n");
+            chars += 2;
+        }
+        any = true;
+        let head = head_chars(body, TOOL_RESULT_CAP + 1);
+        let from = joined.len();
+        joined.push_str("[from ");
+        joined.push_str(file);
+        joined.push_str("] ");
+        joined.push_str(head);
+        chars += joined.get(from..).map_or(0, |piece| piece.chars().count());
+    }
+    let text = if any {
+        clip_with(&joined, safe)
+    } else {
         let none = format!("Nothing in this project matched \"{query}\".");
         if safe {
             clip_with(&none, true)
         } else {
             none
         }
-    } else {
-        clip_with(&usable.join("\n\n"), safe)
     };
     deliverable(text_result(text, false))
 }
@@ -416,6 +438,57 @@ mod tests {
             finish_with(&p, "qa", &pairs(&[("QA.md", &lone)]), true),
             None
         );
+    }
+
+    /// noevia#2990: the join stops where the clip stops looking, and the answer is the one the whole
+    /// join clipped would be (bodies of one-unit, pair and mixed characters around the cap, with and
+    /// without the safe cut).
+    #[test]
+    fn a_bounded_join_answers_as_the_whole_join_clipped() {
+        let p = project(r#"[{"name":"qa-a.md"},{"name":"qa-b.md"}]"#);
+        let whole = |hits: &[(String, String)], safe: bool| {
+            let all: Vec<String> = hits
+                .iter()
+                .map(|(file, body)| format!("[from {file}] {body}"))
+                .collect();
+            clip_with(&all.join("\n\n"), safe)
+        };
+        let lead = "[from qa-a.md] ".len();
+        for first in [
+            "x".repeat(10),
+            "x".repeat(TOOL_RESULT_CAP - lead - 1),
+            "x".repeat(TOOL_RESULT_CAP - lead),
+            "x".repeat(TOOL_RESULT_CAP - lead + 1),
+            // A pair across the cap, and one ending at it.
+            format!("{}\u{1F600}", "x".repeat(TOOL_RESULT_CAP - lead - 1)),
+            format!("{}\u{1F600}", "x".repeat(TOOL_RESULT_CAP - lead - 2)),
+            "\u{1F600}".repeat(TOOL_RESULT_CAP),
+            "x".repeat(4 * TOOL_RESULT_CAP),
+        ] {
+            for second in ["", "y", &"y".repeat(3 * TOOL_RESULT_CAP)] {
+                let hits = vec![
+                    ("qa-a.md".to_string(), first.clone()),
+                    ("qa-b.md".to_string(), second.to_string()),
+                ];
+                for safe in [false, true] {
+                    let want = deliverable(text_result(whole(&hits, safe), false));
+                    assert_eq!(
+                        finish_with(&p, "q", &hits, safe),
+                        want,
+                        "{} + {} characters, safe {safe}",
+                        first.chars().count(),
+                        second.chars().count()
+                    );
+                }
+            }
+        }
+        // A hit past a full text is not read: its body may be anything.
+        let hits = vec![
+            ("qa-a.md".to_string(), "x".repeat(TOOL_RESULT_CAP + 5)),
+            ("qa-b.md".to_string(), "z".repeat(1 << 20)),
+        ];
+        let (got, _) = text(&finish_with(&p, "q", &hits, false).unwrap());
+        assert!(!got.contains('z') && got.ends_with("[truncated]"));
     }
 
     #[test]

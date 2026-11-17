@@ -190,7 +190,10 @@ pub async fn serve(app: &Arc<App>, conn: Conn, req: Request<Body>, path: String)
             let user_id = authn.user.id.clone();
             crate::chat_native::serve(app, user_id, shadow, |handoff| async move {
                 let mut extra = extra.to_vec();
-                extra.extend(crate::chat_native::handoff_headers(handoff));
+                extra.extend(crate::chat_native::handoff_headers(
+                    handoff,
+                    app.config.chat_routed_local,
+                ));
                 app.proxy
                     .relay(conn.peer, req, target, &extra, RELAY_LIMIT)
                     .await

@@ -2517,11 +2517,20 @@
   {
    "abandon_after": null,
    "expected": {
-    "alive_calls": 0,
-    "events": [],
+    "alive_calls": 21,
+    "events": [
+     {
+      "model": "qa-chat",
+      "timings": {
+       "draft_n": 15,
+       "draft_n_accepted": 7
+      },
+      "type": "mtp"
+     }
+    ],
     "result": {
-     "error": "HTTPStatusError",
-     "message": "Server error '500 Internal Server Error' for url 'http://qa-engine.invalid/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500"
+     "error": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)"
     },
     "sent": [
      {
@@ -2535,9 +2544,23 @@
       "model": "qa-chat",
       "stream": true,
       "temperature": 0.7
+     },
+     {
+      "max_tokens": 4101,
+      "messages": [
+       {
+        "content": "QA question",
+        "role": "user"
+       }
+      ],
+      "model": "qa-chat",
+      "stream": true,
+      "temperature": 0.7
      }
     ],
-    "sleeps": []
+    "sleeps": [
+     0.5
+    ]
    },
    "max_tokens": 5,
    "mode": "stream",
@@ -6203,11 +6226,20 @@
   {
    "abandon_after": null,
    "expected": {
-    "alive_calls": 0,
-    "events": [],
+    "alive_calls": 21,
+    "events": [
+     {
+      "model": "qa-served-model",
+      "timings": {
+       "draft_n": 5,
+       "draft_n_accepted": 2
+      },
+      "type": "mtp"
+     }
+    ],
     "result": {
-     "error": "HTTPStatusError",
-     "message": "Server error '503 Service Unavailable' for url 'http://qa-engine.invalid/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/503"
+     "error": "JSONDecodeError",
+     "message": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
     },
     "sent": [
      {
@@ -6221,9 +6253,23 @@
       "model": "qa-chat",
       "stream": true,
       "temperature": 0.7
+     },
+     {
+      "max_tokens": -1,
+      "messages": [
+       {
+        "content": "QA question",
+        "role": "user"
+       }
+      ],
+      "model": "qa-chat",
+      "stream": true,
+      "temperature": 0.7
      }
     ],
-    "sleeps": []
+    "sleeps": [
+     0.5
+    ]
    },
    "max_tokens": -1,
    "mode": "stream",
@@ -6691,11 +6737,11 @@
   {
    "abandon_after": 2,
    "expected": {
-    "alive_calls": 0,
+    "alive_calls": 4,
     "events": [],
     "result": {
-     "error": "HTTPStatusError",
-     "message": "Server error '500 Internal Server Error' for url 'http://qa-engine.invalid/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500"
+     "error": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)"
     },
     "sent": [
      {
@@ -6708,9 +6754,22 @@
       "model": "qa-chat",
       "stream": true,
       "temperature": 0.7
+     },
+     {
+      "messages": [
+       {
+        "content": "QA question",
+        "role": "user"
+       }
+      ],
+      "model": "qa-chat",
+      "stream": true,
+      "temperature": 0.7
      }
     ],
-    "sleeps": []
+    "sleeps": [
+     0.5
+    ]
    },
    "max_tokens": null,
    "mode": "stream",
@@ -7960,7 +8019,7 @@
     "events": [],
     "result": {
      "error": "HTTPStatusError",
-     "message": "Server error '503 Service Unavailable' for url 'http://qa-engine.invalid/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/503"
+     "message": "Redirect response '302 Found' for url 'http://qa-engine.invalid/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/302"
     },
     "sent": [
      {
@@ -7974,9 +8033,23 @@
       "model": "qa-chat",
       "stream": true,
       "temperature": 0.7
+     },
+     {
+      "max_tokens": 4108,
+      "messages": [
+       {
+        "content": "QA question",
+        "role": "user"
+       }
+      ],
+      "model": "qa-chat",
+      "stream": true,
+      "temperature": 0.7
      }
     ],
-    "sleeps": []
+    "sleeps": [
+     0.5
+    ]
    },
    "max_tokens": 12,
    "mode": "stream",
@@ -8041,11 +8114,25 @@
   {
    "abandon_after": null,
    "expected": {
-    "alive_calls": 0,
-    "events": [],
+    "alive_calls": 7,
+    "events": [
+     {
+      "model": "qa-served-model",
+      "timings": {
+       "draft_n": 5,
+       "draft_n_accepted": 2
+      },
+      "type": "mtp"
+     },
+     {
+      "text": "🌿   more\n\n(This answer was shortened: it reached the answer length limit.)",
+      "type": "answer"
+     }
+    ],
     "result": {
-     "error": "HTTPStatusError",
-     "message": "Server error '503 Service Unavailable' for url 'http://qa-engine.invalid/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/503"
+     "content": "🌿   more",
+     "reasoning": "",
+     "truncated": true
     },
     "sent": [
      {
@@ -8059,9 +8146,23 @@
       "model": "qa-chat",
       "stream": true,
       "temperature": 0.7
+     },
+     {
+      "max_tokens": 4095,
+      "messages": [
+       {
+        "content": "QA question",
+        "role": "user"
+       }
+      ],
+      "model": "qa-chat",
+      "stream": true,
+      "temperature": 0.7
      }
     ],
-    "sleeps": []
+    "sleeps": [
+     0.5
+    ]
    },
    "max_tokens": -1,
    "mode": "stream",
@@ -8696,11 +8797,20 @@
   {
    "abandon_after": null,
    "expected": {
-    "alive_calls": 0,
-    "events": [],
+    "alive_calls": 8,
+    "events": [
+     {
+      "model": "qa-served-model",
+      "timings": {
+       "draft_n": 2,
+       "draft_n_accepted": 1
+      },
+      "type": "mtp"
+     }
+    ],
     "result": {
-     "error": "HTTPStatusError",
-     "message": "Server error '500 Internal Server Error' for url 'http://qa-engine.invalid/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500"
+     "error": "KeyError",
+     "message": "0"
     },
     "sent": [
      {
@@ -8713,9 +8823,22 @@
       "model": "qa-chat",
       "stream": true,
       "temperature": 0.7
+     },
+     {
+      "messages": [
+       {
+        "content": "QA question",
+        "role": "user"
+       }
+      ],
+      "model": "qa-chat",
+      "stream": true,
+      "temperature": 0.7
      }
     ],
-    "sleeps": []
+    "sleeps": [
+     0.5
+    ]
    },
    "max_tokens": null,
    "mode": "stream",
@@ -10241,7 +10364,7 @@
     "events": [],
     "result": {
      "error": "HTTPStatusError",
-     "message": "Server error '500 Internal Server Error' for url 'http://qa-engine.invalid/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500"
+     "message": "Redirect response '302 Found' for url 'http://qa-engine.invalid/v1/chat/completions'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/302"
     },
     "sent": [
      {
@@ -10254,9 +10377,22 @@
       "model": "qa-chat",
       "stream": true,
       "temperature": 0.7
+     },
+     {
+      "messages": [
+       {
+        "content": "QA question",
+        "role": "user"
+       }
+      ],
+      "model": "qa-chat",
+      "stream": true,
+      "temperature": 0.7
      }
     ],
-    "sleeps": []
+    "sleeps": [
+     0.5
+    ]
    },
    "max_tokens": null,
    "mode": "stream",
@@ -13091,10 +13227,10 @@
  ],
  "httpx": "0.28.1",
  "pinned_sha256": {
-  "agent/llm.py": "cd18536747b405221b6a3a2dba67412ee1dec172d304f9cb5bde846b36d1b3a2",
+  "agent/llm.py": "6f9ea191529525e5ab5fd1a365d02654ce7b81deac37d9d079cfa335f1098fb6",
   "agent/util.py": "f1cfedf68937724331989b9083e2fff661b0c8b09db86659f32e41803ea4dfe9"
  },
- "python": "3.12.15",
+ "python": "3.12.16",
  "served": {
   "choices": [
    {

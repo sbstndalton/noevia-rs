@@ -1,11 +1,11 @@
 {
  "version": 1,
  "sources": {
-  "server/chat.cjs": "59d66fa582f14c1d281d9e700abbd770c6884ac4aa8ebf71af4ba772fc987c17",
+  "server/chat.cjs": "ff1fee0f2dcf3571c8f9ca885ebdd88aee34fb5f5cd7ecfb7cb871495f7145bf",
   "server/ssrf.cjs": "a4eb5e36b57940bbecd4695158cc10c98cb98082334e9de945cef9644889dae4",
   "server/providers.cjs": "3c3e3e4f3b1288f63a1ea90887b0252ea7a774a5e2d610b19cc83cbf349cc989",
   "server/chat-machines.cjs": "f2dd2ae13892279f6d9f09acb5b977effc1bc6bbfae4ce4114698ad247a17855",
-  "server/rust-chat-native.cjs": "589255bae395be65356e1c597699fc6437dbf4cc4a7d10de3115e79418e8201f"
+  "server/rust-chat-native.cjs": "8e0997721c81ed04c2a5aef806df36769ba372d8a6b92053c6cc83aac86b854a"
  },
  "targets": [
   {

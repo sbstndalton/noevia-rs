@@ -511,7 +511,9 @@ pub(crate) fn clip(text: &str) -> String {
 /// does (`charCodeAt(cap - 1)`, also for a high half that was lone already). A lone surrogate
 /// elsewhere in the text is not touched ([`deliverable`] still leaves that to core).
 pub(crate) fn clip_with(text: &str, safe: bool) -> String {
-    let u = units(text);
+    // Only the head that can be shown is converted (noevia#2990): the cut never looks past unit
+    // TOOL_RESULT_CAP, and that many characters and one more hold at least that many units.
+    let u = units(head_chars(text, TOOL_RESULT_CAP + 1));
     if u.len() > TOOL_RESULT_CAP {
         let end = match u.get(TOOL_RESULT_CAP - 1) {
             Some(c) if safe && (0xD800..=0xDBFF).contains(c) => TOOL_RESULT_CAP - 1,
@@ -520,6 +522,14 @@ pub(crate) fn clip_with(text: &str, safe: bool) -> String {
         format!("{}\n…[truncated]", slice(&u, 0, end))
     } else {
         text.to_string()
+    }
+}
+
+/// The first `chars` characters of `text` (all of it when it has no more).
+pub(crate) fn head_chars(text: &str, chars: usize) -> &str {
+    match text.char_indices().nth(chars) {
+        Some((end, _)) => text.get(..end).unwrap_or(text),
+        None => text,
     }
 }
 
