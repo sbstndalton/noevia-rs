@@ -33,6 +33,9 @@
 //!   key order (Python: the request's order, new files last).
 //! - Python's `contextUnavailable` reply (the temporal helper process unavailable) has no
 //!   counterpart: temporal focus runs in this process.
+//! - A failure notice as the content of a successful completion ("Couldn't reach the local
+//!   model…", `diary_core::llm::is_failure_notice`) is no answer: the empty-answer refusal,
+//!   nothing saved, no `files`. Python would save it as the companion's reply.
 //! - A failure Python leaves unhandled (a model error that is no deadline, length cap or empty
 //!   answer) is the same plain 500 here, without a traceback in the log.
 

@@ -415,9 +415,12 @@ pub async fn public(front: Arc<Front>, req: Request<Body>) -> Response<Body> {
         let Some(b) = stream.take() else {
             return server::internal_error();
         };
-        match axum::body::to_bytes(b, server::MAX_BODY).await {
-            Ok(bytes) => buffered = Some(bytes),
-            Err(_) => return server::detail(413, "request body too large"),
+        // Under the same deadline as every body this process reads: a stalled upload must not
+        // hold the request open.
+        match tokio::time::timeout(BODY_DEADLINE, axum::body::to_bytes(b, server::MAX_BODY)).await {
+            Ok(Ok(bytes)) => buffered = Some(bytes),
+            Ok(Err(_)) => return server::detail(413, "request body too large"),
+            Err(_) => return raw(408, BODY_TIMEOUT),
         }
     }
     let asserted = if verify {

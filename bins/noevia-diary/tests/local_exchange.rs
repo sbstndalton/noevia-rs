@@ -446,6 +446,90 @@ async fn local_exchanges_answer_as_the_python_route() {
     }
 }
 
+/// A layer in front of the model that answers 200 with its own failure notice as the content
+/// (release job 0140): the notice is never saved as the companion's reply. The reply is the
+/// empty-answer refusal, as recorded for an empty answer; no save step asks the engine anything.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_failure_notice_from_the_engine_is_refused_and_never_saved() {
+    let fixture: Value = serde_json::from_str(FIXTURE).unwrap();
+    let uid = fixture["uid"].as_str().unwrap().to_string();
+    let recorded = &fixture["runs"][0];
+    let find = |name: &str| -> Value {
+        recorded["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["case"] == name)
+            .unwrap_or_else(|| panic!("no recorded case {name}"))
+            .clone()
+    };
+    for notice in [
+        "Couldn't reach the local model — nothing was saved. You can resend.",
+        "Couldn\u{2019}t reach the model.",
+        "The local model did not answer in time — nothing was saved. You can resend.",
+        "The model returned no final answer — nothing was saved. You can resend.\n[LOG: ok]",
+        "  the model stream failed. Check the backend before retrying.",
+    ] {
+        for (case, refusal) in [("no-files", "empty"), ("stream-no-files", "stream-empty")] {
+            // The recorded case, with the engine's first answer replaced by the notice.
+            let mut case = find(case);
+            let refusal = find(refusal);
+            let first = &mut case["chat"][0];
+            let streamed = first["stream"].as_bool().unwrap();
+            first["reply"] = json!(if streamed {
+                let chunks = [
+                    json!({"choices": [{"delta": {"content": notice}}]}),
+                    json!({"choices": [{"delta": {}, "finish_reason": "stop"}]}),
+                ];
+                chunks
+                    .iter()
+                    .map(|c| format!("data: {c}\n\n"))
+                    .collect::<String>()
+                    + "data: [DONE]\n\n"
+            } else {
+                json!({"choices": [{"message": {"content": notice}, "finish_reason": "stop"}]})
+                    .to_string()
+            });
+            let mut run = recorded.clone();
+            run["cases"] = json!([case.clone()]);
+            let s = served(&fixture, &run, true, json!([uid])).await;
+            let body = case["sent"].as_str().unwrap().as_bytes().to_vec();
+            let (status, text) = send(
+                &s,
+                &fixture,
+                &case["headers"],
+                body,
+                Some("application/json"),
+            )
+            .await;
+            let name = format!("{} / {notice:?}", case["case"]);
+            assert_eq!(
+                u64::from(status),
+                refusal["status"].as_u64().unwrap(),
+                "{name}: {text}"
+            );
+            if let Some(expected) = refusal.get("events") {
+                let events: Vec<Value> = text
+                    .split("\n\n")
+                    .filter_map(|f| f.strip_prefix("data: "))
+                    .map(|e| serde_json::from_str(e).unwrap())
+                    .collect();
+                assert_eq!(&json!(events), expected, "{name}");
+            } else {
+                let v: Value = serde_json::from_str(&text).unwrap();
+                assert_eq!(v, refusal["json"], "{name}");
+                assert!(v.get("files").is_none(), "{name}");
+            }
+            // Only the answer was asked for: no save decision, no summary.
+            assert_eq!(s.stub.lock().unwrap().seen.len(), 1, "{name}");
+            assert!(
+                s.reached.lock().unwrap().is_empty(),
+                "{name}: forwarded to the child"
+            );
+        }
+    }
+}
+
 /// With the switch unset, for another tenant than this process writes, without a JSON media type
 /// or for a tenant being deleted, every local exchange is the child's, untouched.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

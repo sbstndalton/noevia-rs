@@ -34,6 +34,31 @@ pub const EMPTY_ANSWER_TEXT: &str =
     "The model returned no final answer — nothing was saved. You can resend.";
 const HELD_BACK_CHARS: i64 = 128;
 
+/// How the notices begin that this system shows in place of an answer when a model was not
+/// reached, did not answer in time, returned nothing or its stream failed (the Diary's own and
+/// the web chat's wording, either apostrophe).
+const FAILURE_NOTICE_STARTS: [&str; 7] = [
+    "Couldn't reach the local model",
+    "Couldn\u{2019}t reach the local model",
+    "Couldn't reach the model",
+    "Couldn\u{2019}t reach the model",
+    "The local model did not answer in time",
+    "The model returned no final answer",
+    "The model stream failed",
+];
+
+/// Whether an answer's visible text is one of those failure notices instead of an answer: a
+/// layer between this process and the model answered 200 with its own notice as the content.
+/// Such a text must never be saved as a diary entry (the failure of release job 0140). Only the
+/// beginning counts: an answer that quotes a notice further in is an answer.
+pub fn is_failure_notice(visible: &str) -> bool {
+    let text = visible.trim_start();
+    FAILURE_NOTICE_STARTS.iter().any(|start| {
+        text.get(..start.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(start))
+    }) || text.starts_with(LENGTH_CAP_TEXT)
+}
+
 // ---------------------------------------------------------------- regex emulation
 
 /// Characters Python's `re.IGNORECASE` lets each tag letter match (recorded from CPython 3.12).
@@ -710,6 +735,11 @@ pub fn finish_chat_stream(c: Completion, events: &mut Vec<Event>) -> Result<Chat
     if visible.is_empty() {
         return Err(LlmError::EmptyAnswer);
     }
+    // Beyond Python: a failure notice as the content is no answer (`is_failure_notice`), so no
+    // answer event carries it.
+    if is_failure_notice(&visible) {
+        return Err(LlmError::EmptyAnswer);
+    }
     events.push(Event::Answer(if truncated {
         with_shortened_note(&visible)
     } else {
@@ -1279,4 +1309,34 @@ pub fn parse_embed(data: &Value, sent: usize) -> Result<Vec<Vec<f64>>, LlmError>
     }
     keyed.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
     Ok(keyed.into_iter().map(|(_, v)| v).collect())
+}
+
+#[cfg(test)]
+mod notice_tests {
+    use super::{is_failure_notice, EMPTY_ANSWER_TEXT, LENGTH_CAP_TEXT};
+
+    #[test]
+    fn failure_notices_are_recognised_by_their_beginning() {
+        for notice in [
+            "Couldn't reach the local model — nothing was saved. You can resend.",
+            "Couldn\u{2019}t reach the local model",
+            "couldn't reach the model.",
+            "  \nThe local model did not answer in time — nothing was saved. You can resend.",
+            "The model stream failed. Check the backend before retrying.",
+            EMPTY_ANSWER_TEXT,
+            LENGTH_CAP_TEXT,
+        ] {
+            assert!(is_failure_notice(notice), "{notice}");
+        }
+        for answer in [
+            "",
+            "A synthetic QA reply.",
+            "You wrote that you couldn't reach the model shop before it closed.",
+            "Earlier the app said \"Couldn't reach the local model\"; nothing was saved then.",
+            "The model railway club met on Tuesday.",
+            "Couldn",
+        ] {
+            assert!(!is_failure_notice(answer), "{answer}");
+        }
+    }
 }

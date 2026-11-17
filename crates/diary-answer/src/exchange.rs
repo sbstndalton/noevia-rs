@@ -281,6 +281,12 @@ pub async fn answer_messages(
     if visible.is_empty() {
         return Err(ExchangeError::Model(LlmError::EmptyAnswer));
     }
+    // Beyond Python: a failure notice that arrived as the content of a successful completion is
+    // no final answer either. Nothing is saved and the user is told to resend, as for an empty
+    // answer; Python would log the notice as the companion's reply.
+    if llm::is_failure_notice(&visible) {
+        return Err(ExchangeError::Model(LlmError::EmptyAnswer));
+    }
     Ok(Answered {
         messages,
         visible,
