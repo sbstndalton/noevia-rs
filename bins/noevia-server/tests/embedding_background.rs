@@ -40,7 +40,24 @@ async fn old_core_cannot_start_native_work_and_shutdown_releases_the_owner_lock(
     let worker = noevia_server::embedding_background::start(&front.app, lookup)
         .unwrap()
         .unwrap();
-    tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+    // Shutdown wins the in-flight owner check without a snapshot write, so wait for the
+    // first refused check to land instead of assuming it beats a fixed delay.
+    let status_path = dir.path().join("embedding-worker-status.json");
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        while !std::fs::read(&status_path)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+            .is_some_and(|v| {
+                v.get("ownershipUnconfirmedSince")
+                    .and_then(serde_json::Value::as_u64)
+                    .is_some()
+            })
+        {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
     let contender = noevia_server::embedding_background::start(&front.app, lookup)
         .unwrap()
         .unwrap();
@@ -52,10 +69,8 @@ async fn old_core_cannot_start_native_work_and_shutdown_releases_the_owner_lock(
         .seen()
         .iter()
         .all(|r| r.path == "/internal/embedding-worker-owner"));
-    let status: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(dir.path().join("embedding-worker-status.json")).unwrap(),
-    )
-    .unwrap();
+    let status: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&status_path).unwrap()).unwrap();
     assert!(status
         .get("ownershipUnconfirmedSince")
         .and_then(serde_json::Value::as_u64)
