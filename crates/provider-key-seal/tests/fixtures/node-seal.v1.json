@@ -1,0 +1,2979 @@
+{
+  "version": 1,
+  "generator": "crates/provider-key-seal/tests/record-node-seal.cjs",
+  "cases": [
+    {
+      "name": "one plaintext key",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"shared\": false\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "plain, sealed and empty keys",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"sealed\",\n      \"label\": \"sealed\",\n      \"baseUrl\": \"https://sealed.test/v1\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"none\",\n      \"label\": \"none\",\n      \"baseUrl\": \"https://none.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"sealed\",\n      \"label\": \"sealed\",\n      \"baseUrl\": \"https://sealed.test/v1\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"none\",\n      \"label\": \"none\",\n      \"baseUrl\": \"https://none.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"sealed\",\n      \"label\": \"sealed\",\n      \"baseUrl\": \"https://sealed.test/v1\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"none\",\n      \"label\": \"none\",\n      \"baseUrl\": \"https://none.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "nothing to seal (L5: bound, number, empty)",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"bound\",\n      \"label\": \"bound\",\n      \"baseUrl\": \"https://bound.test/v1\",\n      \"apiKey\": \"enc:v2:AAAA\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"number\",\n      \"label\": \"number\",\n      \"baseUrl\": \"https://number.test/v1\",\n      \"apiKey\": 12345,\n      \"shared\": false\n    },\n    {\n      \"id\": \"none\",\n      \"label\": \"none\",\n      \"baseUrl\": \"https://none.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"bound\",\n      \"label\": \"bound\",\n      \"baseUrl\": \"https://bound.test/v1\",\n      \"apiKey\": \"enc:v2:AAAA\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"number\",\n      \"label\": \"number\",\n      \"baseUrl\": \"https://number.test/v1\",\n      \"apiKey\": 12345,\n      \"shared\": false\n    },\n    {\n      \"id\": \"none\",\n      \"label\": \"none\",\n      \"baseUrl\": \"https://none.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "no file",
+      "file": null,
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": null,
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "empty file",
+      "file": "",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "not json",
+      "file": "{\"providers\": [",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\": [",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "bom",
+      "file": "﻿{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "﻿{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "top-level null",
+      "file": "null",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "null",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "top-level array",
+      "file": "[{\"apiKey\":\"synthetic-plain-key\"}]",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "[{\"apiKey\":\"synthetic-plain-key\"}]",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "top-level string",
+      "file": "\"synthetic-plain-key\"",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "\"synthetic-plain-key\"",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "top-level number",
+      "file": "5",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "5",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "providers null",
+      "file": "{\"providers\":null}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":null}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "providers object",
+      "file": "{\"providers\":{\"0\":{\"apiKey\":\"synthetic-plain-key\"}}}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":{\"0\":{\"apiKey\":\"synthetic-plain-key\"}}}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "providers string",
+      "file": "{\"providers\":\"synthetic-plain-key\"}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":\"synthetic-plain-key\"}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "providers true",
+      "file": "{\"providers\":true}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":true}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "null row beside a plaintext key",
+      "file": "{\"providers\":[null,{\"id\":\"p\",\"apiKey\":\"synthetic-plain-key\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    null,\n    {\n      \"id\": \"p\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    null,\n    {\n      \"id\": \"p\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "primitive rows beside a plaintext key",
+      "file": "{\"providers\":[5,\"row\",false,[],{\"id\":\"p\",\"apiKey\":\"synthetic-plain-key\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    5,\n    \"row\",\n    false,\n    [],\n    {\n      \"id\": \"p\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    5,\n    \"row\",\n    false,\n    [],\n    {\n      \"id\": \"p\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "array row only",
+      "file": "{\"providers\":[[],{\"id\":\"p\",\"apiKey\":\"\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[[],{\"id\":\"p\",\"apiKey\":\"\"}]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "duplicate apiKey, last plaintext",
+      "file": "{\"providers\":[{\"id\":\"p\",\"apiKey\":\"enc:v1:x\",\"apiKey\":\"synthetic-plain-key\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"p\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"p\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "duplicate apiKey, last sealed",
+      "file": "{\"providers\":[{\"id\":\"p\",\"apiKey\":\"synthetic-plain-key\",\"apiKey\":\"enc:v1:x\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"id\":\"p\",\"apiKey\":\"synthetic-plain-key\",\"apiKey\":\"enc:v1:x\"}]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "envelope prefixes",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"label\": \"a\",\n      \"baseUrl\": \"https://a.test/v1\",\n      \"apiKey\": \"enc:\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"b\",\n      \"label\": \"b\",\n      \"baseUrl\": \"https://b.test/v1\",\n      \"apiKey\": \"enc:v\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"c\",\n      \"label\": \"c\",\n      \"baseUrl\": \"https://c.test/v1\",\n      \"apiKey\": \"enc:v:x\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"d\",\n      \"label\": \"d\",\n      \"baseUrl\": \"https://d.test/v1\",\n      \"apiKey\": \"enc:v1\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"e\",\n      \"label\": \"e\",\n      \"baseUrl\": \"https://e.test/v1\",\n      \"apiKey\": \"ENC:v1:x\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"f\",\n      \"label\": \"f\",\n      \"baseUrl\": \"https://f.test/v1\",\n      \"apiKey\": \" enc:v1:x\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"g\",\n      \"label\": \"g\",\n      \"baseUrl\": \"https://g.test/v1\",\n      \"apiKey\": \"enc:v10:x\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"h\",\n      \"label\": \"h\",\n      \"baseUrl\": \"https://h.test/v1\",\n      \"apiKey\": \"enc:v١:x\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"label\": \"a\",\n      \"baseUrl\": \"https://a.test/v1\",\n      \"apiKey\": \"enc:v1:stub-656e633a\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"b\",\n      \"label\": \"b\",\n      \"baseUrl\": \"https://b.test/v1\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"c\",\n      \"label\": \"c\",\n      \"baseUrl\": \"https://c.test/v1\",\n      \"apiKey\": \"enc:v1:stub-656e633a763a78\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"d\",\n      \"label\": \"d\",\n      \"baseUrl\": \"https://d.test/v1\",\n      \"apiKey\": \"enc:v1:stub-656e633a7631\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"e\",\n      \"label\": \"e\",\n      \"baseUrl\": \"https://e.test/v1\",\n      \"apiKey\": \"enc:v1:stub-454e433a76313a78\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"f\",\n      \"label\": \"f\",\n      \"baseUrl\": \"https://f.test/v1\",\n      \"apiKey\": \"enc:v1:stub-20656e633a76313a78\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"g\",\n      \"label\": \"g\",\n      \"baseUrl\": \"https://g.test/v1\",\n      \"apiKey\": \"enc:v10:x\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"h\",\n      \"label\": \"h\",\n      \"baseUrl\": \"https://h.test/v1\",\n      \"apiKey\": \"enc:v1:stub-656e633a76d9a13a78\",\n      \"shared\": false\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"label\": \"a\",\n      \"baseUrl\": \"https://a.test/v1\",\n      \"apiKey\": \"enc:v1:stub-656e633a\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"b\",\n      \"label\": \"b\",\n      \"baseUrl\": \"https://b.test/v1\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"c\",\n      \"label\": \"c\",\n      \"baseUrl\": \"https://c.test/v1\",\n      \"apiKey\": \"enc:v1:stub-656e633a763a78\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"d\",\n      \"label\": \"d\",\n      \"baseUrl\": \"https://d.test/v1\",\n      \"apiKey\": \"enc:v1:stub-656e633a7631\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"e\",\n      \"label\": \"e\",\n      \"baseUrl\": \"https://e.test/v1\",\n      \"apiKey\": \"enc:v1:stub-454e433a76313a78\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"f\",\n      \"label\": \"f\",\n      \"baseUrl\": \"https://f.test/v1\",\n      \"apiKey\": \"enc:v1:stub-20656e633a76313a78\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"g\",\n      \"label\": \"g\",\n      \"baseUrl\": \"https://g.test/v1\",\n      \"apiKey\": \"enc:v10:x\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"h\",\n      \"label\": \"h\",\n      \"baseUrl\": \"https://h.test/v1\",\n      \"apiKey\": \"enc:v1:stub-656e633a76d9a13a78\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "numbers and key order rewritten",
+      "file": "{\"z\":1e2,\"providers\":[{\"apiKey\":\"synthetic-plain-key\",\"10\":0,\"2\":-0,\"f\":1.50}],\"a\":0.1,\"big\":12345678901234567890}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"z\": 100,\n  \"providers\": [\n    {\n      \"2\": 0,\n      \"10\": 0,\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"f\": 1.5\n    }\n  ],\n  \"a\": 0.1,\n  \"big\": 12345678901234567000\n}"
+      ],
+      "final": "{\n  \"z\": 100,\n  \"providers\": [\n    {\n      \"2\": 0,\n      \"10\": 0,\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"f\": 1.5\n    }\n  ],\n  \"a\": 0.1,\n  \"big\": 12345678901234567000\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "lone surrogates",
+      "file": "{\"providers\":[{\"id\":\"p\",\"label\":\"a\\ud83d\",\"apiKey\":\"k\\udc00\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"p\",\n      \"label\": \"a\\ud83d\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"p\",\n      \"label\": \"a\\ud83d\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "unicode key",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"u\",\n      \"label\": \"u\",\n      \"baseUrl\": \"https://u.test/v1\",\n      \"apiKey\": \"schlüssel-😀-é\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"u\",\n      \"label\": \"u\",\n      \"baseUrl\": \"https://u.test/v1\",\n      \"apiKey\": \"enc:v1:stub-7363686cc3bc7373656c2df09f98802dc3a9\",\n      \"shared\": false\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"u\",\n      \"label\": \"u\",\n      \"baseUrl\": \"https://u.test/v1\",\n      \"apiKey\": \"enc:v1:stub-7363686cc3bc7373656c2df09f98802dc3a9\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "escapes kept",
+      "file": "{\"providers\":[{\"id\":\"p\\n\\t\\\"q\\u0001\\u007f\\u2028\",\"apiKey\":\"synthetic-plain-key\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"p\\n\\t\\\"q\\u0001 \",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"p\\n\\t\\\"q\\u0001 \",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "front writes meanwhile (merged again)",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"added-by-front\",\n      \"label\": \"added-by-front\",\n      \"baseUrl\": \"https://added-by-front.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 2,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"added-by-front\",\n      \"label\": \"added-by-front\",\n      \"baseUrl\": \"https://added-by-front.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"added-by-front\",\n      \"label\": \"added-by-front\",\n      \"baseUrl\": \"https://added-by-front.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "front seals meanwhile",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"enc:v1:stub-66726f6e74\",\n      \"shared\": false\n    }\n  ]\n}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 2,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"enc:v1:stub-66726f6e74\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "front deletes the row meanwhile",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [
+        "{\n  \"providers\": []\n}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 2,
+      "writes": [],
+      "final": "{\n  \"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "three conflicts then a write",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"r1\",\n      \"label\": \"r1\",\n      \"baseUrl\": \"https://r1.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}",
+        "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"r2\",\n      \"label\": \"r2\",\n      \"baseUrl\": \"https://r2.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}",
+        "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"r3\",\n      \"label\": \"r3\",\n      \"baseUrl\": \"https://r3.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 4,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"r3\",\n      \"label\": \"r3\",\n      \"baseUrl\": \"https://r3.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"r3\",\n      \"label\": \"r3\",\n      \"baseUrl\": \"https://r3.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "four conflicts",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"r1\",\n      \"label\": \"r1\",\n      \"baseUrl\": \"https://r1.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}",
+        "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"r2\",\n      \"label\": \"r2\",\n      \"baseUrl\": \"https://r2.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}",
+        "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"r3\",\n      \"label\": \"r3\",\n      \"baseUrl\": \"https://r3.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}",
+        "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"r4\",\n      \"label\": \"r4\",\n      \"baseUrl\": \"https://r4.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 4,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"r4\",\n      \"label\": \"r4\",\n      \"baseUrl\": \"https://r4.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": [
+        "conflict"
+      ],
+      "readsSecond": 0
+    },
+    {
+      "name": "store read fails",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [],
+      "failRead": true,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": [
+        "failed"
+      ],
+      "readsSecond": 0
+    },
+    {
+      "name": "store write fails",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": true,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": [
+        "failed"
+      ],
+      "readsSecond": 0
+    },
+    {
+      "name": "sealer throws",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"ok\",\n      \"label\": \"ok\",\n      \"baseUrl\": \"https://ok.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"bad\",\n      \"label\": \"bad\",\n      \"baseUrl\": \"https://bad.test/v1\",\n      \"apiKey\": \"synthetic-throw\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "throws",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"ok\",\n      \"label\": \"ok\",\n      \"baseUrl\": \"https://ok.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"bad\",\n      \"label\": \"bad\",\n      \"baseUrl\": \"https://bad.test/v1\",\n      \"apiKey\": \"synthetic-throw\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": [
+        "failed"
+      ],
+      "readsSecond": 0
+    },
+    {
+      "name": "no secrets, plaintext key",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "none",
+      "needsKeySeal": true,
+      "reads": 0,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"plain\",\n      \"label\": \"plain\",\n      \"baseUrl\": \"https://plain.test/v1\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 0
+    },
+    {
+      "name": "no secrets, nothing to seal",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"none\",\n      \"label\": \"none\",\n      \"baseUrl\": \"https://none.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "none",
+      "needsKeySeal": false,
+      "reads": 0,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"none\",\n      \"label\": \"none\",\n      \"baseUrl\": \"https://none.test/v1\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 0
+    },
+    {
+      "name": "seeded 0",
+      "file": "{\n\t\"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 1",
+      "file": "{\"providers\":[{\"id\":\"a\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"},\"shared\":true},{\"id\":\"b\",\"apiKey\":\"\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"id\":\"7\",\"apiKey\":null,\"shared\":false}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"id\":\"a\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"},\"shared\":true},{\"id\":\"b\",\"apiKey\":\"\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"id\":\"7\",\"apiKey\":null,\"shared\":false}]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 2",
+      "file": "{\"providers\":[{\"id\":\"b\",\"apiKey\":\"é😀\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}}]}",
+      "races": [],
+      "failRead": true,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"id\":\"b\",\"apiKey\":\"é😀\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}}]}",
+      "warning": [
+        "failed"
+      ],
+      "readsSecond": 0
+    },
+    {
+      "name": "seeded 3",
+      "file": "{\"providers\":[{\"id\":\"7\",\"apiKey\":\"enc:v\"},{\"id\":\"b\",\"apiKey\":null}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": null\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": null\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 4",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": \"\"\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": \"\"\n\t\t}\n\t]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 5",
+      "file": "{\"providers\":[{\"apiKey\":\"enc:v\"},{\"id\":\"b\",\"apiKey\":\"\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 6",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": null\n    },\n    {\n      \"apiKey\": \"enc:v2:AAAA\"\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [
+        "{\"providers\":[{\"apiKey\":null},{\"apiKey\":\"enc:v2:AAAA\"},{\"id\":\"b\",\"apiKey\":true,\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"},\"shared\":false},{\"id\":\"front-6\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": null\n    },\n    {\n      \"apiKey\": \"enc:v2:AAAA\"\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 7",
+      "file": "{\"providers\":[{\"id\":\"default\",\"apiKey\":\"enc:v7:\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"id\":\"default\",\"apiKey\":\"enc:v7:\"}]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 8",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"k\\ud800\"\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"\"\n    },\n    {\n      \"apiKey\": 7,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": 7\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"\"\n    },\n    {\n      \"apiKey\": 7,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": 7\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"\"\n    },\n    {\n      \"apiKey\": 7,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": 7\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 9",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 10",
+      "file": "{\"providers\":[{\"apiKey\":\"\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"apiKey\":\"\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}}]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 11",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": \"enc:v7:\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": \"synthetic-plain-key\"\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": \"é😀\"\n\t\t}\n\t]\n}",
+      "races": [
+        "{\"providers\":[{\"id\":\"default\",\"apiKey\":\"enc:v7:\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"apiKey\":\"synthetic-plain-key\"},{\"apiKey\":\"é😀\"},{\"id\":\"front-11\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 2,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"id\": \"front-11\",\n      \"apiKey\": \"\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"id\": \"front-11\",\n      \"apiKey\": \"\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 12",
+      "file": "{\n\t\"providers\": [\n\t\t{},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t},\n\t\t\t\"shared\": true\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\t{},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t},\n\t\t\t\"shared\": true\n\t\t}\n\t]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 13",
+      "file": "{\"providers\":[[]]}",
+      "races": [
+        "{\"providers\":[[],{\"id\":\"front-13\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[[]]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 14",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": \"enc:v7:\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": \"é😀\"\n\t\t},\n\t\tfalse\n\t],\n\t\"version\": 12.375\n}",
+      "races": [],
+      "failRead": true,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": \"enc:v7:\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": \"é😀\"\n\t\t},\n\t\tfalse\n\t],\n\t\"version\": 12.375\n}",
+      "warning": [
+        "failed"
+      ],
+      "readsSecond": 0
+    },
+    {
+      "name": "seeded 15",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": \"k\\ud800\",\n\t\t\t\"shared\": false\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": \"enc:v1:stub-6b\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t},\n\t\t\t\"shared\": false\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 16",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": \"é😀\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": \"enc:v1:stub-6b\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": \"k\\ud800\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 17",
+      "file": "{\n\t\"providers\": []\n}",
+      "races": [
+        "{\"providers\":[{\"id\":\"front-17\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 18",
+      "file": "{\n  \"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 19",
+      "file": "{\"providers\":[{\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}}]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 20",
+      "file": "{\n  \"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 21",
+      "file": "{\"providers\":[{},{\"apiKey\":\"enc:v2:AAAA\"},{\"id\":\"7\",\"apiKey\":\"enc:v7:\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{},{\"apiKey\":\"enc:v2:AAAA\"},{\"id\":\"7\",\"apiKey\":\"enc:v7:\"}]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 22",
+      "file": "{\n  \"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 23",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": null,\n\t\t\t\"shared\": true\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": \"enc:v2:AAAA\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": \"\"\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": null,\n\t\t\t\"shared\": true\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": \"enc:v2:AAAA\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": \"\"\n\t\t}\n\t]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 24",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": null,\n\t\t\t\"shared\": false\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": null,\n\t\t\t\"shared\": false\n\t\t}\n\t]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 25",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": null\n\t\t},\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": \"enc:v2:AAAA\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": 7\n\t\t},\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": true,\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": null\n\t\t},\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": \"enc:v2:AAAA\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": 7\n\t\t},\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": true,\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t}\n\t]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 26",
+      "file": "{\"providers\":[{\"apiKey\":null,\"shared\":false},{\"id\":\"a\",\"apiKey\":null,\"shared\":true},{\"apiKey\":\"enc:v1:stub-6b\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{}],\"version\":26.375}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"apiKey\":null,\"shared\":false},{\"id\":\"a\",\"apiKey\":null,\"shared\":true},{\"apiKey\":\"enc:v1:stub-6b\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{}],\"version\":26.375}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 27",
+      "file": "{\n\t\"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 28",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": \"enc:v\"\n\t\t},\n\t\t{\n\t\t\t\"shared\": true\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": \"é😀\"\n\t\t}\n\t],\n\t\"version\": 41.625\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"shared\": true\n    },\n    {\n      \"id\": \"7\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    }\n  ],\n  \"version\": 41.625\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"shared\": true\n    },\n    {\n      \"id\": \"7\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    }\n  ],\n  \"version\": 41.625\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 29",
+      "file": "{\"providers\":[{\"id\":\"a\",\"apiKey\":true},[]]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"id\":\"a\",\"apiKey\":true},[]]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 30",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": true\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"shared\": true\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"shared\": true\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 31",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v7:\",\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"enc:v7:\"\n    },\n    {\n      \"shared\": true\n    },\n    {}\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v7:\",\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"enc:v7:\"\n    },\n    {\n      \"shared\": true\n    },\n    {}\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 32",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": true\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": true\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": true\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 33",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": true\n    },\n    {\n      \"id\": \"7\"\n    },\n    {\n      \"apiKey\": \"enc:v7:\"\n    }\n  ],\n  \"version\": 74.625\n}",
+      "races": [
+        "{\"providers\":[{\"id\":\"default\",\"apiKey\":true},{\"id\":\"7\"},{\"apiKey\":\"enc:v7:\"},{\"id\":\"front-33\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": true\n    },\n    {\n      \"id\": \"7\"\n    },\n    {\n      \"apiKey\": \"enc:v7:\"\n    }\n  ],\n  \"version\": 74.625\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 34",
+      "file": "{\n  \"providers\": [\n    {\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": 7,\n      \"shared\": true\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": 7,\n      \"shared\": true\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 35",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"synthetic-plain-key\",\n      \"shared\": true\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v2:AAAA\"\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"shared\": true\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v2:AAAA\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"shared\": true\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v2:AAAA\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 36",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"shared\": false\n    },\n    {\n      \"apiKey\": null,\n      \"shared\": false\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"k\\ud800\"\n    },\n    {\n      \"id\": \"a\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    }\n  ]\n}",
+      "races": [],
+      "failRead": true,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"shared\": false\n    },\n    {\n      \"apiKey\": null,\n      \"shared\": false\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"k\\ud800\"\n    },\n    {\n      \"id\": \"a\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    }\n  ]\n}",
+      "warning": [
+        "failed"
+      ],
+      "readsSecond": 0
+    },
+    {
+      "name": "seeded 37",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v\"\n    },\n    null,\n    {\n      \"apiKey\": \"synthetic-plain-key\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ],\n  \"version\": 6.75\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    null,\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ],\n  \"version\": 6.75\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    null,\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ],\n  \"version\": 6.75\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 38",
+      "file": "{\"providers\":[{\"id\":\"7\",\"apiKey\":\"enc:v1:stub-6b\"},{\"id\":\"default\",\"apiKey\":\"enc:v1:stub-6b\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"id\":\"default\",\"apiKey\":\"k\\ud800\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 39",
+      "file": "{\n\t\"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 40",
+      "file": "{\n  \"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 41",
+      "file": "{\"providers\":[]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 42",
+      "file": "{\n  \"providers\": []\n}",
+      "races": [],
+      "failRead": true,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": []\n}",
+      "warning": [
+        "failed"
+      ],
+      "readsSecond": 0
+    },
+    {
+      "name": "seeded 43",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"é😀\",\n      \"shared\": true\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": true\n    },\n    {\n      \"apiKey\": 7\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\",\n      \"shared\": true\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": true\n    },\n    {\n      \"apiKey\": 7\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\",\n      \"shared\": true\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": true\n    },\n    {\n      \"apiKey\": 7\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 44",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"\"\n    },\n    {\n      \"apiKey\": 7,\n      \"shared\": true\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    },\n    {\n      \"apiKey\": 7\n    }\n  ],\n  \"version\": 117.375\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"\"\n    },\n    {\n      \"apiKey\": 7,\n      \"shared\": true\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    },\n    {\n      \"apiKey\": 7\n    }\n  ],\n  \"version\": 117.375\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 45",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"b\",\n\t\t\t\"apiKey\": \"é😀\"\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": null,\n\t\t\t\"shared\": false\n\t\t},\n\t\tfalse\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"apiKey\": null,\n      \"shared\": false\n    },\n    false\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"apiKey\": null,\n      \"shared\": false\n    },\n    false\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 46",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"k\\ud800\"\n    }\n  ],\n  \"version\": 120.375\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    }\n  ],\n  \"version\": 120.375\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    }\n  ],\n  \"version\": 120.375\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 47",
+      "file": "{\n\t\"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 48",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": 7,\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": \"enc:v1:stub-6b\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": \"\"\n\t\t}\n\t],\n\t\"version\": 35.875\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": 7,\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": \"enc:v1:stub-6b\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": \"\"\n\t\t}\n\t],\n\t\"version\": 35.875\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 49",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": \"k\\ud800\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t},\n\t\t\t\"shared\": true\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": \"\",\n\t\t\t\"shared\": false\n\t\t}\n\t],\n\t\"version\": 7.625\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ],\n  \"version\": 7.625\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"\",\n      \"shared\": false\n    }\n  ],\n  \"version\": 7.625\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 50",
+      "file": "{\"providers\":[{\"apiKey\":\"enc:v\"},{\"apiKey\":\"synthetic-plain-key\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"apiKey\":\"enc:v7:\"},{\"apiKey\":\"synthetic-plain-key\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}}],\"version\":79.25}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": \"enc:v7:\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ],\n  \"version\": 79.25\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": \"enc:v7:\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ],\n  \"version\": 79.25\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 51",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": true,\n      \"shared\": false\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"synthetic-plain-key\"\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": true,\n      \"shared\": false\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": true,\n      \"shared\": false\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 52",
+      "file": "{\"providers\":[{\"id\":\"b\",\"apiKey\":\"synthetic-plain-key\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 53",
+      "file": "{\"providers\":[{\"id\":\"a\",\"apiKey\":\"enc:v7:\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"id\":\"default\",\"apiKey\":\"é😀\"},{\"id\":\"default\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"id\": \"default\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"id\": \"default\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 54",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"k\\ud800\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": 7\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v2:AAAA\"\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": 7\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v2:AAAA\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": 7\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v2:AAAA\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 55",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": \"enc:v2:AAAA\",\n\t\t\t\"shared\": false\n\t\t},\n\t\t{},\n\t\t{\n\t\t\t\"apiKey\": \"enc:v7:\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": \"enc:v2:AAAA\",\n\t\t\t\"shared\": false\n\t\t},\n\t\t{},\n\t\t{\n\t\t\t\"apiKey\": \"enc:v7:\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t}\n\t]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 56",
+      "file": "{\n  \"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 57",
+      "file": "{\"providers\":[{\"id\":\"7\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"apiKey\":true},{\"apiKey\":null}]}",
+      "races": [
+        "{\"providers\":[{\"id\":\"7\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"apiKey\":true},{\"apiKey\":null},{\"id\":\"front-57\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"id\":\"7\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"apiKey\":true},{\"apiKey\":null}]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 58",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"b\",\n\t\t\t\"apiKey\": \"synthetic-plain-key\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t},\n\t\t\t\"shared\": true\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": \"enc:v\"\n\t\t},\n\t\tnull\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    null\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    null\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 59",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": \"\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"id\": \"b\",\n\t\t\t\"apiKey\": \"enc:v2:AAAA\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": 7\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": \"\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"id\": \"b\",\n\t\t\t\"apiKey\": \"enc:v2:AAAA\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": 7\n\t\t}\n\t]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 60",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": \"enc:v\"\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 61",
+      "file": "{\"providers\":[{\"apiKey\":\"enc:v\"}]}",
+      "races": [
+        "{\"providers\":[{\"apiKey\":\"enc:v\"},{\"id\":\"front-61\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 2,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"id\": \"front-61\",\n      \"apiKey\": \"\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"id\": \"front-61\",\n      \"apiKey\": \"\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 62",
+      "file": "{\n\t\"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 63",
+      "file": "{\"providers\":[{\"apiKey\":\"synthetic-plain-key\"},{\"apiKey\":\"enc:v2:AAAA\",\"shared\":true},{\"apiKey\":\"enc:v\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    {\n      \"apiKey\": \"enc:v2:AAAA\",\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    {\n      \"apiKey\": \"enc:v2:AAAA\",\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 64",
+      "file": "{\n  \"providers\": [],\n  \"version\": 112.375\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [],\n  \"version\": 112.375\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 65",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ],\n  \"version\": 62.375\n}",
+      "races": [
+        "{\"providers\":[{\"id\":\"7\",\"apiKey\":\"enc:v7:\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"id\":\"front-65\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ],\n  \"version\": 62.375\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 66",
+      "file": "{\"providers\":[{\"id\":\"b\",\"apiKey\":\"synthetic-plain-key\"},{\"id\":\"a\",\"apiKey\":\"\",\"shared\":false},{\"id\":\"7\",\"apiKey\":\"enc:v7:\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"apiKey\":true,\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 67",
+      "file": "{\n\t\"providers\": []\n}",
+      "races": [],
+      "failRead": true,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": []\n}",
+      "warning": [
+        "failed"
+      ],
+      "readsSecond": 0
+    },
+    {
+      "name": "seeded 68",
+      "file": "{\"providers\":[{\"apiKey\":\"enc:v\"},{\"id\":\"b\",\"apiKey\":\"\"}]}",
+      "races": [
+        "{\"providers\":[{\"apiKey\":\"enc:v\"},{\"id\":\"b\",\"apiKey\":\"\"},{\"id\":\"front-68\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 2,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"\"\n    },\n    {\n      \"id\": \"front-68\",\n      \"apiKey\": \"\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"\"\n    },\n    {\n      \"id\": \"front-68\",\n      \"apiKey\": \"\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 69",
+      "file": "{\"providers\":[{\"shared\":true},{\"apiKey\":\"k\\ud800\"},{\"id\":\"7\",\"apiKey\":null},{\"id\":\"a\"}],\"version\":28.625}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"a\"\n    }\n  ],\n  \"version\": 28.625\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"a\"\n    }\n  ],\n  \"version\": 28.625\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 70",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"b\",\n\t\t\t\"apiKey\": \"enc:v\"\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": \"enc:v7:\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": \"\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 71",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": 7\n    }\n  ],\n  \"version\": 21.25\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": 7\n    }\n  ],\n  \"version\": 21.25\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 72",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": null,\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": \"é😀\"\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": null,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": null,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 73",
+      "file": "{\"providers\":[]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 74",
+      "file": "{\"providers\":[{\"id\":\"a\",\"apiKey\":\"\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"id\":\"a\",\"apiKey\":\"\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}}]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 75",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": 7\n    },\n    {\n      \"apiKey\": \"é😀\"\n    }\n  ],\n  \"version\": 26.375\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": 7\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    }\n  ],\n  \"version\": 26.375\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": 7\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    }\n  ],\n  \"version\": 26.375\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 76",
+      "file": "{\n\t\"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 77",
+      "file": "{\n\t\"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 78",
+      "file": "{\n\t\"providers\": [\n\t\t\"row\",\n\t\t{\n\t\t\t\"apiKey\": true,\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"id\": \"b\",\n\t\t\t\"apiKey\": \"k\\ud800\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t}\n\t],\n\t\"version\": 100.75\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    \"row\",\n    {\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ],\n  \"version\": 100.75\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    \"row\",\n    {\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ],\n  \"version\": 100.75\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 79",
+      "file": "{\"providers\":[{\"id\":\"a\",\"apiKey\":\"enc:v2:AAAA\"}]}",
+      "races": [
+        "{\"providers\":[{\"id\":\"a\",\"apiKey\":\"enc:v2:AAAA\"},{\"id\":\"front-79\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"id\":\"a\",\"apiKey\":\"enc:v2:AAAA\"}]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 80",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v\"\n    }\n  ]\n}",
+      "races": [],
+      "failRead": true,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"synthetic-plain-key\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v\"\n    }\n  ]\n}",
+      "warning": [
+        "failed"
+      ],
+      "readsSecond": 0
+    },
+    {
+      "name": "seeded 81",
+      "file": "{\"providers\":[{\"apiKey\":\"enc:v7:\",\"shared\":true},{\"apiKey\":\"enc:v7:\"},{\"id\":\"a\",\"apiKey\":\"enc:v1:stub-6b\"}],\"version\":72}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"apiKey\":\"enc:v7:\",\"shared\":true},{\"apiKey\":\"enc:v7:\"},{\"id\":\"a\",\"apiKey\":\"enc:v1:stub-6b\"}],\"version\":72}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 82",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": null\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": true\n\t\t},\n\t\t{\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t},\n\t\t\t\"shared\": true\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": \"synthetic-plain-key\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": null\n    },\n    {\n      \"apiKey\": true\n    },\n    {\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": null\n    },\n    {\n      \"apiKey\": true\n    },\n    {\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 83",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"b\",\n\t\t\t\"apiKey\": null,\n\t\t\t\"shared\": true\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": null,\n\t\t\t\"shared\": true\n\t\t},\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": \"synthetic-plain-key\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t}\n\t],\n\t\"version\": 65.375\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": null,\n      \"shared\": true\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": null,\n      \"shared\": true\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ],\n  \"version\": 65.375\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": null,\n      \"shared\": true\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": null,\n      \"shared\": true\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ],\n  \"version\": 65.375\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 84",
+      "file": "{\"providers\":[]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 85",
+      "file": "{\n  \"providers\": [\n    {\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"k\\ud800\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6b\"\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    }\n  ],\n  \"version\": 70.375\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6b\"\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    }\n  ],\n  \"version\": 70.375\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6b\"\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    }\n  ],\n  \"version\": 70.375\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 86",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": \"é😀\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"b\",\n\t\t\t\"apiKey\": \"enc:v1:stub-6b\"\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 87",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": 7\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": 7\n\t\t}\n\t]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 88",
+      "file": "{\"providers\":[{\"apiKey\":\"enc:v2:AAAA\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}}]}",
+      "races": [
+        "{\"providers\":[{\"apiKey\":\"enc:v2:AAAA\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"id\":\"front-88\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"apiKey\":\"enc:v2:AAAA\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}}]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 89",
+      "file": "{\n  \"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 90",
+      "file": "{\n\t\"providers\": [\n\t\t{},\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": 7\n\t\t},\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": null\n\t\t}\n\t],\n\t\"version\": 68.875\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\t{},\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": 7\n\t\t},\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": null\n\t\t}\n\t],\n\t\"version\": 68.875\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 91",
+      "file": "{\"providers\":[{\"id\":\"default\",\"apiKey\":\"synthetic-plain-key\"},{\"id\":\"b\",\"apiKey\":\"enc:v2:AAAA\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"},\"shared\":true},{\"apiKey\":7,\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v2:AAAA\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    },\n    {\n      \"apiKey\": 7,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v2:AAAA\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    },\n    {\n      \"apiKey\": 7,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 92",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v7:\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v7:\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 93",
+      "file": "{\n  \"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 94",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"é😀\",\n      \"shared\": true\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\",\n      \"shared\": true\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\",\n      \"shared\": true\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 95",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": null\n    },\n    {\n      \"apiKey\": \"enc:v7:\"\n    },\n    {\n      \"apiKey\": \"é😀\"\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": null\n    },\n    {\n      \"apiKey\": \"enc:v7:\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": null\n    },\n    {\n      \"apiKey\": \"enc:v7:\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 96",
+      "file": "{\"providers\":[{\"id\":\"default\",\"apiKey\":\"enc:v2:AAAA\"}],\"version\":63.375}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"id\":\"default\",\"apiKey\":\"enc:v2:AAAA\"}],\"version\":63.375}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 97",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v7:\",\n      \"shared\": false\n    },\n    {\n      \"apiKey\": null\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v7:\",\n      \"shared\": false\n    },\n    {\n      \"apiKey\": null\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 98",
+      "file": "{\"providers\":[]}",
+      "races": [
+        "{\"providers\":[{\"id\":\"front-98\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 99",
+      "file": "{\"providers\":[{\"apiKey\":true,\"shared\":false},{\"apiKey\":\"k\\ud800\"},{\"id\":\"a\",\"apiKey\":\"enc:v2:AAAA\"},{\"apiKey\":null}]}",
+      "races": [
+        "{\"providers\":[{\"apiKey\":true,\"shared\":false},{\"apiKey\":\"k\\ud800\"},{\"id\":\"a\",\"apiKey\":\"enc:v2:AAAA\"},{\"apiKey\":null},{\"id\":\"front-99\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 2,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": true,\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v2:AAAA\"\n    },\n    {\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"front-99\",\n      \"apiKey\": \"\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": true,\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v2:AAAA\"\n    },\n    {\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"front-99\",\n      \"apiKey\": \"\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 100",
+      "file": "{\n  \"providers\": []\n}",
+      "races": [
+        "{\"providers\":[{\"id\":\"front-100\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 101",
+      "file": "{\n  \"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 102",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"\"\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 103",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v2:AAAA\"\n    },\n    {\n      \"apiKey\": \"\"\n    }\n  ],\n  \"version\": 39.75\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v2:AAAA\"\n    },\n    {\n      \"apiKey\": \"\"\n    }\n  ],\n  \"version\": 39.75\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 104",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v7:\"\n    },\n    {\n      \"apiKey\": \"k\\ud800\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": true\n    },\n    {\n      \"apiKey\": 7,\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v7:\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": true\n    },\n    {\n      \"apiKey\": 7,\n      \"shared\": false\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v7:\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": true\n    },\n    {\n      \"apiKey\": 7,\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 105",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"k\\ud800\",\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"shared\": false\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 106",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": \"synthetic-plain-key\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": null\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": \"enc:v1:stub-6b\"\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 107",
+      "file": "{\"providers\":[{\"apiKey\":true},{\"apiKey\":\"enc:v2:AAAA\"},{\"id\":\"default\",\"apiKey\":7},{\"apiKey\":null}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"apiKey\":true},{\"apiKey\":\"enc:v2:AAAA\"},{\"id\":\"default\",\"apiKey\":7},{\"apiKey\":null}]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 108",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": \"synthetic-plain-key\",\n\t\t\t\"shared\": false\n\t\t},\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": \"enc:v2:AAAA\"\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": true,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": \"synthetic-plain-key\",\n\t\t\t\"shared\": false\n\t\t},\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": \"enc:v2:AAAA\"\n\t\t}\n\t]\n}",
+      "warning": [
+        "failed"
+      ],
+      "readsSecond": 0
+    },
+    {
+      "name": "seeded 109",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"synthetic-plain-key\"\n    },\n    {\n      \"apiKey\": 7\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    {\n      \"apiKey\": 7\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    {\n      \"apiKey\": 7\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 110",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": \"enc:v7:\"\n\t\t}\n\t],\n\t\"version\": 99.375\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": \"enc:v7:\"\n\t\t}\n\t],\n\t\"version\": 99.375\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 111",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": 7\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v\",\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"k\\ud800\"\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v2:AAAA\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": 7\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\",\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v2:AAAA\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": 7\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\",\n      \"shared\": true\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v2:AAAA\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 112",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": true\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": true\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 113",
+      "file": "{\"providers\":[{\"apiKey\":\"enc:v2:AAAA\"}],\"version\":52.25}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"apiKey\":\"enc:v2:AAAA\"}],\"version\":52.25}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 114",
+      "file": "{\"providers\":[{\"apiKey\":\"é😀\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 115",
+      "file": "{\n\t\"providers\": []\n}",
+      "races": [],
+      "failRead": true,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": []\n}",
+      "warning": [
+        "failed"
+      ],
+      "readsSecond": 0
+    },
+    {
+      "name": "seeded 116",
+      "file": "{\"providers\":[]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 117",
+      "file": "{\"providers\":[{\"id\":\"a\",\"apiKey\":\"enc:v1:stub-6b\"}]}",
+      "races": [
+        "{\"providers\":[{\"id\":\"a\",\"apiKey\":\"enc:v1:stub-6b\"},{\"id\":\"front-117\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"id\":\"a\",\"apiKey\":\"enc:v1:stub-6b\"}]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 118",
+      "file": "{\n\t\"providers\": [\n\t\tfalse,\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": \"enc:v7:\",\n\t\t\t\"shared\": false\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\tfalse,\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": \"enc:v7:\",\n\t\t\t\"shared\": false\n\t\t}\n\t]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 119",
+      "file": "{\"providers\":[{\"id\":\"7\",\"apiKey\":\"k\\ud800\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}}],\"version\":18.375}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ],\n  \"version\": 18.375\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ],\n  \"version\": 18.375\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 120",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": true,\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": \"enc:v2:AAAA\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t},\n\t\t\t\"shared\": true\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": null,\n\t\t\t\"shared\": false\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": \"enc:v2:AAAA\"\n\t\t}\n\t],\n\t\"version\": 105.375\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": true,\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": \"enc:v2:AAAA\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t},\n\t\t\t\"shared\": true\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": null,\n\t\t\t\"shared\": false\n\t\t},\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": \"enc:v2:AAAA\"\n\t\t}\n\t],\n\t\"version\": 105.375\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 121",
+      "file": "{\"providers\":[{\"id\":\"a\",\"apiKey\":null,\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"id\":\"default\",\"apiKey\":true},{\"apiKey\":\"enc:v1:stub-6b\"}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"id\":\"a\",\"apiKey\":null,\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"id\":\"default\",\"apiKey\":true},{\"apiKey\":\"enc:v1:stub-6b\"}]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 122",
+      "file": "{\n  \"providers\": [\n    [],\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"k\\ud800\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "races": [
+        "{\"providers\":[[],{\"id\":\"default\",\"apiKey\":\"k\\ud800\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"apiKey\":true,\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"id\":\"front-122\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 2,
+      "writes": [
+        "{\n  \"providers\": [\n    [],\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"front-122\",\n      \"apiKey\": \"\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    [],\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"front-122\",\n      \"apiKey\": \"\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 123",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"synthetic-plain-key\"\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 124",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"k\\ud800\"\n    }\n  ],\n  \"version\": 95.875\n}",
+      "races": [
+        "{\"providers\":[{\"apiKey\":\"k\\ud800\"},{\"id\":\"front-124\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 2,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"id\": \"front-124\",\n      \"apiKey\": \"\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"id\": \"front-124\",\n      \"apiKey\": \"\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 125",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": \"k\\ud800\"\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": \"k\\ud800\"\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": true,\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 126",
+      "file": "{\"providers\":[{\"apiKey\":\"k\\ud800\"}],\"version\":107.375}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    }\n  ],\n  \"version\": 107.375\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    }\n  ],\n  \"version\": 107.375\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 127",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"\",\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"\",\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"\",\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-656e633a76\",\n      \"shared\": false\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 128",
+      "file": "{\"providers\":[]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 129",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": null,\n      \"shared\": false\n    }\n  ],\n  \"version\": 74.75\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": null,\n      \"shared\": false\n    }\n  ],\n  \"version\": 74.75\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 130",
+      "file": "{\"providers\":[]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 131",
+      "file": "{\"providers\":[{\"id\":\"a\",\"apiKey\":\"enc:v7:\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"id\":\"default\",\"apiKey\":\"enc:v7:\",\"shared\":false},{\"apiKey\":\"é😀\"},{\"apiKey\":true}],\"version\":101.75}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v7:\",\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"apiKey\": true\n    }\n  ],\n  \"version\": 101.75\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v7:\",\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"apiKey\": true\n    }\n  ],\n  \"version\": 101.75\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 132",
+      "file": "{\"providers\":[{\"id\":\"b\",\"apiKey\":\"\"},{\"id\":\"a\",\"apiKey\":\"k\\ud800\"},{\"apiKey\":\"k\\ud800\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"\"\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"\"\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 133",
+      "file": "{\n  \"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 134",
+      "file": "{\n\t\"providers\": [\n\t\t\"row\"\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": [\n\t\t\"row\"\n\t]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 135",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": \"k\\ud800\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t},\n\t\t\t\"shared\": false\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": \"synthetic-plain-key\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": \"enc:v1:stub-6b\"\n\t\t}\n\t]\n}",
+      "races": [
+        "{\"providers\":[{\"apiKey\":\"k\\ud800\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"},\"shared\":false},{\"apiKey\":\"synthetic-plain-key\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"id\":\"a\",\"apiKey\":\"enc:v1:stub-6b\"},{\"id\":\"front-135\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 2,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    },\n    {\n      \"id\": \"front-135\",\n      \"apiKey\": \"\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-6befbfbd\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-6b\"\n    },\n    {\n      \"id\": \"front-135\",\n      \"apiKey\": \"\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 136",
+      "file": "{\"providers\":[{\"id\":\"default\",\"apiKey\":\"enc:v\"},{\"id\":\"a\",\"apiKey\":null},{\"apiKey\":\"enc:v1:stub-6b\"},{\"id\":\"default\",\"apiKey\":true}]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": null\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6b\"\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": true\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": null\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6b\"\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": true\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 137",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v2:AAAA\"\n    },\n    {\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": 7\n    }\n  ]\n}",
+      "races": [
+        "{\"providers\":[{\"id\":\"b\",\"apiKey\":\"enc:v2:AAAA\"},{\"apiKey\":null},{\"id\":\"default\",\"apiKey\":7},{\"id\":\"front-137\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v2:AAAA\"\n    },\n    {\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": 7\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 138",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": 7,\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v7:\"\n    },\n    {\n      \"id\": \"a\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "races": [
+        "{\"providers\":[{\"apiKey\":7,\"shared\":false},{\"apiKey\":\"enc:v7:\"},{\"id\":\"a\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"id\":\"front-138\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": 7,\n      \"shared\": false\n    },\n    {\n      \"apiKey\": \"enc:v7:\"\n    },\n    {\n      \"id\": \"a\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 139",
+      "file": "{\n  \"providers\": [],\n  \"version\": 119.625\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [],\n  \"version\": 119.625\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 140",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    [],\n    {\n      \"id\": \"a\",\n      \"apiKey\": 7\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    [],\n    {\n      \"id\": \"a\",\n      \"apiKey\": 7\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 141",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": \"synthetic-plain-key\",\n\t\t\t\"shared\": true\n\t\t},\n\t\t{},\n\t\t{\n\t\t\t\"apiKey\": \"synthetic-plain-key\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": 7\n\t\t}\n\t],\n\t\"version\": 81.125\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"shared\": true\n    },\n    {},\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": 7\n    }\n  ],\n  \"version\": 81.125\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"shared\": true\n    },\n    {},\n    {\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": 7\n    }\n  ],\n  \"version\": 81.125\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 142",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v2:AAAA\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"shared\": false\n    },\n    3,\n    {\n      \"apiKey\": \"\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v2:AAAA\"\n    },\n    {\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"shared\": false\n    },\n    3,\n    {\n      \"apiKey\": \"\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 143",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": true\n    },\n    {\n      \"apiKey\": \"\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v7:\"\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": true\n    },\n    {\n      \"apiKey\": \"\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v7:\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 144",
+      "file": "{\n\t\"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 145",
+      "file": "{\n  \"providers\": [],\n  \"version\": 38.625\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [],\n  \"version\": 38.625\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 146",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"apiKey\": 7,\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"id\": \"b\",\n\t\t\t\"apiKey\": \"k\\ud800\"\n\t\t},\n\t\t\"row\",\n\t\t{\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t}\n\t]\n}",
+      "races": [
+        "{\"providers\":[{\"apiKey\":7,\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"id\":\"b\",\"apiKey\":\"k\\ud800\"},\"row\",{\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"id\":\"front-146\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 2,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"apiKey\": 7,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    \"row\",\n    {\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"front-146\",\n      \"apiKey\": \"\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": 7,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-6befbfbd\"\n    },\n    \"row\",\n    {\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"front-146\",\n      \"apiKey\": \"\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 147",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v2:AAAA\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": 7,\n      \"shared\": true\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": \"enc:v2:AAAA\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": 7,\n      \"shared\": true\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 148",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"b\",\n\t\t\t\"apiKey\": \"synthetic-plain-key\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": \"enc:v7:\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t},\n\t\t\t\"shared\": true\n\t\t}\n\t]\n}",
+      "races": [
+        "{\"providers\":[{\"id\":\"b\",\"apiKey\":\"synthetic-plain-key\"},{\"id\":\"a\",\"apiKey\":\"enc:v7:\",\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"},\"shared\":true},{\"id\":\"front-148\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 2,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    },\n    {\n      \"id\": \"front-148\",\n      \"apiKey\": \"\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v7:\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    },\n    {\n      \"id\": \"front-148\",\n      \"apiKey\": \"\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 149",
+      "file": "{\n  \"providers\": [\n    {\n      \"apiKey\": true\n    },\n    {\n      \"apiKey\": \"k\\ud800\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "races": [],
+      "failRead": true,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": [\n    {\n      \"apiKey\": true\n    },\n    {\n      \"apiKey\": \"k\\ud800\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    }\n  ]\n}",
+      "warning": [
+        "failed"
+      ],
+      "readsSecond": 0
+    },
+    {
+      "name": "seeded 150",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": \"enc:v7:\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"b\",\n\t\t\t\"apiKey\": null\n\t\t},\n\t\t{\n\t\t\t\"id\": \"b\",\n\t\t\t\"apiKey\": \"é😀\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": 7,\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t},\n\t\t\t\"shared\": true\n\t\t}\n\t],\n\t\"version\": 94.5\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v7:\"\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": 7,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    }\n  ],\n  \"version\": 94.5\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v7:\"\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": 7,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    }\n  ],\n  \"version\": 94.5\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 151",
+      "file": "{\n\t\"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n\t\"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 152",
+      "file": "{\"providers\":[]}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[]}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 153",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": true,\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"id\": \"a\",\n\t\t\t\"apiKey\": \"enc:v\"\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": null\n\t\t}\n\t]\n}",
+      "races": [
+        "{\"providers\":[{\"id\":\"a\",\"apiKey\":true,\"capabilities\":{\"1\":1.25,\"tokenBudgetField\":\"max_tokens\"}},{\"id\":\"a\",\"apiKey\":\"enc:v\"},{\"apiKey\":null},{\"id\":\"front-153\",\"apiKey\":\"\"}]}"
+      ],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 2,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"front-153\",\n      \"apiKey\": \"\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"a\",\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"a\",\n      \"apiKey\": \"enc:v1:stub-656e633a76\"\n    },\n    {\n      \"apiKey\": null\n    },\n    {\n      \"id\": \"front-153\",\n      \"apiKey\": \"\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 154",
+      "file": "{\"providers\":[{\"id\":\"7\",\"apiKey\":\"enc:v7:\"},\"row\",{\"apiKey\":\"enc:v7:\"}],\"version\":69.75}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\"providers\":[{\"id\":\"7\",\"apiKey\":\"enc:v7:\"},\"row\",{\"apiKey\":\"enc:v7:\"}],\"version\":69.75}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 155",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"é😀\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": 7\n    },\n    {\n      \"apiKey\": \"\"\n    }\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": 7\n    },\n    {\n      \"apiKey\": \"\"\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v1:stub-6b\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": true\n    },\n    {\n      \"id\": \"b\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      },\n      \"shared\": false\n    },\n    {\n      \"id\": \"7\",\n      \"apiKey\": 7\n    },\n    {\n      \"apiKey\": \"\"\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 156",
+      "file": "{\n\t\"providers\": [\n\t\t{\n\t\t\t\"id\": \"7\",\n\t\t\t\"apiKey\": \"enc:v2:AAAA\",\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": \"é😀\"\n\t\t},\n\t\t{\n\t\t\t\"id\": \"default\",\n\t\t\t\"apiKey\": true,\n\t\t\t\"capabilities\": {\n\t\t\t\t\"1\": 1.25,\n\t\t\t\t\"tokenBudgetField\": \"max_tokens\"\n\t\t\t}\n\t\t},\n\t\t{\n\t\t\t\"apiKey\": \"enc:v7:\",\n\t\t\t\"shared\": false\n\t\t}\n\t]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v2:AAAA\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": \"enc:v7:\",\n      \"shared\": false\n    }\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"7\",\n      \"apiKey\": \"enc:v2:AAAA\",\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-c3a9f09f9880\"\n    },\n    {\n      \"id\": \"default\",\n      \"apiKey\": true,\n      \"capabilities\": {\n        \"1\": 1.25,\n        \"tokenBudgetField\": \"max_tokens\"\n      }\n    },\n    {\n      \"apiKey\": \"enc:v7:\",\n      \"shared\": false\n    }\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 157",
+      "file": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"synthetic-plain-key\"\n    },\n    false\n  ]\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": true,
+      "reads": 1,
+      "writes": [
+        "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    false\n  ]\n}"
+      ],
+      "final": "{\n  \"providers\": [\n    {\n      \"id\": \"default\",\n      \"apiKey\": \"enc:v1:stub-73796e7468657469632d706c61696e2d6b6579\"\n    },\n    false\n  ]\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 158",
+      "file": "{\n  \"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    },
+    {
+      "name": "seeded 159",
+      "file": "{\n  \"providers\": []\n}",
+      "races": [],
+      "failRead": false,
+      "failWrite": false,
+      "sealer": "stub",
+      "needsKeySeal": false,
+      "reads": 1,
+      "writes": [],
+      "final": "{\n  \"providers\": []\n}",
+      "warning": null,
+      "readsSecond": 1
+    }
+  ]
+}

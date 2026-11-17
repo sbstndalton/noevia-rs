@@ -389,6 +389,8 @@ impl SqlStore {
         control: &Control,
     ) -> Result<(), String> {
         let dir = self.dir(&snapshot.index)?;
+        // noevia#2798: the new reading's files land before the list that names them is saved.
+        let _op = server_projects::in_progress::hold(&dir, &snapshot.index.project);
         let writer = server_store::Writer::open(&self.root, server_store::RustAuth::owned())
             .map_err(|_| fault())?;
         writer

@@ -175,7 +175,11 @@ where
     A: Accounts + Clone,
     C: Fn() -> Result<(), &'static str> + Sync,
 {
-    if engine.user != plan.owner || engine.conversation != plan.conversation {
+    // The inner host's stores, tools and approvals are its user's: the plan's owner only.
+    if engine.user != plan.owner
+        || engine.conversation != plan.conversation
+        || inner.user_id() != plan.owner
+    {
         return Err(FOREIGN);
     }
     let host = SigninHost::new(inner, engine, plan.binding, check);

@@ -1905,3 +1905,103 @@ async fn disconnect_order_and_partial_failures_match_real_core_handler() {
         );
     }
 }
+
+/// The seal-on-load migration's op (provider_key_seal_host.rs), with the feature: one account's
+/// plaintext keys are sealed under the current key, unbound, as core's `secrets.encrypt`; the other
+/// account's file, sealed keys and empty keys are left; the answer holds the count only.
+#[cfg(feature = "rust-provider-key-seal")]
+#[tokio::test]
+async fn the_front_seals_one_accounts_plaintext_provider_keys_for_core() {
+    let d = tempfile::tempdir().unwrap();
+    let _db = seed(d.path());
+    let f = front(d.path(), "0").await;
+    let sealed = seal_v1("synthetic-already-sealed", 4);
+    write_rows(
+        &private_path(&f, A),
+        &serde_json::json!([
+            {"id":"p","label":"P","baseUrl":"http://127.0.0.1:6","apiKey":"synthetic-plain-a","shared":false},
+            {"id":"s","label":"S","baseUrl":"http://127.0.0.1:6","apiKey":sealed,"shared":false},
+            {"id":"e","label":"E","baseUrl":"http://127.0.0.1:6","apiKey":"","shared":false},
+        ]),
+    );
+    let b_rows = serde_json::json!([
+        {"id":"q","label":"Q","baseUrl":"http://127.0.0.1:6","apiKey":"synthetic-plain-b","shared":false},
+    ]);
+    write_rows(&private_path(&f, B), &b_rows);
+    let b_before = std::fs::read_to_string(private_path(&f, B)).unwrap();
+
+    let body = format!(r#"{{"user":"{A}"}}"#);
+    let (status, answer) = store(f.store, "providers/seal-legacy", &body).await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer, j(r#"{"ok":true,"sealed":1}"#));
+    assert!(
+        !answer.to_string().contains("enc:"),
+        "never a key in the answer"
+    );
+    let rows = read_rows(&private_path(&f, A));
+    let key = rows[0]["apiKey"].as_str().unwrap();
+    assert!(key.starts_with("enc:v1:"), "unbound, as secrets.encrypt");
+    assert_eq!(open_v1(key), "synthetic-plain-a");
+    assert_eq!(rows[1]["apiKey"].as_str(), Some(sealed.as_str()));
+    assert_eq!(rows[2]["apiKey"].as_str(), Some(""));
+    assert_eq!(
+        rows[0]["label"].as_str(),
+        Some("P"),
+        "the rest of the row is kept"
+    );
+    assert_eq!(
+        std::fs::read_to_string(private_path(&f, B)).unwrap(),
+        b_before,
+        "only the named account"
+    );
+    // Nothing left: 0, and the file is the same.
+    let after = std::fs::read_to_string(private_path(&f, A)).unwrap();
+    let (status, again) = store(f.store, "providers/seal-legacy", &body).await;
+    assert_eq!((status, again), (200, j(r#"{"ok":true,"sealed":0}"#)));
+    assert_eq!(std::fs::read_to_string(private_path(&f, A)).unwrap(), after);
+    // Refusals: a bad body, a bad id, a removed account (never recreated).
+    let (status, bad) = store(f.store, "providers/seal-legacy", r#"{"user":7}"#).await;
+    assert_eq!(
+        (status, bad),
+        (400, j(r#"{"error":"user must be a string"}"#))
+    );
+    let (status, bad) = store(f.store, "providers/seal-legacy", r#"{"user":"../x"}"#).await;
+    assert_eq!((status, bad), (400, j(r#"{"error":"invalid user"}"#)));
+    let gone = "dddddddd-dddd-dddd-dddd-dddddddddddd";
+    let (status, bad) = store(
+        f.store,
+        "providers/seal-legacy",
+        &format!(r#"{{"user":"{gone}"}}"#),
+    )
+    .await;
+    assert_eq!((status, bad), (410, j(r#"{"error":"account removed"}"#)));
+    assert!(!f.dir.join("users").join(gone).exists());
+    assert!(noevia_server::FEATURES.contains(&"rust-provider-key-seal"));
+}
+
+/// Without the feature (the shipped build) the op is not there and the capability is not offered,
+/// so a core can never pair with it and nothing changes.
+#[cfg(not(feature = "rust-provider-key-seal"))]
+#[tokio::test]
+async fn the_shipped_front_has_no_provider_key_seal_op() {
+    let d = tempfile::tempdir().unwrap();
+    let _db = seed(d.path());
+    let f = front(d.path(), "0").await;
+    let rows = serde_json::json!([
+        {"id":"p","label":"P","baseUrl":"http://127.0.0.1:6","apiKey":"synthetic-plain-a","shared":false},
+    ]);
+    write_rows(&private_path(&f, A), &rows);
+    let before = std::fs::read_to_string(private_path(&f, A)).unwrap();
+    let (status, _) = store(
+        f.store,
+        "providers/seal-legacy",
+        &format!(r#"{{"user":"{A}"}}"#),
+    )
+    .await;
+    assert_eq!(status, 404);
+    assert_eq!(
+        std::fs::read_to_string(private_path(&f, A)).unwrap(),
+        before
+    );
+    assert!(!noevia_server::FEATURES.contains(&"rust-provider-key-seal"));
+}

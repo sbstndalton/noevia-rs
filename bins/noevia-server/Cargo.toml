@@ -51,6 +51,10 @@ rust-free-chats = []
 # sbstndalton/noevia#1071: GET/POST chat context are permanent native routes.
 # (src/routes.rs PROJECT_WRITES; slice 1: a free chat's attachments project).
 rust-project-writes = []
+# The seal-on-load migration of a plaintext provider key on the internal store
+# (POST /v1/providers/seal-legacy, src/provider_key_seal_host.rs; capability rust-provider-key-seal).
+# Not a default feature: no paired core asks for it yet (council/p17/opus-3.md CONTINUE).
+rust-provider-key-seal = ["rust-storage-reads"]
 
 [dependencies]
 autotune-plan = { path = "../../crates/autotune-plan" }
@@ -58,6 +62,7 @@ autotune-runner = { path = "../../crates/autotune-runner" }
 chat-mirror-sched = { path = "../../crates/chat-mirror-sched" }
 embedding-worker = { path = "../../crates/embedding-worker" }
 context-fit = { path = "../../crates/context-fit" }
+current-time = { path = "../../crates/current-time" }
 chat-turn = { path = "../../crates/chat-turn" }
 # The provider call path of a native turn (chat_provider.rs; offered only behind NOEVIA_RUST_CHAT_PROVIDERS).
 chat-upstream = { path = "../../crates/chat-upstream" }
@@ -106,6 +111,8 @@ gguf = { path = "../../crates/gguf" }
 prompt-framing = { path = "../../crates/prompt-framing" }
 server-export = { path = "../../crates/server-export" }
 provider-egress = { path = "../../crates/provider-egress" }
+# council p15-1: the seal-on-load migration of a plaintext provider key (provider_key_seal_host.rs, off).
+provider-key-seal = { path = "../../crates/provider-key-seal" }
 server-chatgpt-status = { path = "../../crates/server-chatgpt-status", optional = true }
 # sbstndalton/noevia#2202: the MCP credential broker (mcp_broker.rs, mcp_egress.rs, mcp_routes.rs).
 secret-envelope = { path = "../../crates/secret-envelope" }

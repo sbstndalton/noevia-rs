@@ -34,7 +34,7 @@
 //!   the audit log, the transcript append and the tombstones, and the approval registry (S9).
 
 use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -160,6 +160,9 @@ pub trait Approvals: Send + Sync {
     ) -> Pin<Box<dyn std::future::Future<Output = String> + Send>>;
     /// Withdraws an opened question the turn will not wait for any more (S9 `cancel`: the turn stopped).
     fn cancel(&self, user: &str, id: &str);
+    /// Keeps what the open question's card shows (its `tool_pending` event), so another or a reloaded tab
+    /// of the chat can show the card again (#2936, #2490). Nothing by default.
+    fn show(&self, _user: &str, _id: &str, _event: &JValue) {}
 }
 
 /// The front's own registry (`App::approvals`) and grant contexts (server-projects chat_move).
@@ -243,6 +246,12 @@ impl Approvals for Registry {
 
     fn cancel(&self, user: &str, id: &str) {
         self.app.approvals.cancel(user, id);
+    }
+
+    fn show(&self, user: &str, id: &str, event: &JValue) {
+        if let Ok(event) = serde_json::from_str::<serde_json::Value>(&js::stringify(event)) {
+            self.app.approvals.show(user, id, &event);
+        }
     }
 }
 
@@ -530,6 +539,24 @@ async fn drive(
     } else {
         |e| e.without_url().to_string()
     };
+    // #2936: where this turn's user message sits in the transcript when the turn starts; a card answered
+    // after the client left runs only while the transcript still ends there (same length, same entry).
+    let answers = match p
+        .record
+        .then(|| p.title.chat_id.clone())
+        .filter(|c| !c.is_empty())
+    {
+        Some(c) => {
+            let mark = TurnMark::start(&user, &c);
+            let (d, u, cc, m) = (data_dir.clone(), user.clone(), c.clone(), p.message.clone());
+            let at = tokio::task::spawn_blocking(move || ends_with_user(&d, &u, &cc, &m))
+                .await
+                .ok()
+                .flatten();
+            Some((c, p.message.clone(), at, mark))
+        }
+        None => None,
+    };
     let host = Arc::new(FrontHost {
         app: Arc::clone(&app),
         user,
@@ -538,19 +565,27 @@ async fn drive(
         tx,
         queued,
         saving: Mutex::new(Saving::new(TurnRecord::new(crate::identity::now_ms))),
-        partial_ended: Mutex::new(false),
+        partial: PartialGate::default(),
         lease: Mutex::new(None),
         lease_token: Mutex::new(None),
         approvals,
         client,
         describe,
+        hold: tokio::sync::watch::Sender::new(false),
+        answers,
     });
     for v in &forwarded {
         host.observe(v, false);
     }
-    let chat = p.record.then(|| p.chat_id.clone()).flatten();
+    // chat.cjs partialId: the chat's safe id; one with nothing left saves no partial.
+    let chat = p
+        .record
+        .then(|| p.chat_id.clone())
+        .flatten()
+        .filter(|c| !chat_turn::after::safe_chat_id(c).is_empty());
     if let Some(c) = &chat {
-        host.end_partial(&chat_turn::after::safe_chat_id(c));
+        // What core's saver left at the cut; the 4 s saver below goes on (noevia#2750: this once ended it).
+        clear_partial(&host.user_dir, &chat_turn::after::safe_chat_id(c));
     }
     let ticks = tokio::spawn(ticks(Arc::clone(&host), chat.clone()));
     // Node's `close` handler gives the lease back the moment the client leaves, before the turn's
@@ -612,7 +647,7 @@ async fn drive(
         },
     };
     ticks.abort();
-    // A partial write in progress finishes before the turn's end is saved (review F1).
+    // A tick already writing may outlive the abort: the gate holds the turn's end until it is done (review F1).
     let _ = ticks.await;
     watcher.abort();
     let left = matches!(ended, native::Ended::Left) || host.left();
@@ -749,6 +784,80 @@ fn helpers() -> Helpers<'static> {
     }
 }
 
+/// The 4 s partial saver's gate (review F1): its ticks write until the turn's end has kept or cleared the
+/// partial, never after. Only the end closes it; the start of the turn only clears what core left (noevia#2750).
+#[derive(Default)]
+struct PartialGate(Mutex<bool>);
+
+impl PartialGate {
+    /// Runs `write` unless the turn's end came first (under the gate's lock, so the end cannot come between).
+    fn tick(&self, write: impl FnOnce()) {
+        let Ok(ended) = self.0.lock() else {
+            return;
+        };
+        if !*ended {
+            write();
+        }
+    }
+
+    /// The turn's end: `then` runs under the lock, and no tick writes after it.
+    fn end(&self, then: impl FnOnce()) {
+        let mut ended = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        *ended = true;
+        then();
+    }
+}
+
+/// chat-partial.cjs endPartial (sbstndalton/noevia#2146): a finished reply's partial is removed; one that cannot be
+/// removed loses its `running` marker instead, so the history route does not take it for a reply still running here
+/// (now that the 4 s saver writes that marker again, noevia#2750).
+fn end_partial_file(user_dir: &Path, chat: &str) {
+    let path = server_projects::partial::file_for(user_dir, chat);
+    match std::fs::remove_file(&path) {
+        Ok(()) => return,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
+        Err(e) => eprintln!(
+            "chat native: could not remove a finished reply's partial; rewriting it without the running marker: {e}"
+        ),
+    }
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return;
+    };
+    let Ok(JValue::Obj(items)) = wtf16::parse(&text) else {
+        return;
+    };
+    if !items.iter().any(|(k, _)| k == "running") {
+        return;
+    }
+    let ended = JValue::Obj(items.into_iter().filter(|(k, _)| k != "running").collect());
+    write_unmarked(&path, &js::stringify(&ended));
+}
+
+/// chat-partial.cjs writeUnmarked: atomically when the folder allows it, else in place. False when neither worked.
+fn write_unmarked(path: &Path, text: &str) -> bool {
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if crate::gdrive::write_atomic(path, text).is_ok() {
+        return true;
+    }
+    match std::fs::write(path, text) {
+        Ok(()) => true,
+        Err(e) => {
+            eprintln!("chat native: could not rewrite a finished reply's partial either; its running marker stays: {e}");
+            false
+        }
+    }
+}
+
+/// Removes a chat's partial file (chat-partial.cjs clearPartial, at the start of a turn).
+fn clear_partial(user_dir: &Path, chat: &str) {
+    let path = server_projects::partial::file_for(user_dir, chat);
+    if std::fs::remove_file(&path).is_err() && path.exists() {
+        eprintln!("chat native: could not remove a finished reply's partial");
+    }
+}
+
 /// One native turn's side of this process.
 pub(crate) struct FrontHost {
     app: Arc<App>,
@@ -758,8 +867,8 @@ pub(crate) struct FrontHost {
     tx: mpsc::UnboundedSender<Bytes>,
     queued: Arc<Queued>,
     saving: Mutex<Saving>,
-    /// Set by the turn's end under its lock: a partial tick that comes later writes nothing (review F1).
-    partial_ended: Mutex<bool>,
+    /// Closed by the turn's end: a partial tick that comes later writes nothing (review F1).
+    partial: PartialGate,
     lease: Mutex<Option<engine_admission::Lease>>,
     /// The turn's `x-noevia-lease` value, as [`Host::lease`] returned it (the load bridge carries it).
     lease_token: Mutex<Option<String>>,
@@ -767,6 +876,77 @@ pub(crate) struct FrontHost {
     client: reqwest::Client,
     /// The text a failed engine request ends with (a machine turn's names connectError's cases).
     describe: fn(reqwest::Error) -> String,
+    /// True while the turn waits on an open card, and then runs the call it approves, after its client
+    /// left (#2936, #2490): the turn is not "left" meanwhile. Cleared once that call ran or was refused.
+    hold: tokio::sync::watch::Sender<bool>,
+    /// The saved chat, the user message this turn answers and the transcript's length when the turn
+    /// started with that message as its last entry (`None`: the turn keeps no record). A card answered
+    /// after the client left runs only while the transcript still has that length and ends with it.
+    /// The [`TurnMark`] says whether a newer native turn started in that chat since (any retry, regenerate or
+    /// resend, whatever its text).
+    answers: Option<(String, String, Option<usize>, Arc<TurnMark>)>,
+}
+
+/// The transcript's length when its last entry is the user message `message` (#2936): a newer message, even
+/// with the same text, makes the transcript longer.
+fn ends_with_user(data: &Path, user: &str, chat: &str, message: &str) -> Option<usize> {
+    let now = server_projects::transcript::read(data, user, chat).ok()?;
+    let JValue::Arr(h) = &now.history else {
+        return None;
+    };
+    let last = h.last()?;
+    (last.get("role").as_str() == Some("user") && last.get("content").as_str() == Some(message))
+        .then_some(h.len())
+}
+
+/// The newest native turn per (user, chat) on this front (#2936): a card answered after its client left runs only
+/// while no newer turn started in that chat. In memory, as the open cards are (a restart clears both; one front
+/// process, no guard across instances); an entry lives while its turn does. The mark is taken as soon as core has
+/// handed the turn off (the first point the chat is known here), before the transcript is read and before any card
+/// can open; a newer turn core keeps itself, or one refused before its hand-off, takes no mark, and then only the
+/// transcript check ([`ends_with_user`]) guards. A newer turn that took a mark and ended removes its entry: the older
+/// mark stays stale (its late approvals run nothing).
+struct TurnMark {
+    key: (String, String),
+    turn: u64,
+}
+
+static TURNS: std::sync::LazyLock<Mutex<std::collections::HashMap<(String, String), u64>>> =
+    std::sync::LazyLock::new(Mutex::default);
+static NEXT_TURN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+impl TurnMark {
+    /// The id is allocated and installed under one lock, so the mark installed last is always the newest. A poisoned
+    /// map installs nothing: that mark is never the latest (its late approvals run nothing).
+    fn start(user: &str, chat: &str) -> Arc<Self> {
+        let key = (user.to_string(), chat.to_string());
+        let turn = match TURNS.lock() {
+            Ok(mut turns) => {
+                let turn = NEXT_TURN.fetch_add(1, Ordering::Relaxed);
+                turns.insert(key.clone(), turn);
+                turn
+            }
+            Err(_) => 0,
+        };
+        Arc::new(Self { key, turn })
+    }
+
+    /// Whether this is still the newest turn in its chat (a poisoned map answers no).
+    fn latest(&self) -> bool {
+        TURNS
+            .lock()
+            .is_ok_and(|turns| turns.get(&self.key) == Some(&self.turn))
+    }
+}
+
+impl Drop for TurnMark {
+    fn drop(&mut self) {
+        if let Ok(mut turns) = TURNS.lock() {
+            if turns.get(&self.key) == Some(&self.turn) {
+                turns.remove(&self.key);
+            }
+        }
+    }
 }
 
 /// An engine answer being read.
@@ -791,12 +971,7 @@ impl FrontHost {
 
     /// The 4 s partial save: nothing once the turn's end has kept or cleared the partial.
     fn tick_partial(&self, safe: &str, file: &JValue) {
-        let Ok(ended) = self.partial_ended.lock() else {
-            return;
-        };
-        if !*ended {
-            self.write_partial(safe, file);
-        }
+        self.partial.tick(|| self.write_partial(safe, file));
     }
 
     fn write_partial(&self, safe: &str, file: &JValue) {
@@ -814,7 +989,95 @@ impl FrontHost {
     async fn core(&self, path: &str, body: &JValue, timeout: Duration) -> Option<(u16, JValue)> {
         tokio::select! {
             r = self.core_full(path, body, timeout) => r,
-            () = closed(&self.tx) => None,
+            () = self.gone() => None,
+        }
+    }
+
+    /// Ends [`Self::hold`]: from now on the turn is left again if its client is gone.
+    fn end_hold(&self) {
+        if *self.hold.borrow() {
+            self.hold.send_replace(false);
+        }
+    }
+
+    /// Resolves once the client has gone and the turn holds no card answered after that ([`Self::hold`]).
+    async fn gone(&self) {
+        self.tx.closed().await;
+        let mut held = self.hold.subscribe();
+        let _ = held.wait_for(|h| !*h).await;
+    }
+
+    /// The client left while the card `id` was open (#2936, #2490): the turn waits on for the question's own
+    /// timeout, so a reloaded or another tab can answer it. Approved while the transcript still ends with this
+    /// turn's user message at the position it had when the turn started, the turn runs that one call ([`Self::hold`] until then) and ends; any other
+    /// answer, silence, or a newer message in the chat ends it as stopped, without writing anything.
+    async fn wait_after_leaving(
+        &self,
+        id: &str,
+        wait: Pin<Box<dyn std::future::Future<Output = String> + Send>>,
+    ) -> String {
+        let Some((chat, message, at, mark)) = self.answers.clone() else {
+            drop(wait);
+            self.approvals.cancel(&self.user, id);
+            return "aborted".into();
+        };
+        self.hold.send_replace(true);
+        let answer = wait.await;
+        if answer == "approve" {
+            let (data, user) = (self.data_dir.clone(), self.user.clone());
+            let now =
+                tokio::task::spawn_blocking(move || ends_with_user(&data, &user, &chat, &message))
+                    .await
+                    .ok()
+                    .flatten();
+            let last = at.is_some() && now == at && mark.latest();
+            if last {
+                return answer;
+            }
+        }
+        self.hold.send_replace(false);
+        "aborted".into()
+    }
+
+    /// Whether core's Node is the one current_time's recording was made with (core's native op
+    /// `runtime`, asked until it answers 200; current_time_tool.rs).
+    async fn core_runtime_recorded(&self) -> bool {
+        if let Some(known) = crate::current_time_tool::runtime_known() {
+            return known.recorded;
+        }
+        let asked = self
+            .core_full(
+                "/internal/chat/native/runtime",
+                &js::obj([("user", js::s(self.user.clone()))]),
+                BRIDGE_TIMEOUT,
+            )
+            .await;
+        crate::current_time_tool::runtime_answered(asked)
+    }
+
+    /// A built-in tool call the front answered: core counts it (recordToolUse, its native op
+    /// `tool-used`) before the answer goes on, as its bridge counts a call it runs.
+    async fn answered_here(&self, run: &ToolRun, text: String, failed: bool) -> Ran {
+        let counted = self
+            .core_full(
+                "/internal/chat/native/tool-used",
+                &js::obj([
+                    ("user", js::s(self.user.clone())),
+                    ("name", js::s(run.name.clone())),
+                ]),
+                BRIDGE_TIMEOUT,
+            )
+            .await;
+        if !matches!(counted, Some((204, _))) {
+            eprintln!(
+                "chat native: a {} the front answered was not counted",
+                run.name
+            );
+        }
+        Ran::Done {
+            text,
+            failed,
+            not_run: false,
         }
     }
 
@@ -857,6 +1120,11 @@ impl Host for FrontHost {
     fn emit(&self, event: &JValue) {
         let left = self.left();
         self.observe(event, left);
+        if event.get("type").as_str() == Some("tool_pending") {
+            if let Some(id) = event.get("id").as_str() {
+                self.approvals.show(&self.user, id, event);
+            }
+        }
         if !left {
             let _ = push(
                 &self.tx,
@@ -867,7 +1135,7 @@ impl Host for FrontHost {
     }
 
     fn left(&self) -> bool {
-        self.tx.is_closed()
+        self.tx.is_closed() && !*self.hold.borrow()
     }
 
     fn now_ms(&self) -> f64 {
@@ -878,6 +1146,8 @@ impl Host for FrontHost {
     }
 
     async fn lease(&self, model: &str) -> Result<Option<Vec<(String, String)>>, GateRefusal> {
+        // A card answered after the client left runs its one call, never another model round (#2936).
+        self.end_hold();
         let admission = self.app.config.research.admission();
         let cancel = model_stream::Cancel::new();
         let entered = tokio::select! {
@@ -976,6 +1246,7 @@ impl Host for FrontHost {
         if let Some(ms) = request.timeout_ms {
             r = r.timeout(Duration::from_millis(ms));
         }
+        self.end_hold();
         let send = r.send();
         let answer = tokio::select! {
             a = send => a.map_err(self.describe)?,
@@ -1495,15 +1766,18 @@ impl Host for FrontHost {
         let id = request.get("id").as_str().unwrap_or("").to_string();
         // rust-approval-registry.cjs wait: a turn already stopped, or stopped while waiting, withdraws the
         // question (#679: a later answer finds nothing, and no grant comes of it).
-        let wait = self.approvals.wait(&self.user, request);
+        // A card asked after an earlier one was answered with the client gone is not waited for (#2936).
+        self.end_hold();
+        let mut wait = self.approvals.wait(&self.user, request);
         if self.left() {
             drop(wait);
             self.approvals.cancel(&self.user, &id);
             return "aborted".into();
         }
+        // #2936, #2490: the client leaving while the card is open no longer withdraws it at once.
         let answer = tokio::select! {
-            d = wait => d,
-            () = closed(&self.tx) => "aborted".into(),
+            d = &mut wait => d,
+            () = closed(&self.tx) => self.wait_after_leaving(&id, wait).await,
         };
         if answer == "aborted" {
             self.approvals.cancel(&self.user, &id);
@@ -1547,6 +1821,15 @@ impl Host for FrontHost {
     }
 
     async fn execute_tool(&self, run: &ToolRun) -> Ran {
+        let ran = self.run_tool(run).await;
+        // The one call a card answered after the client left was for has run: the turn now ends (#2936).
+        self.end_hold();
+        ran
+    }
+}
+
+impl FrontHost {
+    async fn run_tool(&self, run: &ToolRun) -> Ran {
         // Track R13: read_project_file answered here when NOEVIA_RUST_READ_FILE is on and the call is one
         // the port answers as core would (project_file_read.rs); core still counts it.
         if crate::project_file_read::enabled() && run.name == crate::project_file_read::NAME {
@@ -1557,27 +1840,27 @@ impl Host for FrontHost {
                 })
             });
             if let Ok(Some((text, failed))) = native.await {
-                // Core counts it (recordToolUse) before the answer goes on, as its bridge counts a call it runs.
-                let counted = self
-                    .core_full(
-                        "/internal/chat/native/tool-used",
-                        &js::obj([
-                            ("user", js::s(self.user.clone())),
-                            ("name", js::s(run.name.clone())),
-                        ]),
-                        BRIDGE_TIMEOUT,
-                    )
-                    .await;
-                if !matches!(counted, Some((204, _))) {
-                    eprintln!(
-                        "chat native: a read_project_file the front answered was not counted"
-                    );
-                }
-                return Ran::Done {
-                    text,
-                    failed,
-                    not_run: false,
-                };
+                return self.answered_here(run, text, failed).await;
+            }
+        }
+        // Track R5: get_current_time answered here when NOEVIA_RUST_CURRENT_TIME is on and the recording
+        // proves the answer equal to core's (current_time_tool.rs); core still counts it.
+        if crate::current_time_tool::enabled()
+            && run.name == crate::current_time_tool::NAME
+            && self.core_runtime_recorded().await
+        {
+            let (data, user, call) = (self.data_dir.clone(), self.user.clone(), run.clone());
+            let native = tokio::task::spawn_blocking(move || {
+                crate::current_time_tool::answer(
+                    &data,
+                    &user,
+                    &call,
+                    crate::identity::now_ms() as f64,
+                    |u| crate::project_file_read::account_active(&data, u),
+                )
+            });
+            if let Ok(Some((text, failed))) = native.await {
+                return self.answered_here(run, text, failed).await;
             }
         }
         let mut body = vec![
@@ -1626,7 +1909,7 @@ impl Host for FrontHost {
         tokio::pin!(call);
         let answer = tokio::select! {
             r = &mut call => r,
-            () = closed(&self.tx) => {
+            () = self.gone() => {
                 self.core_later(
                     "/internal/chat/tools/abort",
                     js::obj([
@@ -1684,18 +1967,17 @@ impl Keep for FrontHost {
     }
 
     fn keep_partial(&self, chat: &str, file: &JValue) {
-        let mut ended = self.partial_ended.lock().unwrap_or_else(|e| e.into_inner());
-        *ended = true;
-        self.write_partial(chat, file);
+        // chat-partial.cjs finish({ keep }): written without the running marker; if that fails, endPartial.
+        self.partial.end(|| {
+            let path = server_projects::partial::file_for(&self.user_dir, chat);
+            if !write_unmarked(&path, &js::stringify(file)) {
+                end_partial_file(&self.user_dir, chat);
+            }
+        });
     }
 
     fn end_partial(&self, chat: &str) {
-        let mut ended = self.partial_ended.lock().unwrap_or_else(|e| e.into_inner());
-        *ended = true;
-        let path = server_projects::partial::file_for(&self.user_dir, chat);
-        if std::fs::remove_file(&path).is_err() && path.exists() {
-            eprintln!("chat native: could not remove a finished reply's partial");
-        }
+        self.partial.end(|| end_partial_file(&self.user_dir, chat));
     }
 
     fn tombstoned(&self, chat: &str) -> bool {
@@ -1786,6 +2068,46 @@ mod tests {
     use super::*;
 
     #[test]
+    fn concurrent_starts_leave_the_last_installed_mark_newest() {
+        let marks: Vec<Arc<TurnMark>> = std::thread::scope(|s| {
+            let hs: Vec<_> = (0..16)
+                .map(|_| s.spawn(|| TurnMark::start("qa-user-race", "qa-chat-race")))
+                .collect();
+            hs.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        // Exactly one is the latest, and it holds the highest id (allocation and insert are one step).
+        let latest: Vec<_> = marks.iter().filter(|m| m.latest()).collect();
+        let top = marks.iter().map(|m| m.turn).max().unwrap();
+        assert_eq!(latest.iter().map(|m| m.turn).collect::<Vec<_>>(), [top]);
+    }
+
+    #[test]
+    fn a_newer_turn_in_the_chat_makes_the_older_one_stale() {
+        let old = TurnMark::start("qa-user-mark", "qa-chat-1");
+        assert!(old.latest());
+        let other_chat = TurnMark::start("qa-user-mark", "qa-chat-2");
+        let other_user = TurnMark::start("qa-user-mark-2", "qa-chat-1");
+        assert!(old.latest() && other_chat.latest() && other_user.latest());
+        // A retry, regenerate or resend in the same chat: the old turn is no longer the newest, whatever its text.
+        let newer = TurnMark::start("qa-user-mark", "qa-chat-1");
+        assert!(!old.latest() && newer.latest());
+        // The old turn ending does not take the newer one's entry with it; the newest one's end removes it.
+        drop(old);
+        assert!(newer.latest());
+        // A newer turn that ends (or aborts) first: the older mark stays stale.
+        let older = TurnMark::start("qa-user-mark", "qa-chat-1");
+        let newest = TurnMark::start("qa-user-mark", "qa-chat-1");
+        drop(newest);
+        assert!(!older.latest() && !newer.latest());
+        drop(older);
+        drop(newer);
+        assert!(!TURNS
+            .lock()
+            .unwrap()
+            .contains_key(&("qa-user-mark".to_string(), "qa-chat-1".to_string())));
+    }
+
+    #[test]
     fn the_switch_reads_node_native_and_accounts() {
         assert_eq!(Switch::parse(None), Ok(Switch::Node));
         assert_eq!(Switch::parse(Some(" node ")), Ok(Switch::Node));
@@ -1828,6 +2150,59 @@ mod tests {
         let q = question("qa-user", &no_chat).unwrap();
         assert_eq!((q.chat, q.scope, q.binding), (None, None, None));
         assert!(question("qa-user", &js::obj([("once", JValue::Bool(true))])).is_none());
+    }
+
+    #[test]
+    fn the_start_of_a_turn_clears_the_partial_and_the_saver_writes_until_the_end() {
+        // noevia#2750: the start-of-turn clear once closed the gate, so no 4 s tick ever wrote.
+        let dir = tempfile::tempdir().unwrap();
+        let path = server_projects::partial::file_for(dir.path(), "qa-chat-1");
+        let write = || {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, "{}").unwrap();
+        };
+        write();
+        let gate = PartialGate::default();
+        clear_partial(dir.path(), "qa-chat-1");
+        assert!(!path.exists(), "core's partial is cleared at the start");
+        gate.tick(write);
+        assert!(path.exists(), "a tick after the start writes the partial");
+        gate.end(|| clear_partial(dir.path(), "qa-chat-1"));
+        assert!(!path.exists());
+        gate.tick(write);
+        assert!(!path.exists(), "no tick writes after the turn's end");
+        clear_partial(dir.path(), "qa-chat-1");
+    }
+
+    #[test]
+    fn a_partial_that_cannot_be_removed_loses_its_running_marker() {
+        // chat-partial.cjs endPartial (#2146): a folder that refuses the unlink keeps the file, unmarked.
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = server_projects::partial::file_for(dir.path(), "qa-chat-2");
+        let folder = path.parent().unwrap().to_path_buf();
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            &path,
+            r#"{"role":"assistant","content":"QA","running":{"start":"0123456789abcdef0123456789abcdef"},"savedAt":1}"#,
+        )
+        .unwrap();
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let refused = std::fs::File::create(folder.join("probe")).is_err();
+        if refused {
+            // The folder refuses the unlink and the rename: rewritten in place, without the marker.
+            end_partial_file(dir.path(), "qa-chat-2");
+            assert_eq!(
+                std::fs::read_to_string(&path).unwrap(),
+                r#"{"role":"assistant","content":"QA","savedAt":1}"#
+            );
+        }
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // An ordinary end removes it; a missing file is nothing to do.
+        end_partial_file(dir.path(), "qa-chat-2");
+        assert!(!path.exists());
+        end_partial_file(dir.path(), "qa-chat-2");
+        assert!(!path.exists());
     }
 
     #[test]

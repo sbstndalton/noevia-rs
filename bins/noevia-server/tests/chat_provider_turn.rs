@@ -129,7 +129,10 @@ struct Seen {
 
 type Shared = Arc<Mutex<Seen>>;
 
-async fn core_service(s: Shared, req: Request<Incoming>) -> Result<Response<UpBody>, std::io::Error> {
+async fn core_service(
+    s: Shared,
+    req: Request<Incoming>,
+) -> Result<Response<UpBody>, std::io::Error> {
     let (method, path, headers, _body) = read_req(req).await;
     let ok = |v: JValue| Ok(json(200, &v));
     if path == "/internal/chat/gate" {
@@ -183,14 +186,14 @@ async fn core_service(s: Shared, req: Request<Incoming>) -> Result<Response<UpBo
     }
 }
 
-async fn provider_service(s: Shared, req: Request<Incoming>) -> Result<Response<UpBody>, std::io::Error> {
+async fn provider_service(
+    s: Shared,
+    req: Request<Incoming>,
+) -> Result<Response<UpBody>, std::io::Error> {
     let (_method, path, headers, body) = read_req(req).await;
     let mut seen = s.lock().unwrap();
-    seen.provider.push((
-        path,
-        headers,
-        wtf16::parse(&body).unwrap_or(JValue::Null),
-    ));
+    seen.provider
+        .push((path, headers, wtf16::parse(&body).unwrap_or(JValue::Null)));
     let mut out = String::new();
     for f in &seen.answer {
         if f.get("done") == &JValue::Bool(true) {
@@ -417,16 +420,27 @@ async fn a_provider_row_turn_runs_on_the_provider_host_with_the_switch_on() {
         let s = seen.lock().unwrap();
         let caps = format!("{},providers", chat_turn::handoff::HANDOFF_CAPS);
         assert_eq!(s.caps, vec![Some(caps)]);
-        assert_eq!(s.provider.len(), 1, "one round; core asked {:?}; {sse}", s.unknown);
+        assert_eq!(
+            s.provider.len(),
+            1,
+            "one round; core asked {:?}; {sse}",
+            s.unknown
+        );
         let (path, headers, sent) = &s.provider[0];
         assert_eq!(path, "/v1/chat/completions");
         assert_eq!(sent.get("model").as_str(), Some("qa-model"));
         assert!(!headers.contains_key("authorization"), "the row has no key");
-        assert!(!headers.contains_key("x-noevia-lease"), "no local lease on a provider row");
+        assert!(
+            !headers.contains_key("x-noevia-lease"),
+            "no local lease on a provider row"
+        );
     }
     assert!(sse.contains("Hello from "), "{sse}");
     assert!(sse.contains("QA."), "{sse}");
-    assert!(sse.contains(HOSTED_SOURCE), "the hosted limit reaches the context event: {sse}");
+    assert!(
+        sse.contains(HOSTED_SOURCE),
+        "the hosted limit reaches the context event: {sse}"
+    );
     assert!(!sse.contains(chat_turn::native::FAILED_TEXT), "{sse}");
 
     // A frame whose address is not the row's: the native failure text, the provider never asked.

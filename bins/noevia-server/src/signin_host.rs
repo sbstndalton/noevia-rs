@@ -8,9 +8,10 @@
 //! it only when core offered [`crate::signin_wire::CAPS_TOKEN`]; no core sends it yet.
 //!
 //! What it changes, each as core does it for the sign-in provider:
-//! - every engine request (each round, its retries, the fallback, the summary and the title)
-//!   goes through the sign-in fetch with only its address and body; no lease or row key is sent
-//!   (the broker adds the account's own headers);
+//! - every engine request (each round, its retries, the fallback and the summary) goes through
+//!   the sign-in fetch with only its address and body; no lease or row key is sent (the broker
+//!   adds the account's own headers). Core sends a title request with a plain fetch; the plan
+//!   refuses a turn that asks for one (`signin_drive::plan`), so none reaches this host;
 //! - before each request the turn's binding is checked: not past its expiry, the address and
 //!   the model are the bound ones (the body must be a JSON object naming the bound model), and the
 //!   caller's own check (the same active user) passes; a failure ends the request before

@@ -859,6 +859,15 @@ pub fn read_stream(
     state.finish()
 }
 
+/// #2940: a failure before the engine answered that a streamed exchange retries.
+pub fn before_answer(e: &LlmError) -> bool {
+    match e {
+        LlmError::Status(status) => *status >= 500,
+        LlmError::Transport(class) => matches!(*class, "ConnectError" | "ConnectTimeout"),
+        _ => false,
+    }
+}
+
 /// Drives one call with the Python retry rules of its mode.
 pub fn run(
     transport: &mut dyn Transport,
@@ -878,11 +887,29 @@ pub fn run(
                 call.reasoning_tokens,
                 None,
             );
-            let resp = transport
-                .post("/chat/completions", &payload)
-                .map_err(LlmError::Transport)?;
-            let c = read_stream(&resp, call.model, call.max_tokens, true, events, alive)?;
-            finish_chat_stream(c, events)
+            // #2940: retried while the engine has not answered yet (a refused or timed-out
+            // connection, a 5xx while a model loads); nothing was emitted before such a failure.
+            // A 4xx or a given-up call is not retried; the last failure is returned unchanged.
+            let mut attempt = 0i64;
+            loop {
+                let outcome = transport
+                    .post("/chat/completions", &payload)
+                    .map_err(LlmError::Transport)
+                    .and_then(|resp| {
+                        read_stream(&resp, call.model, call.max_tokens, true, events, alive)
+                    });
+                match outcome {
+                    Ok(c) => return finish_chat_stream(c, events),
+                    Err(e) if before_answer(&e) && attempt < tries - 1 && !(call.abandoned)() => {
+                        transport.sleep(
+                            call.retry_backoff_s
+                                * 2f64.powi(i32::try_from(attempt).unwrap_or(i32::MAX)),
+                        );
+                        attempt += 1;
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
         }
         Mode::Cancellable => {
             let payload = chat_payload(

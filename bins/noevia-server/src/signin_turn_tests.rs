@@ -245,7 +245,9 @@ async fn the_client_leaving_aborts_a_waiting_read() {
     assert_eq!(read(&mut a.body, std::future::pending()).await, Read::End);
 }
 
-#[tokio::test]
+// Paused time (noevia#2740 item 2): the clock moves only once every task waits, so the reader has
+// taken the first chunk and is waiting on the hang before the client leaves.
+#[tokio::test(start_paused = true)]
 async fn the_client_leaving_ends_text_with_what_came() {
     let a = turn_answer(raw(200, &[], vec![Step::Chunk(b"a"), Step::Hang]), None).unwrap();
     let (tx, rx) = tokio::sync::oneshot::channel::<()>();
@@ -262,7 +264,9 @@ async fn the_client_leaving_ends_text_with_what_came() {
     assert_eq!((t.as_str(), capped), ("a", false));
 }
 
-#[tokio::test]
+// Paused time (noevia#2740 item 2): the deadline passes only once the read waits on the hang, so
+// the first chunk always comes before it.
+#[tokio::test(start_paused = true)]
 async fn a_read_after_the_deadline_fails_with_the_abort_text() {
     let deadline = Instant::now() + Duration::from_millis(100);
     let mut a = turn_answer(

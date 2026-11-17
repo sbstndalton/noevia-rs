@@ -280,6 +280,8 @@ pub fn write(
     };
     let (dir, project) = the_project(ctx, id)
         .map_err(|_| refused(409, "the project changed while writing; nothing was saved"))?;
+    // noevia#2798: marked as in progress until the record is saved (crate::in_progress).
+    let _op = crate::in_progress::hold(&dir, id);
     let listed = match project.get("files") {
         JValue::Arr(files) => files.iter().any(|f| {
             f.get("name")

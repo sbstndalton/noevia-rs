@@ -20,6 +20,9 @@ pub mod calibration_routes;
 pub mod chat_activity;
 pub mod chat_admission;
 pub mod chat_edge;
+// Track R14: core's toolbox chat facts built here (NOEVIA_RUST_CHAT_FACTS); part of the MCP discovery.
+#[cfg(feature = "rust-storage-reads")]
+pub mod chat_facts_native;
 pub mod chat_framing_suggest;
 pub mod chat_mirror;
 pub mod chat_native;
@@ -38,6 +41,8 @@ pub mod code_net;
 pub mod code_routes;
 pub mod config;
 pub mod connector_routes;
+// Track R5: the chat's get_current_time in the front (NOEVIA_RUST_CURRENT_TIME).
+pub mod current_time_tool;
 pub mod decision_settings_routes;
 pub mod delete_model;
 pub mod diary_backup;
@@ -53,6 +58,8 @@ pub mod health;
 pub mod health_routes;
 pub mod identity;
 pub mod idle_unload_read;
+#[cfg(feature = "rust-storage-reads")]
+pub mod inapp_writes;
 pub mod inference_machines;
 pub mod kiwix_tools;
 pub mod legacy_proxy;
@@ -104,6 +111,7 @@ pub mod offsite_settings;
 pub mod offsite_store;
 pub mod plugin_directory_routes;
 pub mod preset_read_routes;
+pub mod project_catalogue;
 pub mod project_config_routes;
 // Track R13: the chat's read_project_file in the front (NOEVIA_RUST_READ_FILE).
 pub mod project_file_read;
@@ -112,6 +120,8 @@ pub mod project_routes;
 pub mod project_storage_io;
 pub mod project_store;
 pub mod provider_files;
+#[cfg(feature = "rust-storage-reads")]
+pub mod provider_key_seal_host;
 #[cfg(feature = "rust-storage-reads")]
 pub mod provider_models_routes;
 #[cfg(feature = "rust-storage-reads")]
@@ -283,6 +293,10 @@ use std::sync::Arc;
 /// store, `POST /v1/providers/reseal` (provider_reseal.rs, one pass per file under its lock with the
 /// current and the previous key), which core's secrets rotation (rust-providers-reseal.cjs) calls in
 /// place of rewriting the files itself; the pair is checked like `rust-providers`.
+/// `rust-provider-key-seal` (cargo feature of the same name, not a default one): this build seals an
+/// account's plaintext provider keys on the internal store, `POST /v1/providers/seal-legacy { user }`
+/// (provider_key_seal_host.rs, one pass under the file's lock), which a paired core's seal-on-load
+/// migration calls in place of its own write through the store. Unpaired until core has the client.
 ///
 /// `rust-google-drive`: this build is Google Drive's token authority (gdrive.rs, sbstndalton/noevia#2190
 /// round 7): the per-account device sign-in, the sealed refresh tokens (`google-drive-users/<id>.sealed`)
@@ -601,6 +615,8 @@ pub const FEATURES: &[&str] = &[
     "rust-providers",
     #[cfg(feature = "rust-storage-reads")]
     "rust-providers-reseal",
+    #[cfg(feature = "rust-provider-key-seal")]
+    "rust-provider-key-seal",
     // Council p12-3: provider-row turns (chat_provider.rs `PROVIDERS_FEATURE`), still behind
     // NOEVIA_RUST_CHAT_PROVIDERS; release-assemble pairs it with core's `providers` cap.
     #[cfg(feature = "rust-storage-reads")]

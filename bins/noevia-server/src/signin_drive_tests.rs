@@ -288,6 +288,41 @@ async fn a_foreign_engine_is_refused_before_the_inner_host_is_touched() {
     }
 }
 
+/// A plan and engine of one user over another user's inner host is refused too: the inner host's
+/// stores, tools and approvals are its own user's (FakeInner is qa-user's).
+#[tokio::test]
+async fn a_plan_for_another_user_than_the_inner_host_is_refused() {
+    let p = frame(same);
+    let other = SigninCut {
+        owner: "qa-other",
+        ..cut()
+    };
+    let planned = plan(CAPS, "qa-other", &other, &p, 5_000.0).unwrap();
+    let process = Process::default();
+    let helpers = helpers!();
+    let inner = FakeInner::new(1_000.0);
+    let broker = NoBroker::default();
+    let checked = AtomicUsize::new(0);
+    let got = run(
+        &inner,
+        engine("qa-other", Some("qa-chat-1"), broker.clone()),
+        planned,
+        || {
+            checked.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        },
+        &process,
+        &helpers,
+        &p,
+    )
+    .await;
+    assert_eq!(got, Err(FOREIGN));
+    assert!(inner.calls().is_empty(), "{:?}", inner.calls());
+    assert!(inner.events.lock().unwrap().is_empty());
+    assert_eq!(checked.load(Ordering::SeqCst), 0);
+    assert!(!broker.asked.load(Ordering::SeqCst));
+}
+
 #[tokio::test]
 async fn an_inactive_account_ends_the_turn_before_the_broker_is_asked() {
     let p = frame(same);
@@ -383,20 +418,29 @@ async fn on_a_current_thread_runtime_the_account_read_runs_in_place() {
 }
 
 /// noevia#2754 item 5: on the front's multi-thread runtime the blocking account read gives its
-/// worker away, so the runtime's other tasks go on while it waits. With one worker and an in-place
-/// read the spawned task could never run and the wait below would time out.
+/// worker away, so the runtime's other tasks go on while it waits. The read runs in a spawned task
+/// that holds the runtime's only worker (the test body runs on the test thread, not a worker), and
+/// it waits for a second task spawned from inside it: with an in-place read that task could never
+/// run and the wait would time out (noevia#2763 item 3).
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn on_a_multi_thread_runtime_the_account_read_lets_other_tasks_run() {
-    let ran = Arc::new(AtomicBool::new(false));
-    let flag = Arc::clone(&ran);
-    let other = tokio::spawn(async move { flag.store(true, Ordering::SeqCst) });
-    let seen = off_the_reactor(|| {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while !ran.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        ran.load(Ordering::SeqCst)
+    let reader = tokio::spawn(async {
+        let ran = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&ran);
+        let other = tokio::spawn(async move { flag.store(true, Ordering::SeqCst) });
+        let seen = off_the_reactor(|| {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            while !ran.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            ran.load(Ordering::SeqCst)
+        });
+        (seen, other)
     });
+    let (seen, other) = tokio::time::timeout(std::time::Duration::from_secs(10), reader)
+        .await
+        .unwrap()
+        .unwrap();
     assert!(seen, "the other task ran while the read blocked");
     tokio::time::timeout(std::time::Duration::from_secs(5), other)
         .await

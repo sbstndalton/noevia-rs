@@ -70,6 +70,21 @@
 //!   `failures` lists `{ table, ref, error }`. A key no available key opens is a failure, never an
 //!   error, and its row is left as it was.
 //!
+//! The seal-on-load migration of a plaintext provider key (capability `rust-provider-key-seal`,
+//! cargo feature of the same name, not a default one; provider_key_seal_host.rs): a paired core whose
+//! load finds a plaintext key asks the front to seal that account's file under its lock instead of
+//! writing it itself:
+//!
+//! `POST /v1/providers/seal-legacy { user }`        -> 200 `{ ok: true, sealed }`
+//!                                                   | 400 `invalid JSON` / `user must be a string` / `invalid user`
+//!                                                   | 410 `account removed` | 503 `credential store unavailable` / `busy`
+//!                                                   | 500 `seal_failed` / `store_write_failed`
+//!   `sealed` counts the keys sealed by this call (0: none left, no file, or a file that is not rows,
+//!   which is never rewritten). The answer never holds a key. Without the feature: 404.
+//!   With the feature and `NOEVIA_RUST_PROVIDER_KEY_SEAL=1` (the same switch turns core's
+//!   migration onto this op), `POST /v1/write` of `providers.json` is refused, 403: the front is the
+//!   file's only writer.
+//!
 //! The preset reload baseline's authority (port contract 2026-11-04 §4, capability
 //! `rust-preset-baseline`; model_maint/reload.rs [`crate::model_maint::reload::Guard::bridge`]).
 //! Bodies are read losslessly (js_json::wtf16); `origin` is a short lowercase name other than
@@ -228,6 +243,15 @@ async fn handle(store: Store, headers: HeaderMap, raw: Bytes, write: bool) -> Re
         Ok(t) => t,
         Err(why) => return error(StatusCode::BAD_REQUEST, why),
     };
+    // With the front sealing provider keys itself, Node's one providers.json write (its own
+    // seal-on-load migration) is refused: the front is then the file's only writer.
+    #[cfg(feature = "rust-provider-key-seal")]
+    {
+        use crate::provider_key_seal_host::{enabled, refuses_node_write, NODE_WRITE_REFUSED};
+        if write && refuses_node_write(file == StoreFile::Providers, enabled()) {
+            return error(StatusCode::FORBIDDEN, NODE_WRITE_REFUSED);
+        }
+    }
     let done = tokio::task::spawn_blocking(move || {
         if !write {
             return match store_api::read(&store.data_dir, &user, file) {
@@ -769,6 +793,16 @@ pub fn router_with_app(
         post(move |headers: HeaderMap, raw: Bytes| {
             let store = reseal_store.clone();
             async move { providers_reseal(store, headers, raw).await }
+        }),
+    );
+    // The seal-on-load migration of a plaintext provider key (provider_key_seal_host.rs), built only
+    // with the cargo feature rust-provider-key-seal; 404 otherwise.
+    let seal_store = store.clone();
+    router = router.route(
+        "/v1/providers/seal-legacy",
+        post(move |headers: HeaderMap, raw: Bytes| {
+            let store = seal_store.clone();
+            async move { providers_seal_legacy(store, headers, raw).await }
         }),
     );
     // sbstndalton/noevia#2190 round 5: Sign in with ChatGPT's token broker
@@ -1410,6 +1444,42 @@ async fn providers_reseal(store: Store, headers: HeaderMap, raw: Bytes) -> Respo
         }
     }
     #[cfg(not(feature = "rust-storage-reads"))]
+    {
+        let _ = raw;
+        error(StatusCode::NOT_FOUND, "not found")
+    }
+}
+
+/// `POST /v1/providers/seal-legacy { user }` (see the header).
+async fn providers_seal_legacy(store: Store, headers: HeaderMap, raw: Bytes) -> Response<Body> {
+    if !authorised(&store, &headers) {
+        return error(StatusCode::UNAUTHORIZED, "unauthorised");
+    }
+    #[cfg(feature = "rust-provider-key-seal")]
+    {
+        use crate::provider_key_seal_host::{parse_op, seal_op};
+        let answer = match parse_op(&raw) {
+            Err(refused) => refused,
+            Ok(user) => {
+                let (data_dir, switch) = (store.data_dir.clone(), store.switch);
+                let done = tokio::task::spawn_blocking(move || {
+                    let keys = crate::provider_routes::load_keys(&data_dir);
+                    seal_op(&data_dir, &user, keys.as_ref(), switch)
+                })
+                .await;
+                match done {
+                    Ok(answer) => answer,
+                    Err(_) => return error(StatusCode::INTERNAL_SERVER_ERROR, "Internal error"),
+                }
+            }
+        };
+        let (status, body) = answer.status_body();
+        reply(
+            StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            &body,
+        )
+    }
+    #[cfg(not(feature = "rust-provider-key-seal"))]
     {
         let _ = raw;
         error(StatusCode::NOT_FOUND, "not found")
