@@ -1016,3 +1016,74 @@ fn the_engine_switch_and_its_pairing() {
 }
 
 const PAIRING: &str = "qa-pairing-secret-0123456789abcdef0123";
+
+/// noevia#2844: the files-context hand-over and the readiness port each have a switch of their
+/// own, off while unset, and neither goes further than the retrieval switch.
+#[test]
+fn the_trains_new_paths_are_off_until_their_own_switch_says_so() {
+    let lookup = |pairs: &'static [(&'static str, &'static str)]| {
+        move |k: &str| {
+            pairs
+                .iter()
+                .find(|(key, _)| *key == k)
+                .map(|(_, v)| (*v).to_owned())
+        }
+    };
+    let of = |pairs: &'static [(&'static str, &'static str)]| {
+        let r = Retrieval::from_lookup(&lookup(pairs)).unwrap();
+        (r.mode, r.files_context, r.status)
+    };
+    // Production when the train landed: the search on, nothing else named.
+    assert_eq!(
+        of(&[("NOEVIA_RUST_RETRIEVAL", "on")]),
+        (Mode::On, Mode::Off, Mode::Off)
+    );
+    assert_eq!(
+        of(&[("NOEVIA_RUST_RETRIEVAL", "shadow")]),
+        (Mode::Shadow, Mode::Off, Mode::Off)
+    );
+    assert_eq!(
+        of(&[
+            ("NOEVIA_RUST_RETRIEVAL", "on"),
+            ("NOEVIA_RUST_FILES_CONTEXT", " Shadow "),
+            ("NOEVIA_RUST_RETRIEVAL_STATUS", "ON"),
+        ]),
+        (Mode::On, Mode::Shadow, Mode::On)
+    );
+    assert_eq!(
+        of(&[
+            ("NOEVIA_RUST_RETRIEVAL", "shadow"),
+            ("NOEVIA_RUST_FILES_CONTEXT", "on"),
+            ("NOEVIA_RUST_RETRIEVAL_STATUS", "on"),
+        ]),
+        (Mode::Shadow, Mode::Shadow, Mode::Shadow)
+    );
+    assert_eq!(
+        of(&[
+            ("NOEVIA_RUST_FILES_CONTEXT", "on"),
+            ("NOEVIA_RUST_RETRIEVAL_STATUS", "on"),
+        ]),
+        (Mode::Off, Mode::Off, Mode::Off)
+    );
+    assert_eq!(
+        of(&[
+            ("NOEVIA_RUST_RETRIEVAL", "on"),
+            ("NOEVIA_RUST_FILES_CONTEXT", "off"),
+            ("NOEVIA_RUST_RETRIEVAL_STATUS", ""),
+        ]),
+        (Mode::On, Mode::Off, Mode::Off)
+    );
+    // A value that is none of the three refuses the start, as the retrieval switch does.
+    assert_eq!(
+        Retrieval::from_lookup(&lookup(&[("NOEVIA_RUST_FILES_CONTEXT", "1")])).unwrap_err(),
+        "NOEVIA_RUST_FILES_CONTEXT must be off, shadow or on"
+    );
+    assert_eq!(
+        Retrieval::from_lookup(&lookup(&[("NOEVIA_RUST_RETRIEVAL_STATUS", "native")])).unwrap_err(),
+        "NOEVIA_RUST_RETRIEVAL_STATUS must be off, shadow or on"
+    );
+    assert_eq!(
+        Retrieval::from_lookup(&lookup(&[("NOEVIA_RUST_RETRIEVAL", "yes")])).unwrap_err(),
+        "NOEVIA_RUST_RETRIEVAL must be off, shadow or on"
+    );
+}

@@ -98,6 +98,13 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: cargo test
         if: steps.pkgs.outputs.any == 'true'
+        # The retrieval train's Node recordings are committed: a missing one fails here instead of
+        # being skipped (noevia#2753 item 2, noevia#2891 item 2).
+        env:
+          FILES_CONTEXT_ORACLE_REQUIRED: "1"
+          IMAGE_ANSWER_ORACLE_REQUIRED: "1"
+          VERSION_CUT_ORACLE_REQUIRED: "1"
+          INAPP_SEARCH_ORACLE_REQUIRED: "1"
         run: cargo test --locked --workspace
       - name: Optimized code-actions performance qualification (#1328)
         run: cargo test --locked --release -p code-actions --test deep_find --test properties -- --test-threads=1
@@ -371,6 +378,8 @@ jobs:
         env:
           NOEVIA_WEB_API_TS: ${{ github.workspace }}/web/src/api.ts
           NOEVIA_WEB_API_TS_REQUIRED: "1"
+          # tests/files_context_parity.rs: the committed Node recording must be there (noevia#2753).
+          FILES_CONTEXT_ORACLE_REQUIRED: "1"
         run: cargo test --locked -p noevia-server
       - name: "Core refuses exactly the Diary methods routes.toml gives the front (#2206)"
         # tests/diary_core_pair.rs asks the paired Core's own rust-diary-routes.cjs and rust-diary.cjs

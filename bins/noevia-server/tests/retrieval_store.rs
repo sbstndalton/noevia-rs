@@ -225,6 +225,8 @@ async fn rig_on(
         ("NOEVIA_PROJECT_STORE_TOKEN", TOKEN),
         ("NOEVIA_START_ID", START),
         ("NOEVIA_RUST_RETRIEVAL", mode),
+        // The files-context route's own switch (noevia#2844) follows the mode in these tests.
+        ("NOEVIA_RUST_FILES_CONTEXT", mode),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))

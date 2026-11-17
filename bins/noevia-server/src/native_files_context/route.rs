@@ -1,6 +1,8 @@
 //! `POST /v1/retrieval/files-context` on the store listener (council p19, retrieval area): core
-//! `rag.cjs` `filesContext` asking the front through `rust-retrieval.cjs`, under the same
-//! `NOEVIA_RUST_RETRIEVAL` as the search (`/v1/retrieval/search`). Token `rust-files-context-v1`.
+//! `rag.cjs` `filesContext` asking the front through `rust-retrieval.cjs`, under a switch of its own,
+//! `NOEVIA_RUST_FILES_CONTEXT` (`shadow` or `on`; unset = off), which counts only while
+//! `NOEVIA_RUST_RETRIEVAL` (the search's, `/v1/retrieval/search`) is not off and never goes further
+//! than it (noevia#2844). Token `rust-files-context-v1`.
 //!
 //! Body: `{user, projectId, query, files, external, attached, images, versions?, hits?}`.
 //! - `files`: the readable sources as Node holds them, each with its `content` read (an external
@@ -27,8 +29,9 @@
 //! - `{defer: reason}`: Node answers (the reasons of [`super::answer`], and `off` when the front's
 //!   switch is off). A malformed body is a 400 `{error}`.
 //!
-//! The caller has checked the per-start secret. Nothing calls the route unless Node's switch is
-//! `on` or `shadow` and the front names the token: with both unset nothing changes.
+//! The caller has checked the per-start secret. Nothing calls the route unless core's
+//! `NOEVIA_RUST_FILES_CONTEXT` is `on` or `shadow`; with it unset the route defers every request
+//! (`off`), and in `shadow` a request without `hits` (`shadow`): no search, no embed.
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -393,8 +396,13 @@ pub async fn store_answer(app: Arc<crate::App>, raw: &[u8]) -> (u16, String) {
         Ok(b) => b,
         Err(why) => return bad(why),
     };
-    if app.config.retrieval.mode == Mode::Off {
-        return (200, reply(&Native::Defer("off")));
+    // `NOEVIA_RUST_FILES_CONTEXT` under the retrieval switch (noevia#2844): unset, every request is
+    // deferred, so nothing is composed, searched or embedded here; in shadow only Node's own
+    // excerpts are composed (`hits`), never a native search.
+    match app.config.retrieval.files_context {
+        Mode::Off => return (200, reply(&Native::Defer("off"))),
+        Mode::Shadow if body.hits.is_none() => return (200, reply(&Native::Defer("shadow"))),
+        _ => {}
     }
     if body.images && body.hits.is_none() {
         let run = answer_images(app, &body);

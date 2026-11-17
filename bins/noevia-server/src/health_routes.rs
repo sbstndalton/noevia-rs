@@ -10,7 +10,7 @@
 //!
 //! The probes the front can make itself, it makes, with core's bounds (5 s each, the body counts
 //! inside the bound, redirects are failures, a 2xx is "up", no caching: core cached only the
-//! retrieval probe, which is Node's unless `NOEVIA_RUST_RETRIEVAL` is on, below):
+//! retrieval probe, which is Node's unless `NOEVIA_RUST_RETRIEVAL_STATUS` is on, below):
 //! - the default provider: the env-derived row (`INFERENCE_BASE_URL`, else `LEMONADE_BASE_URL`, else
 //!   core's default address; `INFERENCE_API_KEY`/`LEMONADE_API_KEY` as a bearer unless empty or the
 //!   `local` sentinel), `GET <base without a trailing slash or /v1>/v1/models`. `inferenceUp` and
@@ -26,9 +26,11 @@
 //! of core's four words reads the same way. With Core down the answer is still a 200 (Node's route
 //! died with it: a 502 from the proxy before), `retrieval: "unavailable"`.
 //!
-//! With `NOEVIA_RUST_RETRIEVAL=on` the front answers `ragAvailable` and `retrieval` itself
-//! (retrieval_status.rs: the same probe, cache and words as core) and Node's snapshot is not read;
-//! with `shadow` it answers Node's and runs its own beside it, logging a difference.
+//! With `NOEVIA_RUST_RETRIEVAL_STATUS=on` (its own switch, unset = Node's snapshot as before; it
+//! counts only while `NOEVIA_RUST_RETRIEVAL` is not off and never goes further than it) the front
+//! answers `ragAvailable` and `retrieval` itself (retrieval_status.rs: the same probe, cache and
+//! words as core) and Node's snapshot is not read; with `shadow` it answers Node's and runs its own
+//! beside it, logging a difference.
 //!
 //! Each probe runs in a task of its own that the handler awaits, bounded by its own deadline: a
 //! client that goes away does not leave a half-read connection, and nothing outlives the 5 s bound.
@@ -205,9 +207,9 @@ pub async fn serve(
     let data_dir_for_shadow = data_dir.clone();
     // A signed-in request asks Node to publish (the demand marker); when Node was idle the read waits
     // up to two seconds for it, while the probes below run.
-    // `NOEVIA_RUST_RETRIEVAL=on`: the front's own readiness (retrieval_status.rs) answers and Node's
+    // `NOEVIA_RUST_RETRIEVAL_STATUS=on`: the front's own readiness (retrieval_status.rs) answers and Node's
     // snapshot is neither asked for nor read; off and shadow read Node's snapshot as before.
-    let mode = app.config.retrieval.mode;
+    let mode = app.config.retrieval.status;
     let native = (mode == Mode::On).then(|| {
         let (app, dir) = (Arc::clone(app), data_dir.clone());
         tokio::spawn(async move { retrieval_status::for_app(&app, &dir).await })

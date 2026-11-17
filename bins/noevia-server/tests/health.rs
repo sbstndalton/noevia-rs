@@ -807,7 +807,7 @@ async fn a_client_that_leaves_during_the_wait_is_not_waited_for() {
     );
 }
 
-// ── NOEVIA_RUST_RETRIEVAL: the front's own retrieval readiness (retrieval_status.rs) ────────────
+// ── NOEVIA_RUST_RETRIEVAL_STATUS: the front's own retrieval readiness (retrieval_status.rs) ─────
 
 /// The embedding target the readiness probe reads from the process environment (no saved
 /// configuration in these data directories): the shared engine, `model`.
@@ -846,7 +846,10 @@ async fn retrieval_on_answers_the_fronts_own_probe_and_never_asks_node() {
     let addr = front_with(
         dir.path(),
         "http://127.0.0.1:9",
-        &[("NOEVIA_RUST_RETRIEVAL", "on")],
+        &[
+            ("NOEVIA_RUST_RETRIEVAL", "on"),
+            ("NOEVIA_RUST_RETRIEVAL_STATUS", "on"),
+        ],
     )
     .await;
     let started = Instant::now();
@@ -889,7 +892,10 @@ async fn retrieval_on_reads_degraded_when_the_engine_does_not_list_the_model() {
     let addr = front_with(
         dir.path(),
         "http://127.0.0.1:9",
-        &[("NOEVIA_RUST_RETRIEVAL", "ON")],
+        &[
+            ("NOEVIA_RUST_RETRIEVAL", "ON"),
+            ("NOEVIA_RUST_RETRIEVAL_STATUS", "On"),
+        ],
     )
     .await;
     let r = call(addr, "GET", "/api/health", COOKIE_B).await;
@@ -922,7 +928,10 @@ async fn retrieval_shadow_answers_nodes_snapshot_and_probes_beside_it() {
     let addr = front_with(
         dir.path(),
         "http://127.0.0.1:9",
-        &[("NOEVIA_RUST_RETRIEVAL", "shadow")],
+        &[
+            ("NOEVIA_RUST_RETRIEVAL", "on"),
+            ("NOEVIA_RUST_RETRIEVAL_STATUS", "shadow"),
+        ],
     )
     .await;
     let r = call(addr, "GET", "/api/health", COOKIE_B).await;
@@ -938,6 +947,48 @@ async fn retrieval_shadow_answers_nodes_snapshot_and_probes_beside_it() {
     }
     assert_eq!(engine.seen().len(), 2, "{:?}", engine.seen());
     clear_embedding();
+}
+
+/// The readiness port has its own switch: a deployment that only runs the native search
+/// (`NOEVIA_RUST_RETRIEVAL=on`, or shadow) keeps reading Node's snapshot, and nothing is probed.
+#[tokio::test]
+async fn retrieval_on_alone_still_answers_nodes_snapshot_and_probes_nothing() {
+    let _env = ENV.lock().await;
+    for (retrieval, status) in [
+        ("on", None),
+        ("shadow", None),
+        ("on", Some("off")),
+        ("on", Some("")),
+        ("off", Some("on")),
+    ] {
+        let dir = data();
+        set_embedding("qa-embed-status-unset");
+        let engine = stand(models(&["qa-embed-status-unset"])).await;
+        set_provider(&engine.base, None);
+        noevia_server::embedding_background::mark_running(true);
+        // Node says "degraded"; the front's own probe would say "available".
+        fresh(dir.path(), true, "degraded");
+        let mut extra = vec![("NOEVIA_RUST_RETRIEVAL", retrieval)];
+        if let Some(status) = status {
+            extra.push(("NOEVIA_RUST_RETRIEVAL_STATUS", status));
+        }
+        let addr = front_with(dir.path(), "http://127.0.0.1:9", &extra).await;
+        let r = call(addr, "GET", "/api/health", COOKIE_B).await;
+        assert_eq!(
+            r.text,
+            r#"{"inferenceUp":true,"lemonadeUp":true,"diaryUp":null,"ragAvailable":true,"retrieval":"degraded"}"#,
+            "{retrieval}/{status:?}: Node's snapshot"
+        );
+        // Long enough for a detached probe to have reached the stub, had one been started.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(
+            engine.seen().len(),
+            1,
+            "{retrieval}/{status:?}: the provider's probe only: {:?}",
+            engine.seen()
+        );
+        clear_embedding();
+    }
 }
 
 #[test]

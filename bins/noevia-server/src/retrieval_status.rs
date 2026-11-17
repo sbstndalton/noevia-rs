@@ -1,8 +1,10 @@
 //! Native retrieval readiness for `GET /api/health` (council p11, pool item 4): core `rag.cjs`
 //! `ragAvailable` + `retrievalStatus` and core `rust-health.cjs` `ragState`, answered in the front
-//! instead of read from the `rag-status.json` snapshot Node publishes. Switch `NOEVIA_RUST_RETRIEVAL`
-//! (the one variable of track R4, [`crate::native_retrieval::Mode`]):
-//! - `off` (the default): the route reads Node's snapshot, as before; nothing here runs;
+//! instead of read from the `rag-status.json` snapshot Node publishes. Switch
+//! `NOEVIA_RUST_RETRIEVAL_STATUS` (its own, [`crate::native_retrieval::STATUS_ENV`]; it counts only
+//! while track R4's `NOEVIA_RUST_RETRIEVAL` is not off and never goes further than it, so a
+//! deployment that only runs the native search keeps Node's snapshot):
+//! - `off` (the default, unset): the route reads Node's snapshot, as before; nothing here runs;
 //! - `shadow`: the route still answers Node's snapshot; this probe runs beside it, detached, and a
 //!   difference is logged (the two words only);
 //! - `on`: the route answers this probe's state; Node's snapshot is not read and not asked for.

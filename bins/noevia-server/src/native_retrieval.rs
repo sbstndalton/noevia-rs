@@ -80,6 +80,11 @@ impl Mode {
     /// Case does not count; anything but off, shadow or on refuses the start, as the other
     /// switches do.
     pub fn parse(value: Option<&str>) -> Result<Mode, String> {
+        Mode::parse_key("NOEVIA_RUST_RETRIEVAL", value)
+    }
+
+    /// [`Mode::parse`] for the switch named `key` (the error names it).
+    pub fn parse_key(key: &str, value: Option<&str>) -> Result<Mode, String> {
         match value
             .map(str::trim)
             .unwrap_or_default()
@@ -89,10 +94,26 @@ impl Mode {
             "" | "off" => Ok(Mode::Off),
             "shadow" => Ok(Mode::Shadow),
             "on" => Ok(Mode::On),
-            _ => Err("NOEVIA_RUST_RETRIEVAL must be off, shadow or on".to_owned()),
+            _ => Err(format!("{key} must be off, shadow or on")),
+        }
+    }
+
+    /// A path's own switch under the retrieval switch: never further than `self` (retrieval off =
+    /// off; retrieval shadow + the path on = shadow), and off while the path's own switch is unset.
+    pub fn under(self, own: Mode) -> Mode {
+        match (self, own) {
+            (Mode::Off, _) | (_, Mode::Off) => Mode::Off,
+            (Mode::On, Mode::On) => Mode::On,
+            _ => Mode::Shadow,
         }
     }
 }
+
+/// The switch of core's files-context hand-over (`shadow` or `on`; unset, empty or `off` = off).
+/// Core's `rust-retrieval.cjs` reads the same variable.
+pub const FILES_CONTEXT_ENV: &str = "NOEVIA_RUST_FILES_CONTEXT";
+/// The switch of the front's own retrieval readiness in `GET /api/health` (`shadow` or `on`).
+pub const STATUS_ENV: &str = "NOEVIA_RUST_RETRIEVAL_STATUS";
 
 /// What the native search answered: its hits (text hits, or `searchProjectWithImages`' answer).
 #[derive(Debug, PartialEq)]
@@ -130,6 +151,14 @@ pub struct Retrieval {
     knobs: HashMap<String, String>,
     /// The reranker's deadline bench, this process's (a fresh one when its configuration changes).
     bench: Mutex<Chain>,
+    /// Core's `rag.filesContext` through the front (native_files_context/route.rs):
+    /// `NOEVIA_RUST_FILES_CONTEXT` under [`Retrieval::mode`] ([`Mode::under`]). Unset = off: the
+    /// route defers every request, whatever `NOEVIA_RUST_RETRIEVAL` says (noevia#2844).
+    pub files_context: Mode,
+    /// `GET /api/health`'s retrieval readiness answered by the front (retrieval_status.rs):
+    /// `NOEVIA_RUST_RETRIEVAL_STATUS` under [`Retrieval::mode`]. Unset = off: Node's snapshot is
+    /// read, as before the readiness port.
+    pub status: Mode,
     /// `NOEVIA_RUST_RETRIEVAL_ENGINE`, as configured (see [`Retrieval::admission`] for the effect).
     pub engine: Engine,
     /// The embedding lease's issuer, set by [`Retrieval::paired`] only under [`Engine::Lease`]
@@ -181,6 +210,14 @@ impl Retrieval {
         let mode = Mode::parse(get("NOEVIA_RUST_RETRIEVAL").as_deref())?;
         // Parsed even while retrieval is off, so a bad value refuses the start either way.
         let engine = Engine::parse(get("NOEVIA_RUST_RETRIEVAL_ENGINE").as_deref())?;
+        // Each new path of the retrieval train has a switch of its own, off while unset, so a
+        // deployment that already runs the native search (`on`) changes nothing by taking the train.
+        // Parsed even while retrieval is off, like the engine switch.
+        let files_context = mode.under(Mode::parse_key(
+            FILES_CONTEXT_ENV,
+            get(FILES_CONTEXT_ENV).as_deref(),
+        )?);
+        let status = mode.under(Mode::parse_key(STATUS_ENV, get(STATUS_ENV).as_deref())?);
         if mode == Mode::Off {
             return Ok(Retrieval {
                 engine,
@@ -216,6 +253,8 @@ impl Retrieval {
                 .filter_map(|k| get(k).map(|v| ((*k).to_owned(), v)))
                 .collect(),
             bench: Mutex::new(Chain::default()),
+            files_context,
+            status,
             engine,
             admission: None,
         })
@@ -248,6 +287,8 @@ impl Retrieval {
             images: ImageSettings::from_env(None, None),
             knobs: HashMap::new(),
             bench: Mutex::new(Chain::default()),
+            files_context: Mode::Off,
+            status: Mode::Off,
             engine: Engine::Off,
             admission: None,
         }

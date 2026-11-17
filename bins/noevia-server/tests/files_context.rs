@@ -154,6 +154,12 @@ struct Rig {
 /// The account (`None`: no `users` row; `Some(disabled)`: a row, `disabled_at` set or not), the Node-written index, the embedding
 /// configuration naming the stub, and an `App` with `NOEVIA_RUST_RETRIEVAL=mode`.
 async fn rig(mode: &str, account: Option<bool>) -> Rig {
+    rig_with(mode, Some(mode), account).await
+}
+
+/// [`rig`] with `NOEVIA_RUST_FILES_CONTEXT` given apart (`None`: unset, as on a deployment that
+/// only runs the native search).
+async fn rig_with(mode: &str, files_context: Option<&str>, account: Option<bool>) -> Rig {
     let r = recorded();
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().to_path_buf();
@@ -199,6 +205,7 @@ async fn rig(mode: &str, account: Option<bool>) -> Rig {
         ("NOEVIA_RUST_RETRIEVAL", mode),
     ]
     .into_iter()
+    .chain(files_context.map(|v| ("NOEVIA_RUST_FILES_CONTEXT", v)))
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
     .collect();
     let app = App::new(Config::from_lookup(|k| env.get(k).cloned()).unwrap());
@@ -494,6 +501,45 @@ async fn the_route_defers_off_and_refuses_a_malformed_body() {
     .await;
     assert_eq!((status, got), (200, json!({ "defer": "shared index" })));
     assert_eq!(on.embeds.load(Ordering::SeqCst), 0);
+}
+
+/// noevia#2844: the route has a switch of its own. With only `NOEVIA_RUST_RETRIEVAL` set (a
+/// deployment whose front already answers the search) every files-context request is deferred and
+/// nothing is searched, embedded or composed; in shadow only Node's own excerpts are composed.
+#[tokio::test]
+async fn without_its_own_switch_the_route_defers_whatever_the_retrieval_switch_says() {
+    for (retrieval, own) in [
+        ("on", None),
+        ("shadow", None),
+        ("on", Some("")),
+        ("on", Some("off")),
+        ("off", Some("on")),
+    ] {
+        let r = rig_with(retrieval, own, Some(false)).await;
+        for extra in [json!({}), json!({ "hits": [] }), json!({ "images": true })] {
+            let (status, got) = route(&r.app, &route_body(&r.want, &r.query, extra)).await;
+            assert_eq!(
+                (status, got),
+                (200, json!({ "defer": "off" })),
+                "{retrieval}/{own:?}"
+            );
+        }
+        assert_eq!(r.embeds.load(Ordering::SeqCst), 0, "{retrieval}/{own:?}");
+    }
+    // Shadow (its own switch, or the retrieval switch holding it back): compose only.
+    for (retrieval, own) in [("on", "shadow"), ("shadow", "on"), ("shadow", "shadow")] {
+        let r = rig_with(retrieval, Some(own), Some(false)).await;
+        let (status, got) = route(&r.app, &route_body(&r.want, &r.query, json!({}))).await;
+        assert_eq!((status, got), (200, json!({ "defer": "shadow" })));
+        let (status, got) = route(
+            &r.app,
+            &route_body(&r.want, &r.query, json!({ "hits": [] })),
+        )
+        .await;
+        assert_eq!(status, 200);
+        assert!(got["text"].is_string(), "{got}");
+        assert_eq!(r.embeds.load(Ordering::SeqCst), 0, "{retrieval}/{own}");
+    }
 }
 
 /// Council p24 (noevia#2538's deadline case, for this route): an embedding service that takes the
