@@ -72,7 +72,7 @@ const QUALIFICATION: &str =
 const INTERNAL: &str = "Internal error";
 const NO_BUDGET: &str = "The inference memory budget could not be read.";
 /// llamacpp-autoconfig.cjs `AutoconfigImplError(what)`.
-fn impl_error(what: &str) -> String {
+pub(crate) fn impl_error(what: &str) -> String {
     format!("the memory estimate ({what}) could not be confirmed by the Rust sizing port, and the JS estimate is not the larger one.")
 }
 /// The longest the work may hold the engine: two listings, the estimate's, two commits and two

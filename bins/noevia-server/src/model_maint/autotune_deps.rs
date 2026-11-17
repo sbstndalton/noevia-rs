@@ -476,7 +476,8 @@ impl FrontEngine {
                 .unwrap_or(JValue::Undefined);
             if let Some(model) = model.as_str() {
                 use super::node_lease::LoadDecision;
-                match self.maint.node.load_refusal(model).await {
+                let token = self.current.get().and_then(|h| h.token());
+                match self.maint.load_decision(model, token.as_deref()).await {
                     LoadDecision::Proceed => {}
                     LoadDecision::Refused(body) => {
                         return Ok(JValue::obj([

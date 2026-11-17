@@ -1,0 +1,52 @@
+name: Recorded load decision
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'bins/noevia-server/src/model_maint/load_refusal*.rs'
+      - 'bins/noevia-server/tests/load-refusal-oracle.cjs'
+      - 'bins/noevia-server/tests/over-budget-oracle.cjs'
+      - 'bins/noevia-server/tests/fixtures/load-refusal-*'
+      - 'bins/noevia-server/tests/fixtures/over-budget-*'
+      - '.github/workflows/load-refusal.yml'
+  pull_request:
+    paths:
+      - 'bins/noevia-server/src/model_maint/load_refusal*.rs'
+      - 'bins/noevia-server/tests/load-refusal-oracle.cjs'
+      - 'bins/noevia-server/tests/over-budget-oracle.cjs'
+      - 'bins/noevia-server/tests/fixtures/load-refusal-*'
+      - 'bins/noevia-server/tests/fixtures/over-budget-*'
+      - '.github/workflows/load-refusal.yml'
+permissions:
+  contents: read
+jobs:
+  load-refusal-recording:
+    name: Load decision recorded from core reproduces
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the recording's core pin
+        id: oracle
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < bins/noevia-server/tests/fixtures/load-refusal-oracle.core-ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          ref: ${{ steps.oracle.outputs.sha }}
+          path: oracle-core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - name: Core's own pendingRefusal and overBudget reproduce both committed recordings
+        # Synthetic fence files, presets, budgets and estimates; no network, no model.
+        run: |
+          set -euo pipefail
+          out=$(mktemp -d)
+          node bins/noevia-server/tests/load-refusal-oracle.cjs "$PWD/oracle-core" "$out/load-refusal-node.v1.json"
+          node bins/noevia-server/tests/over-budget-oracle.cjs "$PWD/oracle-core" "$out/over-budget-node.v1.json"
+          cmp "$out/load-refusal-node.v1.json" bins/noevia-server/tests/fixtures/load-refusal-node.v1.json
+          cmp "$out/over-budget-node.v1.json" bins/noevia-server/tests/fixtures/over-budget-node.v1.json

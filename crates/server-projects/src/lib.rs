@@ -64,6 +64,7 @@ pub mod autotune_settings;
 pub mod chat_brain;
 pub mod chat_delete;
 pub mod chat_download;
+pub mod chat_meta;
 pub mod chat_move;
 pub mod chats;
 pub mod config;

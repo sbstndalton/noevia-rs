@@ -1,0 +1,2772 @@
+{
+ "cases": [
+  {
+   "base_path": "/remote.php/dav/files/qa/Cowork/Diary/",
+   "checks_first": false,
+   "name": "classic-create-read-replace",
+   "params": {
+    "base_url": "https://dav.qa.example.invalid/remote.php/dav/files/qa/Cowork/Diary/",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "expected": {
+      "value": {
+       "b64": null,
+       "version": null
+      }
+     },
+     "op": "get",
+     "path": "2026/11-November.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "GET",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11-November.md",
+       "query": [],
+       "response": {
+        "b64": "PGQ6ZXJyb3IgeG1sbnM6ZD0iREFWOiIvPg==",
+        "headers": {},
+        "status": 404
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "b64": "IyAxNAo=",
+     "expected": {
+      "value": {
+       "ok": true,
+       "status": 201,
+       "version": "\"5e71b491201a45084087ab6c059663b7\""
+      }
+     },
+     "op": "put",
+     "path": "2026/11/14.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "MKCOL",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 201
+       }
+      },
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "MKCOL",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 201
+       }
+      },
+      {
+       "body_len": 5,
+       "body_sha256": "380b97cc3d78348989dfc3a6bb54c6b1b44a3f0026caf3ca3a81f3dc5859674a",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/14.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {
+         "etag": "\"5e71b491201a45084087ab6c059663b7\""
+        },
+        "status": 201
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "b64": "YWdhaW4=",
+     "expected": {
+      "value": {
+       "ok": false,
+       "status": 412,
+       "version": null
+      }
+     },
+     "op": "put",
+     "path": "2026/11/14.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "MKCOL",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 405
+       }
+      },
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "MKCOL",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 405
+       }
+      },
+      {
+       "body_len": 5,
+       "body_sha256": "b4c9e14061c2fd453b36700e3b0da008db2189c711ac629f0f583089164e267d",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/14.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 412
+       }
+      },
+      {
+       "body_len": 5,
+       "body_sha256": "b4c9e14061c2fd453b36700e3b0da008db2189c711ac629f0f583089164e267d",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/14.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 412
+       }
+      },
+      {
+       "body_len": 5,
+       "body_sha256": "b4c9e14061c2fd453b36700e3b0da008db2189c711ac629f0f583089164e267d",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/14.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 412
+       }
+      },
+      {
+       "body_len": 5,
+       "body_sha256": "b4c9e14061c2fd453b36700e3b0da008db2189c711ac629f0f583089164e267d",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/14.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 412
+       }
+      },
+      {
+       "body_len": 5,
+       "body_sha256": "b4c9e14061c2fd453b36700e3b0da008db2189c711ac629f0f583089164e267d",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/14.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 412
+       }
+      }
+     ],
+     "sleeps": [
+      0.2,
+      0.4,
+      0.6000000000000001,
+      0.8,
+      1.0
+     ]
+    },
+    {
+     "expected": {
+      "value": {
+       "b64": "IyAxNAo=",
+       "version": "\"5e71b491201a45084087ab6c059663b7\""
+      }
+     },
+     "op": "get",
+     "path": "2026/11/14.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "GET",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/14.md",
+       "query": [],
+       "response": {
+        "b64": "IyAxNAo=",
+        "headers": {
+         "etag": "\"5e71b491201a45084087ab6c059663b7\""
+        },
+        "status": 200
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "value": {
+       "text": "# 14\n",
+       "version": "\"5e71b491201a45084087ab6c059663b7\""
+      }
+     },
+     "op": "get_text",
+     "path": "/2026/11/14.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "GET",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/14.md",
+       "query": [],
+       "response": {
+        "b64": "IyAxNAo=",
+        "headers": {
+         "etag": "\"5e71b491201a45084087ab6c059663b7\""
+        },
+        "status": 200
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "b64": "IyAxNAptb3JlCg==",
+     "expected": {
+      "value": {
+       "ok": true,
+       "status": 204,
+       "version": "\"2a32e4ce174627d5e2b1eece9e0495e8\""
+      }
+     },
+     "if_match": "\"5e71b491201a45084087ab6c059663b7\"",
+     "op": "put",
+     "path": "2026/11/14.md",
+     "requests": [
+      {
+       "body_len": 10,
+       "body_sha256": "8593f6eed3c9c80d9956f1dd7512e94f685984009cabe40025c564de7e35630b",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-match": "\"5e71b491201a45084087ab6c059663b7\""
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/14.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {
+         "etag": "\"2a32e4ce174627d5e2b1eece9e0495e8\""
+        },
+        "status": 204
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "b64": "c3RhbGU=",
+     "expected": {
+      "value": {
+       "ok": false,
+       "status": 412,
+       "version": null
+      }
+     },
+     "if_match": "\"stale\"",
+     "max_retries": 2,
+     "op": "put",
+     "path": "2026/11/14.md",
+     "requests": [
+      {
+       "body_len": 5,
+       "body_sha256": "a03f2386ae06b21109577020844df367857b72c2fcce384c1896fed98a89c82b",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-match": "\"stale\""
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/14.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 412
+       }
+      },
+      {
+       "body_len": 5,
+       "body_sha256": "a03f2386ae06b21109577020844df367857b72c2fcce384c1896fed98a89c82b",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-match": "\"stale\""
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/14.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 412
+       }
+      }
+     ],
+     "sleeps": [
+      0.2,
+      0.4
+     ]
+    },
+    {
+     "expected": {
+      "value": true
+     },
+     "op": "exists",
+     "path": "2026/11/14.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "HEAD",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/14.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {
+         "etag": "\"2a32e4ce174627d5e2b1eece9e0495e8\""
+        },
+        "status": 200
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "value": false
+     },
+     "op": "exists",
+     "path": "nope.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "HEAD",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/nope.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 404
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "error": {
+       "message": "File exceeds its safety limit",
+       "type": "ValueError"
+      }
+     },
+     "limit": 3,
+     "op": "get_bounded",
+     "path": "2026/11/14.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "GET",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/14.md",
+       "query": [],
+       "response": {
+        "b64": "IyAxNAptb3JlCg==",
+        "headers": {
+         "etag": "\"2a32e4ce174627d5e2b1eece9e0495e8\""
+        },
+        "status": 200
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "value": [
+       {
+        "etag": "\"dir\"",
+        "is_dir": true,
+        "lastmod": null,
+        "name": "2026",
+        "path": "2026"
+       }
+      ]
+     },
+     "op": "list_dir",
+     "path": "",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiIgeG1sbnM6b2M9Imh0dHA6Ly9vd25jbG91ZC5vcmcvbnMiPjxkOnJlc3BvbnNlPjxkOmhyZWY+L3JlbW90ZS5waHAvZGF2L2ZpbGVzL3FhL0Nvd29yay9EaWFyeS88L2Q6aHJlZj48ZDpwcm9wc3RhdD48ZDpwcm9wPjxkOnJlc291cmNldHlwZT48ZDpjb2xsZWN0aW9uLz48L2Q6cmVzb3VyY2V0eXBlPjxkOmdldGV0YWc+JnF1b3Q7ZGlyJnF1b3Q7PC9kOmdldGV0YWc+PC9kOnByb3A+PGQ6c3RhdHVzPkhUVFAvMS4xIDIwMCBPSzwvZDpzdGF0dXM+PC9kOnByb3BzdGF0PjwvZDpyZXNwb25zZT48ZDpyZXNwb25zZT48ZDpocmVmPi9yZW1vdGUucGhwL2Rhdi9maWxlcy9xYS9Db3dvcmsvRGlhcnkvMjAyNi88L2Q6aHJlZj48ZDpwcm9wc3RhdD48ZDpwcm9wPjxkOnJlc291cmNldHlwZT48ZDpjb2xsZWN0aW9uLz48L2Q6cmVzb3VyY2V0eXBlPjxkOmdldGV0YWc+JnF1b3Q7ZGlyJnF1b3Q7PC9kOmdldGV0YWc+PC9kOnByb3A+PGQ6c3RhdHVzPkhUVFAvMS4xIDIwMCBPSzwvZDpzdGF0dXM+PC9kOnByb3BzdGF0PjwvZDpyZXNwb25zZT48L2Q6bXVsdGlzdGF0dXM+",
+        "headers": {
+         "content-type": "application/xml; charset=utf-8"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "value": [
+       {
+        "etag": "\"2a32e4ce174627d5e2b1eece9e0495e8\"",
+        "is_dir": false,
+        "lastmod": "Sat, 14 Nov 2026 12:00:00 GMT",
+        "name": "14.md",
+        "path": "2026/11/14.md"
+       }
+      ]
+     },
+     "op": "list_dir",
+     "path": "/2026/11/",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/2026/11/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiIgeG1sbnM6b2M9Imh0dHA6Ly9vd25jbG91ZC5vcmcvbnMiPjxkOnJlc3BvbnNlPjxkOmhyZWY+L3JlbW90ZS5waHAvZGF2L2ZpbGVzL3FhL0Nvd29yay9EaWFyeS8yMDI2LzExLzwvZDpocmVmPjxkOnByb3BzdGF0PjxkOnByb3A+PGQ6cmVzb3VyY2V0eXBlPjxkOmNvbGxlY3Rpb24vPjwvZDpyZXNvdXJjZXR5cGU+PGQ6Z2V0ZXRhZz4mcXVvdDtkaXImcXVvdDs8L2Q6Z2V0ZXRhZz48L2Q6cHJvcD48ZDpzdGF0dXM+SFRUUC8xLjEgMjAwIE9LPC9kOnN0YXR1cz48L2Q6cHJvcHN0YXQ+PC9kOnJlc3BvbnNlPjxkOnJlc3BvbnNlPjxkOmhyZWY+L3JlbW90ZS5waHAvZGF2L2ZpbGVzL3FhL0Nvd29yay9EaWFyeS8yMDI2LzExLzE0Lm1kPC9kOmhyZWY+PGQ6cHJvcHN0YXQ+PGQ6cHJvcD48ZDpyZXNvdXJjZXR5cGUvPjxkOmdldGV0YWc+JnF1b3Q7MmEzMmU0Y2UxNzQ2MjdkNWUyYjFlZWNlOWUwNDk1ZTgmcXVvdDs8L2Q6Z2V0ZXRhZz48ZDpnZXRsYXN0bW9kaWZpZWQ+U2F0LCAxNCBOb3YgMjAyNiAxMjowMDowMCBHTVQ8L2Q6Z2V0bGFzdG1vZGlmaWVkPjwvZDpwcm9wPjxkOnN0YXR1cz5IVFRQLzEuMSAyMDAgT0s8L2Q6c3RhdHVzPjwvZDpwcm9wc3RhdD48L2Q6cmVzcG9uc2U+PC9kOm11bHRpc3RhdHVzPg==",
+        "headers": {
+         "content-type": "application/xml; charset=utf-8"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "value": []
+     },
+     "op": "list_dir",
+     "path": "missing",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/missing/",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 404
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/dav/spaces/s1$p1/Diary/",
+   "checks_first": true,
+   "name": "space-create-only-checks-first",
+   "params": {
+    "base_url": "https://cloud.qa.example.invalid/dav/spaces/s1$p1/Diary",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "b64": "b3ZlcndyaXRlPw==",
+     "expected": {
+      "value": {
+       "ok": false,
+       "status": 412,
+       "version": null
+      }
+     },
+     "op": "put",
+     "path": "a.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "cloud.qa.example.invalid"
+       },
+       "method": "HEAD",
+       "path": "/dav/spaces/s1$p1/Diary/a.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {
+         "etag": "\"0cc175b9c0f1b6a831c399e269772661\""
+        },
+        "status": 200
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "b64": "bmV3",
+     "expected": {
+      "value": {
+       "ok": true,
+       "status": 201,
+       "version": "\"22af645d1859cb5ca6da0c484f1f37ea\""
+      }
+     },
+     "op": "put",
+     "path": "b.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "cloud.qa.example.invalid"
+       },
+       "method": "HEAD",
+       "path": "/dav/spaces/s1$p1/Diary/b.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 404
+       }
+      },
+      {
+       "body_len": 3,
+       "body_sha256": "11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "cloud.qa.example.invalid",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/dav/spaces/s1$p1/Diary/b.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {
+         "etag": "\"22af645d1859cb5ca6da0c484f1f37ea\""
+        },
+        "status": 201
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "b64": "cmVwbGFjZQ==",
+     "expected": {
+      "value": {
+       "ok": true,
+       "status": 204,
+       "version": "\"9dde360102c103867bd2f45872f1129c\""
+      }
+     },
+     "if_match": "\"0cc175b9c0f1b6a831c399e269772661\"",
+     "op": "put",
+     "path": "a.md",
+     "requests": [
+      {
+       "body_len": 7,
+       "body_sha256": "7ab3778776cde4fa728a162a53ad3abcc967d1bd7361039e0942888240c4ce86",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "cloud.qa.example.invalid",
+        "if-match": "\"0cc175b9c0f1b6a831c399e269772661\""
+       },
+       "method": "PUT",
+       "path": "/dav/spaces/s1$p1/Diary/a.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {
+         "etag": "\"9dde360102c103867bd2f45872f1129c\""
+        },
+        "status": 204
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "b64": "bm8gY29uZGl0aW9u",
+     "expected": {
+      "value": {
+       "ok": true,
+       "status": 201,
+       "version": "\"71d6ede312bb732cf55d615188c928ac\""
+      }
+     },
+     "if_none_match": "",
+     "op": "put",
+     "path": "c.md",
+     "requests": [
+      {
+       "body_len": 12,
+       "body_sha256": "e290c801c5cd8a0372c86be217cd9f5257538ff1051012342f0a3a0d8b49ed17",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "cloud.qa.example.invalid",
+        "if-none-match": ""
+       },
+       "method": "PUT",
+       "path": "/dav/spaces/s1$p1/Diary/c.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {
+         "etag": "\"71d6ede312bb732cf55d615188c928ac\""
+        },
+        "status": 201
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "value": [
+       {
+        "etag": "\"9dde360102c103867bd2f45872f1129c\"",
+        "is_dir": false,
+        "lastmod": "Sat, 14 Nov 2026 12:00:00 GMT",
+        "name": "a.md",
+        "path": "a.md"
+       },
+       {
+        "etag": "\"22af645d1859cb5ca6da0c484f1f37ea\"",
+        "is_dir": false,
+        "lastmod": "Sat, 14 Nov 2026 12:00:00 GMT",
+        "name": "b.md",
+        "path": "b.md"
+       },
+       {
+        "etag": "\"71d6ede312bb732cf55d615188c928ac\"",
+        "is_dir": false,
+        "lastmod": "Sat, 14 Nov 2026 12:00:00 GMT",
+        "name": "c.md",
+        "path": "c.md"
+       }
+      ]
+     },
+     "op": "list_dir",
+     "path": "",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "cloud.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/dav/spaces/s1$p1/Diary/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiIgeG1sbnM6b2M9Imh0dHA6Ly9vd25jbG91ZC5vcmcvbnMiPjxkOnJlc3BvbnNlPjxkOmhyZWY+L2Rhdi9zcGFjZXMvczElMjRwMS9EaWFyeS88L2Q6aHJlZj48ZDpwcm9wc3RhdD48ZDpwcm9wPjxkOnJlc291cmNldHlwZT48ZDpjb2xsZWN0aW9uLz48L2Q6cmVzb3VyY2V0eXBlPjxkOmdldGV0YWc+JnF1b3Q7ZGlyJnF1b3Q7PC9kOmdldGV0YWc+PC9kOnByb3A+PGQ6c3RhdHVzPkhUVFAvMS4xIDIwMCBPSzwvZDpzdGF0dXM+PC9kOnByb3BzdGF0PjwvZDpyZXNwb25zZT48ZDpyZXNwb25zZT48ZDpocmVmPi9kYXYvc3BhY2VzL3MxJTI0cDEvRGlhcnkvYS5tZDwvZDpocmVmPjxkOnByb3BzdGF0PjxkOnByb3A+PGQ6cmVzb3VyY2V0eXBlLz48ZDpnZXRldGFnPiZxdW90OzlkZGUzNjAxMDJjMTAzODY3YmQyZjQ1ODcyZjExMjljJnF1b3Q7PC9kOmdldGV0YWc+PGQ6Z2V0bGFzdG1vZGlmaWVkPlNhdCwgMTQgTm92IDIwMjYgMTI6MDA6MDAgR01UPC9kOmdldGxhc3Rtb2RpZmllZD48L2Q6cHJvcD48ZDpzdGF0dXM+SFRUUC8xLjEgMjAwIE9LPC9kOnN0YXR1cz48L2Q6cHJvcHN0YXQ+PC9kOnJlc3BvbnNlPjxkOnJlc3BvbnNlPjxkOmhyZWY+L2Rhdi9zcGFjZXMvczElMjRwMS9EaWFyeS9iLm1kPC9kOmhyZWY+PGQ6cHJvcHN0YXQ+PGQ6cHJvcD48ZDpyZXNvdXJjZXR5cGUvPjxkOmdldGV0YWc+JnF1b3Q7MjJhZjY0NWQxODU5Y2I1Y2E2ZGEwYzQ4NGYxZjM3ZWEmcXVvdDs8L2Q6Z2V0ZXRhZz48ZDpnZXRsYXN0bW9kaWZpZWQ+U2F0LCAxNCBOb3YgMjAyNiAxMjowMDowMCBHTVQ8L2Q6Z2V0bGFzdG1vZGlmaWVkPjwvZDpwcm9wPjxkOnN0YXR1cz5IVFRQLzEuMSAyMDAgT0s8L2Q6c3RhdHVzPjwvZDpwcm9wc3RhdD48L2Q6cmVzcG9uc2U+PGQ6cmVzcG9uc2U+PGQ6aHJlZj4vZGF2L3NwYWNlcy9zMSUyNHAxL0RpYXJ5L2MubWQ8L2Q6aHJlZj48ZDpwcm9wc3RhdD48ZDpwcm9wPjxkOnJlc291cmNldHlwZS8+PGQ6Z2V0ZXRhZz4mcXVvdDs3MWQ2ZWRlMzEyYmI3MzJjZjU1ZDYxNTE4OGM5MjhhYyZxdW90OzwvZDpnZXRldGFnPjxkOmdldGxhc3Rtb2RpZmllZD5TYXQsIDE0IE5vdiAyMDI2IDEyOjAwOjAwIEdNVDwvZDpnZXRsYXN0bW9kaWZpZWQ+PC9kOnByb3A+PGQ6c3RhdHVzPkhUVFAvMS4xIDIwMCBPSzwvZDpzdGF0dXM+PC9kOnByb3BzdGF0PjwvZDpyZXNwb25zZT48L2Q6bXVsdGlzdGF0dXM+",
+        "headers": {
+         "content-type": "application/xml; charset=utf-8"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/dav/spaces/s1$p1/Diary/",
+   "checks_first": true,
+   "name": "space-processing",
+   "params": {
+    "base_url": "https://cloud.qa.example.invalid/dav/spaces/s1$p1/Diary",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "b64": "eA==",
+     "expected": {
+      "value": {
+       "ok": false,
+       "status": 412,
+       "version": null
+      }
+     },
+     "op": "put",
+     "path": "p.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "cloud.qa.example.invalid"
+       },
+       "method": "HEAD",
+       "path": "/dav/spaces/s1$p1/Diary/p.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 425
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "error": {
+       "status": 425,
+       "type": "HTTPStatusError"
+      }
+     },
+     "op": "exists",
+     "path": "p.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "cloud.qa.example.invalid"
+       },
+       "method": "HEAD",
+       "path": "/dav/spaces/s1$p1/Diary/p.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 425
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "value": [
+       {
+        "etag": "\"83878c91171338902e0fe0fb97a8c47a\"",
+        "is_dir": false,
+        "lastmod": "Sat, 14 Nov 2026 12:00:00 GMT",
+        "name": "p.md",
+        "path": "p.md"
+       }
+      ]
+     },
+     "op": "list_dir",
+     "path": "",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "cloud.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/dav/spaces/s1$p1/Diary/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiIgeG1sbnM6b2M9Imh0dHA6Ly9vd25jbG91ZC5vcmcvbnMiPjxkOnJlc3BvbnNlPjxkOmhyZWY+L2Rhdi9zcGFjZXMvczElMjRwMS9EaWFyeS88L2Q6aHJlZj48ZDpwcm9wc3RhdD48ZDpwcm9wPjxkOnJlc291cmNldHlwZT48ZDpjb2xsZWN0aW9uLz48L2Q6cmVzb3VyY2V0eXBlPjxkOmdldGV0YWc+JnF1b3Q7ZGlyJnF1b3Q7PC9kOmdldGV0YWc+PC9kOnByb3A+PGQ6c3RhdHVzPkhUVFAvMS4xIDIwMCBPSzwvZDpzdGF0dXM+PC9kOnByb3BzdGF0PjwvZDpyZXNwb25zZT48ZDpyZXNwb25zZT48ZDpocmVmPi9kYXYvc3BhY2VzL3MxJTI0cDEvRGlhcnkvcC5tZDwvZDpocmVmPjxkOnByb3BzdGF0PjxkOnByb3A+PGQ6cmVzb3VyY2V0eXBlLz48ZDpnZXRldGFnPiZxdW90OzgzODc4YzkxMTcxMzM4OTAyZTBmZTBmYjk3YThjNDdhJnF1b3Q7PC9kOmdldGV0YWc+PGQ6Z2V0bGFzdG1vZGlmaWVkPlNhdCwgMTQgTm92IDIwMjYgMTI6MDA6MDAgR01UPC9kOmdldGxhc3Rtb2RpZmllZD48L2Q6cHJvcD48ZDpzdGF0dXM+SFRUUC8xLjEgNDI1IFRvbyBFYXJseTwvZDpzdGF0dXM+PC9kOnByb3BzdGF0PjwvZDpyZXNwb25zZT48L2Q6bXVsdGlzdGF0dXM+",
+        "headers": {
+         "content-type": "application/xml; charset=utf-8"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/dav/spaces/s1$p1/Diary/",
+   "checks_first": true,
+   "name": "space-head-error",
+   "params": {
+    "base_url": "https://cloud.qa.example.invalid/dav/spaces/s1$p1/Diary",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "b64": "eA==",
+     "expected": {
+      "error": {
+       "status": 500,
+       "type": "HTTPStatusError"
+      }
+     },
+     "op": "put",
+     "path": "x.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "cloud.qa.example.invalid"
+       },
+       "method": "HEAD",
+       "path": "/dav/spaces/s1$p1/Diary/x.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 500
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/dav/spaces/s1$p1/Diary/",
+   "checks_first": true,
+   "name": "space-head-other-2xx",
+   "params": {
+    "base_url": "https://cloud.qa.example.invalid/dav/spaces/s1$p1/Diary",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "b64": "eA==",
+     "expected": {
+      "value": {
+       "ok": false,
+       "status": 412,
+       "version": null
+      }
+     },
+     "op": "put",
+     "path": "x.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "cloud.qa.example.invalid"
+       },
+       "method": "HEAD",
+       "path": "/dav/spaces/s1$p1/Diary/x.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 204
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/remote.php/dav/files/qa/Cowork/Diary/",
+   "checks_first": false,
+   "name": "classic-gzip-etags",
+   "params": {
+    "base_url": "https://dav.qa.example.invalid/remote.php/dav/files/qa/Cowork/Diary/",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "expected": {
+      "value": {
+       "b64": "Zw==",
+       "version": "\"b2f5ff47436671b6e533d8dc3614845d\""
+      }
+     },
+     "op": "get",
+     "path": "g.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "GET",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/g.md",
+       "query": [],
+       "response": {
+        "b64": "Zw==",
+        "headers": {
+         "etag": "\"b2f5ff47436671b6e533d8dc3614845d-gzip\""
+        },
+        "status": 200
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "b64": "aA==",
+     "expected": {
+      "value": {
+       "ok": false,
+       "status": 412,
+       "version": null
+      }
+     },
+     "if_match": "\"b2f5ff47436671b6e533d8dc3614845d\"",
+     "op": "put",
+     "path": "g.md",
+     "requests": [
+      {
+       "body_len": 1,
+       "body_sha256": "aaa9402664f1a41f40ebbc52c9993eb66aeb366602958fdfaa283b71e64db123",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-match": "\"b2f5ff47436671b6e533d8dc3614845d\""
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/g.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 412
+       }
+      },
+      {
+       "body_len": 1,
+       "body_sha256": "aaa9402664f1a41f40ebbc52c9993eb66aeb366602958fdfaa283b71e64db123",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-match": "\"b2f5ff47436671b6e533d8dc3614845d\""
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/g.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 412
+       }
+      },
+      {
+       "body_len": 1,
+       "body_sha256": "aaa9402664f1a41f40ebbc52c9993eb66aeb366602958fdfaa283b71e64db123",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-match": "\"b2f5ff47436671b6e533d8dc3614845d\""
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/g.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 412
+       }
+      },
+      {
+       "body_len": 1,
+       "body_sha256": "aaa9402664f1a41f40ebbc52c9993eb66aeb366602958fdfaa283b71e64db123",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-match": "\"b2f5ff47436671b6e533d8dc3614845d\""
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/g.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 412
+       }
+      },
+      {
+       "body_len": 1,
+       "body_sha256": "aaa9402664f1a41f40ebbc52c9993eb66aeb366602958fdfaa283b71e64db123",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-match": "\"b2f5ff47436671b6e533d8dc3614845d\""
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/g.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 412
+       }
+      }
+     ],
+     "sleeps": [
+      0.2,
+      0.4,
+      0.6000000000000001,
+      0.8,
+      1.0
+     ]
+    },
+    {
+     "expected": {
+      "value": [
+       {
+        "etag": "\"b2f5ff47436671b6e533d8dc3614845d\"",
+        "is_dir": false,
+        "lastmod": "Sat, 14 Nov 2026 12:00:00 GMT",
+        "name": "g.md",
+        "path": "g.md"
+       }
+      ]
+     },
+     "op": "list_dir",
+     "path": "",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiIgeG1sbnM6b2M9Imh0dHA6Ly9vd25jbG91ZC5vcmcvbnMiPjxkOnJlc3BvbnNlPjxkOmhyZWY+L3JlbW90ZS5waHAvZGF2L2ZpbGVzL3FhL0Nvd29yay9EaWFyeS88L2Q6aHJlZj48ZDpwcm9wc3RhdD48ZDpwcm9wPjxkOnJlc291cmNldHlwZT48ZDpjb2xsZWN0aW9uLz48L2Q6cmVzb3VyY2V0eXBlPjxkOmdldGV0YWc+JnF1b3Q7ZGlyJnF1b3Q7PC9kOmdldGV0YWc+PC9kOnByb3A+PGQ6c3RhdHVzPkhUVFAvMS4xIDIwMCBPSzwvZDpzdGF0dXM+PC9kOnByb3BzdGF0PjwvZDpyZXNwb25zZT48ZDpyZXNwb25zZT48ZDpocmVmPi9yZW1vdGUucGhwL2Rhdi9maWxlcy9xYS9Db3dvcmsvRGlhcnkvZy5tZDwvZDpocmVmPjxkOnByb3BzdGF0PjxkOnByb3A+PGQ6cmVzb3VyY2V0eXBlLz48ZDpnZXRldGFnPiZxdW90O2IyZjVmZjQ3NDM2NjcxYjZlNTMzZDhkYzM2MTQ4NDVkLWd6aXAmcXVvdDs8L2Q6Z2V0ZXRhZz48ZDpnZXRsYXN0bW9kaWZpZWQ+U2F0LCAxNCBOb3YgMjAyNiAxMjowMDowMCBHTVQ8L2Q6Z2V0bGFzdG1vZGlmaWVkPjwvZDpwcm9wPjxkOnN0YXR1cz5IVFRQLzEuMSAyMDAgT0s8L2Q6c3RhdHVzPjwvZDpwcm9wc3RhdD48L2Q6cmVzcG9uc2U+PC9kOm11bHRpc3RhdHVzPg==",
+        "headers": {
+         "content-type": "application/xml; charset=utf-8"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/dav/",
+   "checks_first": false,
+   "name": "anonymous",
+   "params": {
+    "base_url": "http://dav.qa.example.invalid:8080/dav/",
+    "password": "ignored",
+    "username": ""
+   },
+   "steps": [
+    {
+     "expected": {
+      "value": {
+       "b64": "eA==",
+       "version": "\"9dd4e461268c8034f5c8564e155c67a6\""
+      }
+     },
+     "op": "get",
+     "path": "x y/é+&.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "host": "dav.qa.example.invalid:8080"
+       },
+       "method": "GET",
+       "path": "/dav/x%20y/%C3%A9%2B%26.md",
+       "query": [],
+       "response": {
+        "b64": "eA==",
+        "headers": {
+         "etag": "\"9dd4e461268c8034f5c8564e155c67a6\""
+        },
+        "status": 200
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "value": [
+       {
+        "etag": "\"9dd4e461268c8034f5c8564e155c67a6\"",
+        "is_dir": false,
+        "lastmod": "Sat, 14 Nov 2026 12:00:00 GMT",
+        "name": "é+&.md",
+        "path": "x y/é+&.md"
+       }
+      ]
+     },
+     "op": "list_dir",
+     "path": "x y",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid:8080"
+       },
+       "method": "PROPFIND",
+       "path": "/dav/x%20y/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiIgeG1sbnM6b2M9Imh0dHA6Ly9vd25jbG91ZC5vcmcvbnMiPjxkOnJlc3BvbnNlPjxkOmhyZWY+L2Rhdi94JTIweS88L2Q6aHJlZj48ZDpwcm9wc3RhdD48ZDpwcm9wPjxkOnJlc291cmNldHlwZT48ZDpjb2xsZWN0aW9uLz48L2Q6cmVzb3VyY2V0eXBlPjxkOmdldGV0YWc+JnF1b3Q7ZGlyJnF1b3Q7PC9kOmdldGV0YWc+PC9kOnByb3A+PGQ6c3RhdHVzPkhUVFAvMS4xIDIwMCBPSzwvZDpzdGF0dXM+PC9kOnByb3BzdGF0PjwvZDpyZXNwb25zZT48ZDpyZXNwb25zZT48ZDpocmVmPi9kYXYveCUyMHkvJUMzJUE5JTJCJTI2Lm1kPC9kOmhyZWY+PGQ6cHJvcHN0YXQ+PGQ6cHJvcD48ZDpyZXNvdXJjZXR5cGUvPjxkOmdldGV0YWc+JnF1b3Q7OWRkNGU0NjEyNjhjODAzNGY1Yzg1NjRlMTU1YzY3YTYmcXVvdDs8L2Q6Z2V0ZXRhZz48ZDpnZXRsYXN0bW9kaWZpZWQ+U2F0LCAxNCBOb3YgMjAyNiAxMjowMDowMCBHTVQ8L2Q6Z2V0bGFzdG1vZGlmaWVkPjwvZDpwcm9wPjxkOnN0YXR1cz5IVFRQLzEuMSAyMDAgT0s8L2Q6c3RhdHVzPjwvZDpwcm9wc3RhdD48L2Q6cmVzcG9uc2U+PC9kOm11bHRpc3RhdHVzPg==",
+        "headers": {
+         "content-type": "application/xml; charset=utf-8"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "b64": "bg==",
+     "expected": {
+      "value": {
+       "ok": true,
+       "status": 201,
+       "version": "\"7b8b965ad4bca0e41ab51de7b31363a1\""
+      }
+     },
+     "op": "put",
+     "path": "x y/new #?.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "host": "dav.qa.example.invalid:8080"
+       },
+       "method": "MKCOL",
+       "path": "/dav/x%20y/",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 405
+       }
+      },
+      {
+       "body_len": 1,
+       "body_sha256": "1b16b1df538ba12dc3f97edbb85caa7050d46c148134290feba80f8236c83db9",
+       "headers": {
+        "accept-encoding": "identity",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid:8080",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/dav/x%20y/new%20%23%3F.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {
+         "etag": "\"7b8b965ad4bca0e41ab51de7b31363a1\""
+        },
+        "status": 201
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/remote.php/dav/files/qa/Cowork/Diary/",
+   "checks_first": false,
+   "name": "absolute-hrefs",
+   "params": {
+    "base_url": "https://dav.qa.example.invalid/remote.php/dav/files/qa/Cowork/Diary/",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "expected": {
+      "value": [
+       {
+        "etag": "\"0cc175b9c0f1b6a831c399e269772661\"",
+        "is_dir": false,
+        "lastmod": "Sat, 14 Nov 2026 12:00:00 GMT",
+        "name": "a.md",
+        "path": "d/a.md"
+       }
+      ]
+     },
+     "op": "list_dir",
+     "path": "d",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/d/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiIgeG1sbnM6b2M9Imh0dHA6Ly9vd25jbG91ZC5vcmcvbnMiPjxkOnJlc3BvbnNlPjxkOmhyZWY+aHR0cHM6Ly9kYXYucWEuZXhhbXBsZS5pbnZhbGlkL3JlbW90ZS5waHAvZGF2L2ZpbGVzL3FhL0Nvd29yay9EaWFyeS9kLzwvZDpocmVmPjxkOnByb3BzdGF0PjxkOnByb3A+PGQ6cmVzb3VyY2V0eXBlPjxkOmNvbGxlY3Rpb24vPjwvZDpyZXNvdXJjZXR5cGU+PGQ6Z2V0ZXRhZz4mcXVvdDtkaXImcXVvdDs8L2Q6Z2V0ZXRhZz48L2Q6cHJvcD48ZDpzdGF0dXM+SFRUUC8xLjEgMjAwIE9LPC9kOnN0YXR1cz48L2Q6cHJvcHN0YXQ+PC9kOnJlc3BvbnNlPjxkOnJlc3BvbnNlPjxkOmhyZWY+aHR0cHM6Ly9kYXYucWEuZXhhbXBsZS5pbnZhbGlkL3JlbW90ZS5waHAvZGF2L2ZpbGVzL3FhL0Nvd29yay9EaWFyeS9kL2EubWQ8L2Q6aHJlZj48ZDpwcm9wc3RhdD48ZDpwcm9wPjxkOnJlc291cmNldHlwZS8+PGQ6Z2V0ZXRhZz4mcXVvdDswY2MxNzViOWMwZjFiNmE4MzFjMzk5ZTI2OTc3MjY2MSZxdW90OzwvZDpnZXRldGFnPjxkOmdldGxhc3Rtb2RpZmllZD5TYXQsIDE0IE5vdiAyMDI2IDEyOjAwOjAwIEdNVDwvZDpnZXRsYXN0bW9kaWZpZWQ+PC9kOnByb3A+PGQ6c3RhdHVzPkhUVFAvMS4xIDIwMCBPSzwvZDpzdGF0dXM+PC9kOnByb3BzdGF0PjwvZDpyZXNwb25zZT48L2Q6bXVsdGlzdGF0dXM+",
+        "headers": {
+         "content-type": "application/xml; charset=utf-8"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/remote.php/dav/files/qa/Cowork/Diary/",
+   "checks_first": false,
+   "name": "mkcol-conflict",
+   "params": {
+    "base_url": "https://dav.qa.example.invalid/remote.php/dav/files/qa/Cowork/Diary/",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "b64": "eQ==",
+     "expected": {
+      "error": {
+       "status": 409,
+       "type": "HTTPStatusError"
+      }
+     },
+     "op": "put",
+     "path": "deep/x/y.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "MKCOL",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/deep/",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 409
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/remote.php/dav/files/qa/Cowork/Diary/",
+   "checks_first": false,
+   "name": "mkcol-redirect",
+   "params": {
+    "base_url": "https://dav.qa.example.invalid/remote.php/dav/files/qa/Cowork/Diary/",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "b64": "eQ==",
+     "expected": {
+      "error": {
+       "message": "storage endpoint redirected (HTTP 302) — configure the server by its final URL instead; redirects are refused for security",
+       "type": "RuntimeError"
+      }
+     },
+     "op": "put",
+     "path": "r/y.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "MKCOL",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/r/",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {
+         "location": "http://10.0.0.1/"
+        },
+        "status": 302
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/remote.php/dav/files/qa/Cowork/Diary/",
+   "checks_first": false,
+   "name": "put-conflict-retries",
+   "params": {
+    "base_url": "https://dav.qa.example.invalid/remote.php/dav/files/qa/Cowork/Diary/",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "b64": "Yw==",
+     "expected": {
+      "value": {
+       "ok": true,
+       "status": 201,
+       "version": "\"4a8a08f09d37b73795649038408b5f33\""
+      }
+     },
+     "max_retries": 3,
+     "op": "put",
+     "path": "c.md",
+     "requests": [
+      {
+       "body_len": 1,
+       "body_sha256": "2e7d2c03a9507ae265ecf5b5356885a53393a2029d241394997265a1a25aefc6",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/c.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 409
+       }
+      },
+      {
+       "body_len": 1,
+       "body_sha256": "2e7d2c03a9507ae265ecf5b5356885a53393a2029d241394997265a1a25aefc6",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/c.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 405
+       }
+      },
+      {
+       "body_len": 1,
+       "body_sha256": "2e7d2c03a9507ae265ecf5b5356885a53393a2029d241394997265a1a25aefc6",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/c.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {
+         "etag": "\"4a8a08f09d37b73795649038408b5f33\""
+        },
+        "status": 201
+       }
+      }
+     ],
+     "sleeps": [
+      0.2,
+      0.4
+     ]
+    }
+   ]
+  },
+  {
+   "base_path": "/remote.php/dav/files/qa/Cowork/Diary/",
+   "checks_first": false,
+   "name": "put-405-with-if-match",
+   "params": {
+    "base_url": "https://dav.qa.example.invalid/remote.php/dav/files/qa/Cowork/Diary/",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "b64": "ZA==",
+     "expected": {
+      "error": {
+       "status": 405,
+       "type": "HTTPStatusError"
+      }
+     },
+     "if_match": "\"4a8a08f09d37b73795649038408b5f33\"",
+     "op": "put",
+     "path": "c.md",
+     "requests": [
+      {
+       "body_len": 1,
+       "body_sha256": "18ac3e7343f016890c510e93f935261169d9e3f565436429830faf0934f4f8e4",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-match": "\"4a8a08f09d37b73795649038408b5f33\""
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/c.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 405
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/remote.php/dav/files/qa/Cowork/Diary/",
+   "checks_first": false,
+   "name": "put-server-error",
+   "params": {
+    "base_url": "https://dav.qa.example.invalid/remote.php/dav/files/qa/Cowork/Diary/",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "b64": "ZQ==",
+     "expected": {
+      "error": {
+       "status": 507,
+       "type": "HTTPStatusError"
+      }
+     },
+     "op": "put",
+     "path": "e.md",
+     "requests": [
+      {
+       "body_len": 1,
+       "body_sha256": "3f79bb7b435b05321651daefd374cdc681dc06faa65e374e38337b88ca046dea",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/e.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 507
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/remote.php/dav/files/qa/Cowork/Diary/",
+   "checks_first": false,
+   "name": "put-202",
+   "params": {
+    "base_url": "https://dav.qa.example.invalid/remote.php/dav/files/qa/Cowork/Diary/",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "b64": "YQ==",
+     "expected": {
+      "value": {
+       "ok": true,
+       "status": 201,
+       "version": "\"0cc175b9c0f1b6a831c399e269772661\""
+      }
+     },
+     "max_retries": 2,
+     "op": "put",
+     "path": "a.md",
+     "requests": [
+      {
+       "body_len": 1,
+       "body_sha256": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/a.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 202
+       }
+      },
+      {
+       "body_len": 1,
+       "body_sha256": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/a.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {
+         "etag": "\"0cc175b9c0f1b6a831c399e269772661\""
+        },
+        "status": 201
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/remote.php/dav/files/qa/Cowork/Diary/",
+   "checks_first": false,
+   "name": "put-no-etag",
+   "params": {
+    "base_url": "https://dav.qa.example.invalid/remote.php/dav/files/qa/Cowork/Diary/",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "b64": "YQ==",
+     "expected": {
+      "value": {
+       "ok": true,
+       "status": 201,
+       "version": null
+      }
+     },
+     "op": "put",
+     "path": "a.md",
+     "requests": [
+      {
+       "body_len": 1,
+       "body_sha256": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/a.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 201
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/remote.php/dav/files/qa/Cowork/Diary/",
+   "checks_first": false,
+   "name": "get-errors",
+   "params": {
+    "base_url": "https://dav.qa.example.invalid/remote.php/dav/files/qa/Cowork/Diary/",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "expected": {
+      "error": {
+       "status": 500,
+       "type": "HTTPStatusError"
+      }
+     },
+     "op": "get",
+     "path": "a.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "GET",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/a.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 500
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "error": {
+       "message": "storage endpoint redirected (HTTP 301) — configure the server by its final URL instead; redirects are refused for security",
+       "type": "RuntimeError"
+      }
+     },
+     "op": "get",
+     "path": "b.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "GET",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/b.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {
+         "location": "/x"
+        },
+        "status": 301
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "error": {
+       "status": 401,
+       "type": "HTTPStatusError"
+      }
+     },
+     "op": "get",
+     "path": "c.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "GET",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/c.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 401
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "error": {
+       "message": "storage endpoint redirected (HTTP 302) — configure the server by its final URL instead; redirects are refused for security",
+       "type": "RuntimeError"
+      }
+     },
+     "op": "exists",
+     "path": "d.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "HEAD",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/d.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 302
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "error": {
+       "status": 403,
+       "type": "HTTPStatusError"
+      }
+     },
+     "op": "exists",
+     "path": "e.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "HEAD",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/e.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 403
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "value": false
+     },
+     "op": "exists",
+     "path": "f.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "HEAD",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/f.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 204
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/remote.php/dav/files/qa/Cowork/Diary/",
+   "checks_first": false,
+   "name": "listing-replies",
+   "params": {
+    "base_url": "https://dav.qa.example.invalid/remote.php/dav/files/qa/Cowork/Diary/",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "expected": {
+      "error": {
+       "message": "storage endpoint redirected (HTTP 301) — configure the server by its final URL instead; redirects are refused for security",
+       "type": "RuntimeError"
+      }
+     },
+     "op": "list_dir",
+     "path": "a",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/a/",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {
+         "location": "/elsewhere/"
+        },
+        "status": 301
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "error": {
+       "status": 500,
+       "type": "HTTPStatusError"
+      }
+     },
+     "op": "list_dir",
+     "path": "b",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/b/",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 500
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "error": {
+       "message": "Invalid WebDAV directory response",
+       "type": "StorageReply"
+      }
+     },
+     "op": "list_dir",
+     "path": "c",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/c/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PG5vdC14bWw=",
+        "headers": {
+         "content-type": "application/xml"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "error": {
+       "message": "Invalid WebDAV directory response",
+       "type": "StorageReply"
+      }
+     },
+     "op": "list_dir",
+     "path": "d",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/d/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6b3RoZXIgeG1sbnM6ZD0iREFWOiIvPg==",
+        "headers": {
+         "content-type": "application/xml"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "error": {
+       "message": "WebDAV directory response omitted a path",
+       "type": "StorageReply"
+      }
+     },
+     "op": "list_dir",
+     "path": "e",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/e/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiI+PGQ6cmVzcG9uc2U+PGQ6aHJlZj48L2Q6aHJlZj48L2Q6cmVzcG9uc2U+PC9kOm11bHRpc3RhdHVzPg==",
+        "headers": {
+         "content-type": "application/xml"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "error": {
+       "message": "WebDAV directory response escaped its root",
+       "type": "StorageReply"
+      }
+     },
+     "op": "list_dir",
+     "path": "e2",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/e2/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiI+PGQ6cmVzcG9uc2U+PGQ6aHJlZj4vb3RoZXIveC5tZDwvZDpocmVmPjwvZDpyZXNwb25zZT48L2Q6bXVsdGlzdGF0dXM+",
+        "headers": {
+         "content-type": "application/xml"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "error": {
+       "message": "WebDAV directory response contained an unrelated path",
+       "type": "StorageReply"
+      }
+     },
+     "op": "list_dir",
+     "path": "g",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/g/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiI+PGQ6cmVzcG9uc2U+PGQ6aHJlZj4vcmVtb3RlLnBocC9kYXYvZmlsZXMvcWEvQ293b3JrL0RpYXJ5L2cvaC94Lm1kPC9kOmhyZWY+PC9kOnJlc3BvbnNlPjwvZDptdWx0aXN0YXR1cz4=",
+        "headers": {
+         "content-type": "application/xml"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "error": {
+       "message": "WebDAV directory properties could not be read",
+       "type": "StorageReply"
+      }
+     },
+     "op": "list_dir",
+     "path": "e",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/e/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiI+PGQ6cmVzcG9uc2U+PGQ6aHJlZj4vcmVtb3RlLnBocC9kYXYvZmlsZXMvcWEvQ293b3JrL0RpYXJ5L2UveC5tZDwvZDpocmVmPjxkOnByb3BzdGF0PjxkOnByb3AvPjxkOnN0YXR1cz5IVFRQLzEuMSA0MDQgTm90IEZvdW5kPC9kOnN0YXR1cz48L2Q6cHJvcHN0YXQ+PC9kOnJlc3BvbnNlPjwvZDptdWx0aXN0YXR1cz4=",
+        "headers": {
+         "content-type": "application/xml"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "value": [
+       {
+        "etag": "\"q\"",
+        "is_dir": false,
+        "lastmod": "",
+        "name": "x.md",
+        "path": "f/x.md"
+       },
+       {
+        "etag": "\"y\"",
+        "is_dir": true,
+        "lastmod": null,
+        "name": "y.md",
+        "path": "f/y.md"
+       },
+       {
+        "etag": "\"ab\"",
+        "is_dir": false,
+        "lastmod": null,
+        "name": "z.md",
+        "path": "f/z.md"
+       }
+      ]
+     },
+     "op": "list_dir",
+     "path": "f",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/f/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiI+PGQ6cmVzcG9uc2U+PGQ6aHJlZj4vcmVtb3RlLnBocC9kYXYvZmlsZXMvcWEvQ293b3JrL0RpYXJ5L2Y8L2Q6aHJlZj48ZDpwcm9wc3RhdD48ZDpwcm9wPjxkOmdldGV0YWcvPjwvZDpwcm9wPjxkOnN0YXR1cz5IVFRQLzEuMSAyMDAgT0s8L2Q6c3RhdHVzPjwvZDpwcm9wc3RhdD48L2Q6cmVzcG9uc2U+PGQ6cmVzcG9uc2U+PGQ6aHJlZj4vcmVtb3RlLnBocC9kYXYvZmlsZXMvcWEvQ293b3JrL0RpYXJ5L2YveC5tZDwvZDpocmVmPjxkOnByb3BzdGF0PjxkOnN0YXR1cz5IVFRQLzEuMSAyMDAgT0s8L2Q6c3RhdHVzPjwvZDpwcm9wc3RhdD48ZDpwcm9wc3RhdD48ZDpwcm9wPjxkOmdldGV0YWc+InEiPC9kOmdldGV0YWc+PGQ6Z2V0bGFzdG1vZGlmaWVkLz48L2Q6cHJvcD48ZDpzdGF0dXM+SFRUUC8xLjEgNDI1IFRPTyBFQVJMWTwvZDpzdGF0dXM+PC9kOnByb3BzdGF0PjwvZDpyZXNwb25zZT48ZDpyZXNwb25zZT48ZDpocmVmPi9yZW1vdGUucGhwL2Rhdi9maWxlcy9xYS9Db3dvcmsvRGlhcnkvZi95Lm1kPC9kOmhyZWY+PGQ6cHJvcHN0YXQ+PGQ6cHJvcD48ZDpnZXRldGFnPiAieS1iciIgPC9kOmdldGV0YWc+PGQ6cmVzb3VyY2V0eXBlPjxkOmNvbGxlY3Rpb24vPjwvZDpyZXNvdXJjZXR5cGU+PC9kOnByb3A+PGQ6c3RhdHVzPkhUVFAvMS4xIDIwMCBPSzwvZDpzdGF0dXM+PC9kOnByb3BzdGF0PjwvZDpyZXNwb25zZT48ZDpyZXNwb25zZT48ZDpocmVmPi9yZW1vdGUucGhwL2Rhdi9maWxlcy9xYS9Db3dvcmsvRGlhcnkvZi96Lm1kPC9kOmhyZWY+PGQ6cHJvcHN0YXQ+PGQ6cHJvcD48ZDpnZXRldGFnPmE8IS0tYy0tPmI8L2Q6Z2V0ZXRhZz48L2Q6cHJvcD48ZDpzdGF0dXM+SFRUUC8xLjEgMjAwIE9LPC9kOnN0YXR1cz48L2Q6cHJvcHN0YXQ+PC9kOnJlc3BvbnNlPjwvZDptdWx0aXN0YXR1cz4=",
+        "headers": {
+         "content-type": "application/xml"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "error": {
+       "message": "WebDAV directory properties could not be read",
+       "type": "StorageReply"
+      }
+     },
+     "op": "list_dir",
+     "path": "h",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/h/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiI+PGQ6cmVzcG9uc2U+PGQ6aHJlZj4vcmVtb3RlLnBocC9kYXYvZmlsZXMvcWEvQ293b3JrL0RpYXJ5L2gveC5tZDwvZDpocmVmPjxkOnByb3BzdGF0PjxkOnN0YXR1cz5IVFRQLzEuMSAyMDAgT0s8L2Q6c3RhdHVzPjwvZDpwcm9wc3RhdD48L2Q6cmVzcG9uc2U+PC9kOm11bHRpc3RhdHVzPg==",
+        "headers": {
+         "content-type": "application/xml"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "value": [
+       {
+        "etag": "\"i\"",
+        "is_dir": false,
+        "lastmod": null,
+        "name": "x.md",
+        "path": "i/x.md"
+       }
+      ]
+     },
+     "op": "list_dir",
+     "path": "i",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/i/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PCFET0NUWVBFIGQ6bXVsdGlzdGF0dXMgWzwhRU5USVRZIGJhc2UgIi9yZW1vdGUucGhwL2Rhdi9maWxlcy9xYS9Db3dvcmsvRGlhcnkvIj5dPjxkOm11bHRpc3RhdHVzIHhtbG5zOmQ9IkRBVjoiPjxkOnJlc3BvbnNlPjxkOmhyZWY+JmJhc2U7aS94Lm1kPC9kOmhyZWY+PGQ6cHJvcHN0YXQ+PGQ6cHJvcD48ZDpnZXRldGFnPiJpIjwvZDpnZXRldGFnPjwvZDpwcm9wPjxkOnN0YXR1cz5IVFRQLzEuMSAyMDAgT0s8L2Q6c3RhdHVzPjwvZDpwcm9wc3RhdD48L2Q6cmVzcG9uc2U+PC9kOm11bHRpc3RhdHVzPg==",
+        "headers": {
+         "content-type": "application/xml"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "value": [
+       {
+        "etag": "\"j\"",
+        "is_dir": false,
+        "lastmod": null,
+        "name": "x.md  ",
+        "path": "j/x.md  "
+       }
+      ]
+     },
+     "op": "list_dir",
+     "path": "j",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/j/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiI+PGQ6cmVzcG9uc2U+PGQ6aHJlZj4KICAgIGh0dHBzOi8vZGF2LnFhLmV4YW1wbGUuaW52YWxpZC9yZW1vdGUucGhwL2Rhdi9maWxlcy9xYS9Db3dvcmsvRGlhcnkvai94Lm1kCiAgPC9kOmhyZWY+PGQ6cHJvcHN0YXQ+PGQ6cHJvcD48ZDpnZXRldGFnPiJqIjwvZDpnZXRldGFnPjwvZDpwcm9wPjxkOnN0YXR1cz5IVFRQLzEuMSAyMDAgT0s8L2Q6c3RhdHVzPjwvZDpwcm9wc3RhdD48L2Q6cmVzcG9uc2U+PC9kOm11bHRpc3RhdHVzPg==",
+        "headers": {
+         "content-type": "application/xml"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "value": [
+       {
+        "etag": "\"k\"",
+        "is_dir": false,
+        "lastmod": "Sam, 14 Nov 2026 12:00:00 GMT été",
+        "name": "x.md",
+        "path": "k/x.md"
+       }
+      ]
+     },
+     "op": "list_dir",
+     "path": "k",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/k/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiI+PGQ6cmVzcG9uc2U+PGQ6aHJlZj4vcmVtb3RlLnBocC9kYXYvZmlsZXMvcWEvQ293b3JrL0RpYXJ5L2sveC5tZDwvZDpocmVmPjxkOnByb3BzdGF0PjxkOnByb3A+PGQ6Z2V0ZXRhZz4iayI8L2Q6Z2V0ZXRhZz48ZDpnZXRsYXN0bW9kaWZpZWQ+U2FtLCAxNCBOb3YgMjAyNiAxMjowMDowMCBHTVQg6XTpPC9kOmdldGxhc3Rtb2RpZmllZD48L2Q6cHJvcD48ZDpzdGF0dXM+SFRUUC8xLjEgMjAwIE9LPC9kOnN0YXR1cz48L2Q6cHJvcHN0YXQ+PC9kOnJlc3BvbnNlPjwvZDptdWx0aXN0YXR1cz4=",
+        "headers": {
+         "content-type": "application/xml; Charset=\"ISO-8859-1\""
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/remote.php/dav/files/qa/Cowork/Diary/",
+   "checks_first": false,
+   "name": "listing-semicolon",
+   "params": {
+    "base_url": "https://dav.qa.example.invalid/remote.php/dav/files/qa/Cowork/Diary/",
+    "password": "qa-app-token",
+    "username": "qa-user"
+   },
+   "steps": [
+    {
+     "expected": {
+      "value": [
+       {
+        "etag": "\"s\"",
+        "is_dir": false,
+        "lastmod": null,
+        "name": "a",
+        "path": "d/a"
+       }
+      ]
+     },
+     "op": "list_dir",
+     "path": "d",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYS1hcHAtdG9rZW4=",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa/Cowork/Diary/d/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiI+PGQ6cmVzcG9uc2U+PGQ6aHJlZj4vcmVtb3RlLnBocC9kYXYvZmlsZXMvcWEvQ293b3JrL0RpYXJ5L2QvYTtiLm1kPC9kOmhyZWY+PGQ6cHJvcHN0YXQ+PGQ6cHJvcD48ZDpnZXRldGFnPiJzIjwvZDpnZXRldGFnPjwvZDpwcm9wPjxkOnN0YXR1cz5IVFRQLzEuMSAyMDAgT0s8L2Q6c3RhdHVzPjwvZDpwcm9wc3RhdD48L2Q6cmVzcG9uc2U+PC9kOm11bHRpc3RhdHVzPg==",
+        "headers": {
+         "content-type": "application/xml"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/remote.php/dav/files/qa user/Diäry/./x/../",
+   "checks_first": false,
+   "name": "spaced-base",
+   "params": {
+    "base_url": "https://dav.qa.example.invalid/remote.php/dav/files/qa user/Diäry/./x/../",
+    "password": "qa-é",
+    "username": "qa user"
+   },
+   "steps": [
+    {
+     "expected": {
+      "value": {
+       "b64": "bg==",
+       "version": "\"7b8b965ad4bca0e41ab51de7b31363a1\""
+      }
+     },
+     "op": "get",
+     "path": "n.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEgdXNlcjpxYS3DqQ==",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "GET",
+       "path": "/remote.php/dav/files/qa%20user/Di%C3%A4ry/n.md",
+       "query": [],
+       "response": {
+        "b64": "bg==",
+        "headers": {
+         "etag": "\"7b8b965ad4bca0e41ab51de7b31363a1\""
+        },
+        "status": 200
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "value": {
+       "b64": "bg==",
+       "version": "\"7b8b965ad4bca0e41ab51de7b31363a1\""
+      }
+     },
+     "op": "get",
+     "path": "sub/../n.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEgdXNlcjpxYS3DqQ==",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "GET",
+       "path": "/remote.php/dav/files/qa%20user/Di%C3%A4ry/n.md",
+       "query": [],
+       "response": {
+        "b64": "bg==",
+        "headers": {
+         "etag": "\"7b8b965ad4bca0e41ab51de7b31363a1\""
+        },
+        "status": 200
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "expected": {
+      "error": {
+       "message": "WebDAV directory response escaped its root",
+       "type": "StorageReply"
+      }
+     },
+     "op": "list_dir",
+     "path": "",
+     "requests": [
+      {
+       "body_len": 127,
+       "body_sha256": "7cf05c44dc6d084d70dd0cb642dcfeb368c1ffb4f26f68ad713c641a67ca1180",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEgdXNlcjpxYS3DqQ==",
+        "content-type": "application/xml",
+        "depth": "1",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "PROPFIND",
+       "path": "/remote.php/dav/files/qa%20user/Di%C3%A4ry/",
+       "query": [],
+       "response": {
+        "b64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+PGQ6bXVsdGlzdGF0dXMgeG1sbnM6ZD0iREFWOiIgeG1sbnM6b2M9Imh0dHA6Ly9vd25jbG91ZC5vcmcvbnMiPjxkOnJlc3BvbnNlPjxkOmhyZWY+L3JlbW90ZS5waHAvZGF2L2ZpbGVzL3FhJTIwdXNlci9EaSVDMyVBNHJ5LzwvZDpocmVmPjxkOnByb3BzdGF0PjxkOnByb3A+PGQ6cmVzb3VyY2V0eXBlPjxkOmNvbGxlY3Rpb24vPjwvZDpyZXNvdXJjZXR5cGU+PGQ6Z2V0ZXRhZz4mcXVvdDtkaXImcXVvdDs8L2Q6Z2V0ZXRhZz48L2Q6cHJvcD48ZDpzdGF0dXM+SFRUUC8xLjEgMjAwIE9LPC9kOnN0YXR1cz48L2Q6cHJvcHN0YXQ+PC9kOnJlc3BvbnNlPjxkOnJlc3BvbnNlPjxkOmhyZWY+L3JlbW90ZS5waHAvZGF2L2ZpbGVzL3FhJTIwdXNlci9EaSVDMyVBNHJ5L24ubWQ8L2Q6aHJlZj48ZDpwcm9wc3RhdD48ZDpwcm9wPjxkOnJlc291cmNldHlwZS8+PGQ6Z2V0ZXRhZz4mcXVvdDs3YjhiOTY1YWQ0YmNhMGU0MWFiNTFkZTdiMzEzNjNhMSZxdW90OzwvZDpnZXRldGFnPjxkOmdldGxhc3Rtb2RpZmllZD5TYXQsIDE0IE5vdiAyMDI2IDEyOjAwOjAwIEdNVDwvZDpnZXRsYXN0bW9kaWZpZWQ+PC9kOnByb3A+PGQ6c3RhdHVzPkhUVFAvMS4xIDIwMCBPSzwvZDpzdGF0dXM+PC9kOnByb3BzdGF0PjwvZDpyZXNwb25zZT48L2Q6bXVsdGlzdGF0dXM+",
+        "headers": {
+         "content-type": "application/xml; charset=utf-8"
+        },
+        "status": 207
+       }
+      }
+     ],
+     "sleeps": []
+    },
+    {
+     "b64": "bw==",
+     "expected": {
+      "value": {
+       "ok": true,
+       "status": 201,
+       "version": "\"d95679752134a2d9eb61dbd7b91c4bcc\""
+      }
+     },
+     "op": "put",
+     "path": "m/./o.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEgdXNlcjpxYS3DqQ==",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "MKCOL",
+       "path": "/remote.php/dav/files/qa%20user/Di%C3%A4ry/m/",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 201
+       }
+      },
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEgdXNlcjpxYS3DqQ==",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "MKCOL",
+       "path": "/remote.php/dav/files/qa%20user/Di%C3%A4ry/m/",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {},
+        "status": 405
+       }
+      },
+      {
+       "body_len": 1,
+       "body_sha256": "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEgdXNlcjpxYS3DqQ==",
+        "content-type": "text/markdown; charset=utf-8",
+        "host": "dav.qa.example.invalid",
+        "if-none-match": "*"
+       },
+       "method": "PUT",
+       "path": "/remote.php/dav/files/qa%20user/Di%C3%A4ry/m/o.md",
+       "query": [],
+       "response": {
+        "b64": "",
+        "headers": {
+         "etag": "\"d95679752134a2d9eb61dbd7b91c4bcc\""
+        },
+        "status": 201
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  },
+  {
+   "base_path": "/dav/",
+   "checks_first": false,
+   "name": "userinfo-auth",
+   "params": {
+    "base_url": "https://qa-user:qa%20pass@dav.qa.example.invalid/dav/",
+    "password": "",
+    "username": ""
+   },
+   "steps": [
+    {
+     "expected": {
+      "value": {
+       "b64": "dQ==",
+       "version": "\"7b774effe4a349c6dd82ad4f4f21d34c\""
+      }
+     },
+     "op": "get",
+     "path": "u.md",
+     "requests": [
+      {
+       "body_len": 0,
+       "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "headers": {
+        "accept-encoding": "identity",
+        "authorization": "Basic cWEtdXNlcjpxYSBwYXNz",
+        "host": "dav.qa.example.invalid"
+       },
+       "method": "GET",
+       "path": "/dav/u.md",
+       "query": [],
+       "response": {
+        "b64": "dQ==",
+        "headers": {
+         "etag": "\"7b774effe4a349c6dd82ad4f4f21d34c\""
+        },
+        "status": 200
+       }
+      }
+     ],
+     "sleeps": []
+    }
+   ]
+  }
+ ],
+ "generator": "crates/diary-corpus-backend/tests/generate_webdav_fixtures.py",
+ "httpx": "0.28.1",
+ "python": "3.12",
+ "sources": {
+  "util.py": "f1cfedf68937724331989b9083e2fff661b0c8b09db86659f32e41803ea4dfe9",
+  "webdav.py": "5d42824bb700d9ef751e0e9961e892e310f870a86b3dfb2a79665044893c918c"
+ }
+}

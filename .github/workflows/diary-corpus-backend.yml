@@ -1,0 +1,71 @@
+name: Recorded Diary corpus backends
+on:
+  push:
+    branches: [main]
+    paths: ['crates/diary-corpus-backend/**', '.github/workflows/diary-corpus-backend.yml']
+  pull_request:
+    paths: ['crates/diary-corpus-backend/**', '.github/workflows/diary-corpus-backend.yml']
+permissions:
+  contents: read
+jobs:
+  diary-corpus-backend-recording:
+    name: Diary corpus backends recorded from the Python reproduce
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Read the recording's services pin
+        id: oracle
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < crates/diary-corpus-backend/tests/oracle-services.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: sbstndalton/noevia-services
+          ref: ${{ steps.oracle.outputs.sha }}
+          path: oracle-services
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91 # 1.99.0
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: ${{ github.event_name == 'push' }}
+      - name: Record the frozen Python backends
+        # Synthetic tenants, volumes and listings in fresh temporary directories; no network, no storage server.
+        run: python3 -I crates/diary-corpus-backend/tests/generate_fixtures.py --source oracle-services/diary/agent --out "$RUNNER_TEMP/corpus-backend.json"
+      - name: Install httpx at the services pin's constraints (the S3 backend's client)
+        if: ${{ !cancelled() }}
+        run: python3 -m pip install -c oracle-services/diary/constraints.txt httpx
+      - name: Record the frozen Python S3 backend against its stub
+        if: ${{ !cancelled() }}
+        # An in-memory S3 stub behind httpx.MockTransport; fixed clock, probe ids and sleeps; synthetic QA keys.
+        run: python3 -I crates/diary-corpus-backend/tests/generate_s3_fixtures.py --source oracle-services/diary/agent --out "$RUNNER_TEMP/s3.json"
+      - name: Record the frozen Python WebDAV backend against its stub
+        if: ${{ !cancelled() }}
+        # An in-memory WebDAV stub behind httpx.MockTransport in two dialects; sleeps recorded; synthetic QA names.
+        run: python3 -I crates/diary-corpus-backend/tests/generate_webdav_fixtures.py --source oracle-services/diary/agent --out "$RUNNER_TEMP/webdav.json"
+      - name: The port replays the fresh recordings
+        run: |
+          umask 022
+          DIARY_CORPUS_BACKEND_FIXTURES="$RUNNER_TEMP/corpus-backend.json" \
+          DIARY_CORPUS_BACKEND_S3_FIXTURES="$RUNNER_TEMP/s3.json" \
+          DIARY_CORPUS_BACKEND_WEBDAV_FIXTURES="$RUNNER_TEMP/webdav.json" \
+            cargo test --locked -p diary-corpus-backend
+      - name: The committed recordings are the fresh ones
+        run: |
+          cmp crates/diary-corpus-backend/tests/fixtures/corpus-backend.json "$RUNNER_TEMP/corpus-backend.json"
+          cmp crates/diary-corpus-backend/tests/fixtures/s3.json "$RUNNER_TEMP/s3.json"
+          cmp crates/diary-corpus-backend/tests/fixtures/webdav.json "$RUNNER_TEMP/webdav.json"
+      - name: Keep the fresh recording
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: diary-corpus-backend-recording
+          path: |
+            ${{ runner.temp }}/corpus-backend.json
+            ${{ runner.temp }}/s3.json
+            ${{ runner.temp }}/webdav.json
+          if-no-files-found: ignore

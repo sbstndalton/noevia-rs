@@ -30,7 +30,8 @@
 //!   `Ask::Engine`) on every request;
 //! - core, through its loopback bridges (rust-chat-native.cjs): tool runs and Drive write targets, the
 //!   model manager's health and load, the template tools gate, the engine-busy signal, the chat title
-//!   store, usage and prefill samples;
+//!   store, usage and prefill samples (with NOEVIA_RUST_CHAT_SAVES the title store, and with
+//!   NOEVIA_RUST_USAGE_WRITES too the usage records, are this process's own: chat_saves.rs);
 //! - this process: the account's state files and partial (its workspace directory), the tool policy,
 //!   the audit log, the transcript append and the tombstones, and the approval registry (S9).
 
@@ -1202,8 +1203,19 @@ impl FrontHost {
     /// A built-in tool call the front answered: core counts it (recordToolUse, its native op
     /// `tool-used`) before the answer goes on, as its bridge counts a call it runs.
     async fn answered_here(&self, run: &ToolRun, text: String, failed: bool) -> Ran {
-        let counted = self
-            .core_full(
+        // council p31-1: counted here when NOEVIA_RUST_CHAT_SAVES and NOEVIA_RUST_USAGE_WRITES are on
+        // (chat_saves.rs; this process is usage.json's writer either way).
+        let counted = if self.app.config.chat_saves.usage() {
+            crate::chat_saves::answered_here(crate::chat_saves::Op::ToolUsed);
+            let (data, user, name) = (self.data_dir.clone(), self.user.clone(), run.name.clone());
+            let native = tokio::task::spawn_blocking(move || {
+                crate::chat_saves::tool_used(&data, &user, &name, |u| {
+                    crate::project_file_read::account_active(&data, u)
+                })
+            });
+            matches!(native.await, Ok(true)).then_some((204, JValue::Null))
+        } else {
+            self.core_full(
                 "/internal/chat/native/tool-used",
                 &js::obj([
                     ("user", js::s(self.user.clone())),
@@ -1211,7 +1223,8 @@ impl FrontHost {
                 ]),
                 BRIDGE_TIMEOUT,
             )
-            .await;
+            .await
+        };
         if !matches!(counted, Some((204, _))) {
             eprintln!(
                 "chat native: a {} the front answered was not counted",
@@ -1609,6 +1622,26 @@ impl Host for FrontHost {
     }
 
     async fn title_auto_named(&self, list: Option<&str>, chat: &str, first_message: &str) -> bool {
+        // council p31-1: the front's own lists when NOEVIA_RUST_CHAT_SAVES is on (chat_saves.rs).
+        if self.app.config.chat_saves.titles() {
+            crate::chat_saves::answered_here(crate::chat_saves::Op::TitleAutoNamed);
+            let (data, user) = (self.data_dir.clone(), self.user.clone());
+            let (list, chat, first) = (
+                list.map(str::to_owned),
+                chat.to_owned(),
+                first_message.to_owned(),
+            );
+            let asked = tokio::task::spawn_blocking(move || {
+                crate::chat_saves::auto_named(&data, &user, list.as_deref(), &chat, &first, |u| {
+                    crate::project_file_read::account_active(&data, u)
+                })
+            });
+            // As the bridge call: the client gone, the answer is not waited for.
+            return tokio::select! {
+                r = asked => matches!(r, Ok(true)),
+                () = closed(&self.tx) => false,
+            };
+        }
         let body = js::obj([
             ("user", js::s(self.user.clone())),
             ("listId", list.map_or(JValue::Null, js::s)),
@@ -1626,6 +1659,29 @@ impl Host for FrontHost {
     }
 
     fn title_save(&self, list: Option<&str>, chat: &str, title: &str, first_message: &str) {
+        // council p31-1: saved in the front's own lists when NOEVIA_RUST_CHAT_SAVES is on (chat_saves.rs).
+        if self.app.config.chat_saves.titles() {
+            crate::chat_saves::answered_here(crate::chat_saves::Op::TitleSave);
+            let (data, user) = (self.data_dir.clone(), self.user.clone());
+            let (list, chat, title, first) = (
+                list.map(str::to_owned),
+                chat.to_owned(),
+                title.to_owned(),
+                first_message.to_owned(),
+            );
+            tokio::task::spawn_blocking(move || {
+                crate::chat_saves::save_title(
+                    &data,
+                    &user,
+                    list.as_deref(),
+                    &chat,
+                    &title,
+                    &first,
+                    |u| crate::project_file_read::account_active(&data, u),
+                )
+            });
+            return;
+        }
         self.core_later(
             "/internal/chat/native/title-save",
             js::obj([
@@ -1639,6 +1695,20 @@ impl Host for FrontHost {
     }
 
     fn record_usage(&self, model: &str, reported: &JValue) {
+        // council p31-1: recorded here when NOEVIA_RUST_CHAT_SAVES and NOEVIA_RUST_USAGE_WRITES are on.
+        if self.app.config.chat_saves.usage() {
+            crate::chat_saves::answered_here(crate::chat_saves::Op::Usage);
+            let (data, user) = (self.data_dir.clone(), self.user.clone());
+            let (model, reported) = (model.to_owned(), reported.clone());
+            tokio::task::spawn_blocking(move || {
+                if !crate::chat_saves::usage(&data, &user, &model, &reported, |u| {
+                    crate::project_file_read::account_active(&data, u)
+                }) {
+                    eprintln!("chat native: a reply's usage was not recorded");
+                }
+            });
+            return;
+        }
         self.core_later(
             "/internal/chat/usage",
             js::obj([

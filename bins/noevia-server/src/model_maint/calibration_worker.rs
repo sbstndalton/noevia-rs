@@ -1355,7 +1355,10 @@ impl Worker {
         // the watchdog's quarantine, the size knobs), answered as Node's own 409 when refused.
         if method == reqwest::Method::POST && path == "/models/load" {
             if let Some(model) = body.and_then(|b| b.get("model")).and_then(Value::as_str) {
-                if let Some(refused) = Self::race(abort, self.load_refusal(model)).await? {
+                let token = hold.token();
+                if let Some(refused) =
+                    Self::race(abort, self.load_refusal(model, token.as_deref())).await?
+                {
                     return Ok(refused);
                 }
             }
@@ -1393,9 +1396,9 @@ impl Worker {
     /// gets instead, never sent to the engine. Refused, it is Node's 409 with Node's own body; with
     /// no decision (Node unreachable, any other answer) it is refused all the same, as a 503, so the
     /// step fails as a refused load does and nothing loads unchecked.
-    async fn load_refusal(&self, model: &str) -> Option<super::router::Reply> {
+    async fn load_refusal(&self, model: &str, hold: Option<&str>) -> Option<super::router::Reply> {
         use super::node_lease::LoadDecision;
-        match self.maint.node.load_refusal(model).await {
+        match self.maint.load_decision(model, hold).await {
             LoadDecision::Proceed => None,
             LoadDecision::Refused(body) => Some(super::router::Reply {
                 ok: false,

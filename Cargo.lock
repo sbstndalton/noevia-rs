@@ -942,6 +942,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "diary-corpus-backend"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "hmac",
+ "roxmltree",
+ "rustix",
+ "s3-sign",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "url",
+]
+
+[[package]]
 name = "diary-corpus-parse"
 version = "0.1.0"
 dependencies = [
@@ -1273,6 +1289,17 @@ name = "embedding-admin"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "embedding-migration"
+version = "0.1.0"
+dependencies = [
+ "chat-turn",
+ "embedding-admin",
+ "js-json",
+ "serde_json",
+ "url",
 ]
 
 [[package]]
@@ -2450,6 +2477,7 @@ dependencies = [
  "edit-target-lookup",
  "egress",
  "egress-issuer",
+ "embedding-migration",
  "embedding-worker",
  "engine-admission",
  "engine-facts",

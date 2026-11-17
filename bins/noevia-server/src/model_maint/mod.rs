@@ -35,6 +35,8 @@ pub mod model_state;
 pub mod lease;
 // sbstndalton/noevia#2550 item 2: the auto-tune load advisor (core load-advisor.cjs).
 pub mod load_advisor;
+// Council p29-3: the load decision (core overBudget) in the front; inert, NOEVIA_RUST_LOAD_REFUSAL.
+pub mod load_refusal;
 pub mod node_lease;
 // Track R11: `PUT /api/models/preset` behind NOEVIA_RUST_MODEL_WRITES (model_writes_routes.rs).
 pub mod preset;
@@ -223,6 +225,8 @@ pub struct Maint {
     pub data_dir: Option<PathBuf>,
     pub suffix: String,
     pub(crate) recheck: evidence_recheck::Recheck,
+    /// Who decides this front's loads (`NOEVIA_RUST_LOAD_REFUSAL`; unset = Core, as today).
+    pub(crate) loads: load_refusal::Loads,
 }
 
 impl std::fmt::Debug for Maint {
@@ -385,6 +389,7 @@ impl Maint {
             data_dir,
             suffix,
             recheck: evidence_recheck::Recheck::new(get)?,
+            loads: load_refusal::Loads::from_lookup(get)?,
         })
     }
 

@@ -1,0 +1,25 @@
+[package]
+name = "diary-corpus-backend"
+version = "0.1.0"
+description = "Diary corpus storage backends for tenants not on app-managed storage, and the storage import snapshot"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = "0.22"
+hmac = "=0.12.1"
+roxmltree = "0.21"
+rustix = { version = "=1.1.5", features = ["fs"] }
+s3-sign = { path = "../s3-sign" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "=0.10.9"
+url = "2"
+
+[dev-dependencies]
+tempfile = "3"

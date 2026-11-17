@@ -699,7 +699,7 @@ impl role_engine::Deps for FrontRoles {
         let Some(app) = self.app.upgrade() else {
             return Some(unchecked());
         };
-        match app.config.maint.node.load_refusal(model).await {
+        match app.config.maint.load_decision(model, None).await {
             LoadDecision::Proceed => None,
             LoadDecision::Refused(r) => Some(role_engine::BudgetRefusal {
                 error: r.get("error").and_then(|e| e.as_str()).map(str::to_string),

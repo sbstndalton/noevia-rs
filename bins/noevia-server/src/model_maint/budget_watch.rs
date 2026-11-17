@@ -920,6 +920,13 @@ impl NativeIo {
             let saved = if invalidated {
                 journal::remove(dir, &entry.model)
             } else {
+                // Council p32-1: Core kept the obligation; a front deciding its own loads holds it
+                // in its quarantine too (nothing is recorded unless NOEVIA_RUST_LOAD_REFUSAL=rust).
+                self.maint.loads.acknowledged(
+                    &entry.model,
+                    entry.revision.clone(),
+                    entry.budget_gib,
+                );
                 entry.recorded = true;
                 journal::save(dir, &entry)
             };

@@ -115,8 +115,10 @@ class Synthetic(unittest.TestCase):
         self.assertTrue(any(".github/workflows/ci.yml" in r for r in d["reasons"]), d["reasons"])
 
     def test_this_tool_and_its_samples_do_not_count_as_naming_a_crate(self):
-        # This file and changed_areas_samples.json name crates; they never build or read one.
-        self.assertEqual(changed_areas.mentions(REPO, "crates/embedding-admin", {"embedding-admin"}), [])
+        # This file and changed_areas_samples.json name crates; they never build or read one. (Real
+        # dependents may name the crate too: crates/embedding-migration uses embedding-admin.)
+        found = changed_areas.mentions(REPO, "crates/embedding-admin", {"embedding-admin"})
+        self.assertEqual([f for f in found if f.startswith("tools/ci/")], [], found)
 
     def test_crate_named_outside_it_runs_everything(self):
         # The base already has a tool naming the crate (as a path or by package name); the pull

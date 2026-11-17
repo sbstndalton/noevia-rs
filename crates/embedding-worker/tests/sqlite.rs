@@ -1115,3 +1115,33 @@ fn tracked_skill_remains_excluded_when_front_matter_is_removed() {
         0
     );
 }
+#[test]
+fn coverage_counts_embeddable_chunks_and_current_vectors() {
+    let (_tmp, store, index) = setup();
+    // Two embeddable chunks (the direct, image and lone-short ones are not), no slot yet.
+    assert_eq!(store.coverage(&index, &target("next")), Some((2, 0)));
+    let rows = store
+        .missing(&index, &target("next"), 4, &Default::default())
+        .unwrap()
+        .unwrap();
+    store
+        .publish(
+            &index,
+            &target("next"),
+            &rows[..1],
+            &[vec![1.0, 0.0]],
+            0,
+            &Control::default(),
+        )
+        .unwrap();
+    assert_eq!(store.coverage(&index, &target("next")), Some((2, 1)));
+    // The other slot is not counted, and a dropped slot covers nothing.
+    assert_eq!(store.coverage(&index, &target("active")), Some((2, 0)));
+    store.drop_slot(&index, &target("next")).unwrap();
+    assert_eq!(store.coverage(&index, &target("next")), Some((2, 0)));
+    let missing = Index {
+        user: Some(USER.into()),
+        project: "absent".into(),
+    };
+    assert_eq!(store.coverage(&missing, &target("next")), None);
+}

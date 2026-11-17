@@ -200,7 +200,7 @@ async fn load(app: &Arc<App>, router: &Router, name: &str) -> Answer {
     let maint = Arc::clone(&app.config.maint);
     // #697: the memory budget first, before anything is switched or queued (Core's own decision; with no answer from
     // it nothing loads unchecked).
-    match maint.node.load_refusal(name).await {
+    match maint.load_decision(name, None).await {
         crate::model_maint::node_lease::LoadDecision::Proceed => {}
         crate::model_maint::node_lease::LoadDecision::Refused(_) => return failed(Verb::Load, 409),
         crate::model_maint::node_lease::LoadDecision::Unavailable => {

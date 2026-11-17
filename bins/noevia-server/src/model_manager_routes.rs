@@ -482,7 +482,7 @@ impl Host for FrontHost {
         let alias = alias.to_string();
         match self
             .rt
-            .block_on(async move { maint.node.load_refusal(&alias).await })
+            .block_on(async move { maint.load_decision(&alias, None).await })
         {
             LoadDecision::Proceed => JValue::Null,
             LoadDecision::Refused(body) => of_serde(&body),
