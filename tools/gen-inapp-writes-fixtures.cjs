@@ -63,6 +63,13 @@ const add = (name, tool, pid, args, { pin = 'auto', account = null, writeFails =
 add('create', 'project_create_file', 'qa-bare', { name: 'new.md', text: 'QA new' });
 add('create-path-name', 'project_create_file', 'qa-bare', { name: 'dir/sub\\deep.md ', text: 'QA' });
 add('create-dot', 'project_create_file', 'qa-bare', { name: '..', text: 'QA' });
+// noevia#2945: a name with a folder part is refused, naming the plain name (none when the last part is not one).
+add('create-folder-name', 'project_create_file', 'qa-bare', { name: 'qa/dir.md', text: 'QA' });
+add('create-parent-name', 'project_create_file', 'qa-bare', { name: '../x.md', text: 'QA' });
+add('create-folder-only', 'project_create_file', 'qa-bare', { name: ' qa/ ', text: 'QA' });
+add('create-folder-dots', 'project_create_file', 'qa-bare', { name: 'qa\\..', text: 'QA' });
+add('create-folder-long', 'project_create_file', 'qa-bare', { name: `qa/${'n'.repeat(199)}\u{1f600}.md`, text: 'QA' });
+add('create-inner-dots', 'project_create_file', 'qa-bare', { name: ' v1..2 notes.md ', text: 'QA' });
 add('create-empty', 'project_create_file', 'qa-bare', { name: '', text: 'QA' });
 add('create-no-name', 'project_create_file', 'qa-bare', { text: 'QA' });
 add('create-number-name', 'project_create_file', 'qa-bare', { name: 42, text: 7 });
@@ -84,6 +91,11 @@ add('create-args-list', 'project_create_file', 'qa-bare', ['x']);
 // project_append_file
 add('append', 'project_append_file', 'qa-alpha', { name: 'plain.txt', text: 'QA more' });
 add('append-after-newline', 'project_append_file', 'qa-alpha', { name: 'nl.txt', text: 'QA more' });
+// noevia#2946: a text that starts with a line break gets no second one; an added one is named in the reply.
+add('append-leading-newline', 'project_append_file', 'qa-alpha', { name: 'plain.txt', text: '\nQA more' });
+add('append-only-newline', 'project_append_file', 'qa-alpha', { name: 'plain.txt', text: '\n' });
+add('append-leading-cr', 'project_append_file', 'qa-alpha', { name: 'plain.txt', text: '\r\nQA more' });
+add('append-newline-after-newline', 'project_append_file', 'qa-alpha', { name: 'nl.txt', text: '\nQA more' });
 add('append-to-empty', 'project_append_file', 'qa-alpha', { name: 'empty.txt', text: 'QA first' });
 add('append-stored', 'project_append_file', 'qa-alpha', { name: 'notes.md', text: 'QA more' }, { account: ACCOUNT });
 add('append-adopt', 'project_append_file', 'qa-alpha', { name: 'plain.txt', text: 'QA more' }, { account: ACCOUNT });

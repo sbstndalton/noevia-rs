@@ -133,18 +133,32 @@ fn byte_length(s: &str) -> usize {
         .sum()
 }
 
-/// mcp-internal-tools.cjs `cleanName(raw)`.
+/// mcp-internal-tools.cjs `cleanName(raw)`: a new file's name is a plain name. One with a folder part
+/// is refused, naming the plain name to use (noevia#2945: it used to be cut down to its last part
+/// without a word).
 fn clean_name(raw: &JValue) -> Result<String, String> {
     let s = if raw.truthy() {
         js_string(raw)?
     } else {
         String::new()
     };
-    let last = s.rsplit('/').next().unwrap_or_default();
+    let given = from_units(prompt_framing::js::trim(&units(&s)));
+    let last = given.rsplit('/').next().unwrap_or_default();
     let last = last.rsplit('\\').next().unwrap_or_default();
     let trimmed = from_units(prompt_framing::js::trim(&units(last)));
     let name = wtf16::slice(&trimmed, 200);
-    if name.is_empty() || name == "." || name == ".." {
+    let plain = !(name.is_empty() || name == "." || name == "..");
+    if given.contains(['/', '\\']) {
+        let hint = if plain {
+            format!(". Use a plain name such as \"{name}\"")
+        } else {
+            String::new()
+        };
+        return Err(format!(
+            "a file name cannot contain a folder (\"/\" or \"\\\"){hint}"
+        ));
+    }
+    if !plain {
         return Err("a filename is required".into());
     }
     Ok(name)
@@ -394,13 +408,23 @@ fn handle(
                 if addition.is_empty() {
                     return Err("there is nothing to append".into());
                 }
-                let sep = if current.is_empty() || current.ends_with('\n') {
+                // A text that begins with a line break brings its own; when one is added here the
+                // reply says so, since the count is the text's own length (noevia#2946).
+                let sep = if current.is_empty()
+                    || current.ends_with('\n')
+                    || addition.starts_with('\n')
+                {
                     ""
                 } else {
                     "\n"
                 };
+                let added = if sep.is_empty() {
+                    ""
+                } else {
+                    " on a new line (one line break added)"
+                };
                 let success = format!(
-                    "Appended {} chars to \"{}\".",
+                    "Appended {} chars to \"{}\"{added}.",
                     wtf16::len(&addition),
                     plan.target
                 );
