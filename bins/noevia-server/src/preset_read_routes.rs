@@ -3,6 +3,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use axum::{body::Body, http::StatusCode, response::Response};
+use tokio::sync::Semaphore;
 use js_json::JValue;
 
 use crate::model_sizing::{read_presets, Presets};
@@ -11,6 +12,11 @@ use crate::{reply, App};
 pub const PATH: &str = "/api/models/preset";
 const FACTS: &str = "/internal/preset-read/facts";
 const MAX_FACTS_BYTES: usize = 8 * 1024 * 1024;
+/// Native reads in flight at once (held until the read ends, also past its deadline).
+const NATIVE_PERMITS: usize = 4;
+/// The bridge's own `node_call` deadline.
+const NATIVE_DEADLINE: Duration = Duration::from_secs(5);
+static NATIVE_ADMISSION: Semaphore = Semaphore::const_new(NATIVE_PERMITS);
 
 fn unavailable() -> Response<Body> {
     reply::error(
@@ -75,6 +81,21 @@ pub fn native_facts(kind: server_stats::Kind, file: Option<&Path>, model: &str) 
     }
 }
 
+/// `work` on the blocking pool with a permit of `admission` held until it ends: `None` when every
+/// permit is taken (no queue), when `deadline` passes first, or when the work panics.
+pub async fn bounded_blocking<T: Send + 'static>(
+    admission: &'static Semaphore,
+    deadline: Duration,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    let permit = admission.try_acquire().ok()?;
+    let task = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        work()
+    });
+    tokio::time::timeout(deadline, task).await.ok()?.ok()
+}
+
 async fn facts_of(app: &App, model: &str) -> Option<JValue> {
     if native() {
         let (kind, file, model) = (
@@ -82,9 +103,10 @@ async fn facts_of(app: &App, model: &str) -> Option<JValue> {
             app.config.sizing.presets_path().map(Path::to_path_buf),
             model.to_owned(),
         );
-        return tokio::task::spawn_blocking(move || native_facts(kind, file.as_deref(), &model))
-            .await
-            .ok();
+        return bounded_blocking(&NATIVE_ADMISSION, NATIVE_DEADLINE, move || {
+            native_facts(kind, file.as_deref(), &model)
+        })
+        .await;
     }
     let (200, bytes) = app
         .config

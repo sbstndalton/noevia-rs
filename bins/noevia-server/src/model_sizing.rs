@@ -428,23 +428,55 @@ fn put(options: &mut Vec<(&'static str, String)>, key: &'static str, value: Stri
     }
 }
 
-/// llamacpp-presets.cjs `read()` and `parse()`.
+/// The editor limit `parse_presets` applies to the text.
+const PRESET_LIMIT: u64 = 1024 * 1024;
+
+/// llamacpp-presets.cjs `read()` and `parse()`. Opened once without following links, the
+/// descriptor checked (regular file, size) and the read capped: lossy UTF-8 never shortens the
+/// text, so more than the limit in raw bytes is over the limit as text too.
 pub fn read_presets(file: &Path) -> Result<Presets, Thrown> {
-    let meta = std::fs::symlink_metadata(file).map_err(|e| Thrown::plain(e.to_string()))?;
-    if !meta.is_file() || meta.file_type().is_symlink() {
-        return Err(Thrown {
-            status: Some(409),
-            message: "Preset path must be a regular file".into(),
-        });
+    use rustix::fs::{open, FileType, Mode, OFlags};
+    let nonregular = || Thrown {
+        status: Some(409),
+        message: "Preset path must be a regular file".into(),
+    };
+    let oversized = || Thrown {
+        status: Some(413),
+        message: "Preset file exceeds the editor limit".into(),
+    };
+    let io = |e: rustix::io::Errno| Thrown::plain(std::io::Error::from(e).to_string());
+    let fd = match open(
+        file,
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
+        Mode::empty(),
+    ) {
+        Ok(fd) => fd,
+        // The last component is a link (dangling or not).
+        Err(rustix::io::Errno::LOOP) => return Err(nonregular()),
+        Err(e) => return Err(io(e)),
+    };
+    let stat = rustix::fs::fstat(&fd).map_err(io)?;
+    if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile {
+        return Err(nonregular());
     }
-    let bytes = std::fs::read(file).map_err(|e| Thrown::plain(e.to_string()))?;
+    if u64::try_from(stat.st_size).map_or(true, |n| n > PRESET_LIMIT) {
+        return Err(oversized());
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::from(fd)
+        .take(PRESET_LIMIT + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| Thrown::plain(e.to_string()))?;
+    if bytes.len() as u64 > PRESET_LIMIT {
+        return Err(oversized());
+    }
     parse_presets(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 /// llamacpp-presets.cjs `parse(text)` (with the revision `read()` adds): a text that is not on
 /// disk, such as a prepared candidate.
 pub fn parse_presets(text: String) -> Result<Presets, Thrown> {
-    if text.len() > 1024 * 1024 {
+    if text.len() as u64 > PRESET_LIMIT {
         return Err(Thrown {
             status: Some(413),
             message: "Preset file exceeds the editor limit".into(),

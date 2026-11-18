@@ -52,3 +52,53 @@ fn preset_read_facts_match_recorded_node_answers() {
         );
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn native_reads_are_admitted_and_deadlined() {
+    use noevia_server::preset_read_routes::bounded_blocking;
+    use std::sync::mpsc;
+    use std::time::Duration;
+    use tokio::sync::Semaphore;
+    static ONE: Semaphore = Semaphore::const_new(1);
+    // A read past its deadline answers None, and keeps its permit until it really ends.
+    let (release, wait) = mpsc::channel::<()>();
+    let slow = bounded_blocking(&ONE, Duration::from_millis(50), move || {
+        wait.recv().ok();
+        1
+    })
+    .await;
+    assert_eq!(slow, None);
+    assert_eq!(
+        bounded_blocking(&ONE, Duration::from_secs(5), || 2).await,
+        None,
+        "no queue while the timed-out read still runs"
+    );
+    release.send(()).unwrap();
+    let mut freed = None;
+    for _ in 0..200 {
+        freed = bounded_blocking(&ONE, Duration::from_secs(5), || 3).await;
+        if freed.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(freed, Some(3));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn preset_reader_refuses_a_fifo_without_blocking() {
+    let dir = tempfile::tempdir().unwrap();
+    let fifo = dir.path().join("models.ini");
+    rustix::fs::mknodat(
+        rustix::fs::CWD,
+        &fifo,
+        rustix::fs::FileType::Fifo,
+        rustix::fs::Mode::from_raw_mode(0o600),
+        0,
+    )
+    .unwrap();
+    // Opened non-blocking and refused by its descriptor type, not read.
+    let got = native_facts(Kind::LlamaCpp, Some(&fifo), "m");
+    assert_eq!(got.get("kind").as_str(), Some("nonregular"));
+}
