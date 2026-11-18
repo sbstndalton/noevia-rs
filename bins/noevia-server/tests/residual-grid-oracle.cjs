@@ -68,8 +68,10 @@ const FAMILIES = {
 // - POST /api/models/evidence/import with `{}`: 404 without a native engine (model_maint/mod.rs:473-478),
 //   else 400 Choose a model (:491-493), both before the import task (:499).
 // - POST /api/integrations/storage/test with `{}`: the empty baseUrl is refused
-//   (storage_integration_routes.rs:1110-1114) or, if approved, yields the unparsable target `/`
-//   (:1128-1130), both before the only fetch (:1136).
+//   (storage_integration_routes.rs:1195-1199) or, if approved, yields the unparsable target `/`
+//   (:1213-1215), both before the only fetch (:1221).
+// - POST /api/integrations/storage/space with `{}`: the empty baseUrl is refused
+//   (storage_integration_routes.rs:1343), before the only fetch (:1368); it saves nothing.
 // - POST /api/providers/test with `{}`: 400 valid baseUrl required (provider_test_routes.rs:397-398)
 //   before any probe.
 // - POST /api/models/machines with `{}`: the empty action is neither tune nor tuneAbort, so it

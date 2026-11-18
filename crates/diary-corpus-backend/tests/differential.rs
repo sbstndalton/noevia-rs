@@ -44,6 +44,12 @@ struct Tmp {
 
 impl Tmp {
     fn new() -> Self {
+        // The recorder runs under umask 0o022 and records file modes; pin it so a host umask
+        // (0o002 on some builders) cannot change the modes of files the cases create (#3075).
+        static UMASK: std::sync::Once = std::sync::Once::new();
+        UMASK.call_once(|| {
+            rustix::process::umask(rustix::fs::Mode::from_raw_mode(0o022));
+        });
         let dir = tempfile::Builder::new().prefix("r17-").tempdir().unwrap();
         let path = dir
             .path()

@@ -291,7 +291,7 @@ impl<H: Host> Turn<'_, H> {
             ),
         ]);
         let answer = self
-            .request(&body, "low", None, false, Some(180_000))
+            .request(&body, "low", None, false, Some(180_000), None)
             .await
             .map_err(|e| refuse(&e))?;
         let Some(reply) = answer.body.filter(|_| (200..300).contains(&answer.status)) else {
@@ -446,6 +446,7 @@ pub(crate) fn engine_request(
     body: &JValue,
     stream: bool,
     timeout_ms: Option<u64>,
+    first_byte_ms: Option<u64>,
 ) -> EngineRequest {
     EngineRequest {
         url: url.to_string(),
@@ -453,5 +454,6 @@ pub(crate) fn engine_request(
         body: js::stringify(body),
         stream,
         timeout_ms,
+        first_byte_ms,
     }
 }

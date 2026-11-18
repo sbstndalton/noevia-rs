@@ -2,7 +2,8 @@
 //! (sbstndalton/noevia#2190), ported from core routes/storage.cjs, nextcloud-flows.cjs and the
 //! parts of storage-client.cjs they call (`checkLogin`, `createFolder`). Permanent, no switch;
 //! core rust-storage-integrations.cjs refuses the five routes with
-//! `RUST_STORAGE_INTEGRATIONS_OWNED` before authentication.
+//! `RUST_STORAGE_INTEGRATIONS_OWNED` before authentication. `POST /api/integrations/storage/space`
+//! (track S1, sbstndalton/noevia#2768) is this front's own: Node never had it.
 //!
 //! - The pending Nextcloud sign-ins (Login Flow v2) move here wholesale: the same file
 //!   (`UI_DATA_DIR/nextcloud-login-flows.json`, `{version:1,flows:{id:{userId,expires,sealed}}}`),
@@ -47,12 +48,16 @@ use zeroize::Zeroizing;
 pub const CONNECTION: &str = "/api/integrations/storage";
 pub const FOLDER: &str = "/api/integrations/storage/folder";
 pub const TEST: &str = "/api/integrations/storage/test";
+/// Track S1 (sbstndalton/noevia#2768): the personal space's WebDAV address, asked of the server's
+/// LibreGraph drives list; nothing is saved.
+pub const SPACE: &str = "/api/integrations/storage/space";
 pub const NEXTCLOUD_START: &str = "/api/integrations/storage/nextcloud/start";
 pub const NEXTCLOUD_POLL: &str = "/api/integrations/storage/nextcloud/poll";
 pub const NEXTCLOUD_CANCEL: &str = "/api/integrations/storage/nextcloud/cancel";
 pub const ROUTES: &[&str] = &[
     FOLDER,
     TEST,
+    SPACE,
     NEXTCLOUD_START,
     NEXTCLOUD_POLL,
     NEXTCLOUD_CANCEL,
@@ -1092,6 +1097,7 @@ pub async fn serve(
     match path.as_str() {
         FOLDER => folder(&ctx, &body).await,
         TEST => test(&ctx, &body).await,
+        SPACE => space(&ctx, &body).await,
         NEXTCLOUD_START => start(&ctx, &body).await,
         NEXTCLOUD_CANCEL => cancel(&ctx, &body).await,
         _ => poll(&ctx, &body).await,
@@ -1180,34 +1186,10 @@ async fn test(ctx: &Arc<Ctx>, body: &JValue) -> Response<Body> {
         body.clone()
     };
     if body.get("useSavedSecret").as_bool() == Some(true) {
-        let Some(stored) = ctx.saved().await else {
-            return unavailable();
+        saved = match with_saved_secret(ctx, body).await {
+            Ok(v) => v,
+            Err(r) => return *r,
         };
-        // Only this session's credential, and never forwarded to a new origin.
-        let same_origin = match (
-            parse_url(&js_string(body.get("baseUrl"))),
-            parse_url(&js_string(stored.get("baseUrl"))),
-        ) {
-            (Some(target), Some(saved_url)) => {
-                target.username().is_empty()
-                    && target.password().is_none()
-                    && target.origin() == saved_url.origin()
-            }
-            _ => false,
-        };
-        let same_kind = match (body.get("kind"), stored.get("kind")) {
-            (JValue::Str(a), JValue::Str(b)) => a == b,
-            _ => false,
-        };
-        if !same_origin || !same_kind || !stored.get("secret").truthy() {
-            return error(400, SECRET_NEEDED);
-        }
-        let mut items = match body {
-            JValue::Obj(items) => items.clone(),
-            _ => Vec::new(),
-        };
-        js_json::wtf16::set(&mut items, "secret", stored.get("secret").clone());
-        saved = JValue::Obj(items);
     }
     let kind = saved.get("kind");
     if kind.as_str() != Some("local")
@@ -1259,6 +1241,170 @@ async fn test(ctx: &Arc<Ctx>, body: &JValue) -> Response<Body> {
         Err(Fetch::Timeout) => error(502, ABORTED_TIMEOUT),
         Err(_) => error(502, FETCH_FAILED),
     }
+}
+
+/// `useSavedSecret: true` (`/test`, `/space`): the body with the saved secret in it, only for this
+/// session's own connection of the same kind on the same origin, never forwarded to a new one.
+async fn with_saved_secret(ctx: &Arc<Ctx>, body: &JValue) -> Result<JValue, Box<Response<Body>>> {
+    let Some(stored) = ctx.saved().await else {
+        return Err(Box::new(unavailable()));
+    };
+    // Only this session's credential, and never forwarded to a new origin.
+    let same_origin = match (
+        parse_url(&js_string(body.get("baseUrl"))),
+        parse_url(&js_string(stored.get("baseUrl"))),
+    ) {
+        (Some(target), Some(saved_url)) => {
+            target.username().is_empty()
+                && target.password().is_none()
+                && target.origin() == saved_url.origin()
+        }
+        _ => false,
+    };
+    let same_kind = match (body.get("kind"), stored.get("kind")) {
+        (JValue::Str(a), JValue::Str(b)) => a == b,
+        _ => false,
+    };
+    if !same_origin || !same_kind || !stored.get("secret").truthy() {
+        return Err(Box::new(error(400, SECRET_NEEDED)));
+    }
+    let mut items = match body {
+        JValue::Obj(items) => items.clone(),
+        _ => Vec::new(),
+    };
+    js_json::wtf16::set(&mut items, "secret", stored.get("secret").clone());
+    Ok(JValue::Obj(items))
+}
+
+// ---------------------------------------------------------------------------------------------
+// POST /space (track S1, sbstndalton/noevia#2768): the personal space's WebDAV address.
+
+/// The space finder for a connection that is not WebDAV.
+const SPACE_WEBDAV_ONLY: &str = "Finding a space address works only for a WebDAV connection.";
+const SPACE_NOT_OFFERED: &str =
+    "This server does not offer a space address; keep the address as typed.";
+const SPACE_LIST_TOO_LARGE: &str =
+    "The storage server's list of spaces is larger than 64 KiB; keep the address as typed.";
+/// LibreGraph's list of the signed-in account's drives, below the server's origin.
+const DRIVES_PATH: &str = "/graph/v1.0/me/drives";
+
+/// The first `personal` drive's `root.webDavUrl` in a LibreGraph drives list, when it is a space
+/// address on `origin`: http(s), no login, query or fragment, and a path with `/dav/spaces/<id>`.
+/// Any other first personal drive, or none, is `None`.
+fn personal_space(drives: &JValue, origin: &url::Origin) -> Option<String> {
+    let JValue::Arr(items) = drives.get("value") else {
+        return None;
+    };
+    let personal = items
+        .iter()
+        .find(|d| d.get("driveType").as_str() == Some("personal"))?;
+    let url = parse_url(personal.get("root").get("webDavUrl").as_str()?)?;
+    let ok = matches!(url.scheme(), "http" | "https")
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none()
+        && url.origin() == *origin
+        && url
+            .path()
+            .split_once("/dav/spaces/")
+            .is_some_and(|(_, id)| !id.is_empty());
+    ok.then(|| url.as_str().to_string())
+}
+
+/// The path the storage server is installed under, in the typed address's case: what comes before
+/// its first `/remote.php/` or `/dav/`, or the whole path when it names neither (the server's own
+/// address), without trailing slashes. `""` for a server at the origin's root.
+fn install_prefix(path: &str) -> &str {
+    let lower = format!("{}/", path.to_ascii_lowercase());
+    let at = ["/remote.php/", "/dav/"]
+        .iter()
+        .filter_map(|marker| lower.find(marker))
+        .min()
+        .unwrap_or(path.len());
+    path.get(..at).unwrap_or("").trim_end_matches('/')
+}
+
+/// `{baseUrl, username, secret}` (or `useSavedSecret`, `/test`'s rule): `GET <origin><prefix>/graph/
+/// v1.0/me/drives` (the prefix the server is installed under, [`install_prefix`]) with Basic auth under `/test`'s outbound policy, answered `{webDavUrl}` for the
+/// personal drive's space address; 404 `storageSpaceNotOffered` when the server has no such list
+/// or names no usable personal space. Nothing is saved, and no login proof is written.
+async fn space(ctx: &Arc<Ctx>, body: &JValue) -> Response<Body> {
+    let given = if body.get("useSavedSecret").as_bool() == Some(true) {
+        match with_saved_secret(ctx, body).await {
+            Ok(v) => v,
+            Err(r) => return *r,
+        }
+    } else {
+        body.clone()
+    };
+    let base = js_string(given.get("baseUrl"));
+    if !endpoint_approved(ctx.admin(), &base) {
+        return error(400, PRIVATE_URL);
+    }
+    let Some(target) = parse_url(&base).filter(|u| matches!(u.scheme(), "http" | "https")) else {
+        return error(400, PRIVATE_URL);
+    };
+    // Only a WebDAV login is sent: an S3 key pair never goes out as Basic credentials.
+    if !matches!(or_empty(given.get("kind")).as_str(), "webdav" | "nextcloud") {
+        return error(400, SPACE_WEBDAV_ONLY);
+    }
+    let username = or_empty(given.get("username"));
+    let secret = Zeroizing::new(or_empty(given.get("secret")));
+    if username.is_empty() || secret.is_empty() {
+        return error(400, FIELDS_REQUIRED);
+    }
+    let origin = target.origin();
+    let url = format!(
+        "{}{}{DRIVES_PATH}",
+        origin.ascii_serialization(),
+        install_prefix(target.path())
+    );
+    let auth = basic(&username, &secret);
+    let headers = [
+        ("Authorization", auth.as_str()),
+        ("Accept", "application/json"),
+    ];
+    let reply = match fetch(ctx.client(), "GET", &url, &headers, None, CHECK_TIMEOUT).await {
+        Ok(r) => r,
+        Err(Fetch::Timeout) => return error(504, "the storage server did not answer in time"),
+        // Not followed; a server that sends unknown paths to a sign-in page offers no space list.
+        Err(Fetch::Redirect) => return coded(404, SPACE_NOT_OFFERED, "storageSpaceNotOffered"),
+        Err(Fetch::Network) => return error(502, "the storage server could not be reached"),
+    };
+    let status = reply.status;
+    if !reply.ok() {
+        discard(reply);
+        return match status {
+            401 | 403 => login_rejected(),
+            404 => coded(404, SPACE_NOT_OFFERED, "storageSpaceNotOffered"),
+            _ => error(502, &format!("the storage server returned {status}")),
+        };
+    }
+    let drives = match reply.json(NEXTCLOUD_REPLY_CAP).await {
+        Ok(v) => v,
+        Err(true) => return error(502, SPACE_LIST_TOO_LARGE),
+        Err(false) => return coded(404, SPACE_NOT_OFFERED, "storageSpaceNotOffered"),
+    };
+    match personal_space(&drives, &origin) {
+        Some(web_dav_url) => answer(
+            StatusCode::OK,
+            &JValue::obj([("webDavUrl", JValue::Str(web_dav_url))]),
+        ),
+        None => coded(404, SPACE_NOT_OFFERED, "storageSpaceNotOffered"),
+    }
+}
+
+/// The save route's answer for a login the server refused.
+fn login_rejected() -> Response<Body> {
+    answer(
+        StatusCode::BAD_REQUEST,
+        &JValue::obj([
+            ("error", JValue::Str(STORAGE_LOGIN_REJECTED.into())),
+            ("code", JValue::Str("storageLoginRejected".into())),
+            ("status", JValue::Num(401.0)),
+        ]),
+    )
 }
 
 /// The S3 probe: a signed bucket listing proves the endpoint, the bucket and the credentials.
@@ -1934,14 +2080,7 @@ async fn put_connection(ctx: &Arc<Ctx>, body: &JValue) -> Response<Body> {
         )
         .await;
         if check == Check::Rejected {
-            return answer(
-                StatusCode::BAD_REQUEST,
-                &JValue::obj([
-                    ("error", JValue::Str(STORAGE_LOGIN_REJECTED.into())),
-                    ("code", JValue::Str("storageLoginRejected".into())),
-                    ("status", JValue::Num(401.0)),
-                ]),
-            );
+            return login_rejected();
         }
         warning = warning_of(&check);
         space = found;
@@ -2108,6 +2247,75 @@ mod tests {
             ("not a url", "qa", None),
         ] {
             assert_eq!(space_address(typed, user, id), want, "{typed}");
+        }
+    }
+
+    #[test]
+    fn the_space_address_is_the_first_personal_drive_on_the_same_origin() {
+        let origin = parse_url("https://c.test:8443/remote.php/dav/files/qa")
+            .unwrap()
+            .origin();
+        let list = |drives: &str| js_json::parse(&format!(r#"{{"value":[{drives}]}}"#)).unwrap();
+        let drive = |kind: &str, url: &str| {
+            format!(
+                r#"{{"id":"qa-storage$qa-{kind}","driveType":"{kind}","name":"QA User","root":{{"webDavUrl":"{url}"}}}}"#
+            )
+        };
+        let good = "https://c.test:8443/dav/spaces/qa-storage$qa-space";
+        assert_eq!(
+            personal_space(&list(&drive("personal", good)), &origin).as_deref(),
+            Some(good)
+        );
+        let project = drive(
+            "project",
+            "https://c.test:8443/dav/spaces/qa-storage$qa-project",
+        );
+        assert_eq!(
+            personal_space(
+                &list(&format!("{project},{}", drive("personal", good))),
+                &origin
+            )
+            .as_deref(),
+            Some(good)
+        );
+        assert_eq!(personal_space(&list(&project), &origin), None);
+        for bad in [
+            "https://other.test:8443/dav/spaces/a$b",
+            "http://c.test:8443/dav/spaces/a$b",
+            "https://c.test/dav/spaces/a$b",
+            "https://qa:pw@c.test:8443/dav/spaces/a$b",
+            "https://c.test:8443/dav/files/qa",
+            "https://c.test:8443/dav/spaces/",
+            "https://c.test:8443/dav/spaces/a$b?x=1",
+            "https://c.test:8443/dav/spaces/a$b#x",
+            "ftp://c.test:8443/dav/spaces/a$b",
+            "not a url",
+        ] {
+            assert_eq!(
+                personal_space(&list(&drive("personal", bad)), &origin),
+                None,
+                "{bad}"
+            );
+        }
+        // Only the first personal drive counts.
+        let twice = format!(
+            "{},{}",
+            drive("personal", "https://other.test/dav/spaces/a$b"),
+            drive("personal", good)
+        );
+        assert_eq!(personal_space(&list(&twice), &origin), None);
+        for other in [
+            r#"{"value":{}}"#,
+            "[]",
+            "{}",
+            r#"{"value":[{"driveType":"personal","root":{"webDavUrl":7}}]}"#,
+            r#"{"value":[{"driveType":"personal"}]}"#,
+        ] {
+            assert_eq!(
+                personal_space(&js_json::parse(other).unwrap(), &origin),
+                None,
+                "{other}"
+            );
         }
     }
 

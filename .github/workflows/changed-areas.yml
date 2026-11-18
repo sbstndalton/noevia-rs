@@ -11,6 +11,9 @@ on:
       full:
         description: "'true' unless the pull request only changes leaf crates and docs"
         value: ${{ jobs.changes.outputs.full }}
+      runners:
+        description: "JSON object from job id to runs-on labels for the self-hosted runners; '{}' means GitHub-hosted for all"
+        value: ${{ jobs.changes.outputs.runners || '{}' }}
 
 permissions:
   contents: read
@@ -18,15 +21,54 @@ permissions:
 jobs:
   changes:
     name: Detect changed areas
-    runs-on: ubuntu-latest
+    # This job's own runner. The hosted queue held it for hours, and every heavy job waits on it, so it
+    # runs on the self-hosted PC runners under the same rule as the heavy jobs (Choose runners below):
+    # a pull request from a branch of this repository or a manual dispatch on a branch other than main,
+    # and only when the repository variable CI_CHANGES_RUNNER is exactly dapc. An expression cannot catch
+    # a fromJSON error, so the variable is a fixed name, never labels parsed here; any other value, unset
+    # included, and every other event run GitHub-hosted. The job reads no secrets, saves and restores
+    # no caches, and leaves no token on the runner (persist-credentials: false).
+    runs-on: ${{ (((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && github.ref != 'refs/heads/main')) && vars.CI_CHANGES_RUNNER == 'dapc') && fromJSON('["self-hosted","Linux","X64","dapc"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     outputs:
       full: ${{ steps.decide.outputs.full || 'true' }}
+      runners: ${{ steps.runners.outputs.runners || '{}' }}
     steps:
+      # The one place that decides whether a caller's heavy jobs may use the self-hosted runners; each
+      # heavy job reads its labels from this output and runs GitHub-hosted when its id is absent.
+      # Self-hosted only for a pull request from a branch of this repository and a manual dispatch on a
+      # branch other than main. A job's cache token can write to its run's ref scope whether or not a
+      # cache step runs, and every pull request restores main's caches, so nothing that runs on main
+      # (pushes, dispatches) goes self-hosted; a pull request's own scope is read only by that pull
+      # request. Any other event, and a CI_RUNNER_HEAVY that is unset, malformed, not exactly one JSON
+      # object, or not shaped as job id to a label or a non-empty list of labels (e.g.
+      # {"rust":["self-hosted","dapc"]}), gives '{}'. Fork pull requests also bring their own workflow
+      # files, so what really keeps them off those runners is the repository's fork-run approval policy
+      # (all external contributors).
+      - name: Choose runners
+        id: runners
+        env:
+          ELIGIBLE: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && github.ref != 'refs/heads/main') }}
+          CI_RUNNER_HEAVY: ${{ vars.CI_RUNNER_HEAVY }}
+        run: |
+          set -uo pipefail
+          runners='{}'
+          if [ "$ELIGIBLE" = true ] && [ -n "$CI_RUNNER_HEAVY" ]; then
+            # --slurp reads every JSON document in the value: exactly one, an object of the right shape.
+            if checked=$(printf '%s' "$CI_RUNNER_HEAVY" | jq -cse 'if length == 1 and (.[0] | type == "object" and all(.[]; (type == "string" and length > 0) or (type == "array" and length > 0 and all(.[]; type == "string" and length > 0)))) then .[0] else error("bad shape") end' 2>/dev/null) \
+              && [ "$(printf '%s\n' "$checked" | wc -l)" -eq 1 ]; then
+              runners=$checked
+            else
+              echo "::warning::CI_RUNNER_HEAVY is not one JSON object from job id to runner labels: every job runs GitHub-hosted."
+            fi
+          fi
+          echo "runners=$runners" >> "$GITHUB_OUTPUT"
+          echo "Runners: $runners"
       # The pull request's merge commit; its first parent is the base it was merged onto.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 2
+          persist-credentials: false
       - name: Decide
         id: decide
         run: |

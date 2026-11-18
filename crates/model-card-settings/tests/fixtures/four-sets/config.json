@@ -1,0 +1,1 @@
+{"architectures": ["Example"], "text_config": {"max_position_embeddings": 262144, "mtp_num_hidden_layers": 1}}

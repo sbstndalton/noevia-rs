@@ -118,6 +118,8 @@ pub const OWNED_SETTING_KEYS: &[&str] = &[
     "public_origin_admin",
     "previous_origins",
     "passkey_decoy_key",
+    // Chat framing roles and brain budget (framing_settings_routes.rs; core createFramingSettings).
+    "framing:roles",
 ];
 
 /// JSON files (by file name, in a user's workspace directory) Rust may write with

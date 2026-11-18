@@ -1,0 +1,780 @@
+{
+ "version": 1,
+ "sources": {
+  "llamacpp-manager.cjs": "16ae12d8f521f0b2609c635991c4deca1ac935d84f1080c5d874bc2e46c44fec",
+  "embedding-config.cjs": "7ece65f0c32f29cb796d301eadf45de432fa125d0e50d3cec539347295d01498",
+  "rerank-settings.cjs": "989f43a8181f529406ed1428c421acd6dd10f4ec2e804ed2e5fbe31ef2d2b13e",
+  "rerank-target.cjs": "66f4a7f2b60e54737b0af78683ed74dcb2ff1e2e0fce762cf3bc5940bc192084"
+ },
+ "rows": [
+  {
+   "name": "test_embeddings_own_sidecar",
+   "env": {
+    "EMBEDDING_MODEL": "nomic",
+    "EMBEDDING_BASE_URL": "http://embed:8080/v1"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": []
+  },
+  {
+   "name": "test_embeddings_on_engine",
+   "env": {
+    "EMBEDDING_MODEL": "nomic"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "nomic"
+   ]
+  },
+  {
+   "name": "test_rerank_refused_on_shared_engine",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "reranker",
+    "INFERENCE_BASE_URL": "http://llama:8080/v1",
+    "EMBEDDING_BASE_URL": "http://embed:8080/v1",
+    "RERANK_BASE_URL": "http://llama:8080/v1"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": []
+  },
+  {
+   "name": "test_rerank_own_sidecar",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "reranker",
+    "INFERENCE_BASE_URL": "http://llama:8080/v1",
+    "EMBEDDING_BASE_URL": "http://embed:8080/v1",
+    "RERANK_BASE_URL": "http://rerank:8080/v1"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": []
+  },
+  {
+   "name": "test_rerank_shared_allowed",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "reranker",
+    "INFERENCE_BASE_URL": "http://llama:8080/v1",
+    "EMBEDDING_BASE_URL": "http://embed:8080/v1",
+    "RERANK_BASE_URL": "http://llama:8080/v1",
+    "RERANK_SHARED_ENGINE": "allow"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "reranker"
+   ]
+  },
+  {
+   "name": "test_1636_no_config_env_decides",
+   "env": {
+    "EMBEDDING_MODEL": "nomic"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "nomic"
+   ]
+  },
+  {
+   "name": "test_1636_config_only_engine_targets",
+   "env": {
+    "EMBEDDING_MODEL": "ignored",
+    "EMBEDDING_BASE_URL": "http://embed:8080/v1"
+   },
+   "embedding": {
+    "active": {
+     "model": "on-engine",
+     "baseUrl": null
+    },
+    "next": {
+     "model": "sidecar-model",
+     "baseUrl": "http://embed-next:8080/v1"
+    }
+   },
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "on-engine"
+   ]
+  },
+  {
+   "name": "config_active_only_engine",
+   "env": {},
+   "embedding": {
+    "active": {
+     "model": "qa-embed-a",
+     "baseUrl": null
+    },
+    "next": null
+   },
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-embed-a"
+   ]
+  },
+  {
+   "name": "config_active_only_sidecar",
+   "env": {},
+   "embedding": {
+    "active": {
+     "model": "qa-embed-a",
+     "baseUrl": "http://qa-embed:8080/v1"
+    },
+    "next": null
+   },
+   "rerank": null,
+   "processEnv": false,
+   "keep": []
+  },
+  {
+   "name": "config_active_next_engine",
+   "env": {},
+   "embedding": {
+    "active": {
+     "model": "qa-embed-a",
+     "baseUrl": null
+    },
+    "next": {
+     "model": "qa-embed-b",
+     "baseUrl": null
+    }
+   },
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-embed-a",
+    "qa-embed-b"
+   ]
+  },
+  {
+   "name": "config_next_own_base_url",
+   "env": {},
+   "embedding": {
+    "active": {
+     "model": "qa-embed-a",
+     "baseUrl": null
+    },
+    "next": {
+     "model": "qa-embed-b",
+     "baseUrl": "http://qa-embed-next:8080/v1"
+    }
+   },
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-embed-a"
+   ]
+  },
+  {
+   "name": "config_active_sidecar_next_engine",
+   "env": {},
+   "embedding": {
+    "active": {
+     "model": "qa-embed-a",
+     "baseUrl": "http://qa-embed:8080/v1"
+    },
+    "next": {
+     "model": "qa-embed-b",
+     "baseUrl": null
+    }
+   },
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-embed-b"
+   ]
+  },
+  {
+   "name": "config_both_sidecars_env_ignored",
+   "env": {
+    "EMBEDDING_MODEL": "qa-env-model"
+   },
+   "embedding": {
+    "active": {
+     "model": "qa-embed-a",
+     "baseUrl": "http://x:1/v1"
+    },
+    "next": {
+     "model": "qa-embed-b",
+     "baseUrl": "http://y:1/v1"
+    }
+   },
+   "rerank": null,
+   "processEnv": false,
+   "keep": []
+  },
+  {
+   "name": "config_empty_base_url_is_engine",
+   "env": {},
+   "embedding": {
+    "active": {
+     "model": "qa-embed-a",
+     "baseUrl": ""
+    },
+    "next": null
+   },
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-embed-a"
+   ]
+  },
+  {
+   "name": "config_default_dropped",
+   "env": {},
+   "embedding": {
+    "active": {
+     "model": "default",
+     "baseUrl": null
+    },
+    "next": {
+     "model": "qa-embed-b",
+     "baseUrl": null
+    }
+   },
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-embed-b"
+   ]
+  },
+  {
+   "name": "config_same_model_twice",
+   "env": {},
+   "embedding": {
+    "active": {
+     "model": "qa-embed-a",
+     "baseUrl": null
+    },
+    "next": {
+     "model": "qa-embed-a",
+     "baseUrl": null
+    }
+   },
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-embed-a",
+    "qa-embed-a"
+   ]
+  },
+  {
+   "name": "config_overrides_env_base_url",
+   "env": {
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "EMBEDDING_MODEL": "qa-env"
+   },
+   "embedding": {
+    "active": {
+     "model": "qa-embed-a",
+     "baseUrl": null
+    },
+    "next": null
+   },
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-embed-a"
+   ]
+  },
+  {
+   "name": "env_nothing",
+   "env": {},
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": []
+  },
+  {
+   "name": "env_base_url_set",
+   "env": {
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "EMBEDDING_MODEL": "qa-embed"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": []
+  },
+  {
+   "name": "env_base_url_blank",
+   "env": {
+    "EMBEDDING_BASE_URL": " \t ﻿ ",
+    "EMBEDDING_MODEL": "qa-embed"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-embed"
+   ]
+  },
+  {
+   "name": "env_base_url_empty",
+   "env": {
+    "EMBEDDING_BASE_URL": "",
+    "EMBEDDING_MODEL": "qa-embed"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-embed"
+   ]
+  },
+  {
+   "name": "env_embed_model_fallback",
+   "env": {
+    "EMBED_MODEL": "qa-embed-legacy"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-embed-legacy"
+   ]
+  },
+  {
+   "name": "env_embedding_model_wins",
+   "env": {
+    "EMBEDDING_MODEL": "qa-embed",
+    "EMBED_MODEL": "qa-embed-legacy"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-embed"
+   ]
+  },
+  {
+   "name": "env_empty_embedding_model_falls_back",
+   "env": {
+    "EMBEDDING_MODEL": "",
+    "EMBED_MODEL": "qa-embed-legacy"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-embed-legacy"
+   ]
+  },
+  {
+   "name": "env_default_dropped",
+   "env": {
+    "EMBEDDING_MODEL": "default"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": []
+  },
+  {
+   "name": "env_default_not_trimmed",
+   "env": {
+    "EMBEDDING_MODEL": " default "
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    " default "
+   ]
+  },
+  {
+   "name": "env_nul_split",
+   "env": {
+    "EMBEDDING_MODEL": "qa-a\u0000\u0000default\u0000qa-b\u0000"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-a",
+    "qa-b"
+   ]
+  },
+  {
+   "name": "env_model_untrimmed",
+   "env": {
+    "EMBEDDING_MODEL": " qa-embed "
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    " qa-embed "
+   ]
+  },
+  {
+   "name": "rerank_shared_allowed",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+    "RERANK_SHARED_ENGINE": "allow"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-reranker"
+   ]
+  },
+  {
+   "name": "rerank_shared_allow_case",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+    "RERANK_SHARED_ENGINE": " ALLOW "
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-reranker"
+   ]
+  },
+  {
+   "name": "rerank_shared_refused",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+    "RERANK_SHARED_ENGINE": ""
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": []
+  },
+  {
+   "name": "rerank_own_sidecar",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BASE_URL": "http://qa-rerank:8080/v1",
+    "RERANK_SHARED_ENGINE": "allow"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": []
+  },
+  {
+   "name": "rerank_disabled",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "false",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+    "RERANK_SHARED_ENGINE": "allow"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": []
+  },
+  {
+   "name": "rerank_no_model",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "  ",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+    "RERANK_SHARED_ENGINE": "allow"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": []
+  },
+  {
+   "name": "rerank_tei_default_url",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BACKEND": "tei",
+    "RERANK_SHARED_ENGINE": "allow"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": []
+  },
+  {
+   "name": "rerank_unknown_backend",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+    "RERANK_SHARED_ENGINE": "allow",
+    "RERANK_BACKEND": "grpc"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": []
+  },
+  {
+   "name": "rerank_model_manager_origin",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+    "RERANK_SHARED_ENGINE": "allow",
+    "MODEL_MANAGER_BASE_URL": "http://QA-Engine:8080"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-reranker"
+   ]
+  },
+  {
+   "name": "rerank_and_embedding_on_engine",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "",
+    "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+    "RERANK_SHARED_ENGINE": "allow",
+    "EMBEDDING_MODEL": "qa-embed"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-embed",
+    "qa-reranker"
+   ]
+  },
+  {
+   "name": "rerank_and_config",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+    "RERANK_SHARED_ENGINE": "allow"
+   },
+   "embedding": {
+    "active": {
+     "model": "qa-embed-a",
+     "baseUrl": null
+    },
+    "next": {
+     "model": "qa-embed-b",
+     "baseUrl": null
+    }
+   },
+   "rerank": null,
+   "processEnv": false,
+   "keep": [
+    "qa-embed-a",
+    "qa-embed-b",
+    "qa-reranker"
+   ]
+  },
+  {
+   "name": "settings_process_env_shared",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+    "RERANK_SHARED_ENGINE": "allow"
+   },
+   "embedding": null,
+   "rerank": {
+    "effectiveEnv": {
+     "NOEVIA_FEATURE_RAG_RERANK": "1",
+     "RERANK_MODEL": "qa-reranker",
+     "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+     "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+     "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+     "RERANK_SHARED_ENGINE": "allow"
+    }
+   },
+   "processEnv": true,
+   "keep": [
+    "qa-reranker"
+   ]
+  },
+  {
+   "name": "settings_process_env_moved",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+    "RERANK_SHARED_ENGINE": "allow"
+   },
+   "embedding": null,
+   "rerank": {
+    "effectiveEnv": {
+     "NOEVIA_FEATURE_RAG_RERANK": "1",
+     "RERANK_MODEL": "qa-reranker",
+     "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+     "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+     "RERANK_BASE_URL": "http://192.168.1.50:8080/v1",
+     "RERANK_SHARED_ENGINE": "allow"
+    }
+   },
+   "processEnv": true,
+   "keep": []
+  },
+  {
+   "name": "settings_process_env_enables",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "false",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+    "RERANK_SHARED_ENGINE": "allow"
+   },
+   "embedding": null,
+   "rerank": {
+    "effectiveEnv": {
+     "NOEVIA_FEATURE_RAG_RERANK": "1",
+     "RERANK_MODEL": "qa-reranker",
+     "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+     "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+     "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+     "RERANK_SHARED_ENGINE": "allow"
+    }
+   },
+   "processEnv": true,
+   "keep": [
+    "qa-reranker"
+   ]
+  },
+  {
+   "name": "settings_process_env_embedding_from_env",
+   "env": {
+    "EMBEDDING_MODEL": "qa-embed"
+   },
+   "embedding": null,
+   "rerank": {
+    "effectiveEnv": {
+     "NOEVIA_FEATURE_RAG_RERANK": "1",
+     "RERANK_MODEL": "qa-reranker",
+     "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+     "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+     "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+     "RERANK_SHARED_ENGINE": "allow",
+     "EMBEDDING_MODEL": "qa-other"
+    }
+   },
+   "processEnv": true,
+   "keep": [
+    "qa-embed",
+    "qa-reranker"
+   ]
+  },
+  {
+   "name": "settings_absent_process_env",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+    "RERANK_SHARED_ENGINE": "allow"
+   },
+   "embedding": null,
+   "rerank": null,
+   "processEnv": true,
+   "keep": [
+    "qa-reranker"
+   ]
+  },
+  {
+   "name": "settings_plain_env_ignored",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "1",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+    "RERANK_SHARED_ENGINE": "allow"
+   },
+   "embedding": null,
+   "rerank": {
+    "effectiveEnv": {
+     "NOEVIA_FEATURE_RAG_RERANK": "1",
+     "RERANK_MODEL": "qa-reranker",
+     "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+     "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+     "RERANK_BASE_URL": "http://192.168.1.50:8080/v1",
+     "RERANK_SHARED_ENGINE": "allow"
+    }
+   },
+   "processEnv": false,
+   "keep": [
+    "qa-reranker"
+   ]
+  },
+  {
+   "name": "settings_plain_env_not_enabled",
+   "env": {
+    "NOEVIA_FEATURE_RAG_RERANK": "",
+    "RERANK_MODEL": "qa-reranker",
+    "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+    "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+    "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+    "RERANK_SHARED_ENGINE": "allow"
+   },
+   "embedding": null,
+   "rerank": {
+    "effectiveEnv": {
+     "NOEVIA_FEATURE_RAG_RERANK": "1",
+     "RERANK_MODEL": "qa-reranker",
+     "INFERENCE_BASE_URL": "http://qa-engine:8080/v1",
+     "EMBEDDING_BASE_URL": "http://qa-embed:8080/v1",
+     "RERANK_BASE_URL": "http://qa-engine:8080/v1",
+     "RERANK_SHARED_ENGINE": "allow"
+    }
+   },
+   "processEnv": false,
+   "keep": []
+  }
+ ]
+}

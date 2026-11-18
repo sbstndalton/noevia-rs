@@ -1,0 +1,340 @@
+{
+  "source": "noevia-core server/document-workers.cjs (origin/main df93c62) + tests/reference/inference-machines.node.cjs urlFor",
+  "cases": [
+    {
+      "name": "nothing-assigned-no-env",
+      "env": {},
+      "machines": null,
+      "expected": {
+        "ocr": {
+          "assigned": null,
+          "resolve": {
+            "url": null,
+            "machine": false
+          },
+          "configured": false,
+          "urlFor": null
+        },
+        "documents": {
+          "assigned": null,
+          "resolve": {
+            "url": null,
+            "machine": false
+          },
+          "configured": false,
+          "urlFor": null
+        }
+      }
+    },
+    {
+      "name": "nothing-assigned-env",
+      "env": {
+        "OCR_BASE_URL": "http://ocr.qa.invalid:8001",
+        "DOCLING_BASE_URL": "http://docling.qa.invalid:8002"
+      },
+      "machines": null,
+      "expected": {
+        "ocr": {
+          "assigned": null,
+          "resolve": {
+            "url": "http://ocr.qa.invalid:8001",
+            "machine": false
+          },
+          "configured": true,
+          "urlFor": null
+        },
+        "documents": {
+          "assigned": null,
+          "resolve": {
+            "url": "http://docling.qa.invalid:8002",
+            "machine": false
+          },
+          "configured": true,
+          "urlFor": null
+        }
+      }
+    },
+    {
+      "name": "ocr-assigned-beats-env",
+      "env": {
+        "OCR_BASE_URL": "http://ocr.qa.invalid:8001",
+        "DOCLING_BASE_URL": "http://docling.qa.invalid:8002"
+      },
+      "machines": "{\"version\":1,\"machines\":[{\"id\":\"m-ocr\",\"name\":\"QA OCR box\",\"address\":\"http://10.0.0.5\",\"unresolved\":false},{\"id\":\"m-doc\",\"name\":\"QA Docling box\",\"address\":\"http://100.64.1.2\"}],\"assignments\":{\"ocr\":{\"machine\":\"m-ocr\",\"port\":8101}}}",
+      "expected": {
+        "ocr": {
+          "assigned": "http://10.0.0.5:8101",
+          "resolve": {
+            "url": "http://10.0.0.5:8101",
+            "machine": true
+          },
+          "configured": true,
+          "urlFor": "http://10.0.0.5:8101"
+        },
+        "documents": {
+          "assigned": null,
+          "resolve": {
+            "url": "http://docling.qa.invalid:8002",
+            "machine": false
+          },
+          "configured": true,
+          "urlFor": null
+        }
+      }
+    },
+    {
+      "name": "both-assigned-no-env",
+      "env": {},
+      "machines": "{\"version\":1,\"machines\":[{\"id\":\"m-ocr\",\"name\":\"QA OCR box\",\"address\":\"http://10.0.0.5\",\"unresolved\":false},{\"id\":\"m-doc\",\"name\":\"QA Docling box\",\"address\":\"http://100.64.1.2\"}],\"assignments\":{\"ocr\":{\"machine\":\"m-ocr\",\"port\":8101},\"documents\":{\"machine\":\"m-doc\",\"port\":8202}}}",
+      "expected": {
+        "ocr": {
+          "assigned": "http://10.0.0.5:8101",
+          "resolve": {
+            "url": "http://10.0.0.5:8101",
+            "machine": true
+          },
+          "configured": true,
+          "urlFor": "http://10.0.0.5:8101"
+        },
+        "documents": {
+          "assigned": "http://100.64.1.2:8202",
+          "resolve": {
+            "url": "http://100.64.1.2:8202",
+            "machine": true
+          },
+          "configured": true,
+          "urlFor": "http://100.64.1.2:8202"
+        }
+      }
+    },
+    {
+      "name": "empty-env-string",
+      "env": {
+        "OCR_BASE_URL": ""
+      },
+      "machines": null,
+      "expected": {
+        "ocr": {
+          "assigned": null,
+          "resolve": {
+            "url": "",
+            "machine": false
+          },
+          "configured": false,
+          "urlFor": null
+        },
+        "documents": {
+          "assigned": null,
+          "resolve": {
+            "url": null,
+            "machine": false
+          },
+          "configured": false,
+          "urlFor": null
+        }
+      }
+    },
+    {
+      "name": "local-assignment-falls-to-env",
+      "env": {
+        "OCR_BASE_URL": "http://ocr.qa.invalid:8001"
+      },
+      "machines": "{\"version\":1,\"machines\":[{\"id\":\"m-ocr\",\"name\":\"QA OCR box\",\"address\":\"http://10.0.0.5\",\"unresolved\":false},{\"id\":\"m-doc\",\"name\":\"QA Docling box\",\"address\":\"http://100.64.1.2\"}],\"assignments\":{\"ocr\":{\"machine\":\"local\",\"port\":8101}}}",
+      "expected": {
+        "ocr": {
+          "assigned": null,
+          "resolve": {
+            "url": "http://ocr.qa.invalid:8001",
+            "machine": false
+          },
+          "configured": true,
+          "urlFor": null
+        },
+        "documents": {
+          "assigned": null,
+          "resolve": {
+            "url": null,
+            "machine": false
+          },
+          "configured": false,
+          "urlFor": null
+        }
+      }
+    },
+    {
+      "name": "dangling-machine-falls-to-env",
+      "env": {
+        "DOCLING_BASE_URL": "http://docling.qa.invalid:8002"
+      },
+      "machines": "{\"version\":1,\"machines\":[{\"id\":\"m-ocr\",\"name\":\"QA OCR box\",\"address\":\"http://10.0.0.5\",\"unresolved\":false},{\"id\":\"m-doc\",\"name\":\"QA Docling box\",\"address\":\"http://100.64.1.2\"}],\"assignments\":{\"documents\":{\"machine\":\"m-gone\",\"port\":8202}}}",
+      "expected": {
+        "ocr": {
+          "assigned": null,
+          "resolve": {
+            "url": null,
+            "machine": false
+          },
+          "configured": false,
+          "urlFor": null
+        },
+        "documents": {
+          "assigned": null,
+          "resolve": {
+            "url": "http://docling.qa.invalid:8002",
+            "machine": false
+          },
+          "configured": true,
+          "urlFor": null
+        }
+      }
+    },
+    {
+      "name": "version-2-falls-to-env",
+      "env": {
+        "OCR_BASE_URL": "http://ocr.qa.invalid:8001"
+      },
+      "machines": "{\"version\":2,\"machines\":[{\"id\":\"m-ocr\",\"name\":\"QA OCR box\",\"address\":\"http://10.0.0.5\",\"unresolved\":false},{\"id\":\"m-doc\",\"name\":\"QA Docling box\",\"address\":\"http://100.64.1.2\"}],\"assignments\":{\"ocr\":{\"machine\":\"m-ocr\",\"port\":8101}}}",
+      "expected": {
+        "ocr": {
+          "assigned": null,
+          "resolve": {
+            "url": "http://ocr.qa.invalid:8001",
+            "machine": false
+          },
+          "configured": true,
+          "urlFor": null
+        },
+        "documents": {
+          "assigned": null,
+          "resolve": {
+            "url": null,
+            "machine": false
+          },
+          "configured": false,
+          "urlFor": null
+        }
+      }
+    },
+    {
+      "name": "fractional-port-falls-to-env",
+      "env": {
+        "OCR_BASE_URL": "http://ocr.qa.invalid:8001"
+      },
+      "machines": "{\"version\":1,\"machines\":[{\"id\":\"m-ocr\",\"name\":\"QA OCR box\",\"address\":\"http://10.0.0.5\",\"unresolved\":false},{\"id\":\"m-doc\",\"name\":\"QA Docling box\",\"address\":\"http://100.64.1.2\"}],\"assignments\":{\"ocr\":{\"machine\":\"m-ocr\",\"port\":8101.5}}}",
+      "expected": {
+        "ocr": {
+          "assigned": null,
+          "resolve": {
+            "url": "http://ocr.qa.invalid:8001",
+            "machine": false
+          },
+          "configured": true,
+          "urlFor": null
+        },
+        "documents": {
+          "assigned": null,
+          "resolve": {
+            "url": null,
+            "machine": false
+          },
+          "configured": false,
+          "urlFor": null
+        }
+      }
+    },
+    {
+      "name": "unresolved-machine-still-assigned",
+      "env": {},
+      "machines": "{\"version\":1,\"machines\":[{\"id\":\"m-ocr\",\"name\":\"QA OCR box\",\"address\":\"http://10.0.0.5\",\"unresolved\":true},{\"id\":\"m-doc\",\"name\":\"QA Docling box\",\"address\":\"http://100.64.1.2\"}],\"assignments\":{\"ocr\":{\"machine\":\"m-ocr\",\"port\":8101}}}",
+      "expected": {
+        "ocr": {
+          "assigned": "http://10.0.0.5:8101",
+          "resolve": {
+            "url": "http://10.0.0.5:8101",
+            "machine": true
+          },
+          "configured": true,
+          "urlFor": "http://10.0.0.5:8101"
+        },
+        "documents": {
+          "assigned": null,
+          "resolve": {
+            "url": null,
+            "machine": false
+          },
+          "configured": false,
+          "urlFor": null
+        }
+      }
+    },
+    {
+      "name": "nameless-machine-falls-to-env",
+      "env": {
+        "OCR_BASE_URL": "http://ocr.qa.invalid:8001"
+      },
+      "machines": "{\"version\":1,\"machines\":[{\"id\":\"m-ocr\",\"address\":\"http://10.0.0.5\"},{\"id\":\"m-doc\",\"name\":\"QA Docling box\",\"address\":\"http://100.64.1.2\"}],\"assignments\":{\"ocr\":{\"machine\":\"m-ocr\",\"port\":8101}}}",
+      "expected": {
+        "ocr": {
+          "assigned": null,
+          "resolve": {
+            "url": "http://ocr.qa.invalid:8001",
+            "machine": false
+          },
+          "configured": true,
+          "urlFor": null
+        },
+        "documents": {
+          "assigned": null,
+          "resolve": {
+            "url": null,
+            "machine": false
+          },
+          "configured": false,
+          "urlFor": null
+        }
+      }
+    },
+    {
+      "name": "unparseable-row-falls-to-env",
+      "env": {
+        "DOCLING_BASE_URL": "http://docling.qa.invalid:8002"
+      },
+      "machines": "not json",
+      "expected": {
+        "ocr": {
+          "assigned": null,
+          "resolve": {
+            "url": null,
+            "machine": false
+          },
+          "configured": false,
+          "urlFor": null
+        },
+        "documents": {
+          "assigned": null,
+          "resolve": {
+            "url": "http://docling.qa.invalid:8002",
+            "machine": false
+          },
+          "configured": true,
+          "urlFor": null
+        }
+      }
+    },
+    {
+      "name": "store-unreadable-throws",
+      "env": {
+        "OCR_BASE_URL": "http://ocr.qa.invalid:8001"
+      },
+      "machines": null,
+      "expected": {
+        "ocr": {
+          "throws": "machinesUnavailable"
+        },
+        "documents": {
+          "throws": "machinesUnavailable"
+        }
+      }
+    }
+  ]
+}

@@ -3,7 +3,8 @@
 noevia's own storage file tools, over the account's existing storage connection (any WebDAV
 server the connection points at), replacing the curated external Files box.
 
-This crate is **inert**: a leaf crate nothing depends on, no binary, no wiring. It holds:
+A leaf crate with no binary; only the front's hook uses it, behind a default-off switch (see
+"Wired" below). It holds:
 
 * the box definition `storage-files` (server `noevia`), with JSON Schemas and `manifest_line()` in
   the tool-box manifest shape:
@@ -48,9 +49,15 @@ This crate is **inert**: a leaf crate nothing depends on, no binary, no wiring. 
 
 No output or message names the connection's base URL, user name or secret.
 
-Later slices: wiring into the in-app tool dispatch behind a default-off switch (writes behind the
-approval card); the provider egress crate learning the `storage_` prefix; then MOVE/COPY in the
-owned child. CalDAV/CardDAV tools are their own item.
+Wired (noevia#2858): the front answers the six tools beside the in-app project tools
+(`bins/noevia-server/src/storage_tools_call.rs`, behind `NOEVIA_RUST_STORAGE_TOOLS=1` with
+`NOEVIA_RUST_MCP_CALLS=1`), always with the connection's Diary folder as `skip` (the call path does
+not carry the provider, so it fails closed for every provider); the definitions are pinned to core's
+listing by `bins/noevia-server/tests/fixtures/storage-tools.v1.json`. The stale-approval TODO above
+still stands (the approval card does not carry a version yet).
+
+Later slices: tool-gate's drive preference list and the route notes learning the `storage_` names;
+then MOVE/COPY in the owned child. CalDAV/CardDAV tools are their own item.
 
 Tests: `tests/tools.rs`, a fake transport serving a small synthetic tree and recording each
 request's method, path and headers.

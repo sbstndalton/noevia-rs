@@ -7,6 +7,11 @@ on:
     paths: ['crates/model-writes/**', '.github/workflows/model-writes.yml']
 permissions:
   contents: read
+# One group per pull request head and one per main run: nothing cancels or replaces a run of another
+# head (an older head's rerun cannot touch the current head's checks) and main runs never queue behind each other.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: false
 jobs:
   model-writes-recording:
     name: Model writes recorded from core reproduce

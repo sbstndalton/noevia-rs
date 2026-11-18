@@ -1,0 +1,12 @@
+{%- set effort = reasoning_effort | default('xhigh') %}
+{%- set keep = preserve_thinking | default(true) %}
+{%- for message in messages %}<|im_start|>{{ message.role }}
+{{ message.content }}<|im_end|>
+{%- endfor %}
+{%- if add_generation_prompt %}<|im_start|>assistant
+{%- if not (enable_thinking | default(true)) %}<think>
+
+</think>
+{%- else %}<think>
+{%- endif %}
+{%- endif %}

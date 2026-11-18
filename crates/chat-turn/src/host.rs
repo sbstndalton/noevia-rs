@@ -18,6 +18,10 @@ pub struct EngineRequest {
     /// The whole request's deadline (the summary's 180 s, the fallback's 300 s, the title's 8 s); a
     /// streamed round has none, only the idle limit after its first output.
     pub timeout_ms: Option<u64>,
+    /// A bound on connecting and receiving the response headers only: it ends no body already arriving, so a
+    /// streamed answer that outlasts it and keeps sending still completes. Not in chat.cjs (recorded
+    /// difference, #2982); a transport that cannot bound the headers alone may ignore it.
+    pub first_byte_ms: Option<u64>,
 }
 
 /// An engine answer: its status, headers (lower-case names) and body.

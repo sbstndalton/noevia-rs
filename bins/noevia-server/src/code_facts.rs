@@ -27,6 +27,20 @@ use engine_facts::provider;
 use js_json::{wtf16, JValue};
 use std::sync::Arc;
 
+/// The success marker header (name, value).
+pub const MARKER: (&str, &str) = ("x-noevia-native", "engine-facts");
+
+/// Adds the marker to a start's success answer when the front's own facts produced it.
+pub fn mark(mut response: axum::response::Response, native: bool) -> axum::response::Response {
+    if native {
+        response.headers_mut().insert(
+            axum::http::HeaderName::from_static(MARKER.0),
+            axum::http::HeaderValue::from_static(MARKER.1),
+        );
+    }
+    response
+}
+
 /// The switch.
 pub const SWITCH: &str = "NOEVIA_RUST_ENGINE_FACTS";
 
@@ -262,6 +276,17 @@ mod tests {
 
     fn j(text: &str) -> JValue {
         wtf16::parse(text).unwrap_or(JValue::Undefined)
+    }
+
+    #[test]
+    fn the_marker_is_added_only_for_the_front_s_own_success() {
+        use axum::response::IntoResponse;
+        let on = mark("{}".into_response(), true);
+        assert_eq!(on.headers()[MARKER.0], MARKER.1);
+        assert!(mark("{}".into_response(), false)
+            .headers()
+            .get(MARKER.0)
+            .is_none());
     }
 
     #[test]

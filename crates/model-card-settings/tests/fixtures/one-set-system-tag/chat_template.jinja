@@ -1,0 +1,9 @@
+{{ bos_token }}
+{%- if enable_thinking is defined and enable_thinking -%}<|turn>system
+<|think|><turn|>
+{%- endif -%}
+{%- for message in messages -%}<|turn>{{ message.role }}
+{{ message.content }}<turn|>
+{%- endfor -%}
+{%- if add_generation_prompt -%}<|turn>model
+{%- endif -%}

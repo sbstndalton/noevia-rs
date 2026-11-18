@@ -369,6 +369,14 @@ impl Host for Script {
 
     async fn request(&self, request: &EngineRequest) -> Result<Answer<Body>, String> {
         self.requests.lock().unwrap().push(request.clone());
+        if self.down.contains(&"engine-hang") {
+            // An engine that accepts the connection and never answers: only a deadline ends the wait.
+            assert!(
+                request.first_byte_ms.is_some(),
+                "a request with no deadline would wait forever"
+            );
+            return Err("timed out waiting for the engine".to_string());
+        }
         let mut next = self.next.lock().unwrap();
         let round = self
             .rounds
@@ -417,6 +425,13 @@ impl Host for Script {
     async fn read(&self, body: &mut Body, idle_ms: Option<u64>) -> Read {
         if *self.left.lock().unwrap() {
             return Read::Aborted;
+        }
+        if self.down.contains(&"no-first-chunk") {
+            // Headers sent, no chunk ever: only a limit on the first read ends the wait.
+            return match idle_ms {
+                Some(_) => Read::Idle,
+                None => panic!("a first read with no limit would wait forever"),
+            };
         }
         while let Some(Chunk::Tick(ms)) = body.chunks.get(body.at) {
             *self.clock.lock().unwrap() += *ms;
@@ -1162,6 +1177,13 @@ fn the_native_continuation_is_node_after_the_cut() {
         .filter(|c| c.get("handoff").get("prepared").is_object())
     {
         let name = c.get("name").as_str().unwrap().to_string();
+        let idle = c
+            .get("handoff")
+            .get("prepared")
+            .get("turn")
+            .get("streamIdleMs")
+            .as_num()
+            .unwrap_or(0.0);
         if NOT_YET.iter().any(|(n, _)| *n == name) {
             continue;
         }
@@ -1217,11 +1239,15 @@ fn the_native_continuation_is_node_after_the_cut() {
                 *r.get("stream"),
                 "{name} request {i} streamed"
             );
+            // noevia#2982: the total deadline is Node's own; the native round's first-byte bound is extra.
             assert_eq!(
                 s.timeout_ms.map_or(JValue::Null, |ms| js::n(ms as f64)),
-                *r.get("timeoutMs"),
+                r.get("timeoutMs").clone(),
                 "{name} request {i} deadline"
             );
+            if matches!(r.get("timeoutMs"), JValue::Null) {
+                assert_eq!(s.first_byte_ms, Some(idle as u64 * 2), "{name} request {i}");
+            }
         }
         let JValue::Arr(approvals) = c.get("approvals") else {
             panic!()
@@ -1793,4 +1819,47 @@ fn a_gate_naming_a_write_refuses_the_frame() {
     let mut f = frame.clone();
     js::set(&mut f, "gate", js::obj([("tool", write)]));
     assert!(Prepared::read(&f).is_err());
+}
+
+/// noevia#2982: an engine that accepts and withholds its headers, or sends them and never a first chunk,
+/// ends the turn at the first-byte limit (twice the idle limit); an engine that answers in time is unchanged (every replay above).
+#[test]
+fn an_engine_that_never_answers_ends_the_turn_at_the_deadline() {
+    let f = fixture();
+    let JValue::Arr(cases) = f.get("cases") else {
+        panic!()
+    };
+    let case = cases
+        .iter()
+        .find(|c| c.get("name").as_str() == Some("skills_read_noted"))
+        .unwrap();
+    let idle = Prepared::read(case.get("handoff").get("prepared"))
+        .unwrap_or_else(|e| panic!("{e:?}"))
+        .stream_idle_ms;
+    assert!(idle > 0.0);
+    let idle_text = "The model sent no output for";
+    for down in ["engine-hang", "no-first-chunk"] {
+        let (script, _) = replay_with(&f, case, &[down]);
+        let events = script.events.lock().unwrap();
+        let text = events.last().unwrap();
+        if down == "no-first-chunk" {
+            // The stalled stream's own failure.
+            assert!(
+                events.iter().any(|e| e.contains(idle_text)),
+                "{down}: got {text}"
+            );
+        } else {
+            // The request's deadline passing: the engine counts as unreachable and the turn ends with its error.
+            assert!(
+                events.iter().any(|e| e.contains("unreachable")),
+                "{down}: got {text}"
+            );
+        }
+        // Every request the turn made carries the first-byte bound (twice the idle limit, larger than it) and
+        // no total deadline, which would cut a long stream that keeps sending.
+        for r in script.requests.lock().unwrap().iter() {
+            assert_eq!(r.first_byte_ms, Some(idle as u64 * 2), "{down}");
+            assert_eq!(r.timeout_ms, None, "{down}");
+        }
+    }
 }

@@ -95,8 +95,8 @@ pub enum Native {
     /// Every method of /api/admin/decision-settings and /test (sbstndalton/noevia#2190):
     /// decision_settings_routes.rs.
     DecisionSettings,
-    /// POST /api/integrations/storage/{folder,test,nextcloud/start,poll,cancel}
-    /// (sbstndalton/noevia#2190): storage_integration_routes.rs.
+    /// POST /api/integrations/storage/{folder,test,space,nextcloud/start,poll,cancel}
+    /// (sbstndalton/noevia#2190, #2768): storage_integration_routes.rs.
     StorageIntegrations,
     /// POST /api/providers/test (sbstndalton/noevia#2190 round 4): provider_test_routes.rs.
     ProviderTest,
@@ -410,6 +410,7 @@ const STORAGE_FILES: &str = "/api/integrations/storage/files";
 const STORAGE_INTEGRATIONS: &[&str] = &[
     "/api/integrations/storage/folder",
     "/api/integrations/storage/test",
+    "/api/integrations/storage/space",
     "/api/integrations/storage/nextcloud/start",
     "/api/integrations/storage/nextcloud/poll",
     "/api/integrations/storage/nextcloud/cancel",

@@ -5,13 +5,11 @@ on:
   pull_request:
 permissions:
   contents: read
-# A newer push to a pull request cancels its superseded run. Push runs (main only) share one group per
-# workflow without cancelling: the running main check always finishes (and saves the cache), and a newer
-# merge replaces any main run still waiting, so main is checked at its latest head and no minutes are spent
-# on superseded merges.
+# One group per pull request head and one per main run: nothing cancels or replaces a run of another
+# head (an older head's rerun cannot touch the current head's checks) and main runs never queue behind each other.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: false
 jobs:
   # tools/ci/changed_areas.py: on a pull request that only changes leaf crates nobody depends on
   # or names (and docs), the jobs below are skipped (a skipped job satisfies a required check);
@@ -22,9 +20,26 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
     name: Required native conversation export contracts (#1315)
-    runs-on: ubuntu-latest
+    # Heavy job: runner chosen by jobs.changes (see changed-areas.yml, step Choose runners).
+    runs-on: ${{ fromJSON(needs.changes.outputs.runners || '{}')['export-native'] || 'ubuntu-latest' }}
     timeout-minutes: 40
+    # Debug, release and a second featureless target dir together outgrew the hosted runner's disk
+    # ("No space left on device" linking libnoevia_server). Line tables keep panic locations while
+    # shrinking debug artifacts, and incremental state is never reused in CI.
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
     steps:
+      - name: Free runner disk (preinstalled toolchains this job does not use)
+        if: runner.environment == 'github-hosted'
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            /usr/lib/jvm /usr/local/share/boost /usr/local/share/powershell /usr/local/share/chromium \
+            /opt/microsoft /opt/google /opt/az /usr/local/julia* \
+            /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/Ruby
+          df -h /
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Read actual merged core pin
         id: core
@@ -46,6 +61,7 @@ jobs:
           components: clippy, rustfmt
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        if: runner.environment == 'github-hosted'
         with:
           # Only main saves caches: pull-request caches are scoped to their PR and evicted main's (10 GB repo cap).
           save-if: ${{ github.event_name == 'push' }}
@@ -59,22 +75,37 @@ jobs:
           node crates/server-export/tests/route-oracle.cjs "$PWD/core" "$RUNNER_TEMP/node-export-route.json"
           cmp "$RUNNER_TEMP/node-export-route.json" crates/server-export/tests/fixtures/node-export-route.v1.json
       - name: Node-differential export, tenant isolation and read bounds
-        run: NOEVIA_EXPORT_ROUTE_FIXTURE="$RUNNER_TEMP/node-export-route.json" cargo test --locked -p server-export
+        run: |
+          NOEVIA_EXPORT_ROUTE_FIXTURE="$RUNNER_TEMP/node-export-route.json" cargo test --locked -p server-export
+          df -h /
       - name: "Peak memory of the largest admitted export (#1824: VmHWM < 150 MiB)"
-        run: cargo test --locked --release -p server-export --test peak_memory -- --nocapture
+        # The release tree serves only this test: drop it before the feature builds below.
+        run: |
+          set -euo pipefail
+          cargo test --locked --release -p server-export --test peak_memory -- --nocapture
+          df -h /
+          rm -rf target/release
+          df -h /
       - name: Real HTTP gate, audit, headers, 413 and switch through the front
         run: |
           set -euo pipefail
           cargo test --locked -p noevia-server --features rust-export,rust-free-chats
           cargo test --locked -p noevia-server --features rust-export,rust-free-chats,rust-project-chats,rust-stats,rust-routing-default
+          df -h /
       - name: Compiled capability and startup refusals
+        # The featureless binary builds in the shared target dir (a second target dir rebuilt every
+        # dependency) and is copied out; the featured build below replaces target/debug/noevia-server.
         run: |
           set -euo pipefail
-          cargo build --locked --target-dir target/export-featureless -p noevia-server --no-default-features
-          if target/export-featureless/debug/noevia-server --features | grep -qx rust-export; then exit 1; fi
-          if NOEVIA_LEGACY_UPSTREAM=http://127.0.0.1:9 UI_DATA_DIR=/tmp target/export-featureless/debug/noevia-server > "$RUNNER_TEMP/export-featureless.log" 2>&1; then exit 1; fi
+          cargo build --locked -p noevia-server --no-default-features
+          df -h /
+          cp target/debug/noevia-server "$RUNNER_TEMP/noevia-server-featureless"
+          if "$RUNNER_TEMP/noevia-server-featureless" --features | grep -qx rust-export; then exit 1; fi
+          if NOEVIA_LEGACY_UPSTREAM=http://127.0.0.1:9 UI_DATA_DIR=/tmp "$RUNNER_TEMP/noevia-server-featureless" > "$RUNNER_TEMP/export-featureless.log" 2>&1; then exit 1; fi
           grep -q 'needs compiled rust-export' "$RUNNER_TEMP/export-featureless.log"
+          rm -f "$RUNNER_TEMP/noevia-server-featureless"
           cargo build --locked -p replay -p noevia-server --features noevia-server/rust-export,noevia-server/rust-free-chats,noevia-server/rust-project-chats
+          df -h /
           target/debug/noevia-server --features | grep -qx rust-export
       - run: npm ci --no-fund --no-audit
         working-directory: core/server

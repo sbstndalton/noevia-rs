@@ -24,11 +24,13 @@
 pub mod config;
 pub mod migration;
 pub mod routes;
+pub mod state;
 pub mod target;
 
 pub use config::{Config, Seeded, Source, State};
 pub use migration::{Coverage, Migration, Pacing};
 pub use routes::{Answer, Embedding, HttpReply, ServeError, User};
+pub use state::{EmbedConfigHandle, EmbedConfigState};
 pub use target::Target;
 
 use js_json::{wtf16, JValue};

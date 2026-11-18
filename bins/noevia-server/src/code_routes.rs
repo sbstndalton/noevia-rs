@@ -791,6 +791,7 @@ async fn resolve(
     user: String,
     project: String,
     record: JValue,
+    native: Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<Resolved, Fail> {
     use crate::code_facts::{self, Mode};
     let down = || fail(503, UNAVAILABLE);
@@ -810,6 +811,11 @@ async fn resolve(
     if facts.get("machine").as_bool() == Some(true) {
         return Err(fail(409, ON_A_MACHINE));
     }
+    // Only the front's own answer, used for a start that goes on (code_facts.rs marker).
+    native.store(
+        app.config.code.facts.mode == Mode::Rust,
+        std::sync::atomic::Ordering::Relaxed,
+    );
     let e = facts.get("engine");
     let text = |v: &JValue| v.as_str().filter(|s| !s.is_empty()).map(str::to_string);
     let engine = Engine {
@@ -851,8 +857,10 @@ async fn start(
     project_id: String,
     record: JValue,
     body: JValue,
-) -> Option<Result<JValue, Fail>> {
+) -> Option<(Result<JValue, Fail>, bool)> {
     let (app, rt) = (Arc::clone(app), tokio::runtime::Handle::current());
+    let native = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = Arc::clone(&native);
     tokio::task::spawn_blocking(move || {
         let project = Project {
             id: &project_id,
@@ -864,12 +872,14 @@ async fn start(
                 user.clone(),
                 project_id.clone(),
                 record.clone(),
+                Arc::clone(&flag),
             ))
         };
         service.start(&dir, Some(&user), &project, &resolve, &body)
     })
     .await
     .ok()
+    .map(|r| (r, native.load(std::sync::atomic::Ordering::Relaxed)))
 }
 
 /// One Code action, after the session gate.
@@ -934,8 +944,10 @@ pub async fn serve(
                 Err(r) => return *r,
             };
             match start(app, service, dir, user, project_id, record, body).await {
-                Some(Ok(v)) => answer(StatusCode::ACCEPTED, &v),
-                Some(Err(e)) => refused(&e),
+                Some((Ok(v), native)) => {
+                    crate::code_facts::mark(answer(StatusCode::ACCEPTED, &v), native)
+                }
+                Some((Err(e), _)) => refused(&e),
                 None => Rejection::Unavailable.into_response(),
             }
         }
@@ -1077,11 +1089,14 @@ pub async fn cowork(
     let start_body = cowork_body(&body);
     Some(
         match start(app, service(app), dir, user, project_id, record, start_body).await {
-            Some(Ok(task)) => answer(
-                StatusCode::ACCEPTED,
-                &JValue::obj([("mode", JValue::Str("cowork".into())), ("task", task)]),
+            Some((Ok(task), native)) => crate::code_facts::mark(
+                answer(
+                    StatusCode::ACCEPTED,
+                    &JValue::obj([("mode", JValue::Str("cowork".into())), ("task", task)]),
+                ),
+                native,
             ),
-            Some(Err(e)) => cowork_refused(&e),
+            Some((Err(e), _)) => cowork_refused(&e),
             None => failed(),
         },
     )

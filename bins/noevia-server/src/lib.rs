@@ -43,15 +43,18 @@ pub mod connector_routes;
 // Track R5: the chat's get_current_time in the front (NOEVIA_RUST_CURRENT_TIME).
 pub mod current_time_tool;
 pub mod decision_settings_routes;
+pub mod decision_state;
 pub mod delete_model;
 pub mod diary_backup;
 pub mod diary_routes;
+pub mod document_workers;
 pub mod edit_target_native;
 pub mod embedding_admin_routes;
 pub mod embedding_background;
 pub mod export_routes;
 pub mod extraction;
 pub mod feature_context;
+pub mod framing_settings_routes;
 pub mod gdrive;
 pub mod gdrive_tools;
 pub mod health;
@@ -90,6 +93,7 @@ pub mod mcp_routes;
 #[cfg(feature = "rust-storage-reads")]
 pub mod mcp_tools;
 pub mod model_assignments;
+pub mod model_decider;
 pub mod model_downloads_read;
 pub mod model_kind;
 pub mod model_maint;
@@ -158,6 +162,9 @@ pub mod storage_integration_routes;
 pub mod storage_metadata_worker;
 #[cfg(feature = "rust-storage-reads")]
 pub mod storage_read_routes;
+// noevia#2858: the in-app storage file tools in the front (NOEVIA_RUST_STORAGE_TOOLS).
+#[cfg(feature = "rust-storage-browse")]
+pub mod storage_tools_call;
 pub mod task_routes;
 #[cfg(feature = "rust-storage-reads")]
 pub mod text_write_op;
@@ -1163,6 +1170,14 @@ async fn handle(
         if let Some(kind) = fallback {
             return residual_fallback::serve(&app, req, p.to_string(), kind).await;
         }
+    }
+    // Chat framing settings (core routes/chat-framing.cjs): with NOEVIA_RUST_FRAMING_SETTINGS=1 the
+    // front answers the exact path, every method (framing_settings_routes.rs); unset, Node's.
+    if native.is_none()
+        && app.config.framing_settings
+        && whatwg.as_deref() == Some(framing_settings_routes::PATH)
+    {
+        return framing_settings_routes::serve(&app, req).await;
     }
     // Track R11: with NOEVIA_RUST_EMBEDDING_ADMIN=rust the front answers /api/embedding, every
     // method (embedding_admin_routes.rs); unset, the path stays Node's, as the routes file says.

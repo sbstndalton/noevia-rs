@@ -213,6 +213,8 @@ impl<'a, H: Host, R: Rows> ProviderHost<'a, H, R> {
             // The executor's own deadline for this call site (the title's 8 s included); the plan's is the
             // same for the round, the fallback and the summary.
             timeout_ms: request.timeout_ms,
+            // A provider row has no first-byte bound (chat.cjs gives it no idle limit either).
+            first_byte_ms: None,
         }))
     }
 }
