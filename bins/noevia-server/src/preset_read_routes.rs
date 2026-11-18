@@ -3,8 +3,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use axum::{body::Body, http::StatusCode, response::Response};
-use tokio::sync::Semaphore;
 use js_json::JValue;
+use tokio::sync::Semaphore;
 
 use crate::model_sizing::{read_presets, Presets};
 use crate::{reply, App};
