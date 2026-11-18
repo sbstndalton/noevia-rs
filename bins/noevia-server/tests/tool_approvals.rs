@@ -1003,7 +1003,8 @@ async fn native_revocation_refuses_nodes_grant_and_redeem_so_no_write_follows_a_
         assert_ne!(answer["granted"], json!(true), "{answer}");
         assert_ne!(answer["redeemed"], json!(true), "{answer}");
     }
-    // Revocation completes without Node, and a write-path check after it is still refused.
+    // Node's standalone revoke is not a delete: it still waits for Node's acknowledgement (review of
+    // 8d74247b), and a write-path check after it is still refused.
     let (status, answer) = f
         .op("approvals/revoke", json!({"user":f.user,"chat":"qa-one"}))
         .await;
@@ -1013,7 +1014,50 @@ async fn native_revocation_refuses_nodes_grant_and_redeem_so_no_write_follows_a_
         "{answer}"
     );
     assert!(!f.granted("qa-one", "space:free", &b).await);
-    assert_eq!(f.node.calls.load(SeqCst), 0, "Node was never consulted");
+    assert_eq!(f.node.calls.load(SeqCst), 1, "the standalone revoke asked Node");
+}
+
+/// Review of 8d74247b: with the switch set only a delete's fence completes without Node. A chat move
+/// (public or Node's store) and a standalone revoke still answer "pending" while Node refuses.
+#[tokio::test]
+async fn native_switch_owns_only_delete_fences() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let f = front_native().await;
+    f.node.refuse.store(true, SeqCst);
+    assert_eq!(
+        f.public("POST", "/api/chats/qa-one/move", r#"{"projectId":"qa-p"}"#)
+            .await,
+        503,
+        "public move"
+    );
+    let moved = f
+        .op(
+            "chat/move",
+            json!({"user":f.user,"chat":"qa-one","projectId":"qa-p"}),
+        )
+        .await;
+    assert_eq!(moved.0, 503, "store move {}", moved.1);
+    let revoked = f
+        .op("approvals/revoke", json!({"user":f.user,"chat":"qa-one"}))
+        .await;
+    assert_eq!(revoked.0, 503, "standalone revoke {}", revoked.1);
+    let asked = f.node.calls.load(SeqCst);
+    assert!(asked >= 3, "each non-delete fence asked Node ({asked})");
+    // Deletes complete from the registry alone; Node is not asked again.
+    assert_eq!(f.public("DELETE", "/api/freechats/qa-two", "").await, 200);
+    let deleted = f
+        .op(
+            "chat/delete",
+            json!({"user":f.user,"chat":"qa-one","kind":"free"}),
+        )
+        .await;
+    assert_ne!(deleted.0, 503, "store delete {}", deleted.1);
+    assert_ne!(
+        f.public("DELETE", "/api/projects/qa-p", "{}").await,
+        503,
+        "project delete"
+    );
+    assert_eq!(f.node.calls.load(SeqCst), asked, "no delete asked Node");
 }
 
 #[tokio::test]

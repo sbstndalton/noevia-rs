@@ -167,12 +167,31 @@ impl crate::App {
         Ok(())
     }
 
+    /// A chat's grant revoked for anything but its deletion (a move, Node's standalone revoke):
+    /// Node always acknowledges, also with NOEVIA_RUST_APPROVAL_REVOKE set.
     pub async fn revoke_approvals(&self, user: &str, chat: &str) -> Result<bool, Pending> {
+        self.revoke_chat_approvals(user, chat, false).await
+    }
+    /// A chat's grant revoked because the chat is deleted: the only chat fence the native switch owns.
+    pub async fn revoke_deleted_chat_approvals(
+        &self,
+        user: &str,
+        chat: &str,
+    ) -> Result<bool, Pending> {
+        self.revoke_chat_approvals(user, chat, true).await
+    }
+    async fn revoke_chat_approvals(
+        &self,
+        user: &str,
+        chat: &str,
+        delete: bool,
+    ) -> Result<bool, Pending> {
         let revoked = self.approvals.revoke(user, chat);
-        self.target_approval_fence(user, Some(chat), true).await?;
+        self.target_approval_fence(user, Some(chat), delete).await?;
         self.drain_approval_invalidations();
         Ok(revoked)
     }
+    /// Only a project delete revokes a whole project, so its fence is a delete fence.
     pub async fn revoke_project_approvals(
         &self,
         user: &str,

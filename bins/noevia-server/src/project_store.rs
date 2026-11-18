@@ -1095,6 +1095,8 @@ async fn revoking_chat_change(
     {
         return next.run(request).await;
     }
+    // Only the delete's fence may complete natively; a move keeps Node's acknowledgement.
+    let delete = path == "/v1/chat/delete";
     let (parts, body) = request.into_parts();
     let Ok(bytes) = axum::body::to_bytes(body, BODY_LIMIT).await else {
         return error(StatusCode::PAYLOAD_TOO_LARGE, "Request exceeds size limit");
@@ -1106,8 +1108,18 @@ async fn revoking_chat_change(
         ))
     });
     // Each revoke completes only once its chat is drained (re-review 689d17a P1-1).
+    let revoke = |user: String, chat: String| {
+        let app = Arc::clone(&app);
+        async move {
+            if delete {
+                app.revoke_deleted_chat_approvals(&user, &chat).await
+            } else {
+                app.revoke_approvals(&user, &chat).await
+            }
+        }
+    };
     if let Some((user, chat)) = &target {
-        if app.revoke_approvals(user, chat).await.is_err() {
+        if revoke(user.clone(), chat.clone()).await.is_err() {
             return error(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "Approval revocation pending; retry",
@@ -1118,7 +1130,7 @@ async fn revoking_chat_change(
         .run(axum::http::Request::from_parts(parts, Body::from(bytes)))
         .await;
     if let Some((user, chat)) = &target {
-        if app.revoke_approvals(user, chat).await.is_err() {
+        if revoke(user.clone(), chat.clone()).await.is_err() {
             return error(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "Approval revocation pending; retry",

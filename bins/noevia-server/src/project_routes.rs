@@ -812,18 +812,25 @@ pub async fn serve(
     // Re-review 1ed3a14: before the change as well as after, whatever its outcome, so every grant
     // redeem orders strictly before or after it at the registry's lock.
     // Completion requires Node to acknowledge its executor epoch advance before the mutation.
+    // Only a delete's fence may complete natively (NOEVIA_RUST_APPROVAL_REVOKE); a move keeps Node's ack.
     let revoke_grant = match &route {
         Route::MoveChat { chat }
         | Route::DeleteFreeChat { chat }
         | Route::DeleteChat { chat, .. } => {
-            if app.revoke_approvals(&user, chat).await.is_err() {
+            let delete = !matches!(route, Route::MoveChat { .. });
+            let revoked = if delete {
+                app.revoke_deleted_chat_approvals(&user, chat).await
+            } else {
+                app.revoke_approvals(&user, chat).await
+            };
+            if revoked.is_err() {
                 return reply::error(
                     StatusCode::SERVICE_UNAVAILABLE,
                     "Approval revocation pending; retry",
                     true,
                 );
             }
-            Some((Arc::clone(app), user.clone(), Some(chat.clone()), None))
+            Some((Arc::clone(app), user.clone(), Some((chat.clone(), delete)), None))
         }
         Route::DeleteProject { project } => {
             if app.revoke_project_approvals(&user, project).await.is_err() {
@@ -1077,7 +1084,13 @@ pub async fn serve(
     })
     .await;
     let revocation = match revoke_grant {
-        Some((app, user, Some(chat), _)) => app.revoke_approvals(&user, &chat).await.map(|_| ()),
+        Some((app, user, Some((chat, true)), _)) => app
+            .revoke_deleted_chat_approvals(&user, &chat)
+            .await
+            .map(|_| ()),
+        Some((app, user, Some((chat, false)), _)) => {
+            app.revoke_approvals(&user, &chat).await.map(|_| ())
+        }
         Some((app, user, None, Some(project))) => app
             .revoke_project_approvals(&user, &project)
             .await

@@ -1550,6 +1550,101 @@ mod tests {
         }
     }
 
+    /// Review of 8d74247b: a project delete goes through `revoke_project`, not per-chat revokes. Core
+    /// records a project delete as its chats' revokes (`project-delete-chats`); the project primitive
+    /// must end exactly those grants, only the owner's, once.
+    #[tokio::test]
+    async fn revoke_project_matches_the_recorded_project_delete_case() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../contracts/http/approval-revoke.v1.json"
+        ))
+        .unwrap();
+        let case = fixture
+            .get("cases")
+            .and_then(Value::as_array)
+            .unwrap()
+            .iter()
+            .find(|c| c.get("name").and_then(Value::as_str) == Some("project-delete-chats"))
+            .unwrap();
+        let ids = |v: &Value| -> Vec<String> {
+            v.as_array()
+                .unwrap()
+                .iter()
+                .map(|p| p.get(1).and_then(Value::as_str).unwrap().to_owned())
+                .collect()
+        };
+        let all = ids(&case["grants"]);
+        let held = ids(&case["revoke"]);
+        let (dir, live) = store();
+        for user in [OWNER, OTHER] {
+            let u = server_projects::store::user_dir(dir.path(), user).unwrap();
+            let in_project: Vec<String> = held
+                .iter()
+                .map(|c| format!(r#"{{"id":"{c}","title":"Synthetic"}}"#))
+                .collect();
+            let free: Vec<String> = all
+                .iter()
+                .filter(|c| !held.contains(c))
+                .map(|c| format!(r#"{{"id":"{c}","title":"Synthetic"}}"#))
+                .collect();
+            std::fs::write(
+                u.join(server_projects::store::PROJECTS_FILE),
+                format!(
+                    r#"{{"projects":[{{"id":"qa-p","chats":[{}]}}]}}"#,
+                    in_project.join(",")
+                ),
+            )
+            .unwrap();
+            std::fs::write(
+                u.join(server_projects::chats::FREE_CHATS_FILE),
+                format!("[{}]", free.join(",")),
+            )
+            .unwrap();
+        }
+        let r = Registry::new(Some(live));
+        let mut grants = Vec::new();
+        for (i, user) in [OWNER, OTHER].into_iter().enumerate() {
+            for (j, chat) in all.iter().enumerate() {
+                let (holder, scope) = if held.contains(chat) {
+                    (json!({"kind":"project","id":"qa-p"}), "project:qa-p")
+                } else {
+                    (json!({"kind":"free"}), "space:free")
+                };
+                let b = binding(user, chat, scope, holder, "0");
+                let id = format!("q{i}-{j}");
+                r.open(write_q(&id, user, Some(chat), Some(scope), Some(b.clone())))
+                    .unwrap();
+                let live = r.grant_context(user, &id);
+                r.decide(user, &id, "approve_all", false, live.as_ref())
+                    .unwrap();
+                assert_eq!(r.wait(user, &id).await, Ok(Outcome::Approve), "{chat}");
+                assert!(r.granted(user, chat, scope, Some(&b)), "{chat} granted");
+                grants.push((user, chat.clone(), scope, b));
+            }
+        }
+        assert_eq!(r.revoke_project(OWNER, "qa-p"), held.len());
+        let want: Vec<bool> = case["after"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_bool().unwrap())
+            .collect();
+        let owner: Vec<bool> = grants
+            .iter()
+            .filter(|g| g.0 == OWNER)
+            .map(|(u, c, s, b)| r.granted(u, c, s, Some(b)))
+            .collect();
+        assert_eq!(owner, want, "surviving grants match core's project delete");
+        assert!(
+            grants
+                .iter()
+                .filter(|g| g.0 == OTHER)
+                .all(|(u, c, s, b)| r.granted(u, c, s, Some(b))),
+            "another account's grants survive"
+        );
+        assert_eq!(r.revoke_project(OWNER, "qa-p"), 0, "a second delete revokes nothing");
+    }
+
     #[tokio::test]
     async fn approve_all_without_chat_scope_or_binding_approves_once() {
         let (_d, live) = store();

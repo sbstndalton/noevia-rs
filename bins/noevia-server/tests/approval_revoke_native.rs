@@ -35,6 +35,10 @@ async fn approval_revoke_unset_needs_node() {
     let a = app(None).await;
     assert!(a.revoke_approvals("qa-owner", "qa-c1").await.is_err());
     assert!(a
+        .revoke_deleted_chat_approvals("qa-owner", "qa-c1")
+        .await
+        .is_err());
+    assert!(a
         .revoke_project_approvals("qa-owner", "qa-p")
         .await
         .is_err());
@@ -46,7 +50,9 @@ async fn approval_revoke_native_completes_without_node() {
         let a = app(Some(v)).await;
         // Nothing to revoke (the recorded case): not an error, and false / zero.
         assert_eq!(
-            a.revoke_approvals("qa-owner", "qa-c1").await.ok(),
+            a.revoke_deleted_chat_approvals("qa-owner", "qa-c1")
+                .await
+                .ok(),
             Some(false)
         );
         assert_eq!(
@@ -55,14 +61,21 @@ async fn approval_revoke_native_completes_without_node() {
         );
         // A foreign account's id never errors either.
         assert_eq!(
-            a.revoke_approvals("qa-other", "qa-c1").await.ok(),
+            a.revoke_deleted_chat_approvals("qa-other", "qa-c1")
+                .await
+                .ok(),
             Some(false)
         );
+        // A move or standalone revoke is not a delete: it still needs Node (review of 8d74247b).
+        assert!(a.revoke_approvals("qa-owner", "qa-c1").await.is_err());
     }
 }
 
 #[tokio::test]
 async fn approval_revoke_other_values_keep_node() {
     let a = app(Some("0")).await;
-    assert!(a.revoke_approvals("qa-owner", "qa-c1").await.is_err());
+    assert!(a
+        .revoke_deleted_chat_approvals("qa-owner", "qa-c1")
+        .await
+        .is_err());
 }
