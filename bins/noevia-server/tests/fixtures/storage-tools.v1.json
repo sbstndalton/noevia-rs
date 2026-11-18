@@ -1,0 +1,160 @@
+{
+  "_note": "noevia#2858: the in-app storage file tools as core's in-app server lists them (catalogueOf) and the storage-files box line, pinned to noevia-rs crates/storage-tools (TOOLS, manifest_line). The same file is in noevia-rs bins/noevia-server/tests/fixtures/ and noevia-core tests/fixtures/; change both together.",
+  "tools": [
+    {
+      "name": "storage_list_folder",
+      "description": "List a folder in the person's connected storage. Paths are relative to the storage root.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Folder path; empty or omitted for the storage root."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "storage_read_file",
+      "description": "Read a text file from the person's connected storage. Paths are relative to the storage root.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "File path, e.g. \"Notes/plan.md\"."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "storage_find_files",
+      "description": "Find files in the person's connected storage by name and/or extension, searching subfolders. Paths are relative to the storage root.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Part of the file name."
+          },
+          "extension": {
+            "type": "string",
+            "description": "File extension, e.g. \"md\"."
+          },
+          "folder": {
+            "type": "string",
+            "description": "Folder to search from; empty or omitted for the storage root."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "storage_write_file",
+      "description": "Create or replace a text file in the person's connected storage. Changes their storage; needs their approval. Paths are relative to the storage root.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "File path, e.g. \"Notes/plan.md\"."
+          },
+          "content": {
+            "type": "string",
+            "description": "The whole file text."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "create",
+              "replace"
+            ],
+            "description": "create: a new file only; replace: an existing file."
+          }
+        },
+        "required": [
+          "path",
+          "content",
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "storage_create_folder",
+      "description": "Create a folder in the person's connected storage. Changes their storage; needs their approval. Paths are relative to the storage root.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Folder path, e.g. \"Notes/2026\"."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "storage_delete_file",
+      "description": "Delete a file (not a folder) from the person's connected storage. Changes their storage; needs their approval. Paths are relative to the storage root.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "File path, e.g. \"Notes/old.md\"."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    }
+  ],
+  "box": {
+    "id": "storage-files",
+    "server": "noevia",
+    "label": "Storage files",
+    "description": "List, read, find, write and delete files in your connected storage.",
+    "tools": [
+      "storage_list_folder",
+      "storage_read_file",
+      "storage_find_files",
+      "storage_write_file",
+      "storage_create_folder",
+      "storage_delete_file"
+    ],
+    "reads": [
+      "storage_list_folder",
+      "storage_read_file",
+      "storage_find_files"
+    ]
+  }
+}

@@ -51,6 +51,7 @@ impl<H: Host> Turn<'_, H> {
         body: &JValue,
         stream: bool,
         timeout_ms: Option<u64>,
+        first_byte_ms: Option<u64>,
     ) -> Result<crate::host::Answer<H::Body>, String> {
         self.host
             .request(&engine_request(
@@ -59,8 +60,19 @@ impl<H: Host> Turn<'_, H> {
                 body,
                 stream,
                 timeout_ms,
+                first_byte_ms,
             ))
             .await
+    }
+
+    /// The first-byte limit of a round (#2982): twice the stream's idle limit, its own and larger because a
+    /// long prefill may send nothing for a while (#1585). It bounds the connect and the response headers and
+    /// the wait for a stream's first chunk, nothing after. Not in chat.cjs, whose idle clock starts only after
+    /// the first output: a recorded difference. None: no limit.
+    // u64 from f64: a duration in milliseconds.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    pub(crate) fn first_byte_ms(&self) -> Option<u64> {
+        (self.p.stream_idle_ms > 0.0).then_some((self.p.stream_idle_ms * 2.0) as u64)
     }
 
     /// `requestWithEffort`: the request, one retry when a 4xx refuses the effort or the budget, and the
@@ -72,6 +84,7 @@ impl<H: Host> Turn<'_, H> {
         cap: Option<u64>,
         report: bool,
         timeout_ms: Option<u64>,
+        first_byte_ms: Option<u64>,
     ) -> Result<Answer<H::Body>, String> {
         let model = self.p.model.as_str();
         let provider = &self.p.provider;
@@ -85,7 +98,9 @@ impl<H: Host> Turn<'_, H> {
             effort::build(body, provider, model, effort, cap, &rejected)
         };
         let stream = built.request.get("stream") == &JValue::Bool(true);
-        let mut answer = self.send(&built.request, stream, timeout_ms).await?;
+        let mut answer = self
+            .send(&built.request, stream, timeout_ms, first_byte_ms)
+            .await?;
         if (400..500).contains(&answer.status) {
             let (text, _) = self.host.text(answer.body, PROVIDER_ERROR_BODY_CAP).await;
             let warning = match self.process.rejected.lock() {
@@ -114,7 +129,9 @@ impl<H: Host> Turn<'_, H> {
             if report {
                 self.host.emit(&event("warning", vec![("text", js::s(w))]));
             }
-            answer = self.send(&built.request, stream, timeout_ms).await?;
+            answer = self
+                .send(&built.request, stream, timeout_ms, first_byte_ms)
+                .await?;
         }
         if report {
             self.host.emit(&effort::meta_event(&built, effort));
@@ -195,6 +212,7 @@ impl<H: Host> Turn<'_, H> {
             .filter(|_| !built.answer_directly)
             .map(Cap::new);
         let mut lines = Lines::new();
+        let first = self.first_byte_ms();
         let mut started = false;
         let mut current = Some(body);
         loop {
@@ -210,12 +228,18 @@ impl<H: Host> Turn<'_, H> {
                     if started {
                         idle.map(|i| i as u64)
                     } else {
-                        None
+                        first
                     },
                 )
                 .await;
             let (chunk, step) = match read {
                 Read::Aborted => return StreamEnd::Left,
+                Read::Idle if !started => {
+                    return StreamEnd::Failed(format!(
+                        "The model sent no output for {} s, so the reply was ended. No tool ran for this step. Try again, or choose another model.",
+                        seconds_one_decimal(self.p.stream_idle_ms * 2.0)
+                    ))
+                }
                 Read::Idle => {
                     return StreamEnd::Failed(format!(
                         "The model sent no output for {} s after it started, so the reply was ended. No tool ran for this step. Try again, or choose another model.",
@@ -271,7 +295,7 @@ impl<H: Host> Turn<'_, H> {
             }
             started = false;
             let forced = effort::forced_answer_body(&built.request, &self.p.provider);
-            match self.send(&forced, true, None).await {
+            match self.send(&forced, true, None, self.first_byte_ms()).await {
                 Ok(a) if (200..300).contains(&a.status) => current = Some(a.body),
                 Ok(a) => {
                     return StreamEnd::Failed(provider_error(
@@ -344,7 +368,7 @@ impl<H: Host> Turn<'_, H> {
         let shown = self.exchange.shown_text;
         let error = |text: String| event("error", vec![("text", js::s(text))]);
         let answer = match self
-            .request(&request, &p.effort, cap, true, Some(300_000))
+            .request(&request, &p.effort, cap, true, Some(300_000), None)
             .await
         {
             Ok(a) => a,

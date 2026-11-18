@@ -20,7 +20,10 @@
 //! the setup again on its next request; core's gate still does while it runs); the other accounts
 //! are looked at at most once a minute each, not on every request. Column values are read as core
 //! reads them (`!!diary_enabled`, `role === 'admin'`, a row of any kind but the string `local` is
-//! configured). The password is never logged; a failure is reported once a minute without detail.
+//! configured). Success marker (for the flip kit): when this gate itself saved the row, exactly one
+//! info line `[storage] native_success=legacy_webdav` is printed (no account, path or secret); it is
+//! not printed when the switch is off, when the account needs no setup, when the row was already
+//! configured (including by Node's gate first) or when the save failed. The password is never logged; a failure is reported once a minute without detail.
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -31,6 +34,8 @@ use crate::storage_integration_routes::{write_row, Row, When};
 use crate::App;
 
 pub const SWITCH: &str = "NOEVIA_RUST_LEGACY_WEBDAV";
+/// The success marker line (stable key, nothing else).
+pub const SUCCESS_LINE: &str = "[storage] native_success=legacy_webdav";
 const AGAIN_AFTER: Duration = Duration::from_secs(60);
 
 /// Whether the switch is on (`1`) and the deployment keeps its corpus on WebDAV, read once.
@@ -140,6 +145,11 @@ pub fn verdict(admin: bool, diary: bool, migration: bool, local: Option<bool>) -
     }
 }
 
+/// The marker line, only when this gate wrote the row (not when it was already configured).
+fn success_line(saved: bool) -> Option<&'static str> {
+    saved.then_some(SUCCESS_LINE)
+}
+
 fn warn() {
     static LAST: Mutex<Option<Instant>> = Mutex::new(None);
     if let Ok(mut last) = LAST.lock() {
@@ -201,7 +211,12 @@ pub fn nudge(app: &App, user: &str) {
             };
             match write_row(app, &keys, user, &row, When::Local) {
                 // Saved now, or another writer configured it first.
-                Ok(_) => settle(user),
+                Ok(saved) => {
+                    settle(user);
+                    if let Some(line) = success_line(saved) {
+                        println!("{line}");
+                    }
+                }
                 Err(_) => warn(),
             }
         }
@@ -267,6 +282,15 @@ mod tests {
                 "{role:?} {diary:?} {kind:?} {migration}"
             );
         }
+    }
+
+    #[test]
+    fn the_marker_is_printed_only_when_this_gate_saved_the_row() {
+        assert_eq!(
+            success_line(true),
+            Some("[storage] native_success=legacy_webdav")
+        );
+        assert_eq!(success_line(false), None);
     }
 
     #[test]

@@ -93,14 +93,14 @@ pub fn read_state(file: &Path) -> Result<Option<State>, String> {
     parsed_state(file, &bytes)
 }
 
-fn damaged_message(file: &Path, why: &str) -> String {
+pub(crate) fn damaged_message(file: &Path, why: &str) -> String {
     format!(
         "The saved embedding configuration {} cannot be read ({why}). Fix or delete it.",
         file.display()
     )
 }
 
-fn parsed_state(file: &Path, bytes: &[u8]) -> Result<Option<State>, String> {
+pub(crate) fn parsed_state(file: &Path, bytes: &[u8]) -> Result<Option<State>, String> {
     let parsed = parse_state(&String::from_utf8_lossy(bytes));
     parsed.map(Some).map_err(|why| damaged_message(file, &why))
 }

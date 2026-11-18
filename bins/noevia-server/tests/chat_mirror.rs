@@ -313,10 +313,12 @@ async fn a_failed_pass_keeps_its_chats_and_is_retried_on_the_backoff() {
 async fn an_unreachable_node_is_a_failed_pass_never_a_success() {
     let root = data_dir();
     let store_addr = store(root.path()).await;
-    // A bridge to a port nothing listens on.
-    let dead = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = dead.local_addr().unwrap();
-    drop(dead);
+    // A bridge to a port nothing listens on. The port stays reserved by a bound socket that is
+    // not listening (connections are refused): releasing it would let a parallel test's stub bind
+    // the same port and receive this test's deliveries (#2985).
+    let reserved = tokio::net::TcpSocket::new_v4().unwrap();
+    reserved.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let addr = reserved.local_addr().unwrap();
     let stub = Node {
         addr,
         calls: Arc::default(),
@@ -333,9 +335,10 @@ async fn an_unreachable_node_is_a_failed_pass_never_a_success() {
     )
     .await;
     mirror.touch(USER);
+    // A quiet window for refused passes; its length only bounds how many fail, never the outcome.
     tokio::time::sleep(Duration::from_millis(500)).await;
     // Now Node comes up on the same address: the retained dirty chat is delivered.
-    let listener = TcpListener::bind(addr).await.unwrap();
+    let listener = reserved.listen(1024).unwrap();
     let calls: Calls = Arc::default();
     let c = calls.clone();
     let app = Router::new().fallback(any(move |uri: Uri, body: Bytes| {

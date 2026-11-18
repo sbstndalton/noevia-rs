@@ -1,0 +1,136 @@
+{
+ "coreSha": "0e995b568fd43427eafc3c91734fdbd1e723b5db",
+ "sha256": {
+  "server/rust-auto-roles.cjs": "8986a07a20e98de137f2494b2443014466f0a233fce93a4b72921f03fc509909",
+  "server/published-snapshot.cjs": "ad85411bf30e15225842f2da2289ea78bfbf08500c751338eeaa03a8ccfbec71"
+ },
+ "node": "v22.23.3",
+ "snapshotFile": "auto-roles-snapshot.json",
+ "kind": "auto-roles",
+ "intervals": [
+  15000,
+  15000,
+  4000,
+  15000,
+  15000,
+  1000,
+  300000,
+  15000,
+  4000,
+  4000,
+  4000,
+  15000,
+  4000,
+  15000,
+  15000,
+  15000,
+  4000,
+  4000,
+  4000,
+  15000,
+  4000,
+  15000
+ ],
+ "cases": [
+  {
+   "name": "core test: names and missingFile only, malformed rows dropped",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":[{\"name\":\"a\",\"missingFile\":false},{\"name\":\"b\",\"missingFile\":false},{\"name\":\"gone\",\"missingFile\":true}],\"machineRoles\":[],\"machineModels\":[]}"
+  },
+  {
+   "name": "core test: engine unreadable is null",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":null,\"machineRoles\":[],\"machineModels\":[]}"
+  },
+  {
+   "name": "core test: machine model the catalogue lists is left out (#1855)",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":[{\"name\":\"also-here\",\"missingFile\":false},{\"name\":\"ghost\",\"missingFile\":true}],\"machineRoles\":[\"fast\",\"vision\",\"code\"],\"machineModels\":[{\"model\":\"remote-only\",\"machine\":{\"id\":\"m1\",\"name\":\"Box\"},\"roles\":[\"fast\"]}]}"
+  },
+  {
+   "name": "core test: no catalogue filters nothing",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":null,\"machineRoles\":[\"fast\"],\"machineModels\":[{\"model\":\"remote-only\",\"machine\":{\"id\":\"m1\",\"name\":\"Box\"},\"roles\":[\"fast\"]},{\"model\":\"also-here\",\"machine\":{\"id\":\"m2\",\"name\":\"Other\"},\"roles\":[\"vision\"]}]}"
+  },
+  {
+   "name": "core test: machines that cannot be read are none",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":[{\"name\":\"a\",\"missingFile\":false}],\"machineRoles\":[],\"machineModels\":[]}"
+  },
+  {
+   "name": "core test: publisher interval 4000",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1,\"everyMs\":4000,\"catalogue\":[{\"name\":\"a\",\"missingFile\":false}],\"machineRoles\":[],\"machineModels\":[]}"
+  },
+  {
+   "name": "machines unavailable from the roles fails the build",
+   "error": "machinesUnavailable"
+  },
+  {
+   "name": "machines unavailable from the models fails the build",
+   "error": "machinesUnavailable"
+  },
+  {
+   "name": "a catalogue read that throws fails the build",
+   "error": "engineDown"
+  },
+  {
+   "name": "duplicate names are all kept, in order",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":[{\"name\":\"a\",\"missingFile\":false},{\"name\":\"a\",\"missingFile\":true},{\"name\":\"b\",\"missingFile\":true},{\"name\":\"c\",\"missingFile\":false},{\"name\":\"d\",\"missingFile\":false},{\"name\":\"e\",\"missingFile\":true},{\"name\":\"f\",\"missingFile\":true},{\"name\":\"g\",\"missingFile\":false}],\"machineRoles\":[\"fast\"],\"machineModels\":[]}"
+  },
+  {
+   "name": "empty machines, roles and models returning nothing",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":[{\"name\":\"x\",\"missingFile\":false}],\"machineRoles\":[],\"machineModels\":[]}"
+  },
+  {
+   "name": "falsy machine reads are empty",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":[],\"machineRoles\":[],\"machineModels\":[]}"
+  },
+  {
+   "name": "role keys in JS property order",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":[],\"machineRoles\":[\"1\",\"2\",\"4294967294\",\"b\",\"a\",\"01\",\"4294967295\"],\"machineModels\":[]}"
+  },
+  {
+   "name": "roles as an array",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":[],\"machineRoles\":[\"0\",\"1\"],\"machineModels\":[]}"
+  },
+  {
+   "name": "roles as a string count UTF-16 units",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":[],\"machineRoles\":[\"0\",\"1\",\"2\"],\"machineModels\":[]}"
+  },
+  {
+   "name": "roles as a number",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":[],\"machineRoles\":[],\"machineModels\":[]}"
+  },
+  {
+   "name": "machine models as an object with no length are kept as they are",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":[{\"name\":\"a\",\"missingFile\":false}],\"machineRoles\":[],\"machineModels\":{\"length\":0,\"model\":\"a\"}}"
+  },
+  {
+   "name": "machine models as an object with a length fail the build",
+   "error": "TypeError"
+  },
+  {
+   "name": "machine models as a string fail the build",
+   "error": "TypeError"
+  },
+  {
+   "name": "machine models as a number are kept",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":null,\"machineRoles\":[],\"machineModels\":5}"
+  },
+  {
+   "name": "a catalogue that is not an array is unknown and filters nothing",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":null,\"machineRoles\":[],\"machineModels\":[{\"model\":\"a\"}]}"
+  },
+  {
+   "name": "names compared as SameValueZero, nameless rows match modelless rows",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":[{\"name\":\"x\",\"missingFile\":false}],\"machineRoles\":[],\"machineModels\":[{\"model\":\"y\"},{\"model\":false},{\"model\":[1]},{\"model\":\"kept\"}]}"
+  },
+  {
+   "name": "nothing nameless in the catalogue keeps modelless rows",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763000000000,\"everyMs\":15000,\"catalogue\":[{\"name\":\"x\",\"missingFile\":false}],\"machineRoles\":[],\"machineModels\":[null,{\"roles\":[]},3]}"
+  },
+  {
+   "name": "machine rows are written byte for byte as JSON.stringify writes them",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1763500000123,\"everyMs\":300000,\"catalogue\":[{\"name\":\"café   \\\"q\\\" \\\\ \\u0001\",\"missingFile\":false},{\"name\":\"lone \\ud800\",\"missingFile\":false}],\"machineRoles\":[\"réle\",\"</script>\"],\"machineModels\":[{\"model\":\"m\",\"machine\":{\"2\":2,\"10\":1,\"id\":\"i\",\"name\":\"n\",\"z\":null},\"roles\":[\"fast\"],\"n\":[1e+21,1e-7,0.1,0,123456789012345680000,5e-324,1.7976931348623157e+308,0.000001,100,2.5e-7],\"s\":\"😀\\udc00/\"}]}"
+  },
+  {
+   "name": "QA machine, many models",
+   "body": "{\"version\":1,\"kind\":\"auto-roles\",\"writtenAt\":1700000000000,\"everyMs\":1000,\"catalogue\":[{\"name\":\"qa-chat\",\"missingFile\":false},{\"name\":\"qa-vision\",\"missingFile\":true}],\"machineRoles\":[\"fast\",\"code\"],\"machineModels\":[{\"model\":\"qa-code\",\"machine\":{\"id\":\"qa-1\",\"name\":\"QA box\"},\"roles\":[\"code\",\"fast\"]}]}"
+  }
+ ]
+}

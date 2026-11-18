@@ -1,0 +1,28 @@
+[package]
+name = "framing-reasoner"
+version = "0.1.0"
+description = "noevia-core's framing-reasoner.cjs reasoner completion (createEngineCompletion with plan-constrained-decoding.cjs requestPlanArtifact) and admission decision (admitReasoner) in Rust: a plain in-process handle with the provider row, headers and HTTP client injected; no route, no caller. Replayed on requests and outcomes recorded from Node over a fake engine. Later caller switch: NOEVIA_RUST_REASONER_COMPLETION."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# keep.rs: the JS trim, the embedding target type and the recorded rerank-target decision.
+chat-turn = { path = "../chat-turn" }
+embedding-migration = { path = "../embedding-migration" }
+project-retrieval = { path = "../project-retrieval" }
+js-json = { path = "../js-json" }
+# The transport types (Request, Response, Body, Cancel, TransportError) and the two #517 predicates
+# (supports_json_schema, has_harmony_reasoning), so a front transport built for the role engine fits here.
+role-engine = { path = "../role-engine" }
+tokio = { version = "1", features = ["macros", "rt", "time"] }
+
+[dev-dependencies]
+# tests/redirect.rs: a real loopback HTTP transport with redirects refused (D5).
+reqwest = { version = "0.12", default-features = false }
+tokio = { version = "1", features = ["macros", "net", "rt", "time", "io-util"] }
+serde_json = "1"

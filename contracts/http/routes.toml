@@ -313,6 +313,16 @@ owner = "rust"
 path = "/api/chat-framing/suggest"
 owner = "rust"
 
+# Chat framing admin settings (core routes/chat-framing.cjs, the admin half): Node's unless
+# NOEVIA_RUST_FRAMING_SETTINGS=1, when the front answers GET and PUT of exactly this path
+# (bins/noevia-server framing_settings_routes.rs). The row stays owner = "node" because the front
+# answers only behind that switch (as /api/embedding does); the switch name here is documentation,
+# not a routes.toml field. Core still answers the path, so the flip needs core to refuse it first.
+[[route]]
+path = "/api/admin/framing-settings"
+owner = "node"
+client = false
+
 [[route]]
 path = "/api/chat-vault-mirror/preferences"
 owner = "rust"
@@ -522,6 +532,13 @@ methods = ["POST"]
 
 [[route]]
 path = "/api/integrations/storage/nextcloud/start"
+owner = "rust"
+methods = ["POST"]
+
+[[route]]
+# sbstndalton/noevia#2768 (track S1): the personal space's WebDAV address from the server's
+# LibreGraph drives list (storage_integration_routes.rs); Node never had this path.
+path = "/api/integrations/storage/space"
 owner = "rust"
 methods = ["POST"]
 

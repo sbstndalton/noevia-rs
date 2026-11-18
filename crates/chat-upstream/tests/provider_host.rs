@@ -831,6 +831,7 @@ fn wrong_address_or_model() {
             body: body.into(),
             stream: true,
             timeout_ms: None,
+            first_byte_ms: None,
         };
         assert_eq!(host.outgoing(&req), Err(phost::WRONG_MODEL), "{body}");
     }
@@ -893,12 +894,14 @@ fn deadlines_and_call_sites() {
             body: r#"{"model":"qa-model","stream":false}"#.into(),
             stream,
             timeout_ms: timeout,
+            first_byte_ms: Some(1),
         };
         let sent = host.outgoing(&req).unwrap();
         // Neither the outgoing request's Debug nor the rows' prints the key (noevia#2710).
         assert!(!format!("{sent:?}").contains("qa-key-1"), "{sent:?}");
         let out = sent.request();
         assert_eq!(out.timeout_ms, timeout);
+        assert_eq!(out.first_byte_ms, None);
         assert_eq!(out.stream, stream);
         assert_eq!(out.body, req.body);
         assert_eq!(

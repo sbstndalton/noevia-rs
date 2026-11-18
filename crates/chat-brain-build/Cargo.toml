@@ -1,0 +1,31 @@
+[package]
+name = "chat-brain-build"
+version = "0.1.0"
+description = "noevia-core chat-brain.cjs createBrainBuilder and createBrainRunner in Rust: one chat's brain built by the reasoner (skip reasons, the deadline, the reasoner admission) and stored in the user's own workspace. Everything external is injected; no route, no caller. Replayed on outcomes recorded from Node over a fake engine. The front's executor (chat-mirror-sched BrainExecutor) is an adapter here; wiring it is later work."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+js-json = { path = "../js-json" }
+# validate/parse/clip and the brain record's read/write/remove (the pure half and the files).
+server-projects = { path = "../server-projects" }
+# chatMarkdown (render_as_node).
+server-export = { path = "../server-export" }
+# isFailedTurn, frameUntrusted and the JavaScript string rules.
+chat-prepare = { path = "../chat-prepare" }
+# Number(value).
+chat-turn = { path = "../chat-turn" }
+# admitReasoner and createEngineCompletion.
+framing-reasoner = { path = "../framing-reasoner" }
+# The front's BrainExecutor.
+chat-mirror-sched = { path = "../chat-mirror-sched" }
+tokio = { version = "1", features = ["macros", "rt", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "time", "test-util"] }
+tempfile = "3"

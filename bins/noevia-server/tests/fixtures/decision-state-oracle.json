@@ -1,0 +1,1281 @@
+[
+ {
+  "name": "unset",
+  "env": {},
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": null,
+     "state": "off",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": null,
+     "state": "off",
+     "shared": true
+    }
+   },
+   "backend": null,
+   "sensitivityBackend": null
+  }
+ },
+ {
+  "name": "deployment laya",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040"
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "deployment kev with key",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_MODEL": "kev-0.8b",
+   "COWORK_DECISION_API_KEY": "synthetic-key-AAAA"
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {
+     "Authorization": "Bearer synthetic-key-AAAA"
+    }
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {
+     "Authorization": "Bearer synthetic-key-AAAA"
+    }
+   }
+  }
+ },
+ {
+  "name": "deployment laya ignores key",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_API_KEY": "synthetic-key-AAAA"
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "deployment kev invalid key",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_MODEL": "kev-0.8b",
+   "COWORK_DECISION_API_KEY": "has space"
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "deployment kev padded key",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_MODEL": " Kev-0.8B ",
+   "COWORK_DECISION_API_KEY": " synthetic-key-AAAA "
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "Kev-0.8B",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "Kev-0.8B",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {
+     "Authorization": "Bearer synthetic-key-AAAA"
+    }
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {
+     "Authorization": "Bearer synthetic-key-AAAA"
+    }
+   }
+  }
+ },
+ {
+  "name": "deployment unknown model",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_MODEL": "custom-model-x"
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "custom-model-x",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "custom-model-x",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "deployment long model",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_MODEL": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "deployment public url",
+  "env": {
+   "COWORK_DECISION_URL": "http://8.8.8.8:8040"
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": null,
+     "state": "off",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": null,
+     "state": "off",
+     "shared": true
+    }
+   },
+   "backend": null,
+   "sensitivityBackend": null
+  }
+ },
+ {
+  "name": "deployment url with path",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040/v1"
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": null,
+     "state": "off",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": null,
+     "state": "off",
+     "shared": true
+    }
+   },
+   "backend": null,
+   "sensitivityBackend": null
+  }
+ },
+ {
+  "name": "deployment link-local",
+  "env": {
+   "COWORK_DECISION_URL": "http://169.254.1.2:8040",
+   "COWORK_DECISION_MODEL": "kev-0.8b",
+   "COWORK_DECISION_API_KEY": "synthetic-key-AAAA"
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://169.254.1.2:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {
+     "Authorization": "Bearer synthetic-key-AAAA"
+    }
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://169.254.1.2:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {
+     "Authorization": "Bearer synthetic-key-AAAA"
+    }
+   }
+  }
+ },
+ {
+  "name": "admin row other host",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_MODEL": "kev-0.8b",
+   "COWORK_DECISION_API_KEY": "synthetic-key-AAAA"
+  },
+  "saved": "{\"url\":\"http://10.1.0.7:8040\",\"timeoutMs\":900}",
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "admin"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.7:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.7:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "admin row same host other port",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_MODEL": "kev-0.8b",
+   "COWORK_DECISION_API_KEY": "synthetic-key-AAAA"
+  },
+  "saved": "{\"url\":\"http://10.1.0.5:9000\",\"timeoutMs\":900}",
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "admin"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:9000",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:9000",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "admin row chosen model",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_API_KEY": "synthetic-key-AAAA"
+  },
+  "saved": "{\"url\":\"http://10.1.0.5:8040\",\"timeoutMs\":900,\"model\":\"kev-0.8b\"}",
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "source": "admin",
+     "modelSource": "admin"
+    },
+    "sensitivity": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {
+     "Authorization": "Bearer synthetic-key-AAAA"
+    }
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {
+     "Authorization": "Bearer synthetic-key-AAAA"
+    }
+   }
+  }
+ },
+ {
+  "name": "admin row chosen laya over env kev",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_MODEL": "kev-0.8b",
+   "COWORK_DECISION_API_KEY": "synthetic-key-AAAA"
+  },
+  "saved": "{\"url\":\"http://10.1.0.5:8040\",\"timeoutMs\":900,\"model\":\"laya\"}",
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "admin",
+     "modelSource": "admin"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "admin row unknown chosen",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040"
+  },
+  "saved": "{\"url\":\"http://10.1.0.5:8040\",\"timeoutMs\":900,\"model\":\"zzz\"}",
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "admin",
+     "modelSource": "admin"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "admin row refused url",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040"
+  },
+  "saved": "{\"url\":\"http://8.8.8.8:8040\",\"timeoutMs\":900}",
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": null,
+     "state": "off",
+     "source": "admin"
+    },
+    "sensitivity": {
+     "model": null,
+     "state": "off",
+     "shared": true
+    }
+   },
+   "backend": null,
+   "sensitivityBackend": null
+  }
+ },
+ {
+  "name": "admin row empty url",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040"
+  },
+  "saved": "{\"url\":\"\",\"timeoutMs\":900}",
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": null,
+     "state": "off",
+     "source": "admin"
+    },
+    "sensitivity": {
+     "model": null,
+     "state": "off",
+     "shared": true
+    }
+   },
+   "backend": null,
+   "sensitivityBackend": null
+  }
+ },
+ {
+  "name": "malformed row",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040"
+  },
+  "saved": "{",
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": null,
+     "state": "off",
+     "source": "admin"
+    },
+    "sensitivity": {
+     "model": null,
+     "state": "off",
+     "shared": true
+    }
+   },
+   "backend": null,
+   "sensitivityBackend": null
+  }
+ },
+ {
+  "name": "null row",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040"
+  },
+  "saved": "null",
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "number row",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040"
+  },
+  "saved": "5",
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": null,
+     "state": "off",
+     "source": "admin"
+    },
+    "sensitivity": {
+     "model": null,
+     "state": "off",
+     "shared": true
+    }
+   },
+   "backend": null,
+   "sensitivityBackend": null
+  }
+ },
+ {
+  "name": "array row",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040"
+  },
+  "saved": "[]",
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": null,
+     "state": "off",
+     "source": "admin"
+    },
+    "sensitivity": {
+     "model": null,
+     "state": "off",
+     "shared": true
+    }
+   },
+   "backend": null,
+   "sensitivityBackend": null
+  }
+ },
+ {
+  "name": "machine wins",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_MODEL": "kev-0.8b",
+   "COWORK_DECISION_API_KEY": "synthetic-key-AAAA"
+  },
+  "saved": "{\"url\":\"http://10.1.0.7:8040\",\"timeoutMs\":900}",
+  "decisionMachine": {
+   "address": "http://10.1.0.9",
+   "port": 8040
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "machine"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.9:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.9:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "machine same host as env gets key",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_MODEL": "kev-0.8b",
+   "COWORK_DECISION_API_KEY": "synthetic-key-AAAA"
+  },
+  "decisionMachine": {
+   "address": "http://10.1.0.5",
+   "port": 9100
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "machine"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:9100",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:9100",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "machine link-local refused",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040"
+  },
+  "decisionMachine": {
+   "address": "http://169.254.7.7",
+   "port": 8040
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "machine"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": null,
+   "sensitivityBackend": null
+  }
+ },
+ {
+  "name": "machine chosen model",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040"
+  },
+  "saved": "{\"url\":\"http://10.1.0.5:8040\",\"timeoutMs\":900,\"model\":\"kev-0.8b\"}",
+  "decisionMachine": {
+   "address": "http://10.1.0.9",
+   "port": 8040
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "source": "machine",
+     "modelSource": "admin"
+    },
+    "sensitivity": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.9:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.9:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "sensitivity shared with machine decision",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040"
+  },
+  "decisionMachine": {
+   "address": "http://10.1.0.9",
+   "port": 8040
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "machine"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.9:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.9:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "sensitivity own url",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_MODEL": "kev-0.8b",
+   "COWORK_DECISION_API_KEY": "synthetic-key-AAAA",
+   "COWORK_SENSITIVITY_DECISION_URL": "http://10.1.0.20:8041"
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": false
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {
+     "Authorization": "Bearer synthetic-key-AAAA"
+    }
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.20:8041",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "sensitivity own url model",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_SENSITIVITY_DECISION_URL": "http://10.1.0.20:8041",
+   "COWORK_SENSITIVITY_DECISION_MODEL": "kev-0.8b"
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "shared": false
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.20:8041",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "sensitivity own url own key",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_API_KEY": "synthetic-key-AAAA",
+   "COWORK_SENSITIVITY_DECISION_URL": "http://10.1.0.20:8041",
+   "COWORK_SENSITIVITY_DECISION_MODEL": "kev-0.8b",
+   "COWORK_SENSITIVITY_DECISION_API_KEY": " synthetic-key-BBBB "
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "shared": false
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.20:8041",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {
+     "Authorization": "Bearer synthetic-key-BBBB"
+    }
+   }
+  }
+ },
+ {
+  "name": "sensitivity same host as decision shares key",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_MODEL": "kev-0.8b",
+   "COWORK_DECISION_API_KEY": "synthetic-key-AAAA",
+   "COWORK_SENSITIVITY_DECISION_URL": "http://10.1.0.5:8041",
+   "COWORK_SENSITIVITY_DECISION_MODEL": "kev-0.8b"
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "shared": false
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {
+     "Authorization": "Bearer synthetic-key-AAAA"
+    }
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:8041",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {
+     "Authorization": "Bearer synthetic-key-AAAA"
+    }
+   }
+  }
+ },
+ {
+  "name": "sensitivity url refused",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_SENSITIVITY_DECISION_URL": "http://8.8.8.8:8041"
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": null,
+     "state": "off",
+     "shared": false
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": null
+  }
+ },
+ {
+  "name": "sensitivity link-local refused",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_SENSITIVITY_DECISION_URL": "http://169.254.1.2:8041"
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": null,
+     "state": "off",
+     "shared": false
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": null
+  }
+ },
+ {
+  "name": "sensitivity blank url is shared",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_SENSITIVITY_DECISION_URL": "   "
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": true
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "sensitivity machine",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_MODEL": "kev-0.8b",
+   "COWORK_DECISION_API_KEY": "synthetic-key-AAAA"
+  },
+  "sensitivityMachine": {
+   "address": "http://10.1.0.9",
+   "port": 8041
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": false
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {
+     "Authorization": "Bearer synthetic-key-AAAA"
+    }
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.9:8041",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "sensitivity machine same host as decision",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_MODEL": "kev-0.8b",
+   "COWORK_DECISION_API_KEY": "synthetic-key-AAAA"
+  },
+  "sensitivityMachine": {
+   "address": "http://10.1.0.5",
+   "port": 8041
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "laya",
+     "state": "active",
+     "shared": false
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {
+     "Authorization": "Bearer synthetic-key-AAAA"
+    }
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.5:8041",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   }
+  }
+ },
+ {
+  "name": "sensitivity machine own key",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_DECISION_API_KEY": "synthetic-key-AAAA",
+   "COWORK_SENSITIVITY_DECISION_URL": "http://10.1.0.9:8041",
+   "COWORK_SENSITIVITY_DECISION_MODEL": "kev-0.8b",
+   "COWORK_SENSITIVITY_DECISION_API_KEY": "synthetic-key-CCCC"
+  },
+  "sensitivityMachine": {
+   "address": "http://10.1.0.9",
+   "port": 8041
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "shared": false
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.9:8041",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {
+     "Authorization": "Bearer synthetic-key-CCCC"
+    }
+   }
+  }
+ },
+ {
+  "name": "sensitivity machine link-local",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040"
+  },
+  "sensitivityMachine": {
+   "address": "http://169.254.7.7",
+   "port": 8041
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "deployment"
+    },
+    "sensitivity": {
+     "model": null,
+     "state": "off",
+     "shared": false
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.5:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": null
+  }
+ },
+ {
+  "name": "both machines",
+  "env": {
+   "COWORK_DECISION_URL": "http://10.1.0.5:8040",
+   "COWORK_SENSITIVITY_DECISION_MODEL": "kev-0.8b"
+  },
+  "decisionMachine": {
+   "address": "http://10.1.0.9",
+   "port": 8040
+  },
+  "sensitivityMachine": {
+   "address": "http://10.1.0.10",
+   "port": 8041
+  },
+  "expect": {
+   "describe": {
+    "decision": {
+     "model": "laya",
+     "state": "active",
+     "source": "machine"
+    },
+    "sensitivity": {
+     "model": "kev-0.8b",
+     "state": "active",
+     "shared": false
+    }
+   },
+   "backend": {
+    "baseUrl": "http://10.1.0.9:8040",
+    "model": "laya",
+    "wording": "standard",
+    "healthHeaders": {}
+   },
+   "sensitivityBackend": {
+    "baseUrl": "http://10.1.0.10:8041",
+    "model": "kev-0.8b",
+    "wording": "compact",
+    "healthHeaders": {}
+   }
+  }
+ }
+]

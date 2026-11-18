@@ -1,0 +1,3237 @@
+{
+ "recordedFrom": "df93c6238e1aece214b3a9a70f8f8622802b0ccd",
+ "key": "framing:roles",
+ "cases": [
+  {
+   "name": "get-admin-0",
+   "user": "admin",
+   "method": "GET",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": null,
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-1",
+   "user": "admin",
+   "method": "GET",
+   "seed": "",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-2",
+   "user": "admin",
+   "method": "GET",
+   "seed": "null",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "null",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-3",
+   "user": "admin",
+   "method": "GET",
+   "seed": "not json",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "not json",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-4",
+   "user": "admin",
+   "method": "GET",
+   "seed": "5",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "5",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-5",
+   "user": "admin",
+   "method": "GET",
+   "seed": "[]",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "[]",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-6",
+   "user": "admin",
+   "method": "GET",
+   "seed": "\"qa\"",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "\"qa\"",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-7",
+   "user": "admin",
+   "method": "GET",
+   "seed": "true",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "true",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-8",
+   "user": "admin",
+   "method": "GET",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-9",
+   "user": "admin",
+   "method": "GET",
+   "seed": "{\"framingRouterModel\":\" qa \",\"framingReasonerModel\":\"\",\"brainContextChars\":\"5\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\" qa \",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\" qa \",\"framingReasonerModel\":\"\",\"brainContextChars\":\"5\"}",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-10",
+   "user": "admin",
+   "method": "GET",
+   "seed": "{\"framingRouterModel\":5,\"framingReasonerModel\":true}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":5,\"framingReasonerModel\":true,\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":5,\"framingReasonerModel\":true}",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-11",
+   "user": "admin",
+   "method": "GET",
+   "seed": "{\"framingReasonerModel\":null}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingReasonerModel\":null}",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-12",
+   "user": "admin",
+   "method": "GET",
+   "seed": "{\"brainContextChars\":0}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}",
+    "stored": "{\"brainContextChars\":0}",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-13",
+   "user": "admin",
+   "method": "GET",
+   "seed": "{\"brainContextChars\":200000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":200000}",
+    "stored": "{\"brainContextChars\":200000}",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-14",
+   "user": "admin",
+   "method": "GET",
+   "seed": "{\"brainContextChars\":200001}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"brainContextChars\":200001}",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-15",
+   "user": "admin",
+   "method": "GET",
+   "seed": "{\"brainContextChars\":1.5}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"brainContextChars\":1.5}",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-16",
+   "user": "admin",
+   "method": "GET",
+   "seed": "{\"brainContextChars\":-1}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"brainContextChars\":-1}",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-admin-17",
+   "user": "admin",
+   "method": "GET",
+   "seed": "{\"brainContextChars\":-0}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}",
+    "stored": "{\"brainContextChars\":-0}",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-member",
+   "user": "member",
+   "method": "GET",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 403,
+    "body": "{\"error\":\"Administrator required\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "get-anon",
+   "user": "anon",
+   "method": "GET",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 401,
+    "body": "{\"error\":\"unauthorized\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "post-admin",
+   "user": "admin",
+   "method": "POST",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 405,
+    "body": "{\"error\":\"method not allowed\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "post-admin-body",
+   "user": "admin",
+   "method": "POST",
+   "seed": null,
+   "expect": {
+    "status": 405,
+    "body": "{\"error\":\"method not allowed\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"qa\"}"
+  },
+  {
+   "name": "post-member",
+   "user": "member",
+   "method": "POST",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 403,
+    "body": "{\"error\":\"Administrator required\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{}"
+  },
+  {
+   "name": "post-anon",
+   "user": "anon",
+   "method": "POST",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 401,
+    "body": "{\"error\":\"unauthorized\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{}"
+  },
+  {
+   "name": "delete-admin",
+   "user": "admin",
+   "method": "DELETE",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 405,
+    "body": "{\"error\":\"method not allowed\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "delete-admin-body",
+   "user": "admin",
+   "method": "DELETE",
+   "seed": null,
+   "expect": {
+    "status": 405,
+    "body": "{\"error\":\"method not allowed\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"qa\"}"
+  },
+  {
+   "name": "delete-member",
+   "user": "member",
+   "method": "DELETE",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 403,
+    "body": "{\"error\":\"Administrator required\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{}"
+  },
+  {
+   "name": "delete-anon",
+   "user": "anon",
+   "method": "DELETE",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 401,
+    "body": "{\"error\":\"unauthorized\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{}"
+  },
+  {
+   "name": "patch-admin",
+   "user": "admin",
+   "method": "PATCH",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 405,
+    "body": "{\"error\":\"method not allowed\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": null
+  },
+  {
+   "name": "patch-admin-body",
+   "user": "admin",
+   "method": "PATCH",
+   "seed": null,
+   "expect": {
+    "status": 405,
+    "body": "{\"error\":\"method not allowed\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"qa\"}"
+  },
+  {
+   "name": "patch-member",
+   "user": "member",
+   "method": "PATCH",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 403,
+    "body": "{\"error\":\"Administrator required\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{}"
+  },
+  {
+   "name": "patch-anon",
+   "user": "anon",
+   "method": "PATCH",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 401,
+    "body": "{\"error\":\"unauthorized\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{}"
+  },
+  {
+   "name": "put-admin-null-0",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": null
+  },
+  {
+   "name": "put-admin-null-1",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": ""
+  },
+  {
+   "name": "put-admin-null-2",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": " "
+  },
+  {
+   "name": "put-admin-null-3",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{}"
+  },
+  {
+   "name": "put-admin-null-4",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "null"
+  },
+  {
+   "name": "put-admin-null-5",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "0"
+  },
+  {
+   "name": "put-admin-null-6",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "-0"
+  },
+  {
+   "name": "put-admin-null-7",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "\"\""
+  },
+  {
+   "name": "put-admin-null-8",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "false"
+  },
+  {
+   "name": "put-admin-null-9",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Invalid framing settings\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "true"
+  },
+  {
+   "name": "put-admin-null-10",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Invalid framing settings\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "5"
+  },
+  {
+   "name": "put-admin-null-11",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Invalid framing settings\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "\"x\""
+  },
+  {
+   "name": "put-admin-null-12",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "[]"
+  },
+  {
+   "name": "put-admin-null-13",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "[1,2]"
+  },
+  {
+   "name": "put-admin-null-14",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{"
+  },
+  {
+   "name": "put-admin-null-15",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":"
+  },
+  {
+   "name": "put-admin-null-16",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "nul"
+  },
+  {
+   "name": "put-admin-null-17",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{'framingRouterModel':'x'}"
+  },
+  {
+   "name": "put-admin-null-18",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"qa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "  {\"framingRouterModel\":\"qa\"}  "
+  },
+  {
+   "name": "put-admin-null-19",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "\n{}"
+  },
+  {
+   "name": "put-admin-null-20",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qb\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"qb\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qb\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"qa\",\"framingRouterModel\":\"qb\"}"
+  },
+  {
+   "name": "put-admin-null-21",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":6000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":6000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":6000}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":5000,\"brainContextChars\":6000}"
+  },
+  {
+   "name": "put-admin-null-22",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":1000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":1000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":1000}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":1e3}"
+  },
+  {
+   "name": "put-admin-null-23",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":5.0}"
+  },
+  {
+   "name": "put-admin-null-24",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":-0}"
+  },
+  {
+   "name": "put-admin-null-25",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"qa-router\"}"
+  },
+  {
+   "name": "put-admin-null-26",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\"}"
+  },
+  {
+   "name": "put-admin-null-27",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":null,\"framingReasonerModel\":null}"
+  },
+  {
+   "name": "put-admin-null-28",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\"}"
+  },
+  {
+   "name": "put-admin-null-29",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\" qa-router \",\"framingReasonerModel\":\"﻿qa \"}"
+  },
+  {
+   "name": "put-admin-null-30",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\" 　\"}"
+  },
+  {
+   "name": "put-admin-null-31",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"᠎qa\"}"
+  },
+  {
+   "name": "put-admin-null-32",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"qa\"}"
+  },
+  {
+   "name": "put-admin-null-33",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"qa/ü\"}"
+  },
+  {
+   "name": "put-admin-null-34",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+  },
+  {
+   "name": "put-admin-null-35",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+  },
+  {
+   "name": "put-admin-null-36",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  \"}"
+  },
+  {
+   "name": "put-admin-null-37",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa:model@v1+x-1.2_3/x\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"qa:model@v1+x-1.2_3/x\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa:model@v1+x-1.2_3/x\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"qa:model@v1+x-1.2_3/x\"}"
+  },
+  {
+   "name": "put-admin-null-38",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"bad model\"}"
+  },
+  {
+   "name": "put-admin-null-39",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":5}"
+  },
+  {
+   "name": "put-admin-null-40",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":false}"
+  },
+  {
+   "name": "put-admin-null-41",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingReasonerModel\":{}}"
+  },
+  {
+   "name": "put-admin-null-42",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"bad\",\"framingReasonerModel\":5}"
+  },
+  {
+   "name": "put-admin-null-43",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"ok\",\"framingReasonerModel\":\"bad model\"}"
+  },
+  {
+   "name": "put-admin-null-44",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":0}"
+  },
+  {
+   "name": "put-admin-null-45",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":200000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":200000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":200000}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":200000}"
+  },
+  {
+   "name": "put-admin-null-46",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":200001}"
+  },
+  {
+   "name": "put-admin-null-47",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":-1}"
+  },
+  {
+   "name": "put-admin-null-48",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":1.5}"
+  },
+  {
+   "name": "put-admin-null-49",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":\"5000\"}"
+  },
+  {
+   "name": "put-admin-null-50",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":null}"
+  },
+  {
+   "name": "put-admin-null-51",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":true}"
+  },
+  {
+   "name": "put-admin-null-52",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":[]}"
+  },
+  {
+   "name": "put-admin-null-53",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":2000}"
+  },
+  {
+   "name": "put-admin-null-54",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":1234}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":1234}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":1234}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"qa-router\",\"brainContextChars\":1234}"
+  },
+  {
+   "name": "put-admin-null-55",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"bad model\",\"brainContextChars\":9}"
+  },
+  {
+   "name": "put-admin-null-56",
+   "user": "admin",
+   "method": "PUT",
+   "seed": null,
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": null,
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"qa\",\"brainContextChars\":-5}"
+  },
+  {
+   "name": "put-admin-seed0-0",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": null
+  },
+  {
+   "name": "put-admin-seed0-1",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": ""
+  },
+  {
+   "name": "put-admin-seed0-2",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": " "
+  },
+  {
+   "name": "put-admin-seed0-3",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "{}"
+  },
+  {
+   "name": "put-admin-seed0-4",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "null"
+  },
+  {
+   "name": "put-admin-seed0-5",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "0"
+  },
+  {
+   "name": "put-admin-seed0-6",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "-0"
+  },
+  {
+   "name": "put-admin-seed0-7",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "\"\""
+  },
+  {
+   "name": "put-admin-seed0-8",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "false"
+  },
+  {
+   "name": "put-admin-seed0-9",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Invalid framing settings\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "true"
+  },
+  {
+   "name": "put-admin-seed0-10",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Invalid framing settings\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "5"
+  },
+  {
+   "name": "put-admin-seed0-11",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Invalid framing settings\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "\"x\""
+  },
+  {
+   "name": "put-admin-seed0-12",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "[]"
+  },
+  {
+   "name": "put-admin-seed0-13",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "[1,2]"
+  },
+  {
+   "name": "put-admin-seed0-14",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{"
+  },
+  {
+   "name": "put-admin-seed0-15",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":"
+  },
+  {
+   "name": "put-admin-seed0-16",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "nul"
+  },
+  {
+   "name": "put-admin-seed0-17",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{'framingRouterModel':'x'}"
+  },
+  {
+   "name": "put-admin-seed0-18",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"qa\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "  {\"framingRouterModel\":\"qa\"}  "
+  },
+  {
+   "name": "put-admin-seed0-19",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "\n{}"
+  },
+  {
+   "name": "put-admin-seed0-20",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qb\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"qb\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qb\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"qa\",\"framingRouterModel\":\"qb\"}"
+  },
+  {
+   "name": "put-admin-seed0-21",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":6000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":6000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":6000}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":5000,\"brainContextChars\":6000}"
+  },
+  {
+   "name": "put-admin-seed0-22",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":1000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":1000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":1000}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":1e3}"
+  },
+  {
+   "name": "put-admin-seed0-23",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":5.0}"
+  },
+  {
+   "name": "put-admin-seed0-24",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":-0}"
+  },
+  {
+   "name": "put-admin-seed0-25",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"qa-router\"}"
+  },
+  {
+   "name": "put-admin-seed0-26",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\"}"
+  },
+  {
+   "name": "put-admin-seed0-27",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":null,\"framingReasonerModel\":null}"
+  },
+  {
+   "name": "put-admin-seed0-28",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\"}"
+  },
+  {
+   "name": "put-admin-seed0-29",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\" qa-router \",\"framingReasonerModel\":\"﻿qa \"}"
+  },
+  {
+   "name": "put-admin-seed0-30",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\" 　\"}"
+  },
+  {
+   "name": "put-admin-seed0-31",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"᠎qa\"}"
+  },
+  {
+   "name": "put-admin-seed0-32",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"qa\"}"
+  },
+  {
+   "name": "put-admin-seed0-33",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"qa/ü\"}"
+  },
+  {
+   "name": "put-admin-seed0-34",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+  },
+  {
+   "name": "put-admin-seed0-35",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+  },
+  {
+   "name": "put-admin-seed0-36",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  \"}"
+  },
+  {
+   "name": "put-admin-seed0-37",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa:model@v1+x-1.2_3/x\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "stored": "{\"framingRouterModel\":\"qa:model@v1+x-1.2_3/x\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa:model@v1+x-1.2_3/x\",\"framingReasonerModel\":\"\",\"brainContextChars\":5000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"qa:model@v1+x-1.2_3/x\"}"
+  },
+  {
+   "name": "put-admin-seed0-38",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"bad model\"}"
+  },
+  {
+   "name": "put-admin-seed0-39",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":5}"
+  },
+  {
+   "name": "put-admin-seed0-40",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":false}"
+  },
+  {
+   "name": "put-admin-seed0-41",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"framingReasonerModel\":{}}"
+  },
+  {
+   "name": "put-admin-seed0-42",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"bad\",\"framingReasonerModel\":5}"
+  },
+  {
+   "name": "put-admin-seed0-43",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"ok\",\"framingReasonerModel\":\"bad model\"}"
+  },
+  {
+   "name": "put-admin-seed0-44",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":0}"
+  },
+  {
+   "name": "put-admin-seed0-45",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":200000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":200000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":200000}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":200000}"
+  },
+  {
+   "name": "put-admin-seed0-46",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":200001}"
+  },
+  {
+   "name": "put-admin-seed0-47",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":-1}"
+  },
+  {
+   "name": "put-admin-seed0-48",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":1.5}"
+  },
+  {
+   "name": "put-admin-seed0-49",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":\"5000\"}"
+  },
+  {
+   "name": "put-admin-seed0-50",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":null}"
+  },
+  {
+   "name": "put-admin-seed0-51",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":true}"
+  },
+  {
+   "name": "put-admin-seed0-52",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":[]}"
+  },
+  {
+   "name": "put-admin-seed0-53",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":2000}"
+  },
+  {
+   "name": "put-admin-seed0-54",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":1234}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":1234}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":1234}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"qa-router\",\"brainContextChars\":1234}"
+  },
+  {
+   "name": "put-admin-seed0-55",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"bad model\",\"brainContextChars\":9}"
+  },
+  {
+   "name": "put-admin-seed0-56",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"qa\",\"brainContextChars\":-5}"
+  },
+  {
+   "name": "put-admin-seed1-0",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": null
+  },
+  {
+   "name": "put-admin-seed1-1",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": ""
+  },
+  {
+   "name": "put-admin-seed1-2",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": " "
+  },
+  {
+   "name": "put-admin-seed1-3",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{}"
+  },
+  {
+   "name": "put-admin-seed1-4",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "null"
+  },
+  {
+   "name": "put-admin-seed1-5",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "0"
+  },
+  {
+   "name": "put-admin-seed1-6",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "-0"
+  },
+  {
+   "name": "put-admin-seed1-7",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "\"\""
+  },
+  {
+   "name": "put-admin-seed1-8",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "false"
+  },
+  {
+   "name": "put-admin-seed1-9",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Invalid framing settings\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "true"
+  },
+  {
+   "name": "put-admin-seed1-10",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Invalid framing settings\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "5"
+  },
+  {
+   "name": "put-admin-seed1-11",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Invalid framing settings\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "\"x\""
+  },
+  {
+   "name": "put-admin-seed1-12",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "[]"
+  },
+  {
+   "name": "put-admin-seed1-13",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "[1,2]"
+  },
+  {
+   "name": "put-admin-seed1-14",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{"
+  },
+  {
+   "name": "put-admin-seed1-15",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":"
+  },
+  {
+   "name": "put-admin-seed1-16",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "nul"
+  },
+  {
+   "name": "put-admin-seed1-17",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{'framingRouterModel':'x'}"
+  },
+  {
+   "name": "put-admin-seed1-18",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"qa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "  {\"framingRouterModel\":\"qa\"}  "
+  },
+  {
+   "name": "put-admin-seed1-19",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "\n{}"
+  },
+  {
+   "name": "put-admin-seed1-20",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qb\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"qb\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qb\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"qa\",\"framingRouterModel\":\"qb\"}"
+  },
+  {
+   "name": "put-admin-seed1-21",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":6000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":6000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":6000}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":5000,\"brainContextChars\":6000}"
+  },
+  {
+   "name": "put-admin-seed1-22",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":1000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":1000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":1000}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":1e3}"
+  },
+  {
+   "name": "put-admin-seed1-23",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":5}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":5.0}"
+  },
+  {
+   "name": "put-admin-seed1-24",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":-0}"
+  },
+  {
+   "name": "put-admin-seed1-25",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"qa-router\"}"
+  },
+  {
+   "name": "put-admin-seed1-26",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\"}"
+  },
+  {
+   "name": "put-admin-seed1-27",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":null,\"framingReasonerModel\":null}"
+  },
+  {
+   "name": "put-admin-seed1-28",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\"}"
+  },
+  {
+   "name": "put-admin-seed1-29",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\" qa-router \",\"framingReasonerModel\":\"﻿qa \"}"
+  },
+  {
+   "name": "put-admin-seed1-30",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\" 　\"}"
+  },
+  {
+   "name": "put-admin-seed1-31",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"᠎qa\"}"
+  },
+  {
+   "name": "put-admin-seed1-32",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"qa\"}"
+  },
+  {
+   "name": "put-admin-seed1-33",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"qa/ü\"}"
+  },
+  {
+   "name": "put-admin-seed1-34",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+  },
+  {
+   "name": "put-admin-seed1-35",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+  },
+  {
+   "name": "put-admin-seed1-36",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  \"}"
+  },
+  {
+   "name": "put-admin-seed1-37",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa:model@v1+x-1.2_3/x\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"qa:model@v1+x-1.2_3/x\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa:model@v1+x-1.2_3/x\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"qa:model@v1+x-1.2_3/x\"}"
+  },
+  {
+   "name": "put-admin-seed1-38",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"bad model\"}"
+  },
+  {
+   "name": "put-admin-seed1-39",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":5}"
+  },
+  {
+   "name": "put-admin-seed1-40",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":false}"
+  },
+  {
+   "name": "put-admin-seed1-41",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"framingReasonerModel\":{}}"
+  },
+  {
+   "name": "put-admin-seed1-42",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"bad\",\"framingReasonerModel\":5}"
+  },
+  {
+   "name": "put-admin-seed1-43",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"ok\",\"framingReasonerModel\":\"bad model\"}"
+  },
+  {
+   "name": "put-admin-seed1-44",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":0}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":0}"
+  },
+  {
+   "name": "put-admin-seed1-45",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":200000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":200000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":200000}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":200000}"
+  },
+  {
+   "name": "put-admin-seed1-46",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":200001}"
+  },
+  {
+   "name": "put-admin-seed1-47",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":-1}"
+  },
+  {
+   "name": "put-admin-seed1-48",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":1.5}"
+  },
+  {
+   "name": "put-admin-seed1-49",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":\"5000\"}"
+  },
+  {
+   "name": "put-admin-seed1-50",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":null}"
+  },
+  {
+   "name": "put-admin-seed1-51",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":true}"
+  },
+  {
+   "name": "put-admin-seed1-52",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"brainContextChars\":[]}"
+  },
+  {
+   "name": "put-admin-seed1-53",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "stored": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"\",\"framingReasonerModel\":\"\",\"brainContextChars\":2000}"
+     }
+    ]
+   },
+   "body": "{\"brainContextChars\":2000}"
+  },
+  {
+   "name": "put-admin-seed1-54",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 200,
+    "body": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":1234}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":1234}",
+    "audits": [
+     {
+      "action": "framing.roles",
+      "actor": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "detail": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"\",\"brainContextChars\":1234}"
+     }
+    ]
+   },
+   "body": "{\"framingRouterModel\":\"qa-router\",\"brainContextChars\":1234}"
+  },
+  {
+   "name": "put-admin-seed1-55",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"Enter a model id (letters, digits and . _ : / @ + -), or leave it empty for the default.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"bad model\",\"brainContextChars\":9}"
+  },
+  {
+   "name": "put-admin-seed1-56",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"brainContextChars\":\"x\"}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"brainContextChars must be a whole number from 0 to 200000.\"}",
+    "stored": "{\"brainContextChars\":\"x\"}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"qa\",\"brainContextChars\":-5}"
+  },
+  {
+   "name": "put-member",
+   "user": "member",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 403,
+    "body": "{\"error\":\"Administrator required\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"qa-router\"}"
+  },
+  {
+   "name": "put-anon",
+   "user": "anon",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 401,
+    "body": "{\"error\":\"unauthorized\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "body": "{\"framingRouterModel\":\"qa-router\"}"
+  },
+  {
+   "name": "put-admin-length-1048576",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 400,
+    "body": "{\"error\":\"invalid JSON\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "bodyLength": 1048576
+  },
+  {
+   "name": "put-admin-length-1048577",
+   "user": "admin",
+   "method": "PUT",
+   "seed": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+   "expect": {
+    "status": 413,
+    "body": "{\"error\":\"Request exceeds size limit\"}",
+    "stored": "{\"framingRouterModel\":\"qa-router\",\"framingReasonerModel\":\"qa-reasoner\",\"brainContextChars\":5000}",
+    "audits": []
+   },
+   "bodyLength": 1048577
+  }
+ ]
+}

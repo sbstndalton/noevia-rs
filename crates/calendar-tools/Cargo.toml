@@ -1,0 +1,16 @@
+[package]
+name = "calendar-tools"
+version = "0.1.0"
+description = "In-app calendar, to-do and contact tools over CalDAV/CardDAV: tool table and strict parsing, request bodies, a bounded multistatus reader and iCalendar/vCard reader/writer; pure and inert (noevia#2767)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+js-json = { path = "../js-json" }
+roxmltree = "0.21"
+storage-path = { path = "../storage-path" }

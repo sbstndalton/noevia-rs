@@ -1,0 +1,10 @@
+# Data rows of the model ladder's card-settings.tsv (conf prefix | SAMPLE | EXTRA_SERVER | REASONING), copied verbatim.
+# tests/ladder.rs reproduces every row from the fixture card named in its ROWS table.
+ladder-lfm3-1.7b-    | --temperature 0.1 --top-p 1.0                         | --top-k 50 --min-p 0 --repeat-penalty 1.1 | on
+ladder-qwen35-       | --temperature 1.0 --top-p 0.95 --presence-penalty 1.5 | --top-k 20 --min-p 0 --repeat-penalty 1.0 | on
+ladder-qwen36-       | --temperature 1.0 --top-p 0.95 --presence-penalty 1.5 | --top-k 20 --min-p 0 --repeat-penalty 1.0 | on
+ladder-qwen38-       | --temperature 1.0 --top-p 0.95 --presence-penalty 0   | --top-k 20 --min-p 0 --repeat-penalty 1.0 | on
+ladder-flashnext-    | --temperature 1.0 --top-p 0.95 --presence-penalty 0   | --top-k 20 --min-p 0 --repeat-penalty 1.0 | on
+ladder-gemma4-       | --temperature 1.0 --top-p 0.95                        | --top-k 64 --min-p 0 | on
+ladder-bolt74b-      | --temperature 1.0 --top-p 0.95                        | --top-k 0 --min-p 0 | on
+ladder-flint-        | --temperature 1.0 --top-p 0.95                        | --top-k 20 --min-p 0 | on

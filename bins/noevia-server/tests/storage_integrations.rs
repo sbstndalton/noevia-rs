@@ -809,6 +809,7 @@ async fn storage_test_folder_and_login_proofs() {
             "/dav/a/b%20c/" => reply("201 Created", "", ""),
             "/dav/there/" => reply("405 Method Not Allowed", "", ""),
             "/dav/conflict/x/" => reply("409 Conflict", "", ""),
+            "/dav/moved/" => reply("302 Found", "Location: /login\r\n", ""),
             _ => reply("500 Oops", "", ""),
         })
     });
@@ -827,6 +828,14 @@ async fn storage_test_folder_and_login_proofs() {
     assert_eq!(
         call(addr, FOLDER, ADMIN, r#"{"path":"there"}"#).await,
         (200, j(r#"{"path":"there","existed":true}"#))
+    );
+    // A redirect is not followed: the server could not be reached (as core answers).
+    assert_eq!(
+        call(addr, FOLDER, ADMIN, r#"{"path":"moved"}"#).await,
+        (
+            502,
+            j(r#"{"error":"the storage server could not be reached"}"#)
+        )
     );
     assert_eq!(
         call(addr, FOLDER, ADMIN, r#"{"path":"conflict/x"}"#).await,
@@ -1842,4 +1851,287 @@ async fn put_connection_saves_a_files_address_as_the_space_the_server_names() {
         out["baseUrl"],
         format!("{base}/remote.php/dav/files/qa-user")
     );
+}
+
+const SPACE: &str = "/api/integrations/storage/space";
+const DRIVES: &str = "/graph/v1.0/me/drives";
+const NOT_OFFERED: &str = "This server does not offer a space address; keep the address as typed.";
+
+/// One LibreGraph drive in the recorded shape (synthetic ids and names).
+fn drive(kind: &str, web_dav_url: &str) -> String {
+    format!(
+        r#"{{"id":"qa-{kind}-id","driveType":"{kind}","name":"QA User","root":{{"id":"qa-{kind}-root","webDavUrl":"{web_dav_url}"}},"quota":{{"total":0,"used":0,"state":"normal"}}}}"#
+    )
+}
+
+fn drives_reply(drives: &[String]) -> String {
+    reply(
+        "200 OK",
+        "Content-Type: application/json\r\n",
+        &format!(r#"{{"value":[{}]}}"#, drives.join(",")),
+    )
+}
+
+/// A server installed under a path asks its own LibreGraph list, below that path.
+#[tokio::test]
+async fn storage_space_asks_below_the_path_the_server_is_installed_under() {
+    let d = tempfile::tempdir().unwrap();
+    let _db = seed(d.path());
+    let srv = upstream(true).await;
+    let base = srv.base("https");
+    let f = front(d.path()).await;
+    let space = format!("{base}/qa-cloud/dav/spaces/qa-storage$qa-space");
+    let personal = [drive("personal", &space)];
+    srv.set(move |r: &Seen| match (r.method.as_str(), r.path.as_str()) {
+        ("GET", "/qa-cloud/graph/v1.0/me/drives") => now(drives_reply(&personal)),
+        _ => now(reply("404 Not Found", "", "")),
+    });
+    for typed in [
+        "/qa-cloud/remote.php/dav/files/qa-user/",
+        "/qa-cloud/remote.php/webdav",
+        "/qa-cloud/dav/files/qa-user",
+        "/qa-cloud/dav/spaces/qa-storage$qa-space/",
+        "/qa-cloud/",
+        "/qa-cloud",
+    ] {
+        let body = format!(
+            r#"{{"kind":"webdav","baseUrl":"{base}{typed}","username":"qa-user","secret":"qa-token"}}"#
+        );
+        assert_eq!(
+            call(f.addr, SPACE, ADMIN, &body).await,
+            (200, serde_json::json!({ "webDavUrl": space })),
+            "{typed}"
+        );
+    }
+    let paths: Vec<String> = srv.seen().iter().map(|r| r.path.clone()).collect();
+    assert_eq!(paths, vec!["/qa-cloud/graph/v1.0/me/drives".to_string(); 6]);
+}
+
+#[tokio::test]
+async fn storage_space_finds_the_personal_space_address() {
+    let d = tempfile::tempdir().unwrap();
+    let db = seed(d.path());
+    let srv = upstream(true).await;
+    let base = srv.base("https");
+    let f = front(d.path()).await;
+    let addr = f.addr;
+    let typed = |path: &str| {
+        format!(
+            r#"{{"kind":"webdav","baseUrl":"{base}{path}","username":"qa-user","secret":"qa-token"}}"#
+        )
+    };
+    let home = typed("/remote.php/dav/files/qa-user/");
+    let space = format!(
+        "{base}/dav/spaces/1284d238-aa92-42ce-bdc4-0b0000009157$4c510ada-c86b-4815-8820-42cdf82c3d51"
+    );
+    let not_offered = serde_json::json!({ "error": NOT_OFFERED, "code": "storageSpaceNotOffered" });
+
+    // The personal drive's space address, asked at the server's origin with the typed login.
+    let personal = [drive("personal", &space)];
+    srv.set(move |r: &Seen| match (r.method.as_str(), r.path.as_str()) {
+        ("GET", DRIVES) => now(drives_reply(&personal)),
+        _ => now(reply("404 Not Found", "", "")),
+    });
+    let (status, out) = call(addr, SPACE, ADMIN, &home).await;
+    assert_eq!(
+        (status, &out),
+        (200, &serde_json::json!({ "webDavUrl": space }))
+    );
+    let seen = srv.seen();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(
+        (seen[0].method.as_str(), seen[0].path.as_str()),
+        ("GET", DRIVES)
+    );
+    assert!(
+        seen[0]
+            .headers
+            .contains("authorization: basic cwetdxnlcjpxys10b2tlbg=="),
+        "{}",
+        seen[0].headers
+    );
+    assert!(seen[0].headers.contains("accept: application/json"));
+    // Nothing is saved and no login proof is written.
+    assert!(row(&db, A).is_none());
+    assert!(proofs(d.path()).is_none());
+    // The server's root address works the same.
+    assert_eq!(call(addr, SPACE, ADMIN, &typed("")).await.0, 200);
+
+    // A project drive listed first is skipped.
+    let listed = [
+        drive(
+            "project",
+            &format!("{base}/dav/spaces/1284d238-aa92-42ce-bdc4-0b0000009157$qa-project"),
+        ),
+        drive("personal", &space),
+    ];
+    srv.set(move |_: &Seen| now(drives_reply(&listed)));
+    assert_eq!(
+        call(addr, SPACE, ADMIN, &home).await,
+        (200, serde_json::json!({ "webDavUrl": space }))
+    );
+
+    // A personal drive on another origin, or not a space address, is not taken.
+    for other in [
+        "https://other.invalid/dav/spaces/qa-storage$qa-space".to_string(),
+        format!("{}/dav/spaces/qa-storage$qa-space", srv.base("http")),
+        format!("{base}/remote.php/dav/files/qa-user"),
+    ] {
+        let listed = [drive("personal", &other)];
+        srv.set(move |_: &Seen| now(drives_reply(&listed)));
+        assert_eq!(
+            call(addr, SPACE, ADMIN, &home).await,
+            (404, not_offered.clone()),
+            "{other}"
+        );
+    }
+    // No personal drive at all.
+    let listed = [drive("project", &space)];
+    srv.set(move |_: &Seen| now(drives_reply(&listed)));
+    assert_eq!(
+        call(addr, SPACE, ADMIN, &home).await,
+        (404, not_offered.clone())
+    );
+
+    // A refused login is the save route's answer.
+    for refused in ["401 Unauthorized", "403 Forbidden"] {
+        srv.set(move |_: &Seen| now(reply(refused, "", "")));
+        assert_eq!(
+            call(addr, SPACE, ADMIN, &home).await,
+            (
+                400,
+                j(
+                    r#"{"error":"The server rejected this username or app password.","code":"storageLoginRejected","status":401}"#
+                )
+            ),
+            "{refused}"
+        );
+    }
+    // A server without the drives list.
+    srv.set(|_: &Seen| now(reply("404 Not Found", "", "")));
+    assert_eq!(
+        call(addr, SPACE, ADMIN, &home).await,
+        (404, not_offered.clone())
+    );
+    // A page that is not JSON (a web app's catch-all).
+    srv.set(|_: &Seen| {
+        now(reply(
+            "200 OK",
+            "Content-Type: text/html\r\n",
+            "<!doctype html><title>QA</title>",
+        ))
+    });
+    assert_eq!(
+        call(addr, SPACE, ADMIN, &home).await,
+        (404, not_offered.clone())
+    );
+    // A reply over the 64 KiB cap is not read.
+    let big = format!(
+        r#"{{"value":[{}],"qaPadding":"{}"}}"#,
+        drive("personal", &space),
+        "x".repeat(70 * 1024)
+    );
+    srv.set(move |_: &Seen| now(reply("200 OK", "Content-Type: application/json\r\n", &big)));
+    assert_eq!(
+        call(addr, SPACE, ADMIN, &home).await,
+        (
+            502,
+            j(
+                r#"{"error":"The storage server's list of spaces is larger than 64 KiB; keep the address as typed."}"#
+            )
+        )
+    );
+    // A redirect is not followed and reads as no space list; any other status is the server's failure.
+    srv.set(|_: &Seen| now(reply("302 Found", "Location: /login\r\n", "")));
+    assert_eq!(
+        call(addr, SPACE, ADMIN, &home).await,
+        (404, not_offered.clone())
+    );
+    // Only a WebDAV login is sent: another kind is refused before any request.
+    srv.clear();
+    let s3 = home.replace(r#""kind":"webdav""#, r#""kind":"s3""#);
+    assert_ne!(s3, home);
+    assert_eq!(
+        call(addr, SPACE, ADMIN, &s3).await,
+        (
+            400,
+            j(r#"{"error":"Finding a space address works only for a WebDAV connection."}"#)
+        )
+    );
+    assert!(srv.seen().is_empty());
+    srv.set(|_: &Seen| now(reply("500 Oops", "", "")));
+    assert_eq!(
+        call(addr, SPACE, ADMIN, &home).await,
+        (502, j(r#"{"error":"the storage server returned 500"}"#))
+    );
+
+    // A member may not reach an origin that is not approved; nothing is sent.
+    srv.clear();
+    assert_eq!(
+        call(addr, SPACE, MEMBER, &home).await,
+        (400, serde_json::json!({ "error": PRIVATE }))
+    );
+    assert!(srv.seen().is_empty());
+    // The login is required, and none of it is echoed.
+    let no_secret =
+        format!(r#"{{"kind":"webdav","baseUrl":"{base}/","username":"qa-user","secret":""}}"#);
+    let (status, out) = call(addr, SPACE, ADMIN, &no_secret).await;
+    assert_eq!(
+        (status, out),
+        (
+            400,
+            j(r#"{"error":"server URL, username, and app password are required"}"#)
+        )
+    );
+    assert!(srv.seen().is_empty());
+
+    // useSavedSecret: the saved secret, only for the saved origin and kind.
+    save_row(
+        &db,
+        A,
+        "webdav",
+        &format!("{base}/remote.php/dav/files/alice"),
+        "",
+        "saved-secret",
+    );
+    let personal = [drive("personal", &space)];
+    srv.set(move |_: &Seen| now(drives_reply(&personal)));
+    let reuse = |url: &str, kind: &str| {
+        format!(r#"{{"kind":"{kind}","baseUrl":"{url}","username":"alice","useSavedSecret":true}}"#)
+    };
+    let (status, out) = call(addr, SPACE, ADMIN, &reuse(&format!("{base}/"), "webdav")).await;
+    assert_eq!(
+        (status, &out["webDavUrl"]),
+        (200, &serde_json::json!(space))
+    );
+    assert!(
+        srv.seen()[0]
+            .headers
+            .contains("authorization: basic ywxpy2u6c2f2zwqtc2vjcmv0"),
+        "{}",
+        srv.seen()[0].headers
+    );
+    assert!(!out.to_string().contains("saved-secret"));
+    srv.clear();
+    for (url, kind) in [
+        ("https://other.invalid/".to_string(), "webdav"),
+        (format!("{base}/"), "nextcloud"),
+    ] {
+        assert_eq!(
+            call(addr, SPACE, ADMIN, &reuse(&url, kind)).await,
+            (
+                400,
+                j(r#"{"error":"Enter a secret to test a different server or storage type."}"#)
+            ),
+            "{url} {kind}"
+        );
+    }
+    assert!(srv.seen().is_empty());
+    // Still nothing written by the finder: the saved row is the one seeded.
+    assert_eq!(
+        row(&db, A).unwrap().1,
+        format!("{base}/remote.php/dav/files/alice")
+    );
+    assert!(proofs(d.path()).is_none());
+    f.stop().await;
 }

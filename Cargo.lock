@@ -113,6 +113,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
+name = "auto-roles-snapshot"
+version = "0.1.0"
+dependencies = [
+ "js-json",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -440,6 +447,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 
 [[package]]
+name = "calendar-tools"
+version = "0.1.0"
+dependencies = [
+ "js-json",
+ "roxmltree",
+ "storage-path",
+]
+
+[[package]]
 name = "cc"
 version = "1.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -470,6 +486,21 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
  "rand_core 0.10.1",
+]
+
+[[package]]
+name = "chat-brain-build"
+version = "0.1.0"
+dependencies = [
+ "chat-mirror-sched",
+ "chat-prepare",
+ "chat-turn",
+ "framing-reasoner",
+ "js-json",
+ "server-export",
+ "server-projects",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -1441,6 +1472,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "framing-reasoner"
+version = "0.1.0"
+dependencies = [
+ "chat-turn",
+ "embedding-migration",
+ "js-json",
+ "project-retrieval",
+ "reqwest",
+ "role-engine",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "futures-channel"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2220,6 +2265,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "model-card-settings"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "model-decider"
+version = "0.1.0"
+dependencies = [
+ "chat-prepare",
+ "js-json",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "model-files"
 version = "0.1.0"
 dependencies = [
@@ -2496,6 +2560,7 @@ dependencies = [
  "long-profile",
  "mcp-frame",
  "mcp-servers",
+ "model-decider",
  "model-manager-proxy",
  "model-pull",
  "model-stream",
@@ -2538,6 +2603,7 @@ dependencies = [
  "sha2",
  "ssrf-policy",
  "storage-path",
+ "storage-tools",
  "tempfile",
  "tenant-assertion",
  "tokio",
@@ -4177,6 +4243,7 @@ version = "0.1.0"
 dependencies = [
  "docx-text",
  "flate2",
+ "nix",
  "tempfile",
 ]
 

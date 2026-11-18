@@ -14,7 +14,8 @@
 //! sees the client gone. [`chat_turn::after::Saving`] keeps what the turn leaves.
 //!
 //! Shadow (P7a): `NOEVIA_CHAT_PREPARE` (chat_prepare_shadow.rs) also prepares a handed-off turn natively and
-//! logs whether the messages are core's; the turn still runs from core's frame.
+//! logs whether the messages are core's; the turn still runs from core's frame. `NOEVIA_RUST_MODEL_DECIDER`
+//! (model_decider.rs) reads a handed-off Automatic turn with the model decider and logs its pick beside core's.
 //!
 //! Switch: `NOEVIA_CHAT_EXECUTOR` (config.rs): unset or `node` is today's relay; `native:<user id>,...`
 //! names accounts; `native` is everyone. The turn's cards use this front's approval registry (chat port S9,
@@ -561,6 +562,10 @@ async fn drive(
         return failed(&tx);
     };
     // Track R8 P7a: the same turn prepared natively beside core's frame, compared and logged only.
+    // The model decider reads the same turn beside core's pick (NOEVIA_RUST_MODEL_DECIDER; logged only).
+    if app.config.model_decider == crate::model_decider::Switch::Observe {
+        crate::model_decider::spawn(&app, user_dir.clone(), &frame);
+    }
     if let Some(body) = shadow {
         crate::chat_prepare_shadow::spawn(Arc::clone(&app), user_dir.clone(), body, frame);
     }
@@ -1445,9 +1450,9 @@ impl Host for FrontHost {
             r = r.timeout(Duration::from_millis(ms));
         }
         self.end_hold();
-        let send = r.send();
+        let send = send_bounded(r, request.first_byte_ms);
         let answer = tokio::select! {
-            a = send => a.map_err(|e| e.without_url().to_string())?,
+            a = send => a?,
             () = closed(&self.tx) => return Err("This operation was aborted".into()),
         };
         let headers = answer
@@ -1476,24 +1481,17 @@ impl Host for FrontHost {
         let Some(response) = body.response.as_mut() else {
             return Read::End;
         };
-        let next = response.chunk();
-        let limit = async {
-            match idle_ms {
-                Some(ms) => tokio::time::sleep(Duration::from_millis(ms)).await,
-                None => std::future::pending().await,
-            }
-        };
         tokio::select! {
-            r = next => match r {
-                Ok(Some(b)) => Read::Chunk(b.to_vec()),
-                Ok(None) => Read::End,
-                Err(e) => Read::Failed(e.without_url().to_string()),
+            r = chunk_within(response, idle_ms) => match r {
+                Some(Ok(Some(b))) => Read::Chunk(b.to_vec()),
+                Some(Ok(None)) => Read::End,
+                Some(Err(e)) => Read::Failed(e.without_url().to_string()),
+                None => {
+                    // The round's own abort (chat.cjs roundAbort): the engine connection is let go.
+                    body.response = None;
+                    Read::Idle
+                }
             },
-            () = limit => {
-                // The round's own abort (chat.cjs roundAbort): the engine connection is let go.
-                body.response = None;
-                Read::Idle
-            }
             () = closed(&self.tx) => Read::Aborted,
         }
     }
@@ -2290,6 +2288,35 @@ fn skills_of(v: &JValue) -> Option<Vec<Skill>> {
 }
 
 /// Resolves once the client has gone (the response body dropped).
+/// Sends a request, bounding only the connect and the response headers by `first_byte_ms` (the body is
+/// never cut by it, unlike reqwest's total `timeout`).
+async fn send_bounded(
+    r: reqwest::RequestBuilder,
+    first_byte_ms: Option<u64>,
+) -> Result<reqwest::Response, String> {
+    let sent = match first_byte_ms {
+        Some(ms) => tokio::time::timeout(Duration::from_millis(ms), r.send())
+            .await
+            .map_err(|_| "timed out waiting for the engine".to_string())?,
+        None => r.send().await,
+    };
+    sent.map_err(|e| e.without_url().to_string())
+}
+
+/// The next body chunk, or `None` when `idle_ms` passes without one.
+async fn chunk_within(
+    response: &mut reqwest::Response,
+    idle_ms: Option<u64>,
+) -> Option<Result<Option<Bytes>, reqwest::Error>> {
+    let next = response.chunk();
+    match idle_ms {
+        Some(ms) => tokio::time::timeout(Duration::from_millis(ms), next)
+            .await
+            .ok(),
+        None => Some(next.await),
+    }
+}
+
 async fn closed(tx: &mpsc::UnboundedSender<Bytes>) {
     tx.closed().await;
 }
@@ -2315,6 +2342,89 @@ fn uuid_v4() -> String {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// A one-connection engine on loopback: `script` writes what it likes after the request is read.
+    async fn engine<F, Fut>(script: F) -> String
+    where
+        F: FnOnce(tokio::net::TcpStream) -> Fut + Send + 'static,
+        Fut: std::future::Future<Output = ()> + Send,
+    {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut sock, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 2048];
+            let _ = sock.read(&mut buf).await;
+            script(sock).await;
+        });
+        url
+    }
+
+    fn post(url: &str) -> reqwest::RequestBuilder {
+        reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .unwrap()
+            .post(url)
+            .body("{}")
+    }
+
+    #[tokio::test]
+    async fn slow_headers_are_refused_at_the_first_byte_deadline() {
+        let url = engine(|_sock| async move {
+            // The socket stays open, no header sent.
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            drop(_sock);
+        })
+        .await;
+        let t = std::time::Instant::now();
+        let e = send_bounded(post(&url), Some(200)).await.unwrap_err();
+        assert_eq!(e, "timed out waiting for the engine");
+        assert!(t.elapsed() < Duration::from_secs(3));
+    }
+
+    #[tokio::test]
+    async fn a_stream_longer_than_the_deadline_with_chunks_flowing_completes() {
+        let url = engine(|mut sock| async move {
+            let _ = sock
+                .write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n")
+                .await;
+            for _ in 0..6 {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                let _ = sock.write_all(b"1\r\nx\r\n").await;
+            }
+            let _ = sock.write_all(b"0\r\n\r\n").await;
+        })
+        .await;
+        // The deadline (250 ms) is shorter than the whole stream (about 600 ms).
+        let mut r = send_bounded(post(&url), Some(250)).await.unwrap();
+        let mut got = 0;
+        while let Some(c) = chunk_within(&mut r, Some(1000)).await.unwrap().unwrap() {
+            got += c.len();
+        }
+        assert_eq!(got, 6);
+    }
+
+    #[tokio::test]
+    async fn an_idle_stream_ends_at_the_idle_limit() {
+        let url = engine(|mut sock| async move {
+            let _ = sock
+                .write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n")
+                .await;
+            tokio::time::sleep(Duration::from_secs(5)).await;
+        })
+        .await;
+        let mut r = send_bounded(post(&url), Some(1000)).await.unwrap();
+        assert!(chunk_within(&mut r, Some(200))
+            .await
+            .unwrap()
+            .unwrap()
+            .is_some());
+        let t = std::time::Instant::now();
+        assert!(chunk_within(&mut r, Some(200)).await.is_none());
+        assert!(t.elapsed() < Duration::from_secs(3));
+    }
 
     #[test]
     fn routed_local_reads_unset_0_and_1_and_names_the_token_only_when_on() {

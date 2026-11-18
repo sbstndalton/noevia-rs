@@ -22,6 +22,7 @@
 //! connect time (DNS rebinding), with no redirect followed, no environment proxy, a 3 s deadline
 //! and a 4 KiB body cap; `{"ready":true}` is ready, anything else the one 502.
 
+use crate::decision_state::DECISION_MODELS as PROFILES;
 use crate::{identity, reply, App};
 use axum::body::Body;
 use axum::http::{Method, Request, Response, StatusCode};
@@ -45,8 +46,6 @@ const BODY_DEADLINE: Duration = Duration::from_secs(10);
 const HEALTH_DEADLINE: Duration = Duration::from_secs(3);
 const HEALTH_CAP: usize = 4096;
 const LOOKUP_DEADLINE: Duration = Duration::from_secs(5);
-/// core decision-models.cjs PROFILES: the decision model ids an administrator can choose.
-const PROFILES: &[&str] = &["laya", "kev-0.8b"];
 
 const INVALID_INPUT: &str =
     "Enter a private decision-service URL and a deadline from 100 to 2000 ms.";
@@ -296,7 +295,7 @@ fn read_json_row(reader: &Reader<'_>, key: &str) -> Result<Result<JValue, ()>, S
 
 /// core decision-settings.cjs `saved`: the parsed row; a row that cannot be read or parsed is
 /// Node's `{url:'',timeoutMs:1500}`.
-fn saved(reader: &Reader<'_>) -> Result<JValue, StoreError> {
+pub(crate) fn saved(reader: &Reader<'_>) -> Result<JValue, StoreError> {
     Ok(read_json_row(reader, KEY)?.unwrap_or_else(|()| {
         JValue::obj([
             ("url", JValue::Str(String::new())),
@@ -312,6 +311,14 @@ fn is_integer(v: &JValue) -> Option<f64> {
 /// core inference-machines.cjs `readState(...)` then `urlFor('decision')`: the decision service's
 /// machine address and port, or `None` (this machine).
 fn machine_url(reader: &Reader<'_>) -> Result<Option<String>, StoreError> {
+    machine_url_for(reader, "decision")
+}
+
+/// `urlFor(service)` for a service the registry assigns by name (`decision`, `sensitivity`).
+pub(crate) fn machine_url_for(
+    reader: &Reader<'_>,
+    service: &str,
+) -> Result<Option<String>, StoreError> {
     let Ok(state) = read_json_row(reader, MACHINES_KEY)? else {
         return Ok(None);
     };
@@ -338,7 +345,7 @@ fn machine_url(reader: &Reader<'_>) -> Result<Option<String>, StoreError> {
             (id != "local").then_some((id, address))
         })
         .collect();
-    let a = assignments.get("decision");
+    let a = assignments.get(service);
     if !a.truthy() {
         return Ok(None);
     }
@@ -356,7 +363,7 @@ fn machine_url(reader: &Reader<'_>) -> Result<Option<String>, StoreError> {
 }
 
 /// core decision-settings.cjs `get()`.
-fn view(saved: &JValue, machine: Option<&str>, deployment: &Deployment) -> JValue {
+pub(crate) fn view(saved: &JValue, machine: Option<&str>, deployment: &Deployment) -> JValue {
     let base = if saved.truthy() {
         saved.clone()
     } else {
@@ -492,12 +499,12 @@ fn unavailable() -> Response<Body> {
     )
 }
 
-enum BodyError {
+pub(crate) enum BodyError {
     TooLarge,
     Failed,
 }
 
-async fn read_body(mut body: Body) -> Result<Vec<u8>, BodyError> {
+pub(crate) async fn read_body(mut body: Body) -> Result<Vec<u8>, BodyError> {
     let read = async {
         let mut out = Vec::new();
         while let Some(frame) = body.frame().await {

@@ -1,0 +1,3038 @@
+{
+ "version": 1,
+ "sources": {
+  "server/embedding-config.cjs": "7ece65f0c32f29cb796d301eadf45de432fa125d0e50d3cec539347295d01498",
+  "server/embedding-config-lock.cjs": "dddeed10606f3a782a51278151651ba7c693b2816746cb115f400a81b43622d2",
+  "server/embedding-profile.cjs": "fa349dd5909a912335bb81e81b1e670e1ed774cbca626da30853e24c3743b740"
+ },
+ "file": "state/embedding-config.json",
+ "scenarios": [
+  {
+   "name": "missing file, empty environment",
+   "env": {},
+   "reread": false,
+   "noFile": false,
+   "file": null,
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "default",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "default",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "default"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "missing file, no state file at all",
+   "env": {
+    "EMBEDDING_MODEL": "qa-embed-a"
+   },
+   "reread": false,
+   "noFile": true,
+   "file": null,
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "seeded from the environment",
+   "env": {
+    "EMBEDDING_BASE_URL": "http://qa-embed.invalid:8080",
+    "EMBED_MODEL": "qa-embed-a",
+    "EMBEDDING_PROFILE": "embeddinggemma-2"
+   },
+   "reread": false,
+   "noFile": false,
+   "file": null,
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-a",
+        "profile": "embeddinggemma-2"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-a",
+       "profile": "embeddinggemma-2"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "EMBEDDING_MODEL wins over EMBED_MODEL",
+   "env": {
+    "EMBEDDING_MODEL": " qa-embed-a ",
+    "EMBED_MODEL": "qa-embed-z"
+   },
+   "reread": false,
+   "noFile": false,
+   "file": null,
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "seeded next pending, no profile",
+   "env": {
+    "EMBEDDING_MODEL": "qa-embed-a",
+    "EMBEDDING_NEXT_MODEL": "qa-embed-b",
+    "EMBEDDING_NEXT_BASE_URL": "http://qa-embed.invalid:8080"
+   },
+   "reread": false,
+   "noFile": false,
+   "file": null,
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "nomic-v1"
+       },
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "nomic-v1"
+      },
+      "previous": null,
+      "version": 0,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "seeded next with its profile",
+   "env": {
+    "EMBEDDING_MODEL": "qa-embed-a",
+    "EMBEDDING_NEXT_MODEL": "qa-embed-b",
+    "EMBEDDING_NEXT_PROFILE": "embeddinggemma-2"
+   },
+   "reread": false,
+   "noFile": false,
+   "file": null,
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": null,
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": null,
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "previous": null,
+      "version": 0,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "seeded next equal to active is dropped",
+   "env": {
+    "EMBEDDING_MODEL": "qa-embed-a",
+    "EMBEDDING_NEXT_MODEL": "qa-embed-a"
+   },
+   "reread": false,
+   "noFile": false,
+   "file": null,
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-a is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "seeded unknown profile kept as given",
+   "env": {
+    "EMBEDDING_MODEL": "qa-embed-a",
+    "EMBEDDING_PROFILE": "qa-nope"
+   },
+   "reread": false,
+   "noFile": false,
+   "file": null,
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "qa-nope"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "qa-nope"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "saved file wins over the environment",
+   "env": {
+    "EMBEDDING_MODEL": "qa-embed-env"
+   },
+   "reread": false,
+   "noFile": false,
+   "file": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"next\": {\n    \"baseUrl\": \"http://qa-embed.invalid:8080\",\n    \"model\": \"qa-embed-b\",\n    \"profile\": \"embeddinggemma-2\"\n  },\n  \"previous\": {\n    \"baseUrl\": \"http://qa-other.invalid:9090\",\n    \"model\": \"qa-embed-c\",\n    \"profile\": \"nomic-v1\"\n  }\n}",
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "previous": {
+        "baseUrl": "http://qa-other.invalid:9090",
+        "model": "qa-embed-c",
+        "profile": "nomic-v1"
+       },
+       "source": "saved",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "previous": {
+       "baseUrl": "http://qa-other.invalid:9090",
+       "model": "qa-embed-c",
+       "profile": "nomic-v1"
+      },
+      "version": 0,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b",
+       "qa-embed-c"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "saved file with only active, trailing slash and padding normalised",
+   "env": {},
+   "reread": false,
+   "noFile": false,
+   "file": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": \"http://qa-embed.invalid:8080//\",\n    \"model\": \" qa-embed-a \",\n    \"profile\": \" \"\n  },\n  \"next\": null,\n  \"previous\": null\n}",
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "damaged: not JSON",
+   "env": {
+    "EMBEDDING_MODEL": "qa-embed-env"
+   },
+   "reread": false,
+   "noFile": false,
+   "file": "{\"version\": 1,",
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "unavailable",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "unavailable",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "unavailable"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (Expected double-quoted property name in JSON at position 14 (line 1 column 15)). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (Expected double-quoted property name in JSON at position 14 (line 1 column 15)). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "damaged: unknown version",
+   "env": {},
+   "reread": false,
+   "noFile": false,
+   "file": "{\"version\":2,\"active\":{\"baseUrl\":null,\"model\":\"qa-embed-a\",\"profile\":\"nomic-v1\"}}",
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "unavailable",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "unavailable",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "unavailable"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (unknown version). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (unknown version). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "damaged: unknown profile in the file",
+   "env": {},
+   "reread": false,
+   "noFile": false,
+   "file": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"qa-nope\"\n  },\n  \"next\": null,\n  \"previous\": null\n}",
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "unavailable",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "unavailable",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "unavailable"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (Unknown embedding profile \"qa-nope\" (known: nomic-v1, embeddinggemma-2).). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (Unknown embedding profile \"qa-nope\" (known: nomic-v1, embeddinggemma-2).). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "damaged: active missing",
+   "env": {},
+   "reread": false,
+   "noFile": false,
+   "file": "{\"version\":1}",
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "unavailable",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "unavailable",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "unavailable"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (An embedding target needs a model.). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (An embedding target needs a model.). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "damaged: bad address in next",
+   "env": {},
+   "reread": false,
+   "noFile": false,
+   "file": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"next\": {\n    \"baseUrl\": \"ftp://qa-embed.invalid/\",\n    \"model\": \"qa-embed-b\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"previous\": null\n}",
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "unavailable",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "unavailable",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "unavailable"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (The embeddings address must be a plain http(s) URL, with no credentials, query or fragment.). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (The embeddings address must be a plain http(s) URL, with no credentials, query or fragment.). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "damaged without reread waits for a restart",
+   "env": {},
+   "reread": false,
+   "noFile": false,
+   "file": "x",
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "unavailable",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "unavailable",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "unavailable"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (Unexpected token 'x', \"x\" is not valid JSON). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (Unexpected token 'x', \"x\" is not valid JSON). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "write",
+      "content": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"next\": null,\n  \"previous\": null\n}"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "unavailable",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "unavailable",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "unavailable"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (Unexpected token 'x', \"x\" is not valid JSON). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (Unexpected token 'x', \"x\" is not valid JSON). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "unavailable",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "unavailable",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "unavailable"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (Unexpected token 'x', \"x\" is not valid JSON). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (Unexpected token 'x', \"x\" is not valid JSON). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "reread: absent at start, then written, changed, removed",
+   "env": {
+    "EMBEDDING_MODEL": "qa-embed-env"
+   },
+   "reread": true,
+   "noFile": false,
+   "file": null,
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-env",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-env",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "qa-embed-env"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    },
+    {
+     "step": {
+      "op": "write",
+      "content": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"next\": null,\n  \"previous\": null\n}"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    },
+    {
+     "step": {
+      "op": "write",
+      "content": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"next\": {\n    \"baseUrl\": \"http://qa-embed.invalid:8080\",\n    \"model\": \"qa-embed-b\",\n    \"profile\": \"embeddinggemma-2\"\n  },\n  \"previous\": null\n}"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "previous": null,
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "previous": null,
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    },
+    {
+     "step": {
+      "op": "remove"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "previous": null,
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "previous": null,
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "reread: same content rewritten bumps the version",
+   "env": {},
+   "reread": true,
+   "noFile": false,
+   "file": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"next\": null,\n  \"previous\": null\n}",
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    },
+    {
+     "step": {
+      "op": "write",
+      "content": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"next\": null,\n  \"previous\": null\n}"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    },
+    {
+     "step": {
+      "op": "write",
+      "content": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"next\": null,\n  \"previous\": null\n}"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "reread: damaged file then a good one",
+   "env": {},
+   "reread": true,
+   "noFile": false,
+   "file": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"next\": null,\n  \"previous\": null\n}",
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    },
+    {
+     "step": {
+      "op": "write",
+      "content": "nope"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (Unexpected token 'o', \"nope\" is not valid JSON). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (Unexpected token 'o', \"nope\" is not valid JSON). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (Unexpected token 'o', \"nope\" is not valid JSON). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (Unexpected token 'o', \"nope\" is not valid JSON). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (Unexpected token 'o', \"nope\" is not valid JSON). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (Unexpected token 'o', \"nope\" is not valid JSON). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "write",
+      "content": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": \"http://qa-embed.invalid:8080\",\n    \"model\": \"qa-embed-b\",\n    \"profile\": \"embeddinggemma-2\"\n  },\n  \"next\": null,\n  \"previous\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  }\n}"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "next": null,
+       "previous": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "next": null,
+      "previous": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "version": 2,
+      "models": [
+       "qa-embed-b",
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (Unexpected token 'o', \"nope\" is not valid JSON). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "next": null,
+       "previous": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "next": null,
+      "previous": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "version": 2,
+      "models": [
+       "qa-embed-b",
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (Unexpected token 'o', \"nope\" is not valid JSON). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "reread: damaged at start, replaced",
+   "env": {
+    "EMBEDDING_MODEL": "qa-embed-env"
+   },
+   "reread": true,
+   "noFile": false,
+   "file": "[]",
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "unavailable",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "unavailable",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "unavailable"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (unknown version). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (unknown version). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "write",
+      "content": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"next\": {\n    \"baseUrl\": \"http://qa-other.invalid:9090\",\n    \"model\": \"qa-embed-c\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"previous\": null\n}"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": "http://qa-other.invalid:9090",
+        "model": "qa-embed-c",
+        "profile": "nomic-v1"
+       },
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": "http://qa-other.invalid:9090",
+       "model": "qa-embed-c",
+       "profile": "nomic-v1"
+      },
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-c"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (unknown version). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": "http://qa-other.invalid:9090",
+        "model": "qa-embed-c",
+        "profile": "nomic-v1"
+       },
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": "http://qa-other.invalid:9090",
+       "model": "qa-embed-c",
+       "profile": "nomic-v1"
+      },
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-c"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (unknown version). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "reread: unknown version at runtime",
+   "env": {},
+   "reread": true,
+   "noFile": false,
+   "file": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"next\": null,\n  \"previous\": null\n}",
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "write",
+      "content": "{\"version\":3,\"active\":{\"baseUrl\":null,\"model\":\"qa-embed-a\",\"profile\":\"nomic-v1\"}}"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (unknown version). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (unknown version). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (unknown version). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (unknown version). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "write",
+      "content": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"next\": null,\n  \"previous\": null\n}"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (unknown version). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (unknown version). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "reread: a directory in place of the file",
+   "env": {},
+   "reread": true,
+   "noFile": false,
+   "file": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"next\": null,\n  \"previous\": null\n}",
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    },
+    {
+     "step": {
+      "op": "dir"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "rmdir"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "write",
+      "content": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": \"http://qa-embed.invalid:8080\",\n    \"model\": \"qa-embed-b\",\n    \"profile\": \"embeddinggemma-2\"\n  },\n  \"next\": null,\n  \"previous\": null\n}"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "next": null,
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "next": null,
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "reread: a directory at start",
+   "env": {},
+   "reread": true,
+   "noFile": false,
+   "file": null,
+   "dirAtStart": true,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "unavailable",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "unavailable",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "unavailable"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "rmdir"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "unavailable",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "unavailable",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "unavailable"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "unavailable",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "unavailable",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 0,
+      "models": [
+       "unavailable"
+      ],
+      "damaged": "The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it.",
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "write",
+      "content": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"next\": null,\n  \"previous\": null\n}"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] The saved embedding configuration state/embedding-config.json cannot be read (EISDIR: illegal operation on a directory, read). Fix or delete it. Embeddings are off until then."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "refuseSeeded active and next, then released (transient)",
+   "env": {
+    "EMBEDDING_MODEL": "qa-embed-a",
+    "EMBEDDING_BASE_URL": "http://qa-embed.invalid:8080",
+    "EMBEDDING_NEXT_MODEL": "qa-embed-b",
+    "EMBEDDING_NEXT_BASE_URL": "http://qa-other.invalid:9090"
+   },
+   "reread": false,
+   "noFile": false,
+   "file": null,
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": "http://qa-other.invalid:9090",
+        "model": "qa-embed-b",
+        "profile": "nomic-v1"
+       },
+       "previous": null,
+       "source": "environment",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": "http://qa-other.invalid:9090",
+       "model": "qa-embed-b",
+       "profile": "nomic-v1"
+      },
+      "previous": null,
+      "version": 0,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "refuse",
+      "reasons": {
+       "active": "qa not on this network",
+       "next": "qa next not on this network"
+      },
+      "transient": true
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": "qa not on this network",
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": "qa not on this network",
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "release",
+      "which": "next"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": {
+        "baseUrl": "http://qa-other.invalid:9090",
+        "model": "qa-embed-b",
+        "profile": "nomic-v1"
+       },
+       "previous": null,
+       "source": "environment",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": {
+       "baseUrl": "http://qa-other.invalid:9090",
+       "model": "qa-embed-b",
+       "profile": "nomic-v1"
+      },
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": "qa not on this network",
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": {
+        "baseUrl": "http://qa-other.invalid:9090",
+        "model": "qa-embed-b",
+        "profile": "nomic-v1"
+       },
+       "previous": null,
+       "source": "environment",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": {
+       "baseUrl": "http://qa-other.invalid:9090",
+       "model": "qa-embed-b",
+       "profile": "nomic-v1"
+      },
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": "qa not on this network",
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "release",
+      "which": "active"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": "http://qa-other.invalid:9090",
+        "model": "qa-embed-b",
+        "profile": "nomic-v1"
+       },
+       "previous": null,
+       "source": "environment",
+       "version": 3
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": "http://qa-other.invalid:9090",
+       "model": "qa-embed-b",
+       "profile": "nomic-v1"
+      },
+      "previous": null,
+      "version": 3,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": "http://qa-other.invalid:9090",
+        "model": "qa-embed-b",
+        "profile": "nomic-v1"
+       },
+       "previous": null,
+       "source": "environment",
+       "version": 3
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": "http://qa-other.invalid:9090",
+       "model": "qa-embed-b",
+       "profile": "nomic-v1"
+      },
+      "previous": null,
+      "version": 3,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "refuseSeeded permanent stays",
+   "env": {
+    "EMBEDDING_MODEL": "qa-embed-a",
+    "EMBEDDING_NEXT_MODEL": "qa-embed-b"
+   },
+   "reread": false,
+   "noFile": false,
+   "file": null,
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "refuse",
+      "reasons": {
+       "active": "qa one"
+      },
+      "transient": false
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": {
+        "baseUrl": null,
+        "model": "qa-embed-b",
+        "profile": "nomic-v1"
+       },
+       "previous": null,
+       "source": "environment",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": {
+       "baseUrl": null,
+       "model": "qa-embed-b",
+       "profile": "nomic-v1"
+      },
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": "qa one",
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "refuse",
+      "reasons": {
+       "active": "qa two",
+       "next": ""
+      },
+      "transient": true
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": {
+        "baseUrl": null,
+        "model": "qa-embed-b",
+        "profile": "nomic-v1"
+       },
+       "previous": null,
+       "source": "environment",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": {
+       "baseUrl": null,
+       "model": "qa-embed-b",
+       "profile": "nomic-v1"
+      },
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": "qa two",
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": {
+        "baseUrl": null,
+        "model": "qa-embed-b",
+        "profile": "nomic-v1"
+       },
+       "previous": null,
+       "source": "environment",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": {
+       "baseUrl": null,
+       "model": "qa-embed-b",
+       "profile": "nomic-v1"
+      },
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": "qa two",
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "release",
+      "which": "active"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": null,
+        "model": "qa-embed-b",
+        "profile": "nomic-v1"
+       },
+       "previous": null,
+       "source": "environment",
+       "version": 3
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": null,
+       "model": "qa-embed-b",
+       "profile": "nomic-v1"
+      },
+      "previous": null,
+      "version": 3,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": null,
+        "model": "qa-embed-b",
+        "profile": "nomic-v1"
+       },
+       "previous": null,
+       "source": "environment",
+       "version": 3
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": null,
+       "model": "qa-embed-b",
+       "profile": "nomic-v1"
+      },
+      "previous": null,
+      "version": 3,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "refuseSeeded does nothing over a saved file",
+   "env": {},
+   "reread": false,
+   "noFile": false,
+   "file": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": null,\n    \"model\": \"qa-embed-a\",\n    \"profile\": \"nomic-v1\"\n  },\n  \"next\": {\n    \"baseUrl\": \"http://qa-embed.invalid:8080\",\n    \"model\": \"qa-embed-b\",\n    \"profile\": \"embeddinggemma-2\"\n  },\n  \"previous\": null\n}",
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "refuse",
+      "reasons": {
+       "active": "qa",
+       "next": "qa"
+      },
+      "transient": true
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "previous": null,
+       "source": "saved",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "previous": null,
+      "version": 0,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "nomic-v1"
+       },
+       "next": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "previous": null,
+       "source": "saved",
+       "version": 0
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "nomic-v1"
+      },
+      "next": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "previous": null,
+      "version": 0,
+      "models": [
+       "qa-embed-a",
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "reread: a saved file replaces held refusals",
+   "env": {
+    "EMBEDDING_MODEL": "qa-embed-a",
+    "EMBEDDING_NEXT_MODEL": "qa-embed-b"
+   },
+   "reread": true,
+   "noFile": false,
+   "file": null,
+   "dirAtStart": false,
+   "steps": [
+    {
+     "step": {
+      "op": "refuse",
+      "reasons": {
+       "active": "qa",
+       "next": "qa"
+      },
+      "transient": true
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": "qa",
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": null,
+        "model": "qa-embed-a",
+        "profile": "unavailable"
+       },
+       "next": null,
+       "previous": null,
+       "source": "environment",
+       "version": 1
+      },
+      "active": {
+       "baseUrl": null,
+       "model": "qa-embed-a",
+       "profile": "unavailable"
+      },
+      "next": null,
+      "previous": null,
+      "version": 1,
+      "models": [
+       "qa-embed-a"
+      ],
+      "damaged": "qa",
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "write",
+      "content": "{\n  \"version\": 1,\n  \"active\": {\n    \"baseUrl\": \"http://qa-embed.invalid:8080\",\n    \"model\": \"qa-embed-b\",\n    \"profile\": \"embeddinggemma-2\"\n  },\n  \"next\": null,\n  \"previous\": null\n}"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "next": null,
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "next": null,
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "release",
+      "which": "next"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "next": null,
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    },
+    {
+     "step": {
+      "op": "get"
+     },
+     "after": {
+      "get": {
+       "active": {
+        "baseUrl": "http://qa-embed.invalid:8080",
+        "model": "qa-embed-b",
+        "profile": "embeddinggemma-2"
+       },
+       "next": null,
+       "previous": null,
+       "source": "saved",
+       "version": 2
+      },
+      "active": {
+       "baseUrl": "http://qa-embed.invalid:8080",
+       "model": "qa-embed-b",
+       "profile": "embeddinggemma-2"
+      },
+      "next": null,
+      "previous": null,
+      "version": 2,
+      "models": [
+       "qa-embed-b"
+      ],
+      "damaged": null,
+      "logs": [
+       "[embedding] EMBEDDING_NEXT_MODEL=qa-embed-b is set without EMBEDDING_NEXT_PROFILE: using nomic-v1, which sends text unframed. Set the profile if the model needs prompts (known: nomic-v1, embeddinggemma-2)."
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

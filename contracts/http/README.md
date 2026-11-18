@@ -727,6 +727,7 @@ at connect time, no redirect, no environment proxy, 3 s, 4 KiB.
 | route | owner | capability / Core refusal | notes |
 |---|---|---|---|
 | `/api/integrations/storage/folder`, `/test`, `/nextcloud/start`, `/nextcloud/poll`, `/nextcloud/cancel` (POST) | rust | `rust-storage-integrations` / `RUST_STORAGE_INTEGRATIONS_OWNED` | session gate, then the JSON-object body (1 MiB); the member-origin rule on every target, no redirect, no environment proxy, Node's deadlines and the 64 KiB Nextcloud reply cap; other methods stay Node's |
+| `/api/integrations/storage/space` (POST; track S1, sbstndalton/noevia#2768) | rust | none (Node never had it) | the same gate as `/test` (device tokens refused); `{baseUrl, username, secret}` or `/test`'s `useSavedSecret` rule; `GET <origin>/graph/v1.0/me/drives` (LibreGraph) with Basic auth under `/test`'s outbound policy (10 s, 64 KiB); 200 `{webDavUrl}` for the first `personal` drive's same-origin `/dav/spaces/` address, 404 `storageSpaceNotOffered` otherwise, 400 `storageLoginRejected` for 401/403; nothing is saved |
 | `/api/chat-vault-mirror/preferences` (all methods) | rust | `rust-vault-mirror-preferences` / `RUST_VAULT_MIRROR_PREFERENCES_OWNED` | Rust is the only writer of `users/<id>/chat-vault-mirror.json` (Node's mirror re-reads it per use); a PUT that turns it on while available nudges the front's own chat mirror schedule in process (`rust-chat-mirror-v1`), which runs that account's mirror pass at once; no nudge file |
 
 The pending Nextcloud sign-ins move wholesale: the same sealed file

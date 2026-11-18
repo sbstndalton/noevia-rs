@@ -1,0 +1,714 @@
+{
+ "version": 1,
+ "rosters": {
+  "main": {
+   "fast": {
+    "model": "gemma-4-E4B-it-qat-UD-Q4_K_XL",
+    "context": 131072
+   },
+   "smart": {
+    "model": "Qwen3.8-27B-V3.1-UD-Q4_K_XL",
+    "context": 32768
+   }
+  },
+  "main+code": {
+   "fast": {
+    "model": "gemma-4-E4B-it-qat-UD-Q4_K_XL",
+    "context": 131072
+   },
+   "smart": {
+    "model": "Qwen3.8-27B-V3.1-UD-Q4_K_XL",
+    "context": 32768
+   },
+   "code": {
+    "model": "Qwen3.5-9B-UD-Q4_K_XL",
+    "context": 65536
+   }
+  },
+  "main+creative": {
+   "fast": {
+    "model": "gemma-4-E4B-it-qat-UD-Q4_K_XL",
+    "context": 131072
+   },
+   "smart": {
+    "model": "Qwen3.8-27B-V3.1-UD-Q4_K_XL",
+    "context": 32768
+   },
+   "creative": {
+    "model": "Qwen3.5-9B-UD-Q4_K_XL",
+    "context": 65536
+   }
+  },
+  "small": {
+   "fast": {
+    "model": "LFM3-1.7B-Q4_K_M",
+    "context": 32768
+   },
+   "smart": {
+    "model": "Qwen3.5-9B-UD-Q4_K_XL",
+    "context": 65536
+   }
+  },
+  "helpers": {
+   "fast": {
+    "model": "LFM3-1.7B-Q4_K_M",
+    "context": 32768
+   },
+   "smart": {
+    "model": "Qwen3.5-4B-UD-Q6_K_XL",
+    "context": 65536
+   }
+  },
+  "smart-missing": {
+   "fast": {
+    "model": "gemma-4-E4B-it-qat-UD-Q4_K_XL",
+    "context": 131072
+   },
+   "smart": {
+    "model": "Qwen3.8-27B-V3.1-UD-Q4_K_XL",
+    "context": 32768,
+    "served": false
+   }
+  },
+  "smart-cloud": {
+   "fast": {
+    "model": "gemma-4-E4B-it-qat-UD-Q4_K_XL",
+    "context": 131072
+   },
+   "smart": {
+    "model": "provider-large-model",
+    "cloud": true
+   }
+  },
+  "smart-new": {
+   "fast": {
+    "model": "gemma-4-E4B-it-qat-UD-Q4_K_XL",
+    "context": 131072
+   },
+   "smart": {
+    "model": "Fresh-Model-12B-Q5_K_M",
+    "context": 32768
+   }
+  },
+  "same": {
+   "fast": {
+    "model": "gemma-4-E4B-it-qat-UD-Q4_K_XL",
+    "context": 131072
+   },
+   "smart": {
+    "model": "gemma-4-E4B-it-qat-UD-Q4_K_XL",
+    "context": 131072
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "greeting",
+   "message": "Hi, how are you today?",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "why": "small talk: both are good enough, the loaded faster one answers",
+   "before": "ask",
+   "source": "fit",
+   "reason": "latency",
+   "pick": "fast"
+  },
+  {
+   "id": "thanks",
+   "message": "Thanks, that helped a lot!",
+   "roster": "main",
+   "loaded": [
+    "smart"
+   ],
+   "why": "small talk while the larger model is loaded: no swap back for a thank-you",
+   "before": "ask",
+   "source": "fit",
+   "reason": "kept-loaded",
+   "pick": "smart"
+  },
+  {
+   "id": "short-fact",
+   "message": "What's the capital of Australia?",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "why": "a one-line fact: both are good enough for it, the loaded faster one answers",
+   "before": "ask",
+   "source": "fit",
+   "reason": "latency",
+   "pick": "fast"
+  },
+  {
+   "id": "word-migration",
+   "message": "What's the migration pattern of monarch butterflies?",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "why": "today's rule reads the word 'migration' as code work; it is a short fact question",
+   "before": "smart",
+   "source": "fit",
+   "reason": "latency",
+   "pick": "fast"
+  },
+  {
+   "id": "three-numbers",
+   "message": "My 3 kids are 5, 7 and 9, any fun ideas for the weekend?",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "why": "today's rule sends any message with three numbers to the larger model; this is an everyday ask",
+   "before": "smart",
+   "source": "fit",
+   "reason": "latency",
+   "pick": "fast"
+  },
+  {
+   "id": "explain-compare",
+   "message": "Explain how a transformer network works and compare it to a recurrent network for long documents.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "why": "knowledge: the larger model measures clearly better and the gain pays for the swap",
+   "before": "ask",
+   "source": "fit",
+   "reason": "quality",
+   "pick": "smart"
+  },
+  {
+   "id": "explain-compare-smart-loaded",
+   "message": "Explain how a transformer network works and compare it to a recurrent network for long documents.",
+   "roster": "main",
+   "loaded": [
+    "smart"
+   ],
+   "why": "same request with the larger model already loaded",
+   "before": "ask",
+   "source": "fit",
+   "reason": "quality",
+   "pick": "smart"
+  },
+  {
+   "id": "arithmetic",
+   "message": "What is 12 * 7?",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "why": "one-step arithmetic: measured maths is a tie, the faster one answers",
+   "before": "ask",
+   "source": "fit",
+   "reason": "latency",
+   "pick": "fast"
+  },
+  {
+   "id": "savings-hard",
+   "message": "If I save 250 dollars a month at 4 percent interest for 10 years, how much do I have and how much of it is interest?",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "why": "multi-step maths: measured quality is a tie within noise, so the person's Smart label decides",
+   "before": "smart",
+   "source": "fit",
+   "reason": "role-prior",
+   "pick": "smart"
+  },
+  {
+   "id": "train-hard",
+   "message": "A train leaves at 9 going 80 km per hour, another leaves at 10 going 100 km per hour. When do they meet, after how many km, and what if the first stops for 2 minutes?",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "why": "multi-step word problem",
+   "before": "smart",
+   "source": "fit",
+   "reason": "role-prior",
+   "pick": "smart"
+  },
+  {
+   "id": "code-function",
+   "message": "Write a python function that reverses a linked list.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "why": "coding without a Code role: the larger model's measured coding is clearly better",
+   "before": "smart",
+   "source": "fit",
+   "reason": "quality",
+   "pick": "smart"
+  },
+  {
+   "id": "code-function-role",
+   "message": "Write a python function that reverses a linked list.",
+   "roster": "main+code",
+   "loaded": [
+    "fast"
+   ],
+   "why": "coding with a Code role assigned: the person's assignment answers",
+   "before": "smart",
+   "source": "fit",
+   "reason": "role-pin",
+   "pick": "code"
+  },
+  {
+   "id": "code-fence-role",
+   "message": "```\nfn main() { println!(\"{}\", 1 + 1); }\n```\nWhy does this not compile?",
+   "roster": "main+code",
+   "loaded": [
+    "fast"
+   ],
+   "why": "a code block with a Code role assigned",
+   "before": "code",
+   "source": "fit",
+   "reason": "role-pin",
+   "pick": "code"
+  },
+  {
+   "id": "chat-with-code-role",
+   "message": "Hi, how are you today?",
+   "roster": "main+code",
+   "loaded": [
+    "fast"
+   ],
+   "why": "small talk never goes to the Code role's model",
+   "before": "ask",
+   "source": "fit",
+   "reason": "latency",
+   "pick": "fast"
+  },
+  {
+   "id": "refactor-hard",
+   "message": "Refactor this module for concurrency, explain the trade offs and give a step by step migration plan.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "why": "hard coding work: quality first",
+   "before": "smart",
+   "source": "fit",
+   "reason": "quality",
+   "pick": "smart"
+  },
+  {
+   "id": "haiku",
+   "message": "Write a haiku about autumn.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "why": "a short creative ask",
+   "before": "fast-rule",
+   "source": "fit",
+   "reason": "latency",
+   "pick": "fast"
+  },
+  {
+   "id": "poem-creative-free",
+   "message": "Write a poem about the sea in winter.",
+   "roster": "main+creative",
+   "loaded": [],
+   "why": "a creative ask with a Creative role and nothing loaded: the assignment answers (today: the same move, after the router's pick)",
+   "before": "fast-rule",
+   "source": "fit",
+   "reason": "role-pin",
+   "pick": "creative"
+  },
+  {
+   "id": "poem-creative-swap",
+   "message": "Write a poem about the sea in winter.",
+   "roster": "main+creative",
+   "loaded": [
+    "fast"
+   ],
+   "why": "a creative ask while another model is loaded: Creative would cost a swap, so it is left out (today's rule)",
+   "before": "fast-rule",
+   "source": "fit",
+   "reason": "latency",
+   "pick": "fast"
+  },
+  {
+   "id": "essay-long",
+   "message": "Write a 600 words essay on the history of river trade.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "why": "an asked length of 600 words: hard",
+   "before": "smart",
+   "source": "fit",
+   "reason": "quality",
+   "pick": "smart"
+  },
+  {
+   "id": "paste-summarize",
+   "message": "Summarize the following meeting notes for the team. The group met to review the quarter and agreed the next steps for the launch. The group met to review the quarter and agreed the next steps for the launch. The group met to review the quarter and agreed the next steps for the launch. The group met to review the quarter and agreed the next steps for the launch. The group met to review the quarter and agreed the next steps for the launch. The group met to review the quarter and agreed the next steps for the launch. The group met to review the quarter and agreed the next steps for the launch. The group met to review the quarter and agreed the next steps for the launch. The group met to review the quarter and agreed the next steps for the launch. The group met to review the quarter and agreed the next steps for the launch. The group met to review the quarter and agreed the next steps for the launch. The group met to review the quarter and agreed the next steps for the launch. ",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "why": "about 1,000 characters of notes to summarize: today any message over 600 characters goes to the larger model",
+   "before": "smart",
+   "source": "fit",
+   "reason": "quality",
+   "pick": "smart"
+  },
+  {
+   "id": "long-history",
+   "message": "Summarize what we decided so far.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "history_tokens": 40000,
+   "why": "a long chat (40,000 tokens of history): the larger model is served with 32,768, only the other one fits",
+   "before": "ask",
+   "source": "fit",
+   "reason": "only-fit",
+   "pick": "fast"
+  },
+  {
+   "id": "too-long",
+   "message": "Summarize what we decided so far.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "history_tokens": 300000,
+   "why": "longer than every candidate's context: no pick, the current default (and its long-context profile) answers",
+   "before": "ask",
+   "source": "fallback",
+   "reason": "too-long-for-context",
+   "pick": null
+  },
+  {
+   "id": "image-no-vision",
+   "message": "What is in this picture?",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "images": true,
+   "why": "an image and no candidate with vision: no pick, today's Vision role pass answers",
+   "before": "ask",
+   "source": "fallback",
+   "reason": "no-vision-model",
+   "pick": null
+  },
+  {
+   "id": "image-vision",
+   "message": "What is in this picture?",
+   "roster": "small",
+   "loaded": [
+    "fast"
+   ],
+   "images": true,
+   "why": "an image: only the model with a projector may answer it directly",
+   "before": "ask",
+   "source": "fit",
+   "reason": "only-fit",
+   "pick": "smart"
+  },
+  {
+   "id": "override",
+   "message": "Explain how a transformer network works and compare it to a recurrent network.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "pinned": "manual",
+   "why": "a manual pick is the answer, unread",
+   "before": "ask",
+   "source": "override",
+   "reason": "override",
+   "pick": "manual"
+  },
+  {
+   "id": "table-missing",
+   "message": "Explain how a transformer network works and compare it to a recurrent network.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "table": "missing",
+   "why": "no table: no pick, the current default answers",
+   "before": "ask",
+   "source": "fallback",
+   "reason": "table-missing",
+   "pick": null
+  },
+  {
+   "id": "table-malformed",
+   "message": "Explain how a transformer network works and compare it to a recurrent network.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "table": "malformed",
+   "why": "a table that fails its checks: no pick",
+   "before": "ask",
+   "source": "fallback",
+   "reason": "table-malformed",
+   "pick": null
+  },
+  {
+   "id": "unmeasured",
+   "message": "Explain how a transformer network works and compare it to a recurrent network.",
+   "roster": "smart-new",
+   "loaded": [
+    "fast"
+   ],
+   "why": "the Smart model has no row in the table: no pick, never a guess",
+   "before": "ask",
+   "source": "fallback",
+   "reason": "unmeasured-model",
+   "pick": null
+  },
+  {
+   "id": "not-served",
+   "message": "Refactor this module for concurrency, explain the trade offs and give a step by step migration plan.",
+   "roster": "smart-missing",
+   "loaded": [
+    "fast"
+   ],
+   "why": "the Smart model's file is gone: the other one answers",
+   "before": "smart",
+   "source": "fit",
+   "reason": "only-fit",
+   "pick": "fast"
+  },
+  {
+   "id": "private-cloud",
+   "message": "Explain how a transformer network works and compare it to a recurrent network.",
+   "roster": "smart-cloud",
+   "loaded": [
+    "fast"
+   ],
+   "private": true,
+   "why": "a private turn: the cloud candidate is dropped before anything else",
+   "before": "ask",
+   "source": "fit",
+   "reason": "only-fit",
+   "pick": "fast"
+  },
+  {
+   "id": "public-cloud",
+   "message": "Explain how a transformer network works and compare it to a recurrent network.",
+   "roster": "smart-cloud",
+   "loaded": [
+    "fast"
+   ],
+   "why": "a cloud candidate has no measured row: no pick, the routing mode's own rules answer",
+   "before": "ask",
+   "source": "fallback",
+   "reason": "unmeasured-model",
+   "pick": null
+  },
+  {
+   "id": "not-loaded-hard",
+   "message": "Prove that the sum of two odd numbers is even and derive the general rule step by step.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "why": "hard work with the small model loaded: the gain is over the margin, the swap is worth it",
+   "before": "smart",
+   "source": "fit",
+   "reason": "role-prior",
+   "pick": "smart"
+  },
+  {
+   "id": "loaded-standard",
+   "message": "Compare tea and coffee for an afternoon drink.",
+   "roster": "main",
+   "loaded": [
+    "smart"
+   ],
+   "why": "an everyday question with the larger model loaded: it stays",
+   "before": "ask",
+   "source": "fit",
+   "reason": "kept-loaded",
+   "pick": "smart"
+  },
+  {
+   "id": "nothing-loaded",
+   "message": "Hi, how are you today?",
+   "roster": "main",
+   "loaded": [],
+   "why": "nothing loaded: the faster one loads",
+   "before": "ask",
+   "source": "fit",
+   "reason": "latency",
+   "pick": "fast"
+  },
+  {
+   "id": "memory-budget",
+   "message": "Refactor this module for concurrency, explain the trade offs and give a step by step migration plan.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "memory_budget_mb": 8000,
+   "why": "a memory budget of 8 GB: the larger model's weights do not fit",
+   "before": "smart",
+   "source": "fit",
+   "reason": "only-fit",
+   "pick": "fast"
+  },
+  {
+   "id": "background-hard",
+   "message": "Analyze the pros and cons of three database designs for an audit log in detail.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "background": true,
+   "why": "a background task: waiting costs little",
+   "before": "smart",
+   "source": "fit",
+   "reason": "role-prior",
+   "pick": "smart"
+  },
+  {
+   "id": "tools-needed",
+   "message": "Look up my next meeting and add a reminder for it.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "tools": true,
+   "why": "a tool is required: only suites every candidate ran count (the larger model has no tool suite), so chat quality and speed decide",
+   "before": "ask",
+   "source": "fit",
+   "reason": "latency",
+   "pick": "fast"
+  },
+  {
+   "id": "tools-helpers",
+   "message": "Look up my next meeting and add a reminder for it.",
+   "roster": "helpers",
+   "loaded": [
+    "fast"
+   ],
+   "tools": true,
+   "why": "a tool is required, both measured with tools",
+   "before": "ask",
+   "source": "fit",
+   "reason": "quality",
+   "pick": "smart"
+  },
+  {
+   "id": "unsure-no-hint",
+   "message": "Ich brauche heute etwas Unterstützung bei einer längeren Angelegenheit, bitte sehr.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "why": "no rule can read it and there is no verdict: an everyday request",
+   "before": "ask",
+   "source": "fit",
+   "reason": "latency",
+   "pick": "fast"
+  },
+  {
+   "id": "unsure-hint-smart",
+   "message": "Ich brauche heute etwas Unterstützung bei einer längeren Angelegenheit, bitte sehr.",
+   "roster": "main",
+   "loaded": [
+    "fast"
+   ],
+   "hint": "smart",
+   "why": "no rule can read it: the decision model's verdict (Smart) sets the difficulty",
+   "before": "ask",
+   "source": "fit",
+   "reason": "role-prior",
+   "pick": "smart"
+  },
+  {
+   "id": "unsure-hint-fast",
+   "message": "Ich brauche heute etwas Unterstützung bei einer längeren Angelegenheit, bitte sehr.",
+   "roster": "main",
+   "loaded": [
+    "smart"
+   ],
+   "hint": "fast",
+   "why": "no rule can read it: the decision model's verdict (Fast)",
+   "before": "ask",
+   "source": "fit",
+   "reason": "kept-loaded",
+   "pick": "smart"
+  },
+  {
+   "id": "small-knowledge",
+   "message": "Explain why the sky is blue and why sunsets are red, with the physics behind both.",
+   "roster": "small",
+   "loaded": [
+    "fast"
+   ],
+   "why": "small roster: the tiny model's knowledge score is far lower",
+   "before": "ask",
+   "source": "fit",
+   "reason": "quality",
+   "pick": "smart"
+  },
+  {
+   "id": "small-greeting",
+   "message": "Good morning!",
+   "roster": "small",
+   "loaded": [
+    "smart"
+   ],
+   "why": "small roster, the larger one loaded: no swap for a greeting",
+   "before": "ask",
+   "source": "fit",
+   "reason": "kept-loaded",
+   "pick": "smart"
+  },
+  {
+   "id": "same-model",
+   "message": "Explain how a transformer network works and compare it to a recurrent network.",
+   "roster": "same",
+   "loaded": [
+    "fast"
+   ],
+   "why": "both roles name one model: the first listed answers",
+   "before": "ask",
+   "source": "fit",
+   "reason": "first-listed",
+   "pick": "fast"
+  },
+  {
+   "id": "small-fact",
+   "message": "What's the capital of Australia?",
+   "roster": "small",
+   "loaded": [
+    "fast"
+   ],
+   "why": "small roster: the tiny model's measured knowledge is too low even for a short fact",
+   "before": "ask",
+   "pick": "smart",
+   "source": "fit",
+   "reason": "quality"
+  },
+  {
+   "id": "small-greeting-fast",
+   "message": "Good morning!",
+   "roster": "small",
+   "loaded": [
+    "fast"
+   ],
+   "why": "small roster, the tiny one loaded: it is good enough for a greeting",
+   "before": "ask",
+   "pick": "fast",
+   "source": "fit",
+   "reason": "latency"
+  }
+ ]
+}

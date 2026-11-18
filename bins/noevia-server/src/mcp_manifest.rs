@@ -9,6 +9,12 @@
 //! off; the Diary box's append tool is added when that construction value is on (the same single
 //! difference core's builder has). `tests/mcp_discovery_actor.rs` compares both variants with core's
 //! own output (`tests/fixtures/mcp-discovery-node.v1.json`).
+//!
+//! noevia#2858: the in-app storage file tools' box (`storage-files`, crates/storage-tools
+//! `manifest_line`) follows the project documents box while that box is offered
+//! (storage_tools_call.rs `offered`: NOEVIA_RUST_STORAGE_TOOLS with NOEVIA_RUST_MCP_CALLS), as core's
+//! builder adds it with its `storageTools` construction value; both are pinned to
+//! `tests/fixtures/storage-tools.v1.json`.
 use js_json::JValue;
 use prompt_framing::js::trim;
 use std::collections::HashMap;
@@ -18,8 +24,51 @@ const MANIFEST: &str = include_str!("mcp_toolbox_manifest.json");
 /// core `tool-hints.cjs` `MAX_HINT`.
 const MAX_HINT: usize = 200;
 
-/// The boxes core's `buildToolboxManifest({ diaryMcpWrite })` returns, as parsed values.
+/// The boxes core's `buildToolboxManifest({ diaryMcpWrite, storageTools })` returns, as parsed
+/// values, with `storageTools` this front's (the in-app storage file tools offered).
 pub fn manifest(diary_mcp_write: bool) -> Vec<JValue> {
+    manifest_with(diary_mcp_write, storage_files_offered())
+}
+
+#[cfg(feature = "rust-storage-browse")]
+fn storage_files_offered() -> bool {
+    crate::storage_tools_call::offered()
+}
+
+#[cfg(not(feature = "rust-storage-browse"))]
+fn storage_files_offered() -> bool {
+    false
+}
+
+/// The storage file tools' box line, or `None` without them in this build.
+fn storage_files_box() -> Option<JValue> {
+    #[cfg(feature = "rust-storage-browse")]
+    {
+        js_json::parse(&storage_tools::manifest_line()).ok()
+    }
+    #[cfg(not(feature = "rust-storage-browse"))]
+    {
+        None
+    }
+}
+
+/// [`manifest`] with both construction values given: the storage file tools' box follows the
+/// project documents box when `storage_files` is on.
+pub fn manifest_with(diary_mcp_write: bool, storage_files: bool) -> Vec<JValue> {
+    let mut boxes = curated(diary_mcp_write);
+    if storage_files {
+        if let Some(line) = storage_files_box() {
+            let at = boxes
+                .iter()
+                .position(|b| b.get("id").as_str() == Some("project-docs"))
+                .map_or(boxes.len(), |k| k + 1);
+            boxes.insert(at, line);
+        }
+    }
+    boxes
+}
+
+fn curated(diary_mcp_write: bool) -> Vec<JValue> {
     static BASE: OnceLock<Vec<JValue>> = OnceLock::new();
     let base = BASE.get_or_init(|| match js_json::parse(MANIFEST) {
         Ok(JValue::Arr(boxes)) => boxes,

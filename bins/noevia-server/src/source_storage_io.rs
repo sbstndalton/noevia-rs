@@ -201,7 +201,11 @@ impl Session {
         self.projected.connection()
     }
     fn permit(&self) -> Result<Permit, StorageError> {
-        let end = Instant::now() + SLOT_WAIT;
+        self.permit_within(SLOT_WAIT)
+    }
+    /// [`Session::permit`] waiting at most `wait` (one attempt when it is zero).
+    fn permit_within(&self, wait: Duration) -> Result<Permit, StorageError> {
+        let end = Instant::now() + wait;
         loop {
             if let Ok(p) = self.app.storage_writes.try_acquire(self.user.as_str()) {
                 return Ok(p);
@@ -215,6 +219,104 @@ impl Session {
     }
     fn transport(&self) -> ChildTransport<'_> {
         ChildTransport::new(self.program.clone(), &[CHILD_ARG], &self.cancelled)
+    }
+
+    /// One in-app storage tool call (noevia#2858, storage_tools_call.rs) over this session, with the
+    /// connection's own Diary folder as the folder never read (`storage_tools::run`'s `skip`). An
+    /// admission slot is taken for each request, not for the call: a search walks up to 40 folders,
+    /// and a slot held across them would refuse the account's other storage operations for its length.
+    /// A connection the Diary folder cannot be set apart in (S3: every path is under the Diary's
+    /// root; a Diary folder at the storage root) answers why before any request.
+    pub(crate) fn run_tool(
+        &self,
+        call: &storage_tools::Call,
+    ) -> Result<String, storage_tools::ToolError> {
+        let connection = self.connection();
+        let refuse = |message: &str| {
+            Err(storage_tools::ToolError {
+                message: message.to_owned(),
+            })
+        };
+        if !matches!(connection.kind, Kind::WebDav | Kind::Nextcloud) {
+            return refuse(crate::storage_tools_call::WEBDAV_ONLY);
+        }
+        if connection
+            .corpus_root
+            .trim()
+            .trim_matches('/')
+            .trim()
+            .is_empty()
+        {
+            return refuse(crate::storage_tools_call::DIARY_AT_ROOT);
+        }
+        let mut t = EachRequest {
+            acquire: |budget: Duration| {
+                let start = Instant::now();
+                let slot = self.permit_within(budget).ok();
+                (slot, start.elapsed())
+            },
+            inner: self.transport(),
+            waited: Duration::ZERO,
+            refused: false,
+        };
+        let out = storage_tools::run(call, connection, &mut t, Some(&connection.corpus_root));
+        if t.refused {
+            return refuse(BUSY);
+        }
+        out
+    }
+}
+
+/// A transport that takes an admission slot (`acquire`) for each request. A request that finds no
+/// slot is not sent, and nor is any later one of the call; the call then answers the busy text. The
+/// refusal reaches the engine as a failure it does not repeat (a timeout), so a refused request
+/// does not wait for a slot a second time.
+///
+/// Waiting for slots is not the storage server's time: [`Transport::elapsed`] leaves it out, so a
+/// request's deadline counts only its own time, and the waits of one call together are capped at
+/// one [`SLOT_WAIT`] (`acquire` gets what is left), so a search stays bounded.
+struct EachRequest<T, G, A: FnMut(Duration) -> (Option<G>, Duration)> {
+    acquire: A,
+    inner: T,
+    waited: Duration,
+    refused: bool,
+}
+
+impl<T, G, A: FnMut(Duration) -> (Option<G>, Duration)> EachRequest<T, G, A> {
+    fn slot(&mut self) -> Option<G> {
+        if self.refused {
+            return None;
+        }
+        let (slot, waited) = (self.acquire)(SLOT_WAIT.saturating_sub(self.waited));
+        self.waited = self.waited.saturating_add(waited);
+        self.refused = slot.is_none();
+        slot
+    }
+}
+
+impl<T: Transport, G, A: FnMut(Duration) -> (Option<G>, Duration)> Transport
+    for EachRequest<T, G, A>
+{
+    fn elapsed(&self) -> Duration {
+        self.inner.elapsed().saturating_sub(self.waited)
+    }
+    fn amz_date(&self) -> String {
+        self.inner.amz_date()
+    }
+    fn attempt(&mut self, request: Request) -> Result<Response, TransportFailure> {
+        let Some(_slot) = self.slot() else {
+            return Err(TransportFailure::Timeout);
+        };
+        self.inner.attempt(request)
+    }
+    fn attempt_chunk(&mut self, request: Request) -> Result<Chunk, TransportFailure> {
+        let Some(_slot) = self.slot() else {
+            return Err(TransportFailure::Timeout);
+        };
+        self.inner.attempt_chunk(request)
+    }
+    fn delay(&mut self, delay: Duration) -> Result<(), TransportFailure> {
+        self.inner.delay(delay)
     }
 }
 
@@ -397,6 +499,80 @@ impl SourceStorage for Session {
 )]
 mod tests {
     use super::*;
+
+    /// noevia#2858: a storage tool call's slot waits are not the request's time, are capped at one
+    /// SLOT_WAIT for the whole call, and a refusal sends nothing more.
+    #[test]
+    fn a_tool_call_s_slot_waits_are_left_out_of_its_deadline() {
+        use std::cell::{Cell, RefCell};
+        struct Clocked<'a> {
+            now: &'a Cell<Duration>,
+            sent: usize,
+        }
+        impl Transport for Clocked<'_> {
+            fn elapsed(&self) -> Duration {
+                self.now.get()
+            }
+            fn amz_date(&self) -> String {
+                String::new()
+            }
+            fn attempt(&mut self, _: Request) -> Result<Response, TransportFailure> {
+                self.sent += 1;
+                self.now.set(self.now.get() + Duration::from_secs(7));
+                Ok(Response {
+                    status: 207,
+                    body: server_storage_reads::Decoded {
+                        text: String::new(),
+                        capped: false,
+                    },
+                })
+            }
+            fn delay(&mut self, _: Duration) -> Result<(), TransportFailure> {
+                Ok(())
+            }
+        }
+        let now = Cell::new(Duration::ZERO);
+        let budgets = RefCell::new(Vec::new());
+        // A slot comes free after 25 s; with less than that left, the wait runs out.
+        let free_after = Duration::from_secs(25);
+        let mut t = EachRequest {
+            acquire: |budget: Duration| {
+                budgets.borrow_mut().push(budget);
+                let wait = free_after.min(budget);
+                now.set(now.get() + wait);
+                ((budget >= free_after).then_some(()), wait)
+            },
+            inner: Clocked { now: &now, sent: 0 },
+            waited: Duration::ZERO,
+            refused: false,
+        };
+        let request = || Request {
+            method: server_storage_reads::protocol::Method::Propfind,
+            url: "http://storage.example/dav/qa".into(),
+            headers: Vec::new(),
+            attempt_timeout: Duration::from_secs(31),
+            body_cap: 1024,
+            body: zeroize::Zeroizing::new(Vec::new()),
+        };
+        assert!(t.attempt(request()).is_ok());
+        // 25 s waiting + 7 s storage: the deadline sees 7 s.
+        assert_eq!(t.elapsed(), Duration::from_secs(7));
+        // The second request gets what is left of the call's 30 s, which runs out: not sent.
+        assert!(matches!(
+            t.attempt(request()),
+            Err(TransportFailure::Timeout)
+        ));
+        assert!(t.refused);
+        assert_eq!(t.elapsed(), Duration::from_secs(7));
+        assert_eq!(
+            budgets.borrow().as_slice(),
+            &[SLOT_WAIT, SLOT_WAIT - free_after]
+        );
+        // After a refusal nothing more is sent and no slot is waited for.
+        assert!(t.attempt(request()).is_err());
+        assert_eq!(t.inner.sent, 1);
+        assert_eq!(budgets.borrow().len(), 2);
+    }
 
     #[test]
     fn the_storage_cap_is_the_front_s() {

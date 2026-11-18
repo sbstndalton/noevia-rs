@@ -3,7 +3,8 @@
 //! execution through `server-storage-reads` (`protocol::execute` for the reads, its `writes`
 //! module for the writes, over any [`Transport`]).
 //!
-//! Inert: nothing depends on this crate yet. The writes (`write: true`) are the host's to put
+//! The front answers these tools behind a default-off switch (noevia-server storage_tools_call.rs,
+//! noevia#2858); nothing else depends on this crate. The writes (`write: true`) are the host's to put
 //! behind the person's approval; nothing here asks for it. The output and every message
 //! are built from the requested paths, the listing and the read engine's fixed public failure
 //! texts only, never from the connection's base URL, user name or secret.

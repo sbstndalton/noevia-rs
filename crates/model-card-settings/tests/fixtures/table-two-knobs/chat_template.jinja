@@ -1,0 +1,9 @@
+{%- set think = enable_thinking if enable_thinking is defined else true %}
+{%- set medium = medium_effort is defined and medium_effort %}
+{%- for message in messages %}<|im_start|>{{ message.role }}
+{{ message.content }}<|im_end|>
+{%- endfor %}
+{%- if add_generation_prompt %}<|im_start|>assistant
+{% if think %}<think>
+{% else %}<think></think>{% endif %}
+{%- endif %}

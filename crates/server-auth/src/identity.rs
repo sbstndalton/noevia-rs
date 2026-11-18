@@ -457,6 +457,8 @@ const BROWSER_ONLY_EXACT: &[&str] = &["/api/profile"];
 const BROWSER_ONLY_WRITES: &[&str] = &[
     "/api/integrations/storage",
     "/api/integrations/storage/test",
+    // sbstndalton/noevia#2768: the front's own route, which sends a login like /test does.
+    "/api/integrations/storage/space",
 ];
 const BROWSER_ONLY_WRITE_PREFIXES: &[&str] = &["/api/connectors/"];
 

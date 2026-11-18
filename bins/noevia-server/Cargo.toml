@@ -34,7 +34,7 @@ rust-reasoning-settings = []
 rust-routing-mode = []
 rust-storage-reads = ["dep:server-storage-reads", "dep:storage-path"]
 # M4 (#1368): connected-storage list/read (permanent under NOEVIA_RUST_AUTH, #1071; src/storage_browse_routes.rs).
-rust-storage-browse = ["rust-storage-reads"]
+rust-storage-browse = ["rust-storage-reads", "dep:storage-tools"]
 # M6 (#1305): GET /api/routing-default (permanent under NOEVIA_RUST_AUTH; src/routes.rs ROUTING_DEFAULT).
 rust-routing-default = []
 # M6 (#1650): GET /api/stats (permanent under NOEVIA_RUST_AUTH; src/routes.rs STATS, crates/server-stats).
@@ -63,7 +63,11 @@ current-time = { path = "../../crates/current-time" }
 chat-turn = { path = "../../crates/chat-turn" }
 # Track R8 P7a: the native preparation in shadow (chat_prepare_shadow.rs; workspace crate).
 chat-prepare = { path = "../../crates/chat-prepare" }
+# The model decider beside core's pick, observed only (model_decider.rs, NOEVIA_RUST_MODEL_DECIDER; workspace crate).
+model-decider = { path = "../../crates/model-decider" }
 edit-target-lookup = { path = "../../crates/edit-target-lookup" }
+# noevia#2858: the in-app storage file tools (src/storage_tools_call.rs, NOEVIA_RUST_STORAGE_TOOLS).
+storage-tools = { path = "../../crates/storage-tools", optional = true }
 engine-admission = { path = "../../crates/engine-admission" }
 model-stream = { path = "../../crates/model-stream" }
 research-core = { path = "../../crates/research-core" }

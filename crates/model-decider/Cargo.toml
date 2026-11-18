@@ -1,0 +1,21 @@
+[package]
+name = "model-decider"
+version = "0.1.0"
+description = "Which of an Automatic turn's candidate models fits the request best: a versioned capability table of measured results (quality per suite, speed, context, weights size), a deterministic request classifier (task type, difficulty, needs), hard filters and a fit score with a loaded-model margin, explained in one text-free line. Pure: no I/O, no clock. Fails closed to the caller's current default."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The capability table's JSON. MIT OR Apache-2.0; both already in Cargo.lock.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+# The replay's "before" column: today's rules as the front's native preparation ports them.
+chat-prepare = { path = "../chat-prepare" }
+js-json = { path = "../js-json" }
