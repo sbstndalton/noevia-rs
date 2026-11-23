@@ -168,7 +168,7 @@ UNICODE = " ".join([
 ]) + " - after paragraph separator\x85- after NEL\x0c- after form feed\n"
 
 
-def cases():
+def cases(grown=()):
     out = []
 
     def case(name, files=(), settings=None, dirs=(), raw=(), broken=False, expect_decline=False, caps=None):
@@ -216,6 +216,37 @@ def cases():
     case("over-section-cap", files=[("INDEX.md", "".join(f"## S{i}\n" for i in range(1001)))], expect_decline=True, caps=[0, 7920])
     case("over-field-cap", files=[("INDEX.md", {"repeat": ["## " + "t" * 70000 + "\n", 1]})], expect_decline=True, caps=[0, 7920])
     case("broken-files-table", files=[("INDEX.md", CANONICAL)], broken=True, expect_decline=True, caps=[0, 7920])
+    for name, text in grown:
+        case(name, files=[("INDEX.md", text)], caps=[0, 4000, 7920, 700])
+    return out
+
+
+# rs#699: INDEX.md as the Diary maintains it, one real Python step per exchange (parse_index,
+# apply_index_edits, render, saved as the next INDEX.md), starting from the shape of a QA tenant's
+# INDEX.md (structure only). The ops carry what model-written ops carry: checkbox edits and resolves,
+# long and unicode text, a trailing period, embedded newlines and heading-like text.
+GROWTH_STEPS = [
+    ([{"action": "add", "text": "Where is the QA dog today?"}], [{"action": "add", "text": "QA dog found"}]),
+    ([{"action": "add", "text": "Who waters the QA plant? \U0001FAB4"}, {"action": "resolve", "text": "where is the qa dog today"}], []),
+    ([{"action": "edit", "text": "Who waters the QA plant", "replacement": "Who waters the QA plant on Sundays?"}],
+     [{"action": "add", "text": "Robot watered the plant. " + "Long sentence. " * 40, "date": "2026-11-23"}]),
+    ([{"action": "add", "text": "line one\n## Fake heading\n- injected bullet"}],
+     [{"action": "add", "text": "caf\u00e9 \u03a3\u0391\u03a3 \u05e2\u05d1\u05e8\u05d9\u05ea"}]),
+    ([{"action": "add", "text": "tab\tand  double  spaces   "}, {"action": "add", "text": "x" * 3000}],
+     [{"action": "edit", "text": "QA dog found", "replacement": "QA dog found in the garden"}]),
+    ([{"action": "add", "text": "y" * 5000}], [{"action": "add", "text": "z" * 5000}]),
+]
+
+
+def grown_indexes(fmt):
+    text = ("# Index\n\n## Months\n\n## Open Questions\n\n- QA: where is the dog?\n\n"
+            "## Timeline of Key Events\n\n- QA: dog found\n")
+    out = []
+    for n, (questions, timeline) in enumerate(GROWTH_STEPS, 1):
+        idx = fmt.parse_index(text)
+        fmt.apply_index_edits(idx, open_question_ops=questions, timeline_ops=timeline, today="2026-11-23")
+        text = idx.render()
+        out.append((f"grown-exchange-{n}", text))
     return out
 
 
@@ -260,7 +291,7 @@ def main():
         "tenant": TENANT,
         "base_index_enabled": True,
         "pinned": PINNED,
-        "cases": [run_case(mods, c) for c in cases()],
+        "cases": [run_case(mods, c) for c in cases(grown_indexes(mods[1].fmt))],
     }
     late = [rel for rel in loaded_agent_files(pathlib.Path(args[0]).resolve()) if rel not in PINNED]
     if late:
