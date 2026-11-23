@@ -1,0 +1,4099 @@
+{
+ "note": "Node's answers (admin, signed in) for every unlisted method of the 78 route rows that reached Node or the residual families. Generated from area-h-kit/sweep-on.jsonl (2026-11-17 probe of production image 40976956) by port-9-table.py. 'via' says which front rule answers the row now: family = residual_fallback classify_unrouted, table = TABLE. HEAD bodies are empty. members: core routes/models.cjs, derived from code (not recorded): see derived. Corrected for /api/models/autotune from the paired core grid answers (tests/fixtures/residual-methods-node.json: admin 404 Auto-tune is unavailable on every method); the sweep had 405 there (older core).",
+ "source": "agents/... area-h-kit/sweep-on.jsonl",
+ "rows": 78,
+ "cases": [
+  {
+   "pattern": "/api/account/retention",
+   "method": "HEAD",
+   "path": "/api/account/retention",
+   "role": "admin",
+   "status": 405,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/account/retention",
+   "method": "POST",
+   "path": "/api/account/retention",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/account/retention",
+   "method": "PATCH",
+   "path": "/api/account/retention",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/account/retention",
+   "method": "DELETE",
+   "path": "/api/account/retention",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/account/retention",
+   "method": "OPTIONS",
+   "path": "/api/account/retention",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/invitations",
+   "method": "GET",
+   "path": "/api/admin/invitations",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/invitations",
+   "method": "HEAD",
+   "path": "/api/admin/invitations",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/invitations",
+   "method": "PUT",
+   "path": "/api/admin/invitations",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/invitations",
+   "method": "PATCH",
+   "path": "/api/admin/invitations",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/invitations",
+   "method": "DELETE",
+   "path": "/api/admin/invitations",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/invitations",
+   "method": "OPTIONS",
+   "path": "/api/admin/invitations",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users",
+   "method": "HEAD",
+   "path": "/api/admin/users",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users",
+   "method": "POST",
+   "path": "/api/admin/users",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users",
+   "method": "PUT",
+   "path": "/api/admin/users",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users",
+   "method": "PATCH",
+   "path": "/api/admin/users",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users",
+   "method": "DELETE",
+   "path": "/api/admin/users",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users",
+   "method": "OPTIONS",
+   "path": "/api/admin/users",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}",
+   "method": "GET",
+   "path": "/api/admin/users/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}",
+   "method": "HEAD",
+   "path": "/api/admin/users/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}",
+   "method": "POST",
+   "path": "/api/admin/users/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}",
+   "method": "PUT",
+   "path": "/api/admin/users/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}",
+   "method": "PATCH",
+   "path": "/api/admin/users/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}",
+   "method": "OPTIONS",
+   "path": "/api/admin/users/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}/disabled",
+   "method": "GET",
+   "path": "/api/admin/users/qa-1/disabled",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}/disabled",
+   "method": "HEAD",
+   "path": "/api/admin/users/qa-1/disabled",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}/disabled",
+   "method": "POST",
+   "path": "/api/admin/users/qa-1/disabled",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}/disabled",
+   "method": "PATCH",
+   "path": "/api/admin/users/qa-1/disabled",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}/disabled",
+   "method": "DELETE",
+   "path": "/api/admin/users/qa-1/disabled",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}/disabled",
+   "method": "OPTIONS",
+   "path": "/api/admin/users/qa-1/disabled",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}/recovery",
+   "method": "GET",
+   "path": "/api/admin/users/qa-1/recovery",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}/recovery",
+   "method": "HEAD",
+   "path": "/api/admin/users/qa-1/recovery",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}/recovery",
+   "method": "PUT",
+   "path": "/api/admin/users/qa-1/recovery",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}/recovery",
+   "method": "PATCH",
+   "path": "/api/admin/users/qa-1/recovery",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}/recovery",
+   "method": "DELETE",
+   "path": "/api/admin/users/qa-1/recovery",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/users/{id}/recovery",
+   "method": "OPTIONS",
+   "path": "/api/admin/users/qa-1/recovery",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/web-address",
+   "method": "HEAD",
+   "path": "/api/admin/web-address",
+   "role": "admin",
+   "status": 405,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/web-address",
+   "method": "PUT",
+   "path": "/api/admin/web-address",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/web-address",
+   "method": "PATCH",
+   "path": "/api/admin/web-address",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/web-address",
+   "method": "DELETE",
+   "path": "/api/admin/web-address",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/web-address",
+   "method": "OPTIONS",
+   "path": "/api/admin/web-address",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/web-address/remove",
+   "method": "GET",
+   "path": "/api/admin/web-address/remove",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/web-address/remove",
+   "method": "HEAD",
+   "path": "/api/admin/web-address/remove",
+   "role": "admin",
+   "status": 405,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/web-address/remove",
+   "method": "PUT",
+   "path": "/api/admin/web-address/remove",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/web-address/remove",
+   "method": "PATCH",
+   "path": "/api/admin/web-address/remove",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/web-address/remove",
+   "method": "DELETE",
+   "path": "/api/admin/web-address/remove",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/admin/web-address/remove",
+   "method": "OPTIONS",
+   "path": "/api/admin/web-address/remove",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/instance",
+   "method": "HEAD",
+   "path": "/api/instance",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/instance",
+   "method": "POST",
+   "path": "/api/instance",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/instance",
+   "method": "PUT",
+   "path": "/api/instance",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/instance",
+   "method": "PATCH",
+   "path": "/api/instance",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/instance",
+   "method": "DELETE",
+   "path": "/api/instance",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/instance",
+   "method": "OPTIONS",
+   "path": "/api/instance",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/invitations/accept",
+   "method": "GET",
+   "path": "/api/auth/invitations/accept",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/invitations/accept",
+   "method": "HEAD",
+   "path": "/api/auth/invitations/accept",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/invitations/accept",
+   "method": "PUT",
+   "path": "/api/auth/invitations/accept",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/invitations/accept",
+   "method": "PATCH",
+   "path": "/api/auth/invitations/accept",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/invitations/accept",
+   "method": "DELETE",
+   "path": "/api/auth/invitations/accept",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/invitations/accept",
+   "method": "OPTIONS",
+   "path": "/api/auth/invitations/accept",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/passkey/options",
+   "method": "GET",
+   "path": "/api/auth/login/passkey/options",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/passkey/options",
+   "method": "HEAD",
+   "path": "/api/auth/login/passkey/options",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/passkey/options",
+   "method": "PUT",
+   "path": "/api/auth/login/passkey/options",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/passkey/options",
+   "method": "PATCH",
+   "path": "/api/auth/login/passkey/options",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/passkey/options",
+   "method": "DELETE",
+   "path": "/api/auth/login/passkey/options",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/passkey/options",
+   "method": "OPTIONS",
+   "path": "/api/auth/login/passkey/options",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/passkey/verify",
+   "method": "GET",
+   "path": "/api/auth/login/passkey/verify",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/passkey/verify",
+   "method": "HEAD",
+   "path": "/api/auth/login/passkey/verify",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/passkey/verify",
+   "method": "PUT",
+   "path": "/api/auth/login/passkey/verify",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/passkey/verify",
+   "method": "PATCH",
+   "path": "/api/auth/login/passkey/verify",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/passkey/verify",
+   "method": "DELETE",
+   "path": "/api/auth/login/passkey/verify",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/passkey/verify",
+   "method": "OPTIONS",
+   "path": "/api/auth/login/passkey/verify",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/password",
+   "method": "GET",
+   "path": "/api/auth/login/password",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/password",
+   "method": "HEAD",
+   "path": "/api/auth/login/password",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/password",
+   "method": "PUT",
+   "path": "/api/auth/login/password",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/password",
+   "method": "PATCH",
+   "path": "/api/auth/login/password",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/password",
+   "method": "DELETE",
+   "path": "/api/auth/login/password",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/login/password",
+   "method": "OPTIONS",
+   "path": "/api/auth/login/password",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/logout",
+   "method": "GET",
+   "path": "/api/auth/logout",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/logout",
+   "method": "HEAD",
+   "path": "/api/auth/logout",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/logout",
+   "method": "PUT",
+   "path": "/api/auth/logout",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/logout",
+   "method": "PATCH",
+   "path": "/api/auth/logout",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/logout",
+   "method": "DELETE",
+   "path": "/api/auth/logout",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/logout",
+   "method": "OPTIONS",
+   "path": "/api/auth/logout",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/register/options",
+   "method": "GET",
+   "path": "/api/auth/passkeys/register/options",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/register/options",
+   "method": "HEAD",
+   "path": "/api/auth/passkeys/register/options",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/register/options",
+   "method": "PUT",
+   "path": "/api/auth/passkeys/register/options",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/register/options",
+   "method": "PATCH",
+   "path": "/api/auth/passkeys/register/options",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/register/options",
+   "method": "DELETE",
+   "path": "/api/auth/passkeys/register/options",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/register/options",
+   "method": "OPTIONS",
+   "path": "/api/auth/passkeys/register/options",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/register/verify",
+   "method": "GET",
+   "path": "/api/auth/passkeys/register/verify",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/register/verify",
+   "method": "HEAD",
+   "path": "/api/auth/passkeys/register/verify",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/register/verify",
+   "method": "PUT",
+   "path": "/api/auth/passkeys/register/verify",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/register/verify",
+   "method": "PATCH",
+   "path": "/api/auth/passkeys/register/verify",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/register/verify",
+   "method": "DELETE",
+   "path": "/api/auth/passkeys/register/verify",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/register/verify",
+   "method": "OPTIONS",
+   "path": "/api/auth/passkeys/register/verify",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/{id}",
+   "method": "GET",
+   "path": "/api/auth/passkeys/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/{id}",
+   "method": "HEAD",
+   "path": "/api/auth/passkeys/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/{id}",
+   "method": "POST",
+   "path": "/api/auth/passkeys/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/{id}",
+   "method": "PUT",
+   "path": "/api/auth/passkeys/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/passkeys/{id}",
+   "method": "OPTIONS",
+   "path": "/api/auth/passkeys/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/recovery/complete",
+   "method": "GET",
+   "path": "/api/auth/recovery/complete",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/recovery/complete",
+   "method": "HEAD",
+   "path": "/api/auth/recovery/complete",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/recovery/complete",
+   "method": "PUT",
+   "path": "/api/auth/recovery/complete",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/recovery/complete",
+   "method": "PATCH",
+   "path": "/api/auth/recovery/complete",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/recovery/complete",
+   "method": "DELETE",
+   "path": "/api/auth/recovery/complete",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/recovery/complete",
+   "method": "OPTIONS",
+   "path": "/api/auth/recovery/complete",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/session",
+   "method": "HEAD",
+   "path": "/api/auth/session",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/session",
+   "method": "POST",
+   "path": "/api/auth/session",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/session",
+   "method": "PUT",
+   "path": "/api/auth/session",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/session",
+   "method": "PATCH",
+   "path": "/api/auth/session",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/session",
+   "method": "DELETE",
+   "path": "/api/auth/session",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/session",
+   "method": "OPTIONS",
+   "path": "/api/auth/session",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/sessions/{id}",
+   "method": "GET",
+   "path": "/api/auth/sessions/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/sessions/{id}",
+   "method": "HEAD",
+   "path": "/api/auth/sessions/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/sessions/{id}",
+   "method": "POST",
+   "path": "/api/auth/sessions/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/sessions/{id}",
+   "method": "PUT",
+   "path": "/api/auth/sessions/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/sessions/{id}",
+   "method": "PATCH",
+   "path": "/api/auth/sessions/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auth/sessions/{id}",
+   "method": "OPTIONS",
+   "path": "/api/auth/sessions/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auto-roles",
+   "method": "HEAD",
+   "path": "/api/auto-roles",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auto-roles",
+   "method": "POST",
+   "path": "/api/auto-roles",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auto-roles",
+   "method": "PATCH",
+   "path": "/api/auto-roles",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auto-roles",
+   "method": "DELETE",
+   "path": "/api/auto-roles",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/auto-roles",
+   "method": "OPTIONS",
+   "path": "/api/auto-roles",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/chat",
+   "method": "GET",
+   "path": "/api/chat",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chat",
+   "method": "HEAD",
+   "path": "/api/chat",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chat",
+   "method": "PUT",
+   "path": "/api/chat",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chat",
+   "method": "PATCH",
+   "path": "/api/chat",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chat",
+   "method": "DELETE",
+   "path": "/api/chat",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chat",
+   "method": "OPTIONS",
+   "path": "/api/chat",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/context",
+   "method": "HEAD",
+   "path": "/api/chats/qa-1/context",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/context",
+   "method": "PUT",
+   "path": "/api/chats/qa-1/context",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/context",
+   "method": "PATCH",
+   "path": "/api/chats/qa-1/context",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/context",
+   "method": "DELETE",
+   "path": "/api/chats/qa-1/context",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/context",
+   "method": "OPTIONS",
+   "path": "/api/chats/qa-1/context",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/context-window",
+   "method": "HEAD",
+   "path": "/api/chats/qa-1/context-window",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/context-window",
+   "method": "POST",
+   "path": "/api/chats/qa-1/context-window",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/context-window",
+   "method": "PUT",
+   "path": "/api/chats/qa-1/context-window",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/context-window",
+   "method": "PATCH",
+   "path": "/api/chats/qa-1/context-window",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/context-window",
+   "method": "DELETE",
+   "path": "/api/chats/qa-1/context-window",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/context-window",
+   "method": "OPTIONS",
+   "path": "/api/chats/qa-1/context-window",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/history",
+   "method": "HEAD",
+   "path": "/api/chats/qa-1/history",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/history",
+   "method": "PUT",
+   "path": "/api/chats/qa-1/history",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/history",
+   "method": "PATCH",
+   "path": "/api/chats/qa-1/history",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/history",
+   "method": "DELETE",
+   "path": "/api/chats/qa-1/history",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/history",
+   "method": "OPTIONS",
+   "path": "/api/chats/qa-1/history",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/move",
+   "method": "GET",
+   "path": "/api/chats/qa-1/move",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/move",
+   "method": "HEAD",
+   "path": "/api/chats/qa-1/move",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/move",
+   "method": "PUT",
+   "path": "/api/chats/qa-1/move",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/move",
+   "method": "PATCH",
+   "path": "/api/chats/qa-1/move",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/move",
+   "method": "DELETE",
+   "path": "/api/chats/qa-1/move",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/move",
+   "method": "OPTIONS",
+   "path": "/api/chats/qa-1/move",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/search",
+   "method": "HEAD",
+   "path": "/api/chats/search",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/search",
+   "method": "POST",
+   "path": "/api/chats/search",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/search",
+   "method": "PUT",
+   "path": "/api/chats/search",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/search",
+   "method": "PATCH",
+   "path": "/api/chats/search",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/search",
+   "method": "DELETE",
+   "path": "/api/chats/search",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/search",
+   "method": "OPTIONS",
+   "path": "/api/chats/search",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/export",
+   "method": "HEAD",
+   "path": "/api/chats/qa-1/export",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/export",
+   "method": "POST",
+   "path": "/api/chats/qa-1/export",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/export",
+   "method": "PUT",
+   "path": "/api/chats/qa-1/export",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/export",
+   "method": "PATCH",
+   "path": "/api/chats/qa-1/export",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/export",
+   "method": "DELETE",
+   "path": "/api/chats/qa-1/export",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/chats/{chatId}/export",
+   "method": "OPTIONS",
+   "path": "/api/chats/qa-1/export",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/context",
+   "method": "HEAD",
+   "path": "/api/diary/context",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/context",
+   "method": "PUT",
+   "path": "/api/diary/context",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/context",
+   "method": "PATCH",
+   "path": "/api/diary/context",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/context",
+   "method": "DELETE",
+   "path": "/api/diary/context",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/context",
+   "method": "OPTIONS",
+   "path": "/api/diary/context",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/exchanges",
+   "method": "HEAD",
+   "path": "/api/diary/exchanges",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/exchanges",
+   "method": "PUT",
+   "path": "/api/diary/exchanges",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/exchanges",
+   "method": "PATCH",
+   "path": "/api/diary/exchanges",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/exchanges",
+   "method": "DELETE",
+   "path": "/api/diary/exchanges",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/exchanges",
+   "method": "OPTIONS",
+   "path": "/api/diary/exchanges",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/export/conversations",
+   "method": "HEAD",
+   "path": "/api/export/conversations",
+   "role": "admin",
+   "status": 405,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/export/conversations",
+   "method": "POST",
+   "path": "/api/export/conversations",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/export/conversations",
+   "method": "PUT",
+   "path": "/api/export/conversations",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/export/conversations",
+   "method": "PATCH",
+   "path": "/api/export/conversations",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/export/conversations",
+   "method": "DELETE",
+   "path": "/api/export/conversations",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/export/conversations",
+   "method": "OPTIONS",
+   "path": "/api/export/conversations",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/freechats",
+   "method": "HEAD",
+   "path": "/api/freechats",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/freechats",
+   "method": "PUT",
+   "path": "/api/freechats",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/freechats",
+   "method": "PATCH",
+   "path": "/api/freechats",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/freechats",
+   "method": "DELETE",
+   "path": "/api/freechats",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/freechats",
+   "method": "OPTIONS",
+   "path": "/api/freechats",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/freechats/{chatId}",
+   "method": "GET",
+   "path": "/api/freechats/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/freechats/{chatId}",
+   "method": "HEAD",
+   "path": "/api/freechats/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/freechats/{chatId}",
+   "method": "POST",
+   "path": "/api/freechats/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/freechats/{chatId}",
+   "method": "PUT",
+   "path": "/api/freechats/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/freechats/{chatId}",
+   "method": "PATCH",
+   "path": "/api/freechats/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/freechats/{chatId}",
+   "method": "OPTIONS",
+   "path": "/api/freechats/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/health",
+   "method": "HEAD",
+   "path": "/api/health",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/health",
+   "method": "POST",
+   "path": "/api/health",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/health",
+   "method": "PUT",
+   "path": "/api/health",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/health",
+   "method": "PATCH",
+   "path": "/api/health",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/health",
+   "method": "DELETE",
+   "path": "/api/health",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/health",
+   "method": "OPTIONS",
+   "path": "/api/health",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/import/conversations",
+   "method": "GET",
+   "path": "/api/import/conversations",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/import/conversations",
+   "method": "HEAD",
+   "path": "/api/import/conversations",
+   "role": "admin",
+   "status": 405,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/import/conversations",
+   "method": "PUT",
+   "path": "/api/import/conversations",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/import/conversations",
+   "method": "PATCH",
+   "path": "/api/import/conversations",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/import/conversations",
+   "method": "DELETE",
+   "path": "/api/import/conversations",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/import/conversations",
+   "method": "OPTIONS",
+   "path": "/api/import/conversations",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/autotune",
+   "method": "HEAD",
+   "path": "/api/models/autotune",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/autotune",
+   "method": "PUT",
+   "path": "/api/models/autotune",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"Auto-tune is unavailable\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/autotune",
+   "method": "PATCH",
+   "path": "/api/models/autotune",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"Auto-tune is unavailable\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/autotune",
+   "method": "DELETE",
+   "path": "/api/models/autotune",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"Auto-tune is unavailable\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/autotune",
+   "method": "OPTIONS",
+   "path": "/api/models/autotune",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"Auto-tune is unavailable\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence",
+   "method": "HEAD",
+   "path": "/api/models/evidence",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence",
+   "method": "POST",
+   "path": "/api/models/evidence",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence",
+   "method": "PUT",
+   "path": "/api/models/evidence",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence",
+   "method": "PATCH",
+   "path": "/api/models/evidence",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence",
+   "method": "DELETE",
+   "path": "/api/models/evidence",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence",
+   "method": "OPTIONS",
+   "path": "/api/models/evidence",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence/import",
+   "method": "GET",
+   "path": "/api/models/evidence/import",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence/import",
+   "method": "HEAD",
+   "path": "/api/models/evidence/import",
+   "role": "admin",
+   "status": 405,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence/import",
+   "method": "PUT",
+   "path": "/api/models/evidence/import",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence/import",
+   "method": "PATCH",
+   "path": "/api/models/evidence/import",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence/import",
+   "method": "DELETE",
+   "path": "/api/models/evidence/import",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence/import",
+   "method": "OPTIONS",
+   "path": "/api/models/evidence/import",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence/recheck",
+   "method": "GET",
+   "path": "/api/models/evidence/recheck",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence/recheck",
+   "method": "HEAD",
+   "path": "/api/models/evidence/recheck",
+   "role": "admin",
+   "status": 405,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence/recheck",
+   "method": "PUT",
+   "path": "/api/models/evidence/recheck",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence/recheck",
+   "method": "PATCH",
+   "path": "/api/models/evidence/recheck",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence/recheck",
+   "method": "DELETE",
+   "path": "/api/models/evidence/recheck",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/evidence/recheck",
+   "method": "OPTIONS",
+   "path": "/api/models/evidence/recheck",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/presets/reload",
+   "method": "GET",
+   "path": "/api/models/presets/reload",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/presets/reload",
+   "method": "HEAD",
+   "path": "/api/models/presets/reload",
+   "role": "admin",
+   "status": 405,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/presets/reload",
+   "method": "PUT",
+   "path": "/api/models/presets/reload",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/presets/reload",
+   "method": "PATCH",
+   "path": "/api/models/presets/reload",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/presets/reload",
+   "method": "DELETE",
+   "path": "/api/models/presets/reload",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/models/presets/reload",
+   "method": "OPTIONS",
+   "path": "/api/models/presets/reload",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/profile",
+   "method": "HEAD",
+   "path": "/api/profile",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile",
+   "method": "POST",
+   "path": "/api/profile",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile",
+   "method": "PUT",
+   "path": "/api/profile",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile",
+   "method": "OPTIONS",
+   "path": "/api/profile",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/app-passwords",
+   "method": "HEAD",
+   "path": "/api/profile/app-passwords",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/app-passwords",
+   "method": "PUT",
+   "path": "/api/profile/app-passwords",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/app-passwords",
+   "method": "PATCH",
+   "path": "/api/profile/app-passwords",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/app-passwords",
+   "method": "DELETE",
+   "path": "/api/profile/app-passwords",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/app-passwords",
+   "method": "OPTIONS",
+   "path": "/api/profile/app-passwords",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/app-passwords/{*}",
+   "method": "GET",
+   "path": "/api/profile/app-passwords/qa-seg",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/app-passwords/{*}",
+   "method": "HEAD",
+   "path": "/api/profile/app-passwords/qa-seg",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/app-passwords/{*}",
+   "method": "POST",
+   "path": "/api/profile/app-passwords/qa-seg",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/app-passwords/{*}",
+   "method": "PUT",
+   "path": "/api/profile/app-passwords/qa-seg",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/app-passwords/{*}",
+   "method": "PATCH",
+   "path": "/api/profile/app-passwords/qa-seg",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/app-passwords/{*}",
+   "method": "OPTIONS",
+   "path": "/api/profile/app-passwords/qa-seg",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/diary-connectors",
+   "method": "HEAD",
+   "path": "/api/profile/diary-connectors",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/diary-connectors",
+   "method": "PUT",
+   "path": "/api/profile/diary-connectors",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/diary-connectors",
+   "method": "PATCH",
+   "path": "/api/profile/diary-connectors",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/diary-connectors",
+   "method": "DELETE",
+   "path": "/api/profile/diary-connectors",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/diary-connectors",
+   "method": "OPTIONS",
+   "path": "/api/profile/diary-connectors",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/diary-connectors/{*}",
+   "method": "GET",
+   "path": "/api/profile/diary-connectors/qa-seg",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/diary-connectors/{*}",
+   "method": "HEAD",
+   "path": "/api/profile/diary-connectors/qa-seg",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/diary-connectors/{*}",
+   "method": "POST",
+   "path": "/api/profile/diary-connectors/qa-seg",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/diary-connectors/{*}",
+   "method": "PUT",
+   "path": "/api/profile/diary-connectors/qa-seg",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/diary-connectors/{*}",
+   "method": "PATCH",
+   "path": "/api/profile/diary-connectors/qa-seg",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/diary-connectors/{*}",
+   "method": "OPTIONS",
+   "path": "/api/profile/diary-connectors/qa-seg",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/features",
+   "method": "GET",
+   "path": "/api/profile/features",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/features",
+   "method": "HEAD",
+   "path": "/api/profile/features",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/features",
+   "method": "POST",
+   "path": "/api/profile/features",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/features",
+   "method": "PATCH",
+   "path": "/api/profile/features",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/features",
+   "method": "DELETE",
+   "path": "/api/profile/features",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/features",
+   "method": "OPTIONS",
+   "path": "/api/profile/features",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/onboarding",
+   "method": "GET",
+   "path": "/api/profile/onboarding",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/onboarding",
+   "method": "HEAD",
+   "path": "/api/profile/onboarding",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/onboarding",
+   "method": "PUT",
+   "path": "/api/profile/onboarding",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/onboarding",
+   "method": "PATCH",
+   "path": "/api/profile/onboarding",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/onboarding",
+   "method": "DELETE",
+   "path": "/api/profile/onboarding",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/onboarding",
+   "method": "OPTIONS",
+   "path": "/api/profile/onboarding",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/sharing",
+   "method": "HEAD",
+   "path": "/api/profile/sharing",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/sharing",
+   "method": "POST",
+   "path": "/api/profile/sharing",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/sharing",
+   "method": "PATCH",
+   "path": "/api/profile/sharing",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/sharing",
+   "method": "DELETE",
+   "path": "/api/profile/sharing",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/profile/sharing",
+   "method": "OPTIONS",
+   "path": "/api/profile/sharing",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/projects",
+   "method": "GET",
+   "path": "/api/projects",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects",
+   "method": "HEAD",
+   "path": "/api/projects",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects",
+   "method": "PUT",
+   "path": "/api/projects",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects",
+   "method": "PATCH",
+   "path": "/api/projects",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects",
+   "method": "DELETE",
+   "path": "/api/projects",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects",
+   "method": "OPTIONS",
+   "path": "/api/projects",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}",
+   "method": "GET",
+   "path": "/api/projects/proj-1794891814874-jzgoq7",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}",
+   "method": "POST",
+   "path": "/api/projects/proj-1794891814874-jzgoq7",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/assets",
+   "method": "GET",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/assets",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/assets",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/assets",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/assets",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/assets",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/assets",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/assets",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/assets",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/assets",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/assets",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/assets",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/assets/{assetId}",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/assets/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/assets/{assetId}",
+   "method": "POST",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/assets/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/assets/{assetId}",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/assets/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/assets/{assetId}",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/assets/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/assets/{assetId}",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/assets/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/chats",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/chats",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/chats",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/chats",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/chats",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/chats",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/chats",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/chats",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/chats",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/chats",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/chats/{chatId}",
+   "method": "GET",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/chats/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/chats/{chatId}",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/chats/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/chats/{chatId}",
+   "method": "POST",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/chats/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/chats/{chatId}",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/chats/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/chats/{chatId}",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/chats/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/chats/{chatId}",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/chats/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/config",
+   "method": "GET",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/config",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/config",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/config",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/config",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/config",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/config",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/config",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/config",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/config",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/config",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/config",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents/original",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents/original",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents/original",
+   "method": "POST",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents/original",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents/original",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents/original",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents/original",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents/original",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents/original",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents/original",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents/original",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents/original",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents/pages",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents/pages",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents/pages",
+   "method": "POST",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents/pages",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents/pages",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents/pages",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents/pages",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents/pages",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents/pages",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents/pages",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents/pages",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents/pages",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents",
+   "method": "GET",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/documents",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/documents",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/files",
+   "method": "GET",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/files",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/files",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/files",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/files",
+   "method": "POST",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/files",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/files",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/files",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/files",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/files",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/files",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/files",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/folder-import/plan",
+   "method": "GET",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/folder-import/plan",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/folder-import/plan",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/folder-import/plan",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/folder-import/plan",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/folder-import/plan",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/folder-import/plan",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/folder-import/plan",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/folder-import/plan",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/folder-import/plan",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/folder-import/plan",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/folder-import/plan",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills",
+   "method": "POST",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills/manifests",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills/manifests",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills/manifests",
+   "method": "POST",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills/manifests",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills/manifests",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills/manifests",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills/manifests",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills/manifests",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills/manifests",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills/manifests",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills/manifests",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills/manifests",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills/manifests/{skillId}/content",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills/manifests/qa-1/content",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills/manifests/{skillId}/content",
+   "method": "POST",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills/manifests/qa-1/content",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills/manifests/{skillId}/content",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills/manifests/qa-1/content",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills/manifests/{skillId}/content",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills/manifests/qa-1/content",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills/manifests/{skillId}/content",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills/manifests/qa-1/content",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{projectId}/instruction-skills/manifests/{skillId}/content",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/instruction-skills/manifests/qa-1/content",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{project}/skills/install",
+   "method": "GET",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/skills/install",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{project}/skills/install",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/skills/install",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{project}/skills/install",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/skills/install",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{project}/skills/install",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/skills/install",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{project}/skills/install",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/skills/install",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{project}/skills/install",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/skills/install",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/sources/sync",
+   "method": "GET",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/sources/sync",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/sources/sync",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/sources/sync",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/sources/sync",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/sources/sync",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/sources/sync",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/sources/sync",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/sources/sync",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/sources/sync",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/sources/sync",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/sources/sync",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/source-jobs/{jobId}",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/source-jobs/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/source-jobs/{jobId}",
+   "method": "POST",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/source-jobs/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/source-jobs/{jobId}",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/source-jobs/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/source-jobs/{jobId}",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/source-jobs/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/source-jobs/{jobId}",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/source-jobs/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/source-jobs/{jobId}",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/source-jobs/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/sources/text",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/sources/text",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/sources/text",
+   "method": "POST",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/sources/text",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/sources/text",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/sources/text",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/sources/text",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/sources/text",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/sources/text",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/sources/text",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/sources/text",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/sources/text",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/upload",
+   "method": "GET",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/upload",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/upload",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/upload",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/upload",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/upload",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/upload",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/upload",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/upload",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/upload",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/upload",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/upload",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/{*}/original",
+   "method": "HEAD",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/qa-seg/original",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/{*}/original",
+   "method": "POST",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/qa-seg/original",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/{*}/original",
+   "method": "PUT",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/qa-seg/original",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/{*}/original",
+   "method": "PATCH",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/qa-seg/original",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/{*}/original",
+   "method": "DELETE",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/qa-seg/original",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/projects/{id}/{*}/original",
+   "method": "OPTIONS",
+   "path": "/api/projects/proj-1794891814874-jzgoq7/qa-seg/original",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/ready",
+   "method": "HEAD",
+   "path": "/api/ready",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/ready",
+   "method": "POST",
+   "path": "/api/ready",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/ready",
+   "method": "PUT",
+   "path": "/api/ready",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/ready",
+   "method": "PATCH",
+   "path": "/api/ready",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/ready",
+   "method": "DELETE",
+   "path": "/api/ready",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/ready",
+   "method": "OPTIONS",
+   "path": "/api/ready",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/setup/complete",
+   "method": "GET",
+   "path": "/api/setup/complete",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/setup/complete",
+   "method": "HEAD",
+   "path": "/api/setup/complete",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/setup/complete",
+   "method": "PUT",
+   "path": "/api/setup/complete",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/setup/complete",
+   "method": "PATCH",
+   "path": "/api/setup/complete",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/setup/complete",
+   "method": "DELETE",
+   "path": "/api/setup/complete",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/setup/complete",
+   "method": "OPTIONS",
+   "path": "/api/setup/complete",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/setup/status",
+   "method": "HEAD",
+   "path": "/api/setup/status",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/setup/status",
+   "method": "POST",
+   "path": "/api/setup/status",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/setup/status",
+   "method": "PUT",
+   "path": "/api/setup/status",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/setup/status",
+   "method": "PATCH",
+   "path": "/api/setup/status",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/setup/status",
+   "method": "DELETE",
+   "path": "/api/setup/status",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/setup/status",
+   "method": "OPTIONS",
+   "path": "/api/setup/status",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/stats",
+   "method": "HEAD",
+   "path": "/api/stats",
+   "role": "admin",
+   "status": 405,
+   "body": "",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/stats",
+   "method": "POST",
+   "path": "/api/stats",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/stats",
+   "method": "PUT",
+   "path": "/api/stats",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/stats",
+   "method": "PATCH",
+   "path": "/api/stats",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/stats",
+   "method": "DELETE",
+   "path": "/api/stats",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/stats",
+   "method": "OPTIONS",
+   "path": "/api/stats",
+   "role": "admin",
+   "status": 405,
+   "body": "{\"error\":\"Method not allowed\"}",
+   "via": "family"
+  },
+  {
+   "pattern": "/api/tool-approvals",
+   "method": "HEAD",
+   "path": "/api/tool-approvals",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/tool-approvals",
+   "method": "POST",
+   "path": "/api/tool-approvals",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/tool-approvals",
+   "method": "PUT",
+   "path": "/api/tool-approvals",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/tool-approvals",
+   "method": "PATCH",
+   "path": "/api/tool-approvals",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/tool-approvals",
+   "method": "DELETE",
+   "path": "/api/tool-approvals",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/tool-approvals",
+   "method": "OPTIONS",
+   "path": "/api/tool-approvals",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/tool-approvals/{approvalId}",
+   "method": "GET",
+   "path": "/api/tool-approvals/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/tool-approvals/{approvalId}",
+   "method": "HEAD",
+   "path": "/api/tool-approvals/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/tool-approvals/{approvalId}",
+   "method": "PUT",
+   "path": "/api/tool-approvals/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/tool-approvals/{approvalId}",
+   "method": "PATCH",
+   "path": "/api/tool-approvals/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/tool-approvals/{approvalId}",
+   "method": "DELETE",
+   "path": "/api/tool-approvals/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/tool-approvals/{approvalId}",
+   "method": "OPTIONS",
+   "path": "/api/tool-approvals/qa-1",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/workspace",
+   "method": "HEAD",
+   "path": "/api/workspace",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/workspace",
+   "method": "POST",
+   "path": "/api/workspace",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/workspace",
+   "method": "PUT",
+   "path": "/api/workspace",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/workspace",
+   "method": "PATCH",
+   "path": "/api/workspace",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/workspace",
+   "method": "DELETE",
+   "path": "/api/workspace",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/workspace",
+   "method": "OPTIONS",
+   "path": "/api/workspace",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/external-sources/import",
+   "method": "GET",
+   "path": "/api/diary/external-sources/import",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/external-sources/import",
+   "method": "HEAD",
+   "path": "/api/diary/external-sources/import",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/external-sources/import",
+   "method": "PUT",
+   "path": "/api/diary/external-sources/import",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/external-sources/import",
+   "method": "PATCH",
+   "path": "/api/diary/external-sources/import",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/external-sources/import",
+   "method": "DELETE",
+   "path": "/api/diary/external-sources/import",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/external-sources/import",
+   "method": "OPTIONS",
+   "path": "/api/diary/external-sources/import",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/entries/edit",
+   "method": "GET",
+   "path": "/api/diary/entries/edit",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/entries/edit",
+   "method": "HEAD",
+   "path": "/api/diary/entries/edit",
+   "role": "admin",
+   "status": 404,
+   "body": "",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/entries/edit",
+   "method": "PUT",
+   "path": "/api/diary/entries/edit",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/entries/edit",
+   "method": "PATCH",
+   "path": "/api/diary/entries/edit",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/entries/edit",
+   "method": "DELETE",
+   "path": "/api/diary/entries/edit",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  },
+  {
+   "pattern": "/api/diary/entries/edit",
+   "method": "OPTIONS",
+   "path": "/api/diary/entries/edit",
+   "role": "admin",
+   "status": 404,
+   "body": "{\"error\":\"not found\"}",
+   "via": "table"
+  }
+ ],
+ "member_reads": [
+  {
+   "path": "/api/models/autotune",
+   "methods": [
+    "HEAD",
+    "GET"
+   ],
+   "status": 403,
+   "message": "Administrator required for shared model profiles",
+   "derived": "core routes/models.cjs lines 408-431 (administrator check before the 405)"
+  },
+  {
+   "path": "/api/models/presets/reload",
+   "methods": [
+    "HEAD",
+    "GET"
+   ],
+   "status": 403,
+   "message": "Administrator required for shared model profiles",
+   "derived": "core routes/models.cjs lines 408-431 (administrator check before the 405)"
+  },
+  {
+   "path": "/api/models/evidence/import",
+   "methods": [
+    "HEAD",
+    "GET"
+   ],
+   "status": 403,
+   "message": "Administrator required for shared model evidence",
+   "derived": "core routes/models.cjs lines 408-431 (administrator check before the 405)"
+  },
+  {
+   "path": "/api/models/evidence/recheck",
+   "methods": [
+    "HEAD",
+    "GET"
+   ],
+   "status": 403,
+   "message": "Administrator required for shared model evidence",
+   "derived": "core routes/models.cjs lines 408-431 (administrator check before the 405)"
+  }
+ ]
+}

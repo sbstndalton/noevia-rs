@@ -23,6 +23,8 @@ pub(crate) enum Kind {
     /// A public sign-in or first-run path (core `publicAuthRoutes`) in a method it does not take:
     /// signed out it is Node's static 404 with no 401 first; signed in, the gate, then the 404.
     Public,
+    /// A row of [`TABLE`]: an unlisted method of a route row, answered with the row's status and message.
+    Row(&'static Row),
     /// `/api/admin/web-address[/remove]` in a method the front does not take: core
     /// routes/web-address.cjs's own admin check ("Administrator required"), then its 405.
     WebAddress,
@@ -64,6 +66,371 @@ const PUBLIC_PATHS: &[&str] = &[
     "/api/setup/complete",
     "/api/setup/status",
 ];
+
+/// One row of the refusal table: a routes.toml route whose unlisted methods (`methods`: the ones the
+/// row does not list, which native dispatch never takes) reached Node, which answered them with one
+/// status and one message signed in (tests/fixtures/refusal-rows-node.json). The front answers them
+/// itself, after the same identity gate. `member_read`: core routes/models.cjs answers a member's GET
+/// and HEAD with its administrator check (403) before the 405; other methods get the shared 403 in
+/// [`serve`] first.
+#[derive(Debug)]
+pub(crate) struct Row {
+    pub path: &'static str,
+    pub methods: &'static [&'static str],
+    pub status: StatusCode,
+    pub message: &'static str,
+    pub member_read: Option<&'static str>,
+}
+
+/// The refusal table: the 46 route rows of the 78 whose unlisted methods still reached Node. The other
+/// 32 rows are the families of [`classify_unrouted`].
+pub(crate) const TABLE: &[Row] = &[
+    Row {
+        path: "/api/chat",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/chats/{chatId}/context",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/chats/{chatId}/context-window",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/chats/{chatId}/history",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/chats/{chatId}/move",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/chats/search",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/chats/{chatId}/export",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/diary/context",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/diary/exchanges",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/export/conversations",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::METHOD_NOT_ALLOWED,
+        message: "method not allowed",
+        member_read: None,
+    },
+    Row {
+        path: "/api/freechats",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/freechats/{chatId}",
+        methods: &["GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/health",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/import/conversations",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::METHOD_NOT_ALLOWED,
+        message: "method not allowed",
+        member_read: None,
+    },
+    Row {
+        path: "/api/models/autotune",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "Auto-tune is unavailable",
+        member_read: Some("Administrator required for shared model profiles"),
+    },
+    Row {
+        path: "/api/models/evidence",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/models/evidence/import",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::METHOD_NOT_ALLOWED,
+        message: "Method not allowed",
+        member_read: Some("Administrator required for shared model evidence"),
+    },
+    Row {
+        path: "/api/models/evidence/recheck",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::METHOD_NOT_ALLOWED,
+        message: "Method not allowed",
+        member_read: Some("Administrator required for shared model evidence"),
+    },
+    Row {
+        path: "/api/models/presets/reload",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::METHOD_NOT_ALLOWED,
+        message: "Method not allowed",
+        member_read: Some("Administrator required for shared model profiles"),
+    },
+    Row {
+        path: "/api/projects",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{projectId}",
+        methods: &["GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{id}/assets",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{id}/assets/{assetId}",
+        methods: &["HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{projectId}/chats",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{projectId}/chats/{chatId}",
+        methods: &["GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{projectId}/config",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{id}/documents/original",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{id}/documents/pages",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{id}/documents",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{id}/files",
+        methods: &["GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{id}/folder-import/plan",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{projectId}/instruction-skills",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{projectId}/instruction-skills/manifests",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{projectId}/instruction-skills/manifests/{skillId}/content",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{project}/skills/install",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{id}/sources/sync",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{id}/source-jobs/{jobId}",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{id}/sources/text",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{id}/upload",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/projects/{id}/{*}/original",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/ready",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/tool-approvals",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/tool-approvals/{approvalId}",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/workspace",
+        methods: &["DELETE", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/diary/external-sources/import",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+    Row {
+        path: "/api/diary/entries/edit",
+        methods: &["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "PUT"],
+        status: StatusCode::NOT_FOUND,
+        message: "not found",
+        member_read: None,
+    },
+];
+
+/// The table row a request takes: the route of its exact path (routes.toml, the most specific row), and
+/// a method that row does not list. A trailing slash is not this table's (it stays Node's).
+pub(crate) fn row_for(method: &str, path: &str) -> Option<&'static Row> {
+    if path.ends_with('/') {
+        return None;
+    }
+    let route = routes::route_for(path)?;
+    TABLE
+        .iter()
+        .find(|row| row.path == route.path && row.methods.contains(&method))
+}
+
+/// The status and message the front answers a table row with, for a request by `method` from an
+/// administrator (`admin`) or a member. A member's GET or HEAD of a model admin row is refused first.
+pub(crate) fn row_answer(row: &Row, method: &str, admin: bool) -> (StatusCode, &'static str) {
+    match row.member_read {
+        Some(message) if !admin && matches!(method, "GET" | "HEAD") => {
+            (StatusCode::FORBIDDEN, message)
+        }
+        _ => (row.status, row.message),
+    }
+}
 
 /// What Node answered for a request in [`NODE_OFF_FAMILIES`] that no front handler takes
 /// (`native` is none: a method the route row leaves out, a trailing slash, a dotted or encoded
@@ -298,6 +665,10 @@ pub(crate) async fn serve(
                 )
             }
         }
+        Kind::Row(row) => {
+            let (status, message) = row_answer(row, method.as_str(), id.user.role == Role::Admin);
+            reply::error(status, message, true)
+        }
         Kind::Downloads => crate::model_downloads_read::serve(app).await,
     }
 }
@@ -362,8 +733,11 @@ fn credential_bypass() -> Response<Body> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 mod tests {
-    use super::{classify, classify_unrouted, Kind};
+    use super::{classify, classify_unrouted, row_answer, row_for, Kind, TABLE};
+    use axum::http::StatusCode;
+    use serde_json::json;
 
     #[test]
     fn unrouted_requests_of_the_settings_families_get_node_s_answer_kind() {
@@ -402,6 +776,109 @@ mod tests {
         ] {
             assert_eq!(kind(p), None, "{p}");
         }
+    }
+
+    const CASES: &str = include_str!("../tests/fixtures/refusal-rows-node.json");
+
+    /// Node's answer to an administrator for a family row (the kinds classify_unrouted gives them).
+    fn family_answer(kind: &Kind) -> Option<(u16, &'static str)> {
+        Some(match kind {
+            Kind::Missing | Kind::Public => (404, "not found"),
+            Kind::LowerMethod | Kind::WebAddress => (405, "method not allowed"),
+            Kind::Method => (405, "Method not allowed"),
+            _ => return None,
+        })
+    }
+
+    #[test]
+    fn every_unlisted_method_of_the_78_rows_gets_nodes_answer_from_the_front() {
+        let doc: serde_json::Value = serde_json::from_str(CASES).unwrap();
+        let cases = doc["cases"].as_array().unwrap();
+        let (mut table, mut family) = (0usize, 0usize);
+        for case in cases {
+            let method = case["method"].as_str().unwrap();
+            let path = case["path"].as_str().unwrap();
+            let status = u16::try_from(case["status"].as_u64().unwrap()).unwrap();
+            let body = case["body"].as_str().unwrap();
+            let route = crate::routes::route_for(path).unwrap();
+            assert_eq!(
+                route.path,
+                case["pattern"].as_str().unwrap(),
+                "{method} {path}"
+            );
+            assert!(
+                route.methods.is_empty() || !route.methods.contains(&method),
+                "{method} {path} is listed in routes.toml"
+            );
+            let (got, message) = match row_for(method, path) {
+                Some(row) => {
+                    table += 1;
+                    let (s, m) = row_answer(row, method, true);
+                    (s.as_u16(), m)
+                }
+                None => {
+                    family += 1;
+                    let kind = classify_unrouted(path)
+                        .unwrap_or_else(|| panic!("{method} {path}: no front answer"));
+                    family_answer(&kind).unwrap_or_else(|| panic!("{method} {path}"))
+                }
+            };
+            assert_eq!(got, status, "{method} {path}");
+            if method == "HEAD" {
+                assert_eq!(body, "", "{method} {path}");
+            } else {
+                assert_eq!(
+                    body,
+                    json!({ "error": message }).to_string(),
+                    "{method} {path}"
+                );
+            }
+        }
+        assert_eq!((table, family), (267, 183), "case split");
+        assert_eq!(cases.len(), table + family);
+    }
+
+    #[test]
+    fn the_table_rows_are_unique_and_list_only_methods_routes_toml_leaves_out() {
+        let mut paths: Vec<&str> = TABLE.iter().map(|r| r.path).collect();
+        let n = paths.len();
+        paths.sort_unstable();
+        paths.dedup();
+        assert_eq!(paths.len(), n);
+        assert_eq!(n, 46);
+        for row in TABLE {
+            assert!(!row.methods.is_empty(), "{}", row.path);
+        }
+    }
+
+    #[test]
+    fn a_members_read_of_the_model_admin_rows_is_refused_by_the_administrator_check_first() {
+        let doc: serde_json::Value = serde_json::from_str(CASES).unwrap();
+        for member in doc["member_reads"].as_array().unwrap() {
+            let path = member["path"].as_str().unwrap();
+            let message = member["message"].as_str().unwrap();
+            for method in ["HEAD", "GET"] {
+                if let Some(row) = row_for(method, path) {
+                    assert_eq!(
+                        row_answer(row, method, false),
+                        (StatusCode::FORBIDDEN, message),
+                        "{method} {path}"
+                    );
+                    assert_eq!(
+                        row_answer(row, method, true).0,
+                        row.status,
+                        "{method} {path}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_trailing_slash_or_a_listed_method_is_never_the_table_s() {
+        assert!(row_for("HEAD", "/api/chat/").is_none());
+        assert!(row_for("POST", "/api/chat").is_none());
+        assert!(row_for("HEAD", "/api/chat").is_some());
     }
 
     #[test]

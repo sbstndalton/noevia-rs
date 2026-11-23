@@ -1164,6 +1164,21 @@ async fn handle(
         })
         .await;
     }
+    // The refusal table (residual_fallback.rs TABLE): an unlisted method of a route row reached Node for its
+    // 404 or 405; the front answers it now, after the same gate. Only where no native handler takes the request.
+    if native.is_none() {
+        if let Some(p) = whatwg.as_deref() {
+            if let Some(row) = residual_fallback::row_for(req.method().as_str(), p) {
+                return residual_fallback::serve(
+                    &app,
+                    req,
+                    p.to_string(),
+                    residual_fallback::Kind::Row(row),
+                )
+                .await;
+            }
+        }
+    }
     if let Some(p) = whatwg.as_deref() {
         let fallback = residual_fallback::classify(req.method().as_str(), p).or_else(|| {
             (p != path
