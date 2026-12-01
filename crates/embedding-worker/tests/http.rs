@@ -243,7 +243,7 @@ async fn embed_framed_batches_in_index_order_and_retries_one_by_one_on_a_short_b
     assert_eq!(got, vec![vec![1.0, 0.0], vec![0.0, 1.0]]);
     task.await.unwrap();
     assert_eq!(captured.lock().unwrap().len(), 1);
-    assert!(captured.lock().unwrap()[0].ends_with(r#""input":["a","b"]}"#));
+    assert_eq!(sent_input(&captured.lock().unwrap()[0]), ["a", "b"]);
 
     // An empty batch answer: one request per text follows.
     let (base, captured, task) = stub(vec![
@@ -260,7 +260,8 @@ async fn embed_framed_batches_in_index_order_and_retries_one_by_one_on_a_short_b
     task.await.unwrap();
     let seen = captured.lock().unwrap().clone();
     assert_eq!(seen.len(), 3);
-    assert!(seen[1].ends_with(r#""input":["x"]}"#) && seen[2].ends_with(r#""input":["y"]}"#));
+    assert_eq!(sent_input(&seen[1]), ["x"]);
+    assert_eq!(sent_input(&seen[2]), ["y"]);
 
     // A failed request is an error, never a partial answer; nothing at all is no request.
     let (base, _captured, task) = stub(vec![(500, "{}".into())]).await;
@@ -273,4 +274,16 @@ async fn embed_framed_batches_in_index_order_and_retries_one_by_one_on_a_short_b
         http.embed_framed(&target(None), &[]).await.unwrap(),
         Vec::<Vec<f32>>::new()
     );
+}
+
+/// The decoded `input` texts of one captured request (the client escapes every unit).
+fn sent_input(request: &str) -> Vec<String> {
+    let body = request.split_once("\r\n\r\n").unwrap().1;
+    let v: serde_json::Value = serde_json::from_str(body).unwrap();
+    v["input"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t.as_str().unwrap().to_owned())
+        .collect()
 }
