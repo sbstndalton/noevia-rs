@@ -1,15 +1,14 @@
 name: Detect changed areas
-# Called as jobs.changes by every workflow here. On a pull request, tools/ci/changed_areas.py
-# decides from the files it changes whether the heavy jobs run (full=true) or only the
-# workspace-wide fmt/clippy/test job does (full=false: only leaf crates nobody depends on or
-# names, plus docs). Any other event, a base other than main and any error give full=true; if
-# this job fails, the callers' gates run everything too. No concurrency group here:
-# a called workflow shares its caller's, which would cancel the caller.
+# Called as jobs.changes by ci.yml. On a pull request whose changed files are all markdown
+# (*.md) or under docs/, full=false and the heavy jobs are skipped; every other change, any other
+# event, a base other than main and any error give full=true; if this job fails, the callers'
+# gates run everything too. No concurrency group here: a called workflow shares its caller's,
+# which would cancel the caller.
 on:
   workflow_call:
     outputs:
       full:
-        description: "'true' unless the pull request only changes leaf crates and docs"
+        description: "'false' only when the pull request changes nothing but markdown and docs/"
         value: ${{ jobs.changes.outputs.full }}
       runners:
         description: "JSON object from job id to runs-on labels for the self-hosted runners; '{}' means GitHub-hosted for all"
@@ -85,4 +84,25 @@ jobs:
             echo "Base $GITHUB_BASE_REF is not main: everything runs."
             exit 0
           fi
-          python3 tools/ci/changed_areas.py --base HEAD^1 --head HEAD
+          # Docs-only: every changed file is markdown or under docs/. No changed files, or any other
+          # file, runs everything. The merge commit's first parent is the base.
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          if [ -z "$changed" ]; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            echo "No changed files: everything runs."
+            exit 0
+          fi
+          docs_only=true
+          while IFS= read -r file; do
+            case "$file" in
+              docs/*|*.md) ;;
+              *) docs_only=false; echo "Changed outside docs: $file" ;;
+            esac
+          done <<< "$changed"
+          if [ "$docs_only" = true ]; then
+            echo "full=false" >> "$GITHUB_OUTPUT"
+            echo "Docs-only pull request: heavy jobs skipped."
+          else
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            echo "Code changed: everything runs."
+          fi

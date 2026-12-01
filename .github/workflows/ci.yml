@@ -8,16 +8,16 @@ on:
 permissions:
   contents: read
 
-# One group per pull request head and one per main run: nothing cancels or replaces a run of another
-# head (an older head's rerun cannot touch the current head's checks) and main runs never queue behind each other.
+# One group per pull request branch: a newer push to the pull request cancels its superseded run.
+# Each main push gets its own group and is never cancelled, so every merge commit is verified.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || format('run-{0}', github.run_id) }}
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('ci-{0}', github.ref) || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # tools/ci/changed_areas.py: on a pull request that only changes leaf crates nobody depends on
-  # or names (and docs), the jobs below are skipped (a skipped job satisfies a required check);
-  # anything else runs them all, and so does a detect job that failed.
+  # changed-areas.yml: a pull request that changes nothing but markdown and docs/ skips the jobs below
+  # (a skipped job satisfies a required check); every other change, every main push and a failed detect
+  # job runs them all. Every job is folded into this file: no other workflow is triggered by a change.
   changes:
     uses: ./.github/workflows/changed-areas.yml
 
@@ -2952,3 +2952,2020 @@ jobs:
           cargo test --locked -p noevia-model-manager --features native-routing --lib routing
           cargo test --locked -p noevia-model-manager --features native-routing --test routing_capability --test backends --test lifecycle --test validation_order --test bench_runs
           cargo test --locked -p noevia-model-manager --no-default-features --test routing_capability
+
+  # ---- Folded per-area jobs (from the former per-area workflow files) ----
+  # Folded from .github/workflows/browser-task.yml (workflow "Native browser tasks"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  browser-task:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Required native browser task contracts (track R5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the recording's core pin
+        # The core whose routes/browser.cjs, browser-service.cjs, browser-executor.cjs, browser-policy.cjs and jobs.cjs
+        # the crate was recorded from.
+        id: core
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < crates/browser-task/tests/fixtures/core-ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91 # 1.99.0
+        with:
+          targets: wasm32-unknown-unknown
+      # browser-policy.cjs decides through the Rust port in dav-parse.wasm.
+      - name: Build dav-parse.wasm at the core's pinned noevia-rs ref
+        working-directory: core
+        env:
+          NOEVIA_READ_TOKEN: ${{ secrets.NOEVIA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          eval "$(grep -E '^(NOEVIA_RS_REF|NOEVIA_RS_SHA256|DAV_PARSE_WASM_SHA256)=[0-9a-f]+$' server/dav-parse.lock)"
+          [[ "$NOEVIA_RS_REF" =~ ^[0-9a-f]{40}$ ]]
+          curl -fsSL -H @- <<<"Authorization: Bearer ${NOEVIA_READ_TOKEN:?the NOEVIA_READ_TOKEN secret is not set}" "https://codeload.github.com/sbstndalton/noevia-rs/tar.gz/$NOEVIA_RS_REF" -o "$RUNNER_TEMP/rs.tgz"
+          echo "$NOEVIA_RS_SHA256  $RUNNER_TEMP/rs.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/rs-pin" && tar -xzf "$RUNNER_TEMP/rs.tgz" --strip-components=1 -C "$RUNNER_TEMP/rs-pin"
+          "$RUNNER_TEMP/rs-pin/tools/build-dav-parse-wasm.sh" "$PWD/server/wasm/dav-parse.wasm"
+          echo "$DAV_PARSE_WASM_SHA256  server/wasm/dav-parse.wasm" | sha256sum -c -
+      - name: The core's own browser routes and service reproduce the committed recording
+        # Synthetic QA pages behind a scripted fake browser, a fake egress proxy, a fixed clock and counted ids; no network.
+        run: node crates/browser-task/tools/gen-service-fixtures.cjs "$PWD/core/server" --check crates/browser-task/tests/fixtures/service-node.v1.json
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          save-if: ${{ github.event_name == 'push' }}
+      - name: The DevTools engine drives a real headless Chromium on local synthetic pages
+        # The runner's own Chrome on 127.0.0.1 only; the test serves its QA pages from 127.0.0.1 and its route gate
+        # refuses every other host.
+        run: |
+          set -euo pipefail
+          google-chrome --headless=new --no-sandbox --no-first-run --remote-debugging-port=9222 \
+            --user-data-dir="$RUNNER_TEMP/chrome-profile" about:blank > "$RUNNER_TEMP/chrome.log" 2>&1 &
+          for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:9222/json/version > /dev/null && break; sleep 1; done
+          BROWSER_CDP_LIVE=http://127.0.0.1:9222 cargo test --locked -p browser-cdp --test live -- --ignored --nocapture
+
+  # Folded from .github/workflows/chat-edge.yml (workflow "Native chat edge"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  chat-edge-native:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Required native chat edge and shared llm budget contracts (chat port S6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the oracle's core pin
+        # The last core whose routes/chat.cjs and routes/diary.cjs count the llm: budget (later cores leave it to the front).
+        id: core
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < bins/noevia-server/tests/fixtures/chat-edge-oracle.core-ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          # Only main saves caches: pull-request caches are scoped to their PR and evicted main's (10 GB repo cap).
+          save-if: ${{ github.event_name == 'push' }}
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked -p js-json -p noevia-server --all-targets -- -D warnings
+      - name: Actual core route oracle reproduces the committed cases
+        # core's own routes/chat.cjs, chat-mode.cjs, routes/diary.cjs and http.cjs; no model runs.
+        run: |
+          set -euo pipefail
+          node bins/noevia-server/tests/chat-edge-oracle.cjs "$PWD/core" "$RUNNER_TEMP/node-chat-edge.json"
+          cmp "$RUNNER_TEMP/node-chat-edge.json" bins/noevia-server/tests/fixtures/node-chat-edge.v1.json
+      - name: Node-differential edge through the front, gate precedence, shared budget, Cowork relay
+        run: |
+          set -euo pipefail
+          NOEVIA_CHAT_EDGE_FIXTURE="$RUNNER_TEMP/node-chat-edge.json" cargo test --locked -p noevia-server --test chat_edge
+          cargo test --locked -p noevia-server --test chat_turn
+          cargo test --locked -p noevia-server --test framing_suggest
+          cargo test --locked -p noevia-server --lib chat_edge
+          cargo test --locked -p noevia-server --lib routes::tests
+          cargo test --locked -p js-json --lib raw
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-chat-edge-evidence
+          path: ${{ runner.temp }}/node-chat-edge.json
+          if-no-files-found: ignore
+
+  # Folded from .github/workflows/chat-lists.yml (workflow "Native chat search and download GET"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  chat-lists-native:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Required native chat search and download contracts (#1450, #1471)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the oracle's core pin
+        # The last core whose routes/chat-lists.cjs answers both routes (later cores refuse them).
+        id: core
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < bins/noevia-server/tests/fixtures/chat-lists-oracle.core-ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+      - name: Read the chat saves oracle's core pin (council p31-1)
+        # The core whose projects.cjs setChatTitle/chatAutoNamed and native title ops the front's chat_saves.rs ports.
+        id: saves
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < bins/noevia-server/tests/fixtures/chat-saves-node.core-ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.saves.outputs.sha }}
+          path: core-saves
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          # Only main saves caches: pull-request caches are scoped to their PR and evicted main's (10 GB repo cap).
+          save-if: ${{ github.event_name == 'push' }}
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked -p server-projects -p server-export -p noevia-server --all-targets -- -D warnings
+      - name: Actual core route oracle reproduces the committed cases
+        # core's own workspace load, readHistory, routes/chat-lists.cjs and http.cjs over synthetic
+        # tenants on disk.
+        run: |
+          set -euo pipefail
+          node bins/noevia-server/tests/chat-lists-oracle.cjs "$PWD/core" "$RUNNER_TEMP/node-chat-lists.json"
+          cmp "$RUNNER_TEMP/node-chat-lists.json" bins/noevia-server/tests/fixtures/node-chat-lists.v1.json
+      - name: Node's Date answers reproduce the committed corpus, and the port gives each one
+        env:
+          TZ: UTC
+        run: |
+          set -euo pipefail
+          node crates/server-export/tests/js-date-oracle.cjs "$RUNNER_TEMP/node-dates.json"
+          cmp "$RUNNER_TEMP/node-dates.json" crates/server-export/tests/fixtures/node-dates.v1.json
+          cargo test --locked -p server-export --test js_date
+      - name: Node-differential search and download through the front, tenant isolation, methods
+        env:
+          TZ: UTC
+        run: NOEVIA_CHAT_LISTS_FIXTURE="$RUNNER_TEMP/node-chat-lists.json" cargo test --locked -p noevia-server --test chat_lists_read
+      - name: Actual core project store reproduces the committed chat saves cases, and the front saves and answers each one
+        # core's own createProjectStore (setChatTitle, chatAutoNamed) and chat-title.cjs; no model runs.
+        run: |
+          set -euo pipefail
+          node bins/noevia-server/tests/chat-saves-oracle.cjs "$PWD/core-saves" "$RUNNER_TEMP/chat-saves-node.json"
+          cmp "$RUNNER_TEMP/chat-saves-node.json" bins/noevia-server/tests/fixtures/chat-saves-node.v1.json
+          CHAT_SAVES_ORACLE_REQUIRED=1 cargo test --locked -p noevia-server --test chat_saves
+          cargo test --locked -p noevia-server --lib chat_saves
+          cargo test --locked -p server-projects --lib chat_meta
+      - name: The same date corpora in a non-UTC zone (zone-less dates are local time, as in Node)
+        env:
+          TZ: America/New_York
+          ORACLE_TZ: America/New_York
+        run: |
+          set -euo pipefail
+          # Without its zone this step would repeat the UTC run and pass (#2705 item 2).
+          [ "$(date +%z)" != "+0000" ] || { echo "::error::the non-UTC step runs in UTC"; exit 1; }
+          node crates/server-export/tests/js-date-oracle.cjs "$RUNNER_TEMP/node-dates-ny.json"
+          NOEVIA_DATES_FIXTURE="$RUNNER_TEMP/node-dates-ny.json" cargo test --locked -p server-export --test js_date
+          node bins/noevia-server/tests/chat-lists-oracle.cjs "$PWD/core" "$RUNNER_TEMP/node-chat-lists-ny.json"
+          NOEVIA_CHAT_LISTS_FIXTURE="$RUNNER_TEMP/node-chat-lists-ny.json" cargo test --locked -p noevia-server --test chat_lists_read
+      - name: The date corpus east of UTC, with each zone's own DST change days (#2344)
+        run: |
+          set -euo pipefail
+          for zone in Europe/Berlin Australia/Lord_Howe; do
+            out="$RUNNER_TEMP/node-dates-$(basename "$zone").json"
+            [ "$(TZ="$zone" date +%z)" != "+0000" ] || { echo "::error::$zone reads as UTC on this runner"; exit 1; }
+            TZ="$zone" ORACLE_TZ="$zone" node crates/server-export/tests/js-date-oracle.cjs "$out"
+            TZ="$zone" NOEVIA_DATES_FIXTURE="$out" cargo test --locked -p server-export --test js_date
+          done
+      - name: The lookup, the search and the file name
+        run: |
+          set -euo pipefail
+          cargo test --locked -p server-projects --lib chat_download
+          cargo test --locked -p server-projects --lib workspace
+          cargo test --locked -p server-export --lib single
+          TZ=UTC cargo test --locked -p server-export --lib js_date
+          cargo test --locked -p server-export --lib markdown
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-chat-lists-evidence
+          path: |
+            ${{ runner.temp }}/node-chat-lists.json
+            ${{ runner.temp }}/node-chat-lists-ny.json
+            ${{ runner.temp }}/node-dates-ny.json
+            ${{ runner.temp }}/node-dates-Berlin.json
+            ${{ runner.temp }}/node-dates-Lord_Howe.json
+          if-no-files-found: ignore
+
+  # Folded from .github/workflows/chat-prepare.yml (workflow "Recorded chat preparation"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  chat-prepare-recording:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Chat preparation recorded from core reproduces
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the recording's core pin
+        id: oracle
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < crates/chat-prepare/tests/oracle-core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.oracle.outputs.sha }}
+          path: oracle-core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91 # 1.99.0
+        with:
+          targets: wasm32-unknown-unknown
+      # All three recorders frame untrusted text through prompt-framing.cjs, which is the Rust port in dav-parse.wasm.
+      - name: Build dav-parse.wasm at the core's pinned noevia-rs ref
+        id: wasm
+        working-directory: oracle-core
+        env:
+          NOEVIA_READ_TOKEN: ${{ secrets.NOEVIA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          eval "$(grep -E '^(NOEVIA_RS_REF|NOEVIA_RS_SHA256|DAV_PARSE_WASM_SHA256)=[0-9a-f]+$' server/dav-parse.lock)"
+          [[ "$NOEVIA_RS_REF" =~ ^[0-9a-f]{40}$ ]]
+          curl -fsSL -H @- <<<"Authorization: Bearer ${NOEVIA_READ_TOKEN:?the NOEVIA_READ_TOKEN secret is not set}" "https://codeload.github.com/sbstndalton/noevia-rs/tar.gz/$NOEVIA_RS_REF" -o "$RUNNER_TEMP/rs.tgz"
+          echo "$NOEVIA_RS_SHA256  $RUNNER_TEMP/rs.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/rs-pin" && tar -xzf "$RUNNER_TEMP/rs.tgz" --strip-components=1 -C "$RUNNER_TEMP/rs-pin"
+          "$RUNNER_TEMP/rs-pin/tools/build-dav-parse-wasm.sh" "$PWD/server/wasm/dav-parse.wasm"
+          echo "$DAV_PARSE_WASM_SHA256  server/wasm/dav-parse.wasm" | sha256sum -c -
+      # Every recording runs even when one above differs; the fresh ones go up as an artifact (a host that cannot run Node).
+      - run: mkdir -p "$RUNNER_TEMP/fresh"
+      - name: The core's own chat.cjs no-project turn reproduces the committed recording
+        # Synthetic QA account files, clocks, histories and turns through server/chat.cjs with stub stores; no network.
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/fresh/node-prepare.v1.json" node crates/chat-prepare/tests/record_prepare.cjs --check crates/chat-prepare/tests/fixtures/node-prepare.v1.json
+      - name: The core's own project parts reproduce the committed recording
+        # Synthetic QA projects, files and tasks through server/chat.cjs and its project helpers with stubs; no network.
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/fresh/node-project.v1.json" node crates/chat-prepare/tests/record_project.cjs --check crates/chat-prepare/tests/fixtures/node-project.v1.json
+      - name: The core's own chat frame steering reproduces the committed recording
+        # Synthetic QA frames and lists through chat-frame-steering.cjs and chat-framing.cjs, and every code point; no network.
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/fresh/node-frame.v1.json" node crates/chat-prepare/tests/record_frame.cjs --check crates/chat-prepare/tests/fixtures/node-frame.v1.json
+      - name: The core's own instruction-skill parts reproduce the committed recording
+        # Synthetic QA projects, skills, pins and picks through server/chat.cjs, instruction-skills.cjs, skill-index.cjs and chat-skill-routing.cjs; no network.
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/fresh/node-skills.v1.json" node crates/chat-prepare/tests/record_skills.cjs --check crates/chat-prepare/tests/fixtures/node-skills.v1.json
+      - name: The core's own reasoning effort, Fast thinking-off and sampling presets reproduce the committed recording
+        # Synthetic QA projects, settings, provider rows and messages through reasoning-effort.cjs, sampling-presets.cjs and chat.cjs's own lines; no network.
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/fresh/node-route.v1.json" node crates/chat-prepare/tests/record_route.cjs --check crates/chat-prepare/tests/fixtures/node-route.v1.json
+      - name: The core's own routing of a turn's answering model and role reproduces the committed recording
+        # Synthetic QA roles, catalogues, classifier and decision answers and turns through auto-router.cjs, system-one-router.cjs, auto-roles-check.cjs, chat-model-kind.cjs and chat.cjs's own lines; no network.
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/fresh/node-roles.v1.json" node crates/chat-prepare/tests/record_roles.cjs --check crates/chat-prepare/tests/fixtures/node-roles.v1.json
+      - name: The core's own tools of a turn reproduce the committed recording
+        # Synthetic QA toolboxes, MCP boxes, projects, policies, router and gate answers and turns through toolboxes.cjs, tools-mode.cjs, tool-route-notes.cjs and chat.cjs's own lines; no network.
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/fresh/node-tools.v1.json" node crates/chat-prepare/tests/record_tools.cjs --check crates/chat-prepare/tests/fixtures/node-tools.v1.json
+      - name: The core's own knowledge-file retrieval of a project turn reproduces the committed recording
+        # Synthetic QA projects, sources, file-job and retrieval answers and turns through server/chat.cjs (the front's native executor asking for them), chat-sources.cjs, source-coverage.cjs and rust-chat-native.cjs with stub stores; no network.
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/fresh/node-retrieval.v1.json" node crates/chat-prepare/tests/record_retrieval.cjs --check crates/chat-prepare/tests/fixtures/node-retrieval.v1.json
+      - name: The core's own move to a tool-capable role and long-context profile reproduce the committed recording
+        # Synthetic QA roles, catalogues, template, gate and prefill answers and whole turns through server/chat.cjs, tools-mode.cjs, long-profile.cjs (dav-parse.wasm) and toolboxes.cjs with stub stores; no network.
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/fresh/node-reroute.v1.json" node crates/chat-prepare/tests/record_reroute.cjs --check crates/chat-prepare/tests/fixtures/node-reroute.v1.json
+      - name: The core's own routing modes of a turn reproduce the committed recording
+        # Synthetic QA routing settings, chat flags, sensitivity verdicts and choices and whole turns through server/chat.cjs and routing-modes.cjs with stub stores; no network.
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/fresh/node-modes.v1.json" node crates/chat-prepare/tests/record_modes.cjs --check crates/chat-prepare/tests/fixtures/node-modes.v1.json
+      - name: The off-box wire recording (P5d part 2) matches noevia-core
+        # Synthetic QA routing settings, chat flags, sensitivity verdicts and choices and whole turns through server/chat.cjs and routing-modes.cjs with stub stores; no network.
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/fresh/node-offbox.v1.json" node crates/chat-prepare/tests/record_offbox.cjs --check crates/chat-prepare/tests/fixtures/node-offbox.v1.json
+      - name: The pre-rules, cloud hold and router input recording (P5d part 3) matches noevia-core
+        # Synthetic QA texts (hand-made edges plus a seeded PRNG), chat.cjs's holdForCloud lines over stub logs; no network.
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/fresh/node-prerules.v1.json" node crates/chat-prepare/tests/record_prerules.cjs --check crates/chat-prepare/tests/fixtures/node-prerules.v1.json
+      - name: The free-chat hand-off recording (P7a shadow) matches noevia-core
+        # Synthetic QA account files, free lists, histories, zones and frozen clocks; whole turns through server/chat.cjs with the hand-off asked for; no network.
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/fresh/node-shadow.v1.json" node crates/chat-prepare/tests/record_shadow.cjs --check crates/chat-prepare/tests/fixtures/node-shadow.v1.json
+      - name: The core's own image parts and vision pass of a turn reproduce the committed recording
+        # Synthetic QA image bytes, projects, roles, describe answers, probe answers and whole turns through server/chat.cjs (the front's native executor asking for them), prompt-framing.cjs (dav-parse.wasm) and provider-egress.cjs with stub stores; no network.
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/fresh/node-vision.v1.json" node crates/chat-prepare/tests/record_vision.cjs --check crates/chat-prepare/tests/fixtures/node-vision.v1.json
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: chat-prepare-recording
+          path: ${{ runner.temp }}/fresh/
+          if-no-files-found: ignore
+
+  # Folded from .github/workflows/chat-turn.yml (workflow "Recorded chat turns"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  chat-turn-recording:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Chat turns recorded from core's chat.cjs reproduce
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the recording's core pin
+        id: oracle
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < crates/chat-turn/tests/oracle-core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.oracle.outputs.sha }}
+          path: oracle-core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - name: The core's own turn record and partial entry reproduce the committed recording
+        # Synthetic QA event sequences through chat-interrupted-turn.cjs createTurnRecord and chat-partial.cjs; no
+        # network. Before the wasm build: these two modules do not load dav-parse, so a build failure cannot hide it.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/chat-turn/tests/record_entries.cjs --check crates/chat-turn/tests/fixtures/node-turn-record.v1.json
+      - name: The core's own reduceToolResult reproduces the committed recording
+        # Synthetic QA tool results through server/tool-result-reduce.cjs; needs no wasm.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/chat-turn/tests/record_reduce.cjs --check crates/chat-turn/tests/fixtures/node-reduce.v1.json
+      - name: The core's own chat-sources.cjs attribution reproduces the committed recording
+        # Synthetic QA files, answers and questions through chat-sources.cjs and rust-chat-native.cjs injectedSources; needs no wasm.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/node-sources.v1.json" node crates/chat-turn/tests/record_sources.cjs --check crates/chat-turn/tests/fixtures/node-sources.v1.json
+      # From here on every recording runs even when one above differs, so one run gives every fresh recording.
+      - if: ${{ !cancelled() }}
+        uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91 # 1.99.0
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build dav-parse.wasm at the core's pinned noevia-rs ref
+        if: ${{ !cancelled() }}
+        working-directory: oracle-core
+        env:
+          NOEVIA_READ_TOKEN: ${{ secrets.NOEVIA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          eval "$(grep -E '^(NOEVIA_RS_REF|NOEVIA_RS_SHA256|DAV_PARSE_WASM_SHA256)=[0-9a-f]+$' server/dav-parse.lock)"
+          [[ "$NOEVIA_RS_REF" =~ ^[0-9a-f]{40}$ ]]
+          curl -fsSL -H @- <<<"Authorization: Bearer ${NOEVIA_READ_TOKEN:?the NOEVIA_READ_TOKEN secret is not set}" "https://codeload.github.com/sbstndalton/noevia-rs/tar.gz/$NOEVIA_RS_REF" -o "$RUNNER_TEMP/rs.tgz"
+          echo "$NOEVIA_RS_SHA256  $RUNNER_TEMP/rs.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/rs-pin" && tar -xzf "$RUNNER_TEMP/rs.tgz" --strip-components=1 -C "$RUNNER_TEMP/rs-pin"
+          "$RUNNER_TEMP/rs-pin/tools/build-dav-parse-wasm.sh" "$PWD/server/wasm/dav-parse.wasm"
+          echo "$DAV_PARSE_WASM_SHA256  server/wasm/dav-parse.wasm" | sha256sum -c -
+      - name: The core's own handleChat reproduces the committed recording
+        if: ${{ !cancelled() }}
+        # Synthetic QA turns through server/chat.cjs with a scripted engine and stub stores; no network. When it
+        # differs, the fresh recording is uploaded below (chat-turn-recording), for a host that cannot run Node.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" RECORD_FRESH="$RUNNER_TEMP/node-turns.v1.json" node crates/chat-turn/tests/record_turns.cjs --check crates/chat-turn/tests/fixtures/node-turns.v1.json
+      - name: The core's own chat-title.cjs reproduces the committed title recording
+        if: ${{ !cancelled() }}
+        # Synthetic QA inputs through server/chat-title.cjs with a recording fake fetch; no network.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/chat-turn/tests/record_titles.cjs --check crates/chat-turn/tests/fixtures/node-titles.v1.json
+      - name: The core's own search-query, announced-action, final-answer and tool-route-notes reproduce the helper recording
+        if: ${{ !cancelled() }}
+        # Synthetic QA inputs through the four pure server/*.cjs helpers (and tools-mode.cjs for the Automatic web bit); no network.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/chat-turn/tests/record_helpers.cjs --check crates/chat-turn/tests/fixtures/node-helpers.v1.json
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: chat-turn-recording
+          path: |
+            ${{ runner.temp }}/node-turns.v1.json
+            ${{ runner.temp }}/node-sources.v1.json
+          if-no-files-found: ignore
+
+  # Folded from .github/workflows/chat-upstream.yml (workflow "Recorded chat upstream"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  chat-upstream-recording:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Provider call path, routed-local hand-off and chat brains recorded from core reproduce
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the recordings' core pins
+        id: oracle
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < crates/chat-upstream/tests/oracle-core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+          brain=$(tr -d ' \n' < crates/server-projects/tests/fixtures/node-chat-brain.core-ref)
+          [[ "$brain" =~ ^[0-9a-f]{40}$ ]]
+          echo "brain=$brain" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.oracle.outputs.sha }}
+          path: oracle-core
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.oracle.outputs.brain }}
+          path: oracle-core-brain
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - name: The core's own provider call path reproduces the committed recording
+        # Synthetic QA rows, origins and facts through chat.cjs's own lines, ssrf.cjs, providers.cjs, chat-machines.cjs and rust-chat-native.cjs refusal(); needs no wasm, no network.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/chat-upstream/tests/record_upstream.cjs --check crates/chat-upstream/tests/fixtures/node-upstream.v1.json
+      - name: The core's own runtime limit of a provider-row turn reproduces the committed recording
+        # Synthetic QA rows through chat-context.cjs resolveRuntimeLimit; needs no wasm, no network.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/chat-upstream/tests/record_hosted_limit.cjs --check crates/chat-upstream/tests/fixtures/node-hosted-limit.v1.json
+      - name: The core's own routed-local hand-off reproduces the committed recording
+        # Synthetic QA route targets, caps headers and provider rows through rust-chat-native.cjs createHandoff, routeTargetKept and refusal(); needs no wasm, no network.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/chat-upstream/tests/record_routed_local.cjs --check crates/chat-upstream/tests/fixtures/node-routed-local.v1.json
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91 # 1.99.0
+        with:
+          targets: wasm32-unknown-unknown
+      # The brain's retrieval block frames untrusted text through prompt-framing.cjs, which is the Rust port in dav-parse.wasm.
+      - name: Build dav-parse.wasm at the core's pinned noevia-rs ref
+        working-directory: oracle-core-brain
+        env:
+          NOEVIA_READ_TOKEN: ${{ secrets.NOEVIA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          eval "$(grep -E '^(NOEVIA_RS_REF|NOEVIA_RS_SHA256|DAV_PARSE_WASM_SHA256)=[0-9a-f]+$' server/dav-parse.lock)"
+          [[ "$NOEVIA_RS_REF" =~ ^[0-9a-f]{40}$ ]]
+          curl -fsSL -H @- <<<"Authorization: Bearer ${NOEVIA_READ_TOKEN:?the NOEVIA_READ_TOKEN secret is not set}" "https://codeload.github.com/sbstndalton/noevia-rs/tar.gz/$NOEVIA_RS_REF" -o "$RUNNER_TEMP/rs.tgz"
+          echo "$NOEVIA_RS_SHA256  $RUNNER_TEMP/rs.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/rs-pin" && tar -xzf "$RUNNER_TEMP/rs.tgz" --strip-components=1 -C "$RUNNER_TEMP/rs-pin"
+          "$RUNNER_TEMP/rs-pin/tools/build-dav-parse-wasm.sh" "$PWD/server/wasm/dav-parse.wasm"
+          echo "$DAV_PARSE_WASM_SHA256  server/wasm/dav-parse.wasm" | sha256sum -c -
+      - name: The core's own chat brains reproduce the committed recording
+        # Synthetic QA brains, model outputs, retrieval and linked blocks and clips through chat-brain.cjs and prompt-framing.cjs (dav-parse.wasm); no network.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core-brain" node crates/server-projects/tests/record_chat_brain.cjs --check crates/server-projects/tests/fixtures/node-chat-brain.v1.json
+
+  # Folded from .github/workflows/chatgpt-status.yml (workflow "Native ChatGPT connection status GET"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  chatgpt-status-native:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Required native ChatGPT status contracts (#1373)
+    # Heavy job: runner chosen by jobs.changes (see changed-areas.yml, step Choose runners).
+    runs-on: ${{ fromJSON(needs.changes.outputs.runners || '{}')['chatgpt-status-native'] || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read actual merged core pin
+        id: core
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < contracts/http/core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+      - name: Read the oracle core pin (core main with the plan projection, core#135 and later)
+        id: oracle
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < crates/server-chatgpt-status/tests/oracle-core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.oracle.outputs.sha }}
+          path: oracle-core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91
+        with:
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        if: runner.environment == 'github-hosted'
+        with:
+          # Only main saves caches: pull-request caches are scoped to their PR and evicted main's (10 GB repo cap).
+          save-if: ${{ github.event_name == 'push' }}
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked -p server-chatgpt-status -p server-auth -p server-storage-reads -p noevia-server --all-targets --features noevia-server/rust-chatgpt-status -- -D warnings
+      - run: npm ci --no-fund --no-audit
+        working-directory: oracle-core/server
+      - name: Actual core status oracle reproduces the committed corpus
+        # core's own auth.cjs, secrets.cjs, secret-envelope.cjs, chatgpt-oauth.cjs, features.cjs,
+        # routes/providers.cjs and http.cjs over synthetic tenants and keys.
+        run: |
+          set -euo pipefail
+          node crates/server-chatgpt-status/tests/oracle.cjs "$PWD/oracle-core" "$RUNNER_TEMP/node-chatgpt-status.json"
+          cmp "$RUNNER_TEMP/node-chatgpt-status.json" crates/server-chatgpt-status/tests/fixtures/node-chatgpt-status.v1.json
+      - name: Node-differential status, flag seam, tenant isolation, schema and byte bounds
+        run: NOEVIA_CHATGPT_STATUS_FIXTURE="$RUNNER_TEMP/node-chatgpt-status.json" cargo test --locked -p server-chatgpt-status -p server-auth -p server-storage-reads
+      - name: Real HTTP gate, headers, siblings and switch through the front
+        run: |
+          set -euo pipefail
+          cargo test --locked -p noevia-server --features rust-chatgpt-status
+          cargo test --locked -p noevia-server --features rust-chatgpt-status,rust-storage-reads,rust-export,rust-free-chats,rust-stats
+      - name: Compiled capability and startup refusals
+        run: |
+          set -euo pipefail
+          cargo build --locked --target-dir target/chatgpt-featureless -p noevia-server --no-default-features
+          if target/chatgpt-featureless/debug/noevia-server --features | grep -qx rust-chatgpt-status; then exit 1; fi
+          # An account's deletion forgets the MCP sign-ins and the ChatGPT tokens itself: advertised with both compiled in only.
+          if target/chatgpt-featureless/debug/noevia-server --features | grep -qx rust-admin-users; then exit 1; fi
+          cargo test --locked --target-dir target/admin-users-one -p noevia-server --no-default-features --features rust-storage-reads --test features_cli features_cli_outputs_only_the_compiled_capabilities
+          cargo test --locked --target-dir target/admin-users-one -p noevia-server --no-default-features --features rust-chatgpt-status --test features_cli features_cli_outputs_only_the_compiled_capabilities
+          if NOEVIA_LEGACY_UPSTREAM=http://127.0.0.1:9 UI_DATA_DIR=/tmp target/chatgpt-featureless/debug/noevia-server > "$RUNNER_TEMP/chatgpt-featureless.log" 2>&1; then exit 1; fi
+          grep -q 'needs compiled rust-chatgpt-status' "$RUNNER_TEMP/chatgpt-featureless.log"
+          cargo build --locked -p replay -p noevia-server --features noevia-server/rust-chatgpt-status
+          target/debug/noevia-server --features | grep -qx rust-chatgpt-status
+      - run: npm ci --no-fund --no-audit
+        working-directory: core/server
+      - name: Build dav-parse.wasm at core's pinned noevia-rs ref
+        working-directory: core
+        env:
+          NOEVIA_READ_TOKEN: ${{ secrets.NOEVIA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          eval "$(grep -E '^(NOEVIA_RS_REF|NOEVIA_RS_SHA256|DAV_PARSE_WASM_SHA256)=[0-9a-f]+$' server/dav-parse.lock)"
+          [[ "$NOEVIA_RS_REF" =~ ^[0-9a-f]{40}$ ]]
+          curl -fsSL -H @- <<<"Authorization: Bearer ${NOEVIA_READ_TOKEN:?the NOEVIA_READ_TOKEN secret is not set}" "https://codeload.github.com/sbstndalton/noevia-rs/tar.gz/$NOEVIA_RS_REF" -o "$RUNNER_TEMP/rs.tgz"
+          echo "$NOEVIA_RS_SHA256  $RUNNER_TEMP/rs.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/rs-pin" && tar -xzf "$RUNNER_TEMP/rs.tgz" --strip-components=1 -C "$RUNNER_TEMP/rs-pin"
+          "$RUNNER_TEMP/rs-pin/tools/build-dav-parse-wasm.sh" "$PWD/server/wasm/dav-parse.wasm"
+          echo "$DAV_PARSE_WASM_SHA256  server/wasm/dav-parse.wasm" | sha256sum -c -
+      # Front replays run behind the Core generation paired with this front (front-core.ref).
+      - uses: ./.github/actions/paired-core
+        with:
+          read-token: ${{ secrets.NOEVIA_READ_TOKEN }}
+      - name: Replay against Node directly (reference data dir)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/seed"
+          # Native publication keeps this flock inode after release. Seed it in
+          # BOTH copies; retain the complete state comparison and validate it.
+          python3 tools/stats-seed.py initialize "$RUNNER_TEMP/seed"
+          target/debug/replay run --corpus contracts/http/corpus --base http://127.0.0.1:18021 \
+            --ignore-body hours --ignore-body peakHour/hour \
+            --seed "$RUNNER_TEMP/seed" --work "$RUNNER_TEMP/work-node" \
+            --server-cmd "exec '$GITHUB_WORKSPACE/target/debug/corpus-launcher' serve '$GITHUB_WORKSPACE/core'" \
+            --state-out "$RUNNER_TEMP/node-state.json"
+          python3 tools/stats-seed.py verify "$RUNNER_TEMP/seed" "$RUNNER_TEMP/work-node"
+      - name: Full replay through the front with NOEVIA_RUST_AUTH=1
+        # Every file and every cowork.db row must be Node's: the status read writes nothing.
+        run: |
+          set -euo pipefail
+          target/debug/replay run --corpus contracts/http/corpus --base http://127.0.0.1:18021 \
+            --ignore-body hours --ignore-body peakHour/hour \
+            --seed "$RUNNER_TEMP/seed" --work "$RUNNER_TEMP/work-chatgpt" \
+            --native-move-state --server-cmd "exec env NOEVIA_RUST_AUTH=1 sh '$GITHUB_WORKSPACE/tools/front/replay-front.sh' '$GITHUB_WORKSPACE/front-core' '$GITHUB_WORKSPACE/target/debug/noevia-server'" \
+            --report "$RUNNER_TEMP/chatgpt-positive.json" \
+            --state-ignore '*projects.json.lock' --state-ignore '*free-chats.json.lock' --state-ignore '*chat-transcripts.lock' --state-ignore '*chat-changes.jsonl' --state-ignore '*chat-retention.json.lock' --state-ignore '*rag-status.json' --state-ignore '*auto-roles-snapshot.json' --state-ignore '*mcp-discovery.json' --state-ignore '*toolbox-chat-facts.json' --state-ignore '*snapshot-demand' --state-ignore '*embedding-worker-status.json' --state-ignore '*embedding-worker.lock' --state-ignore '*chat-activity.json' --state-ignore '*/rag/' --expect-state "$RUNNER_TEMP/node-state.json"
+          python3 tools/stats-seed.py verify "$RUNNER_TEMP/seed" "$RUNNER_TEMP/work-chatgpt"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-chatgpt-status-evidence
+          path: |
+            ${{ runner.temp }}/node-chatgpt-status.json
+            ${{ runner.temp }}/chatgpt-positive.json
+            ${{ runner.temp }}/node-state.json
+          if-no-files-found: ignore
+
+  # Folded from .github/workflows/diary-corpus-backend.yml (workflow "Recorded Diary corpus backends"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  diary-corpus-backend-recording:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Diary corpus backends recorded from the Python reproduce
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Read the recording's services pin
+        id: oracle
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < crates/diary-corpus-backend/tests/oracle-services.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: sbstndalton/noevia-services
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.oracle.outputs.sha }}
+          path: oracle-services
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91 # 1.99.0
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: ${{ github.event_name == 'push' }}
+      - name: Record the frozen Python backends
+        # Synthetic tenants, volumes and listings in fresh temporary directories; no network, no storage server.
+        run: python3 -I crates/diary-corpus-backend/tests/generate_fixtures.py --source oracle-services/diary/agent --out "$RUNNER_TEMP/corpus-backend.json"
+      - name: Install httpx at the services pin's constraints (the S3 backend's client)
+        if: ${{ !cancelled() }}
+        run: python3 -m pip install -c oracle-services/diary/constraints.txt httpx
+      - name: Record the frozen Python S3 backend against its stub
+        if: ${{ !cancelled() }}
+        # An in-memory S3 stub behind httpx.MockTransport; fixed clock, probe ids and sleeps; synthetic QA keys.
+        run: python3 -I crates/diary-corpus-backend/tests/generate_s3_fixtures.py --source oracle-services/diary/agent --out "$RUNNER_TEMP/s3.json"
+      - name: Record the frozen Python WebDAV backend against its stub
+        if: ${{ !cancelled() }}
+        # An in-memory WebDAV stub behind httpx.MockTransport in two dialects; sleeps recorded; synthetic QA names.
+        run: python3 -I crates/diary-corpus-backend/tests/generate_webdav_fixtures.py --source oracle-services/diary/agent --out "$RUNNER_TEMP/webdav.json"
+      - name: The port replays the fresh recordings
+        run: |
+          umask 022
+          DIARY_CORPUS_BACKEND_FIXTURES="$RUNNER_TEMP/corpus-backend.json" \
+          DIARY_CORPUS_BACKEND_S3_FIXTURES="$RUNNER_TEMP/s3.json" \
+          DIARY_CORPUS_BACKEND_WEBDAV_FIXTURES="$RUNNER_TEMP/webdav.json" \
+            cargo test --locked -p diary-corpus-backend
+      - name: The committed recordings are the fresh ones
+        run: |
+          cmp crates/diary-corpus-backend/tests/fixtures/corpus-backend.json "$RUNNER_TEMP/corpus-backend.json"
+          cmp crates/diary-corpus-backend/tests/fixtures/s3.json "$RUNNER_TEMP/s3.json"
+          cmp crates/diary-corpus-backend/tests/fixtures/webdav.json "$RUNNER_TEMP/webdav.json"
+      - name: Keep the fresh recording
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: diary-corpus-backend-recording
+          path: |
+            ${{ runner.temp }}/corpus-backend.json
+            ${{ runner.temp }}/s3.json
+            ${{ runner.temp }}/webdav.json
+          if-no-files-found: ignore
+
+  # Folded from .github/workflows/engine-facts.yml (workflow "Recorded engine facts"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  engine-facts-recording:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Engine facts recorded from core reproduce
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the recording's core pin
+        id: oracle
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < crates/engine-facts/tests/oracle-core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.oracle.outputs.sha }}
+          path: oracle-core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91 # 1.99.0
+        with:
+          targets: wasm32-unknown-unknown
+      # isExternalProvider and frameUntrusted are the Rust ports in dav-parse.wasm.
+      - name: Build dav-parse.wasm at the core's pinned noevia-rs ref
+        working-directory: oracle-core
+        env:
+          NOEVIA_READ_TOKEN: ${{ secrets.NOEVIA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          eval "$(grep -E '^(NOEVIA_RS_REF|NOEVIA_RS_SHA256|DAV_PARSE_WASM_SHA256)=[0-9a-f]+$' server/dav-parse.lock)"
+          [[ "$NOEVIA_RS_REF" =~ ^[0-9a-f]{40}$ ]]
+          curl -fsSL -H @- <<<"Authorization: Bearer ${NOEVIA_READ_TOKEN:?the NOEVIA_READ_TOKEN secret is not set}" "https://codeload.github.com/sbstndalton/noevia-rs/tar.gz/$NOEVIA_RS_REF" -o "$RUNNER_TEMP/rs.tgz"
+          echo "$NOEVIA_RS_SHA256  $RUNNER_TEMP/rs.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/rs-pin" && tar -xzf "$RUNNER_TEMP/rs.tgz" --strip-components=1 -C "$RUNNER_TEMP/rs-pin"
+          "$RUNNER_TEMP/rs-pin/tools/build-dav-parse-wasm.sh" "$PWD/server/wasm/dav-parse.wasm"
+          echo "$DAV_PARSE_WASM_SHA256  server/wasm/dav-parse.wasm" | sha256sum -c -
+      - name: The core's own providers, code-machine, shared-context and index.cjs lines reproduce the committed recording
+        # Synthetic QA rows, environments, roles, machines and projects through the pinned modules with stubs; no network.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/engine-facts/tests/record_engine_facts.cjs --check crates/engine-facts/tests/fixtures/node-engine-facts.v1.json
+
+  # Folded from .github/workflows/export.yml (workflow "Native conversation export GET"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  export-native:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Required native conversation export contracts (#1315)
+    # Heavy job: runner chosen by jobs.changes (see changed-areas.yml, step Choose runners).
+    runs-on: ${{ fromJSON(needs.changes.outputs.runners || '{}')['export-native'] || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    # Debug, release and a second featureless target dir together outgrew the hosted runner's disk
+    # ("No space left on device" linking libnoevia_server). Line tables keep panic locations while
+    # shrinking debug artifacts, and incremental state is never reused in CI.
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - name: Free runner disk (preinstalled toolchains this job does not use)
+        if: runner.environment == 'github-hosted'
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            /usr/lib/jvm /usr/local/share/boost /usr/local/share/powershell /usr/local/share/chromium \
+            /opt/microsoft /opt/google /opt/az /usr/local/julia* \
+            /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/Ruby
+          df -h /
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read actual merged core pin
+        id: core
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < contracts/http/core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91
+        with:
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        if: runner.environment == 'github-hosted'
+        with:
+          # Only main saves caches: pull-request caches are scoped to their PR and evicted main's (10 GB repo cap).
+          save-if: ${{ github.event_name == 'push' }}
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked -p server-export -p noevia-server --all-targets --features noevia-server/rust-export,noevia-server/rust-free-chats -- -D warnings
+      - name: Actual core route oracle reproduces the committed corpus
+        # core's own workspace store (M4 switches on, flock from util-linux), readHistory, export
+        # route and http.cjs over synthetic tenants on disk.
+        run: |
+          set -euo pipefail
+          node crates/server-export/tests/route-oracle.cjs "$PWD/core" "$RUNNER_TEMP/node-export-route.json"
+          cmp "$RUNNER_TEMP/node-export-route.json" crates/server-export/tests/fixtures/node-export-route.v1.json
+      - name: Node-differential export, tenant isolation and read bounds
+        run: |
+          NOEVIA_EXPORT_ROUTE_FIXTURE="$RUNNER_TEMP/node-export-route.json" cargo test --locked -p server-export
+          df -h /
+      - name: "Peak memory of the largest admitted export (#1824: VmHWM < 150 MiB)"
+        # The release tree serves only this test: drop it before the feature builds below.
+        run: |
+          set -euo pipefail
+          cargo test --locked --release -p server-export --test peak_memory -- --nocapture
+          df -h /
+          rm -rf target/release
+          df -h /
+      - name: Real HTTP gate, audit, headers, 413 and switch through the front
+        run: |
+          set -euo pipefail
+          cargo test --locked -p noevia-server --features rust-export,rust-free-chats
+          cargo test --locked -p noevia-server --features rust-export,rust-free-chats,rust-project-chats,rust-stats,rust-routing-default
+          df -h /
+      - name: Compiled capability and startup refusals
+        # The featureless binary builds in the shared target dir (a second target dir rebuilt every
+        # dependency) and is copied out; the featured build below replaces target/debug/noevia-server.
+        run: |
+          set -euo pipefail
+          cargo build --locked -p noevia-server --no-default-features
+          df -h /
+          cp target/debug/noevia-server "$RUNNER_TEMP/noevia-server-featureless"
+          if "$RUNNER_TEMP/noevia-server-featureless" --features | grep -qx rust-export; then exit 1; fi
+          if NOEVIA_LEGACY_UPSTREAM=http://127.0.0.1:9 UI_DATA_DIR=/tmp "$RUNNER_TEMP/noevia-server-featureless" > "$RUNNER_TEMP/export-featureless.log" 2>&1; then exit 1; fi
+          grep -q 'needs compiled rust-export' "$RUNNER_TEMP/export-featureless.log"
+          rm -f "$RUNNER_TEMP/noevia-server-featureless"
+          cargo build --locked -p replay -p noevia-server --features noevia-server/rust-export,noevia-server/rust-free-chats,noevia-server/rust-project-chats
+          df -h /
+          target/debug/noevia-server --features | grep -qx rust-export
+      - run: npm ci --no-fund --no-audit
+        working-directory: core/server
+      - name: Build dav-parse.wasm at core's pinned noevia-rs ref
+        working-directory: core
+        env:
+          NOEVIA_READ_TOKEN: ${{ secrets.NOEVIA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          eval "$(grep -E '^(NOEVIA_RS_REF|NOEVIA_RS_SHA256|DAV_PARSE_WASM_SHA256)=[0-9a-f]+$' server/dav-parse.lock)"
+          [[ "$NOEVIA_RS_REF" =~ ^[0-9a-f]{40}$ ]]
+          curl -fsSL -H @- <<<"Authorization: Bearer ${NOEVIA_READ_TOKEN:?the NOEVIA_READ_TOKEN secret is not set}" "https://codeload.github.com/sbstndalton/noevia-rs/tar.gz/$NOEVIA_RS_REF" -o "$RUNNER_TEMP/rs.tgz"
+          echo "$NOEVIA_RS_SHA256  $RUNNER_TEMP/rs.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/rs-pin" && tar -xzf "$RUNNER_TEMP/rs.tgz" --strip-components=1 -C "$RUNNER_TEMP/rs-pin"
+          "$RUNNER_TEMP/rs-pin/tools/build-dav-parse-wasm.sh" "$PWD/server/wasm/dav-parse.wasm"
+          echo "$DAV_PARSE_WASM_SHA256  server/wasm/dav-parse.wasm" | sha256sum -c -
+      # Front replays run behind the Core generation paired with this front (front-core.ref).
+      - uses: ./.github/actions/paired-core
+        with:
+          read-token: ${{ secrets.NOEVIA_READ_TOKEN }}
+      - name: Replay against Node directly (reference data dir)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/seed"
+          # Native publication keeps this flock inode after release. Seed it in
+          # BOTH copies; retain the complete state comparison and validate it.
+          python3 tools/stats-seed.py initialize "$RUNNER_TEMP/seed"
+          target/debug/replay run --corpus contracts/http/corpus --base http://127.0.0.1:18021 \
+            --ignore-body hours --ignore-body peakHour/hour \
+            --seed "$RUNNER_TEMP/seed" --work "$RUNNER_TEMP/work-node" \
+            --server-cmd "exec '$GITHUB_WORKSPACE/target/debug/corpus-launcher' serve '$GITHUB_WORKSPACE/core'" \
+            --state-out "$RUNNER_TEMP/node-state.json"
+          python3 tools/stats-seed.py verify "$RUNNER_TEMP/seed" "$RUNNER_TEMP/work-node"
+      - name: Full replay through the front
+        # The M4 lock files the shared projects.json / free-chats.json writers leave are ignored, as
+        # in ci.yml's projects replay; every other file and every cowork.db row must be Node's.
+        run: |
+          set -euo pipefail
+          target/debug/replay run --corpus contracts/http/corpus --base http://127.0.0.1:18021 \
+            --ignore-body hours --ignore-body peakHour/hour \
+            --seed "$RUNNER_TEMP/seed" --work "$RUNNER_TEMP/work-export" \
+            --native-move-state --server-cmd "exec sh '$GITHUB_WORKSPACE/tools/front/replay-front.sh' '$GITHUB_WORKSPACE/front-core' '$GITHUB_WORKSPACE/target/debug/noevia-server'" \
+            --report "$RUNNER_TEMP/export-positive.json" \
+            --state-ignore '*projects.json.lock' --state-ignore '*free-chats.json.lock' --state-ignore '*chat-transcripts.lock' --state-ignore '*chat-changes.jsonl' --state-ignore '*chat-retention.json.lock' --state-ignore '*rag-status.json' --state-ignore '*auto-roles-snapshot.json' --state-ignore '*mcp-discovery.json' --state-ignore '*toolbox-chat-facts.json' --state-ignore '*snapshot-demand' --state-ignore '*embedding-worker-status.json' --state-ignore '*embedding-worker.lock' --state-ignore '*chat-activity.json' --state-ignore '*/rag/' \
+            --expect-state "$RUNNER_TEMP/node-state.json"
+          python3 tools/stats-seed.py verify "$RUNNER_TEMP/seed" "$RUNNER_TEMP/work-export"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-export-evidence
+          path: |
+            ${{ runner.temp }}/node-export-route.json
+            ${{ runner.temp }}/export-positive.json
+            ${{ runner.temp }}/node-state.json
+          if-no-files-found: ignore
+
+  # Folded from .github/workflows/feature-catalog.yml (workflow "Full native feature catalog"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  feature-catalog:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Selected-core full catalog and native consumers
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: 21c65f2039632a77a3827533429ff87c4a936f7b
+          path: selected-core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          # Only main saves caches: pull-request caches are scoped to their PR and evicted main's (10 GB repo cap).
+          save-if: ${{ github.event_name == 'push' }}
+      - run: python3 tools/features/generate_catalog.py --check
+      - run: node tools/features/check_core_catalog.cjs "$PWD/selected-core"
+      - name: Actual selected-core feature service reproduces committed oracle
+        run: node crates/server-features/tests/oracle.cjs "$PWD/selected-core" | cmp -s - crates/server-features/tests/fixtures/core-feature-eval-v2.json
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked -p server-features -p server-auth -p server-routing-mode -p server-chatgpt-status --all-targets -- -D warnings
+      - run: cargo test --locked -p server-features -p server-auth -p server-routing-mode -p server-chatgpt-status
+
+  # Folded from .github/workflows/framing-suggest.yml (workflow "Native chat framing suggestion and journal activity"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  chat-framing-suggest-native:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Required native framing suggestion and chat activity contracts (chat port S3, S4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the oracle's core pin
+        # The last core whose routes/chat-framing.cjs answers the suggestion (later cores refuse its POST).
+        id: core
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < bins/noevia-server/tests/fixtures/framing-suggest-oracle.core-ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+          front=$(tr -d ' \n' < contracts/http/front-core.ref)
+          [[ "$front" =~ ^[0-9a-f]{40}$ ]]
+          echo "front=$front" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core.outputs.front }}
+          path: front-core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          # Only main saves caches: pull-request caches are scoped to their PR and evicted main's (10 GB repo cap).
+          save-if: ${{ github.event_name == 'push' }}
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked -p server-auth -p noevia-server --all-targets -- -D warnings
+      - name: Actual core route oracle reproduces the committed cases
+        # core's own routes/chat-framing.cjs and http.cjs, the decision faked; no model runs.
+        run: |
+          set -euo pipefail
+          node bins/noevia-server/tests/framing-suggest-oracle.cjs "$PWD/core" "$RUNNER_TEMP/node-framing-suggest.json" "$PWD/front-core"
+          cmp "$RUNNER_TEMP/node-framing-suggest.json" bins/noevia-server/tests/fixtures/node-framing-suggest.v1.json
+      - name: Node-differential suggestion through the front, gate, fail-open, corpus
+        run: NOEVIA_FRAMING_SUGGEST_FIXTURE="$RUNNER_TEMP/node-framing-suggest.json" cargo test --locked -p noevia-server --test framing_suggest
+      - name: The front records authenticated activity for Node's journal reader
+        run: |
+          set -euo pipefail
+          cargo test --locked -p noevia-server --test chat_activity
+          cargo test --locked -p noevia-server --test upkeep
+          cargo test --locked -p server-auth --lib upkeep
+          cargo test --locked -p noevia-server --lib chat_activity
+          cargo test --locked -p noevia-server --lib chat_framing_suggest
+          cargo test --locked -p noevia-server --lib routes::tests
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-framing-suggest-evidence
+          path: ${{ runner.temp }}/node-framing-suggest.json
+          if-no-files-found: ignore
+
+  # Folded from .github/workflows/load-refusal.yml (workflow "Recorded load decision"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  load-refusal-recording:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Load decision recorded from core reproduces
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the recording's core pin
+        id: oracle
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < bins/noevia-server/tests/fixtures/load-refusal-oracle.core-ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.oracle.outputs.sha }}
+          path: oracle-core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - name: Core's own pendingRefusal and overBudget reproduce both committed recordings
+        # Synthetic fence files, presets, budgets and estimates; no network, no model.
+        run: |
+          set -euo pipefail
+          out=$(mktemp -d)
+          node bins/noevia-server/tests/load-refusal-oracle.cjs "$PWD/oracle-core" "$out/load-refusal-node.v1.json"
+          node bins/noevia-server/tests/over-budget-oracle.cjs "$PWD/oracle-core" "$out/over-budget-node.v1.json"
+          cmp "$out/load-refusal-node.v1.json" bins/noevia-server/tests/fixtures/load-refusal-node.v1.json
+          cmp "$out/over-budget-node.v1.json" bins/noevia-server/tests/fixtures/over-budget-node.v1.json
+
+  # Folded from .github/workflows/machine-turns.yml (workflow "Recorded machine turns"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  machine-turns-recording:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Machine turn facts and calls recorded from core reproduce
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the recording's core pin
+        id: oracle
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < crates/engine-admission/tests/oracle-core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.oracle.outputs.sha }}
+          path: oracle-core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      # No dav-parse.wasm and no npm install: the files the recorders run load neither.
+      - name: The core's own machine readiness, facts and rows reproduce the committed recording
+        # Synthetic QA-named machines through server/chat-machines.cjs and server/machine-health.cjs over a scripted
+        # fetch; no network.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/engine-admission/tests/record_machine_turn.cjs --check crates/engine-admission/tests/fixtures/machine-turn.v1.json
+      - name: The core's own machine props, JSON calls and image probe reproduce the committed recording
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/engine-admission/tests/record_machine_calls.cjs --check crates/engine-admission/tests/fixtures/machine-calls.v1.json
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91 # 1.99.0
+      - name: The Rust port replays both recordings (a missing fixture fails)
+        env:
+          MACHINE_TURN_ORACLE_REQUIRED: "1"
+          MACHINE_CALLS_ORACLE_REQUIRED: "1"
+        run: cargo test --locked -p engine-admission --test machine_turn_oracle --test machine_calls_oracle
+
+  # Folded from .github/workflows/mcp-discovery.yml (workflow "Native MCP discovery"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  mcp-discovery:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Required native MCP discovery contracts (row T)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the oracle's core pin
+        # The last core whose mcp-wiring.cjs owns discovery (later cores ask the front for it).
+        id: core
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < bins/noevia-server/tests/fixtures/mcp-discovery-oracle.core-ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+      - name: Read the tool oracles' core pin (track R5)
+        # The core whose tool-rate-limit.cjs the crate was recorded from.
+        id: core_r5
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < crates/tool-rate-limit/tests/fixtures/core-ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core_r5.outputs.sha }}
+          path: core-r5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          # Only main saves caches: pull-request caches are scoped to their PR and evicted main's (10 GB repo cap).
+          save-if: ${{ github.event_name == 'push' }}
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked -p noevia-server --all-targets -- -D warnings
+      - name: Actual core wiring reproduces the committed scenarios
+        # core's own createMcpWiring, bindBoxes, directory-mcp, toolboxes, manifest and mcp-internal over a scripted
+        # transport and a virtual clock.
+        run: |
+          set -euo pipefail
+          node bins/noevia-server/tests/mcp-discovery-oracle.cjs "$PWD/core" "$RUNNER_TEMP/mcp-discovery-node.json"
+          cmp "$RUNNER_TEMP/mcp-discovery-node.json" bins/noevia-server/tests/fixtures/mcp-discovery-node.v1.json
+      - name: Core's tool-rate-limit.cjs reproduces the committed fixture (track R5)
+        env:
+          NOEVIA_CORE_REF: ${{ steps.core_r5.outputs.sha }}
+        run: |
+          set -euo pipefail
+          node crates/tool-rate-limit/tests/gen-fixtures.cjs "$PWD/core-r5" "$RUNNER_TEMP/tool-rate-limit.json"
+          cmp "$RUNNER_TEMP/tool-rate-limit.json" crates/tool-rate-limit/tests/fixtures/tool-rate-limit.v1.json
+          cargo test --locked -p tool-rate-limit
+      - name: Core's executeMcpToolCall reproduces the committed call scenarios (track R5)
+        # core's own createMcpWiring executor, tool-rate-limit, resultToText and mintToken over a scripted
+        # transport and broker; the front's executor replays the result.
+        env:
+          NOEVIA_CORE_REF: ${{ steps.core_r5.outputs.sha }}
+          NOEVIA_MCP_CALL_FIXTURE: ${{ runner.temp }}/mcp-call-node.json
+        run: |
+          set -euo pipefail
+          [ "$(tr -d ' \n' < bins/noevia-server/tests/fixtures/mcp-call-oracle.core-ref)" = "$NOEVIA_CORE_REF" ]
+          node bins/noevia-server/tests/mcp-call-oracle.cjs "$PWD/core-r5" "$NOEVIA_MCP_CALL_FIXTURE"
+          cmp "$NOEVIA_MCP_CALL_FIXTURE" bins/noevia-server/tests/fixtures/mcp-call-node.v1.json
+          cargo test --locked -p noevia-server --test mcp_call_oracle --test mcp_call
+          cargo test --locked -p noevia-server --lib mcp_call
+      - name: The actor replays every scenario, the manifest, the token and the cancellation cases
+        env:
+          NOEVIA_MCP_DISCOVERY_FIXTURE: ${{ runner.temp }}/mcp-discovery-node.json
+        run: cargo test --locked -p noevia-server --test mcp_discovery_actor
+      - name: The catalogue and the picker the front composes
+        run: cargo test --locked -p noevia-server --lib mcp_discovery
+      - name: Read the Drive tools oracle's core pin (track R5)
+        id: core_r5_drive
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < bins/noevia-server/tests/fixtures/gdrive-tools-oracle.core-ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core_r5_drive.outputs.sha }}
+          path: core-r5-drive
+      - name: Core's Drive tools reproduce the committed steps, and the front replays them (track R5)
+        # core's own gdrive-tools, gdrive-files and gdrive-broker over a scripted Drive API and broker.
+        env:
+          NOEVIA_CORE_REF: ${{ steps.core_r5_drive.outputs.sha }}
+          NOEVIA_GDRIVE_TOOLS_FIXTURE: ${{ runner.temp }}/gdrive-tools-node.json
+        run: |
+          set -euo pipefail
+          node bins/noevia-server/tests/gdrive-tools-oracle.cjs "$PWD/core-r5-drive" "$NOEVIA_GDRIVE_TOOLS_FIXTURE"
+          cmp "$NOEVIA_GDRIVE_TOOLS_FIXTURE" bins/noevia-server/tests/fixtures/gdrive-tools-node.v1.json
+          cargo test --locked -p noevia-server --test gdrive_tools_oracle --test gdrive_tools
+      - name: Read the live test's core pin (track R5)
+        id: core_r5_live
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < bins/noevia-server/tests/fixtures/r5-live.core-ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core_r5_live.outputs.sha }}
+          path: core-r5-live
+      - name: Core's real wiring, store client and Drive tools hand their calls to the real front (track R5)
+        env:
+          NOEVIA_R5_CORE: ${{ github.workspace }}/core-r5-live
+        run: |
+          set -euo pipefail
+          cargo test --locked -p noevia-server --test mcp_call --test gdrive_tools -- --ignored node_hands 2>&1 | tee "$RUNNER_TEMP/r5-live.txt"
+          # Both live tests ran (a renamed test would leave the filter matching nothing).
+          [ "$(grep -c '^test node_hands_.* \.\.\. ok$' "$RUNNER_TEMP/r5-live.txt")" = 2 ]
+
+  # Folded from .github/workflows/model-manager-proxy.yml (workflow "Recorded model-manager proxy"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  model-manager-proxy-recording:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Model-manager proxy recorded from core reproduces
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the recording's core pin
+        id: oracle
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < crates/model-manager-proxy/tests/oracle-core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.oracle.outputs.sha }}
+          path: oracle-core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      # No dav-parse.wasm: none of the files the recorder runs loads it.
+      - name: The core's own model-manager proxy reproduces the committed recording
+        # Synthetic QA requests, scans, catalogues, roles and model-manager answers through server/routes/models.cjs
+        # createModelRoutes with stubs of the outside world; no network.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/model-manager-proxy/tests/record_model_manager_proxy.cjs --check crates/model-manager-proxy/tests/fixtures/node-model-manager-proxy.v1.json
+      - name: The core's own benchmark sweep guard reproduces the committed recording
+        # server/benchmark-sweep-guard.cjs createSweepGuard under fake timers and scripted progress and hold answers
+        # (synthetic; no network, no model manager): recorded again from the pinned core and compared byte for byte.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/model-manager-proxy/tests/record_sweep_guard.cjs --check crates/model-manager-proxy/tests/fixtures/node-sweep-guard.v1.json
+
+  # Folded from .github/workflows/model-pull.yml (workflow "Recorded model pull"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  model-pull-recording:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Model pull recorded from core reproduces
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the recording's core pin
+        id: oracle
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < crates/model-pull/tests/oracle-core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.oracle.outputs.sha }}
+          path: oracle-core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - name: The core's own models route lines, models.cjs deriveUserModelName, the managers, llamacpp-variants.cjs and mtp-artifact.cjs reproduce the committed recording
+        # Synthetic QA bodies, manager answers, Hugging Face listings, revision replies and GGUF prefixes (stubbed fetch); no network, no wasm.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/model-pull/tests/record_model_pull.cjs --check crates/model-pull/tests/fixtures/node-model-pull.v1.json
+
+  # Folded from .github/workflows/model-writes.yml (workflow "Recorded model writes"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  model-writes-recording:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Model writes recorded from core reproduce
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read the recording's core pin
+        id: oracle
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < crates/model-writes/tests/oracle-core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.oracle.outputs.sha }}
+          path: oracle-core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - name: The core's own models route lines, inference-budget.cjs and idle-unload-setting.cjs reproduce the committed recording
+        # Synthetic QA bodies, settings rows, meminfo texts and model manager answers; no network, no wasm.
+        run: NOEVIA_CORE_CHECKOUT="$PWD/oracle-core" node crates/model-writes/tests/record_model_writes.cjs --check crates/model-writes/tests/fixtures/node-model-writes.v1.json
+
+  # Folded from .github/workflows/project-writes.yml (workflow "Native project writes"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  project-writes:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Required native project-writes contracts (sbstndalton/noevia#1264)
+    # Heavy job: runner chosen by jobs.changes (see changed-areas.yml, step Choose runners).
+    runs-on: ${{ fromJSON(needs.changes.outputs.runners || '{}')['project-writes'] || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read actual merged core pin
+        id: core
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < contracts/http/core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - name: Read immutable legacy-claim Node oracle pin
+        id: legacy-claim
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < contracts/project-writes/legacy-claim-core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.legacy-claim.outputs.sha }}
+          path: legacy-claim-oracle
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91
+        with:
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        if: runner.environment == 'github-hosted'
+        with:
+          # Only main saves caches: pull-request caches are scoped to their PR and evicted main's (10 GB repo cap).
+          save-if: ${{ github.event_name == 'push' }}
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked -p server-projects -p noevia-server --all-targets --features noevia-server/rust-project-writes -- -D warnings
+      - run: npm ci --no-fund --no-audit
+        working-directory: core/server
+      - name: The committed legacy-claim fixture is the immutable Node store output
+        run: |
+          set -euo pipefail
+          node tools/gen-legacy-claim-fixtures.cjs "$GITHUB_WORKSPACE/legacy-claim-oracle" "$RUNNER_TEMP/node-legacy-claim.v1.json"
+          cmp crates/server-projects/tests/fixtures/node-legacy-claim.v1.json "$RUNNER_TEMP/node-legacy-claim.v1.json" \
+            || { echo "::error::regenerate the legacy-claim fixture from pinned legacy-claim-core.ref"; exit 1; }
+      - name: The committed chat-context fixture is core.ref's route output
+        run: |
+          set -euo pipefail
+          node tools/gen-chat-context-fixtures.cjs "$GITHUB_WORKSPACE/core" "$RUNNER_TEMP/node-chat-context.v1.json"
+          cmp crates/server-projects/tests/fixtures/node-chat-context.v1.json "$RUNNER_TEMP/node-chat-context.v1.json" \
+            || { echo "::error::regenerate crates/server-projects/tests/fixtures/node-chat-context.v1.json with tools/gen-chat-context-fixtures.cjs at contracts/http/core.ref"; exit 1; }
+      - name: Node-differential, lock and concurrency tests of the store
+        run: cargo test --locked -p server-projects
+      - name: Real HTTP native ownership, retired values, account and tombstone contracts
+        run: |
+          set -euo pipefail
+          cargo test --locked -p noevia-server --features rust-project-writes
+          cargo test --locked -p noevia-server --features rust-project-writes,rust-project-chats,rust-free-chats
+      - name: Compiled capability and startup refusals
+        run: |
+          set -euo pipefail
+          cargo test --locked --target-dir target/writes-context-omitted -p noevia-server --no-default-features --features rust-reasoning-settings,rust-routing-mode,rust-storage-reads,rust-storage-browse,rust-routing-default,rust-stats,rust-export,rust-free-chats,rust-project-chats,rust-chatgpt-status --test features_cli missing_context_capability_refuses_before_startup_for_every_retired_value
+          cargo build --locked --target-dir target/writes-featureless -p noevia-server --no-default-features
+          if target/writes-featureless/debug/noevia-server --features | grep -qx rust-project-writes; then exit 1; fi
+          if NOEVIA_LEGACY_UPSTREAM=http://127.0.0.1:9 UI_DATA_DIR=/tmp NOEVIA_RUST_PROJECT_WRITES=1 target/writes-featureless/debug/noevia-server > "$RUNNER_TEMP/writes-featureless.log" 2>&1; then exit 1; fi
+          grep -q 'needs compiled rust-project-writes' "$RUNNER_TEMP/writes-featureless.log"
+          cargo build --locked -p replay -p noevia-server --features noevia-server/rust-project-writes,noevia-server/rust-project-chats,noevia-server/rust-free-chats
+          target/debug/noevia-server --features | grep -qx rust-project-writes
+      - name: Build dav-parse.wasm at core's pinned noevia-rs ref
+        working-directory: core
+        env:
+          NOEVIA_READ_TOKEN: ${{ secrets.NOEVIA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          eval "$(grep -E '^(NOEVIA_RS_REF|NOEVIA_RS_SHA256|DAV_PARSE_WASM_SHA256)=[0-9a-f]+$' server/dav-parse.lock)"
+          [[ "$NOEVIA_RS_REF" =~ ^[0-9a-f]{40}$ ]]
+          curl -fsSL -H @- <<<"Authorization: Bearer ${NOEVIA_READ_TOKEN:?the NOEVIA_READ_TOKEN secret is not set}" "https://codeload.github.com/sbstndalton/noevia-rs/tar.gz/$NOEVIA_RS_REF" -o "$RUNNER_TEMP/rs.tgz"
+          echo "$NOEVIA_RS_SHA256  $RUNNER_TEMP/rs.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/rs-pin" && tar -xzf "$RUNNER_TEMP/rs.tgz" --strip-components=1 -C "$RUNNER_TEMP/rs-pin"
+          "$RUNNER_TEMP/rs-pin/tools/build-dav-parse-wasm.sh" "$PWD/server/wasm/dav-parse.wasm"
+          echo "$DAV_PARSE_WASM_SHA256  server/wasm/dav-parse.wasm" | sha256sum -c -
+      # Front replays run behind the Core generation paired with this front (front-core.ref).
+      - uses: ./.github/actions/paired-core
+        with:
+          read-token: ${{ secrets.NOEVIA_READ_TOKEN }}
+      - name: Replay against Node directly (reference data dir)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/seed"
+          # Native publication keeps this flock inode after release. Seed it in
+          # BOTH copies; retain the complete state comparison and validate it.
+          python3 tools/stats-seed.py initialize "$RUNNER_TEMP/seed"
+          target/debug/replay run --corpus contracts/http/corpus --base http://127.0.0.1:18021 \
+            --ignore-body hours --ignore-body peakHour/hour \
+            --seed "$RUNNER_TEMP/seed" --work "$RUNNER_TEMP/work-node" \
+            --server-cmd "exec '$GITHUB_WORKSPACE/target/debug/corpus-launcher' serve '$GITHUB_WORKSPACE/core'" \
+            --state-out "$RUNNER_TEMP/node-state.json"
+          python3 tools/stats-seed.py verify "$RUNNER_TEMP/seed" "$RUNNER_TEMP/work-node"
+      - name: Full replay through the permanent native context owner
+        # The corpus's GET /api/chats/{id}/context is the front's here; every answer, file and
+        # cowork.db row must still be Node's. The M4 lock files are ignored, as in ci.yml.
+        run: |
+          set -euo pipefail
+          target/debug/replay run --corpus contracts/http/corpus --base http://127.0.0.1:18021 \
+            --ignore-body hours --ignore-body peakHour/hour \
+            --seed "$RUNNER_TEMP/seed" --work "$RUNNER_TEMP/work-writes" \
+            --native-move-state --server-cmd "exec env NOEVIA_RUST_PROJECT_WRITES=hostile NOEVIA_RUST_PROJECT_WRITES_CONFIRMED=hostile sh '$GITHUB_WORKSPACE/tools/front/replay-front.sh' '$GITHUB_WORKSPACE/front-core' '$GITHUB_WORKSPACE/target/debug/noevia-server'" \
+            --report "$RUNNER_TEMP/writes-positive.json" \
+            --state-ignore '*projects.json.lock' --state-ignore '*free-chats.json.lock' --state-ignore '*chat-transcripts.lock' --state-ignore '*chat-changes.jsonl' --state-ignore '*chat-retention.json.lock' --state-ignore '*rag-status.json' --state-ignore '*auto-roles-snapshot.json' --state-ignore '*mcp-discovery.json' --state-ignore '*toolbox-chat-facts.json' --state-ignore '*snapshot-demand' --state-ignore '*embedding-worker-status.json' --state-ignore '*embedding-worker.lock' --state-ignore '*chat-activity.json' --state-ignore '*/rag/' \
+            --expect-state "$RUNNER_TEMP/node-state.json"
+          python3 tools/stats-seed.py verify "$RUNNER_TEMP/seed" "$RUNNER_TEMP/work-writes"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-project-writes-evidence
+          path: |
+            ${{ runner.temp }}/node-chat-context.v1.json
+            ${{ runner.temp }}/writes-positive.json
+            ${{ runner.temp }}/node-state.json
+          if-no-files-found: ignore
+
+  # Folded from .github/workflows/routing-default.yml (workflow "Native routing default GET"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  routing-default-native:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Required native routing default contracts (#1305)
+    # Heavy job: runner chosen by jobs.changes (see changed-areas.yml, step Choose runners).
+    runs-on: ${{ fromJSON(needs.changes.outputs.runners || '{}')['routing-default-native'] || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read actual merged core pin
+        id: core
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < contracts/http/core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        if: runner.environment == 'github-hosted'
+        with:
+          # Only main saves caches: pull-request caches are scoped to their PR and evicted main's (10 GB repo cap).
+          save-if: ${{ github.event_name == 'push' }}
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked -p server-routing-default -p noevia-server --all-targets --features rust-routing-default -- -D warnings
+      - name: Actual core workspace oracle reproduces the committed corpus
+        run: |
+          set -euo pipefail
+          node crates/server-routing-default/tests/oracle.cjs "$PWD/core" "$RUNNER_TEMP/node-routing-default.json"
+          cmp "$RUNNER_TEMP/node-routing-default.json" crates/server-routing-default/tests/fixtures/node-routing-default.v1.json
+      - name: Bounded reader, policy properties and Node corpus replay
+        run: cargo test --locked -p server-routing-default
+      - name: Real HTTP identity, tenant, method and fail-closed read through the front
+        run: cargo test --locked -p noevia-server --features rust-routing-default
+      - name: Compiled capability and isolated featureless startup refusal
+        run: |
+          set -euo pipefail
+          cargo build --locked --target-dir target/routing-default-featureless -p noevia-server --no-default-features
+          if target/routing-default-featureless/debug/noevia-server --features | grep -qx rust-routing-default; then exit 1; fi
+          if NOEVIA_LEGACY_UPSTREAM=http://127.0.0.1:9 target/routing-default-featureless/debug/noevia-server > "$RUNNER_TEMP/routing-default-featureless.log" 2>&1; then exit 1; fi
+          grep -q 'needs compiled rust-routing-default' "$RUNNER_TEMP/routing-default-featureless.log"
+          cargo build --locked -p noevia-server --features rust-routing-default
+          target/debug/noevia-server --features | grep -qx rust-routing-default
+
+  # Folded from .github/workflows/routing-mode.yml (workflow "Native routing configuration"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  routing-native:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Required native routing configuration contracts
+    # Heavy job: runner chosen by jobs.changes (see changed-areas.yml, step Choose runners).
+    runs-on: ${{ fromJSON(needs.changes.outputs.runners || '{}')['routing-native'] || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read actual merged core pin
+        id: core
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < contracts/http/core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - run: npm ci --no-fund --no-audit
+        working-directory: core/server
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91
+        with:
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        if: runner.environment == 'github-hosted'
+        with:
+          # Only main saves caches: pull-request caches are scoped to their PR and evicted main's (10 GB repo cap).
+          save-if: ${{ github.event_name == 'push' }}
+      - name: Build checksum-pinned actual-core WASM
+        env:
+          NOEVIA_READ_TOKEN: ${{ secrets.NOEVIA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          eval "$(grep -E '^(NOEVIA_RS_REF|NOEVIA_RS_SHA256|DAV_PARSE_WASM_SHA256)=[0-9a-f]+$' core/server/dav-parse.lock)"
+          [[ "$NOEVIA_RS_REF" =~ ^[0-9a-f]{40}$ ]]
+          curl -fsSL -H @- <<<"Authorization: Bearer ${NOEVIA_READ_TOKEN:?the NOEVIA_READ_TOKEN secret is not set}" "https://codeload.github.com/sbstndalton/noevia-rs/tar.gz/$NOEVIA_RS_REF" -o "$RUNNER_TEMP/routing-wasm.tgz"
+          echo "$NOEVIA_RS_SHA256  $RUNNER_TEMP/routing-wasm.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/routing-wasm"
+          tar -xzf "$RUNNER_TEMP/routing-wasm.tgz" --strip-components=1 -C "$RUNNER_TEMP/routing-wasm"
+          "$RUNNER_TEMP/routing-wasm/tools/build-dav-parse-wasm.sh" "$GITHUB_WORKSPACE/core/server/wasm/dav-parse.wasm"
+          echo "$DAV_PARSE_WASM_SHA256  core/server/wasm/dav-parse.wasm" | sha256sum -c -
+      # Front replays run behind the Core generation paired with this front (front-core.ref).
+      - uses: ./.github/actions/paired-core
+        with:
+          read-token: ${{ secrets.NOEVIA_READ_TOKEN }}
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked -p server-routing-mode -p noevia-server -p replay --all-targets --features rust-routing-mode -- -D warnings
+      - name: Bounded process and exact mutation classification controls
+        run: |
+          cargo run --locked -q -p server-routing-mode --example process_controls
+          cargo test --locked -p server-routing-mode --example process_controls
+          cargo test --locked -p replay --bin corpus-launcher capture_tests
+      - name: Actual source oracle, property comparisons and wrong provenance refusal
+        env:
+          NODE_PATH: ${{ github.workspace }}/core/server/node_modules
+          NOEVIA_ROUTING_ORACLE_CORE: ${{ github.workspace }}/core
+        run: |
+          set -euo pipefail
+          cargo run --locked -q -p server-routing-mode --example node_oracle -- "$PWD/core" "$RUNNER_TEMP/node-routing.json" crates/server-routing-mode/tests/fixtures/node-routing.v1.json
+          cargo test --locked -p server-routing-mode -- --nocapture
+          if NOEVIA_ROUTING_CORE_SHA=0000000000000000000000000000000000000000 cargo run --locked -q -p server-routing-mode --example node_oracle -- "$PWD/core" "$RUNNER_TEMP/wrong-routing.json" > "$RUNNER_TEMP/wrong-source.log" 2>&1; then exit 1; fi
+          grep -q 'source' "$RUNNER_TEMP/wrong-source.log"
+      - name: Real HTTP auth, CSRF, device actor, bounded body, filesystem and partial audit state
+        run: cargo test --locked -p noevia-server --features rust-routing-mode
+      - name: Production mutations require semantic test failures
+        run: cargo run --locked -q -p server-routing-mode --example mutants -- "$RUNNER_TEMP/routing-mutants"
+      - name: Compiled capability and isolated featureless startup refusal
+        run: |
+          set -euo pipefail
+          cargo build --locked --target-dir target/routing-featureless -p noevia-server --no-default-features
+          if target/routing-featureless/debug/noevia-server --features | grep -qx rust-routing-mode; then exit 1; fi
+          if NOEVIA_LEGACY_UPSTREAM=http://127.0.0.1:9 target/routing-featureless/debug/noevia-server > "$RUNNER_TEMP/routing-featureless.log" 2>&1; then exit 1; fi
+          grep -q 'needs compiled rust-routing-mode' "$RUNNER_TEMP/routing-featureless.log"
+          cargo build --locked -p replay -p noevia-server --features rust-routing-mode
+          target/debug/noevia-server --features | grep -qx rust-routing-mode
+      - name: Full retained corpus, new routing corpus and exact persisted state
+        run: target/debug/routing-contracts "$PWD/core" "$PWD/front-core" "$RUNNER_TEMP/routing-contracts"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-routing-contracts
+          path: |
+            ${{ runner.temp }}/node-routing.json
+            ${{ runner.temp }}/wrong-source.log
+            ${{ runner.temp }}/routing-featureless.log
+            ${{ runner.temp }}/routing-mutants
+            ${{ runner.temp }}/routing-contracts
+          if-no-files-found: error
+
+  # Folded from .github/workflows/stats.yml (workflow "Native engine statistics GET"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  stats-native:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Required native engine statistics contracts (#1650)
+    # Heavy job: runner chosen by jobs.changes (see changed-areas.yml, step Choose runners).
+    runs-on: ${{ fromJSON(needs.changes.outputs.runners || '{}')['stats-native'] || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read actual merged core pin
+        id: core
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < contracts/http/core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91
+        with:
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        if: runner.environment == 'github-hosted'
+        with:
+          # Only main saves caches: pull-request caches are scoped to their PR and evicted main's (10 GB repo cap).
+          save-if: ${{ github.event_name == 'push' }}
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked -p server-stats -p noevia-server --all-targets --features noevia-server/rust-stats -- -D warnings
+      - name: Actual core handler oracle reproduces the committed corpus
+        run: |
+          set -euo pipefail
+          node crates/server-stats/tests/oracle.cjs "$PWD/core" "$RUNNER_TEMP/node-stats.json"
+          cmp "$RUNNER_TEMP/node-stats.json" crates/server-stats/tests/fixtures/node-stats.v1.json
+      - name: Node-differential replay, engine limits, shared-read and JS-semantics properties
+        run: NOEVIA_STATS_FIXTURE="$RUNNER_TEMP/node-stats.json" cargo test --locked -p server-stats
+      - name: Real HTTP identity, shared read, write invalidation and switch through the front
+        run: cargo test --locked -p noevia-server --features rust-stats
+      - name: Compiled capability and isolated featureless startup refusal
+        run: |
+          set -euo pipefail
+          cargo build --locked --target-dir target/stats-featureless -p noevia-server --no-default-features
+          if target/stats-featureless/debug/noevia-server --features | grep -qx rust-stats; then exit 1; fi
+          if NOEVIA_LEGACY_UPSTREAM=http://127.0.0.1:9 target/stats-featureless/debug/noevia-server > "$RUNNER_TEMP/stats-featureless.log" 2>&1; then exit 1; fi
+          grep -q 'needs compiled rust-stats' "$RUNNER_TEMP/stats-featureless.log"
+          cargo build --locked -p replay -p noevia-server --features noevia-server/rust-stats
+          target/debug/noevia-server --features | grep -qx rust-stats
+          # The Lemonade kind is refused rather than answered without Node's last-response MTP samples.
+          if NOEVIA_LEGACY_UPSTREAM=http://127.0.0.1:9 LEMONADE_BASE_URL=http://127.0.0.1:9 target/debug/noevia-server > "$RUNNER_TEMP/stats-lemonade.log" 2>&1; then exit 1; fi
+          grep -q 'not available with the Lemonade model manager' "$RUNNER_TEMP/stats-lemonade.log"
+      - run: npm ci --no-fund --no-audit
+        working-directory: core/server
+      - name: Build dav-parse.wasm at core's pinned noevia-rs ref
+        working-directory: core
+        env:
+          NOEVIA_READ_TOKEN: ${{ secrets.NOEVIA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          eval "$(grep -E '^(NOEVIA_RS_REF|NOEVIA_RS_SHA256|DAV_PARSE_WASM_SHA256)=[0-9a-f]+$' server/dav-parse.lock)"
+          [[ "$NOEVIA_RS_REF" =~ ^[0-9a-f]{40}$ ]]
+          curl -fsSL -H @- <<<"Authorization: Bearer ${NOEVIA_READ_TOKEN:?the NOEVIA_READ_TOKEN secret is not set}" "https://codeload.github.com/sbstndalton/noevia-rs/tar.gz/$NOEVIA_RS_REF" -o "$RUNNER_TEMP/rs.tgz"
+          echo "$NOEVIA_RS_SHA256  $RUNNER_TEMP/rs.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/rs-pin" && tar -xzf "$RUNNER_TEMP/rs.tgz" --strip-components=1 -C "$RUNNER_TEMP/rs-pin"
+          "$RUNNER_TEMP/rs-pin/tools/build-dav-parse-wasm.sh" "$PWD/server/wasm/dav-parse.wasm"
+          echo "$DAV_PARSE_WASM_SHA256  server/wasm/dav-parse.wasm" | sha256sum -c -
+      # Front replays run behind the Core generation paired with this front (front-core.ref).
+      - uses: ./.github/actions/paired-core
+        with:
+          read-token: ${{ secrets.NOEVIA_READ_TOKEN }}
+      - name: Statistics seed contract and corruption controls
+        run: python3 -B tools/stats-seed.test.py
+      - name: Replay against Node directly (reference data dir)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/seed"
+          # The native publisher keeps this flock inode even after guard release.
+          # Seed it before BOTH copies; keep full state comparison (no lock ignore).
+          python3 tools/stats-seed.py initialize "$RUNNER_TEMP/seed"
+          target/debug/replay run --corpus contracts/http/corpus --base http://127.0.0.1:18021 \
+            --ignore-body hours --ignore-body peakHour/hour \
+            --seed "$RUNNER_TEMP/seed" --work "$RUNNER_TEMP/work-node" \
+            --server-cmd "exec '$GITHUB_WORKSPACE/target/debug/corpus-launcher' serve '$GITHUB_WORKSPACE/core'" \
+            --state-out "$RUNNER_TEMP/node-state.json"
+          python3 tools/stats-seed.py verify "$RUNNER_TEMP/seed" "$RUNNER_TEMP/work-node"
+      - name: Full replay through the front with NOEVIA_RUST_AUTH=1
+        run: |
+          set -euo pipefail
+          target/debug/replay run --corpus contracts/http/corpus --base http://127.0.0.1:18021 \
+            --ignore-body hours --ignore-body peakHour/hour \
+            --seed "$RUNNER_TEMP/seed" --work "$RUNNER_TEMP/work-stats" \
+            --native-move-state --server-cmd "exec env NOEVIA_RUST_AUTH=1 sh '$GITHUB_WORKSPACE/tools/front/replay-front.sh' '$GITHUB_WORKSPACE/front-core' '$GITHUB_WORKSPACE/target/debug/noevia-server'" \
+            --report "$RUNNER_TEMP/stats-positive.json" --state-ignore '*projects.json.lock' --state-ignore '*free-chats.json.lock' --state-ignore '*chat-transcripts.lock' --state-ignore '*chat-changes.jsonl' --state-ignore '*chat-retention.json.lock' --state-ignore '*rag-status.json' --state-ignore '*auto-roles-snapshot.json' --state-ignore '*mcp-discovery.json' --state-ignore '*toolbox-chat-facts.json' --state-ignore '*snapshot-demand' --state-ignore '*embedding-worker-status.json' --state-ignore '*embedding-worker.lock' --state-ignore '*chat-activity.json' --state-ignore '*/rag/' --expect-state "$RUNNER_TEMP/node-state.json"
+          python3 tools/stats-seed.py verify "$RUNNER_TEMP/seed" "$RUNNER_TEMP/work-stats"
+      - name: "Native proof: the front reads its own synthetic engine, so only /api/stats, the model reads and the provider list differ"
+        # The corpus engine is the `none` kind (up false). Pointed at a synthetic llama.cpp router
+        # (Node keeps its own clean corpus environment), the front's /api/stats and model capability/
+        # hardware answers change and nothing else does: the clean replay above was the front's own
+        # answer, not a proxied one.
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/engine.port" <<'PY' &
+          import http.server, sys
+          LISTING = b'{"data":[{"id":"synthetic","status":{"value":"loaded"}}]}'
+          METRICS = b'llamacpp:prompt_tokens_total 7\n'
+          class H(http.server.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  body = LISTING if self.path == '/models' else METRICS if self.path.startswith('/metrics?model=synthetic') else b''
+                  self.send_response(200 if body else 404)
+                  self.send_header('Content-Length', str(len(body)))
+                  self.end_headers()
+                  self.wfile.write(body)
+              def log_message(self, *a):
+                  pass
+          s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
+          open(sys.argv[1], 'w').write(str(s.server_address[1]))
+          s.serve_forever()
+          PY
+          for _ in $(seq 50); do [ -s "$RUNNER_TEMP/engine.port" ] && break; sleep 0.1; done
+          port=$(cat "$RUNNER_TEMP/engine.port")
+          # Expected nonzero may only mean the deliberate stats HTTP drift. Require fresh
+          # proof output, which replay writes only AFTER mandatory native-state validation.
+          test ! -e "$RUNNER_TEMP/stats-proof.json"
+          test ! -e "$RUNNER_TEMP/stats-proof-state.json"
+          if target/debug/replay run --corpus contracts/http/corpus --base http://127.0.0.1:18021 \
+              --ignore-body hours --ignore-body peakHour/hour \
+              --seed "$RUNNER_TEMP/seed" --work "$RUNNER_TEMP/work-proof" \
+              --native-move-state --server-cmd "exec env NOEVIA_RUST_AUTH=1 MODEL_MANAGER_KIND=llamacpp MODEL_MANAGER_BASE_URL=http://127.0.0.1:$port/v1 sh '$GITHUB_WORKSPACE/tools/front/replay-front.sh' '$GITHUB_WORKSPACE/front-core' '$GITHUB_WORKSPACE/target/debug/noevia-server'" \
+              --state-out "$RUNNER_TEMP/stats-proof-state.json" \
+              --report "$RUNNER_TEMP/stats-proof.json"; then
+            echo "::error::the front's /api/stats and model reads did not follow its own engine"; exit 1
+          fi
+          python3 tools/stats-seed.py verify "$RUNNER_TEMP/seed" "$RUNNER_TEMP/work-proof"
+          python3 - "$RUNNER_TEMP/stats-proof.json" "$RUNNER_TEMP/stats-proof-state.json" <<'PY'
+          import json, sys
+          state = json.load(open(sys.argv[2]))
+          proof = state['nativeMoveStateProof']
+          assert proof['actualStart'] and len(proof['accountFiles']) == 1, proof
+          assert all(s['pending'] is None and s['generations'] == {'free-alpha': '2'} for s in proof['accountFiles'].values()), proof
+          rows = json.load(open(sys.argv[1]))
+          bad = [r for r in rows if r['diffs'] or r['error'] or r['status'] != r['expectedStatus']]
+          def get(path): return [r for r in bad if r['method'] == 'GET' and r['path'] == path]
+          stats = get('/api/stats')
+          # The model reads (#2187) are native too, so they also follow the front's own
+          # llama.cpp engine instead of the recorded "none" kind.
+          caps, hardware = get('/api/models/capabilities'), get('/api/models/hardware')
+          # The provider registry (#2190 round 6) is native too: its default row is the front's own
+          # engine, so it is managed and carries the engine's capabilities instead of the recorded
+          # unmanaged row.
+          providers = get('/api/providers')
+          # The evidence read and the preset reload (#2210) are native too. Against the front's own llama.cpp
+          # engine the evidence read refuses the corpus's request without a model (400) where the recorded
+          # "none" kind answered 404, and the reload finds no inference gate and asks Node's maintenance gate for
+          # a lease; Node here is the "none" kind and has none to give, so it fails closed (503, nothing touched).
+          evidence = get('/api/models/evidence')
+          reload = [r for r in bad if r['method'] == 'POST' and r['path'] == '/api/models/presets/reload']
+          # GET inference-budget and GET installed (#2262) are native too: Node (the "none" kind) still gives the budget
+          # figure over the facts bridge, and the rows and the list come from the front's own engine, so a real Core
+          # answered that bridge here.
+          budget, installed = get('/api/models/inference-budget'), get('/api/models/installed')
+          assert len(budget) == 1 and all(r['status'] == 200 and r['diffs'] and all(d['at'].startswith('body/models') for d in r['diffs']) for r in budget), budget
+          assert len(installed) == 1 and all(r['status'] == 200 and r['expectedStatus'] == 502 for r in installed), installed
+          assert stats and len(stats) + len(caps) + len(hardware) + len(providers) + len(evidence) + len(reload) + len(budget) + len(installed) == len(bad), [(r['method'], r['path'], r['diffs']) for r in bad]
+          assert len(evidence) == 1 and all(r['status'] == 400 and r['expectedStatus'] == 404 and any(d['at'] == 'body/error' and d['actual'] == '"Choose a model"' for d in r['diffs']) for r in evidence), evidence
+          assert len(reload) == 1 and all(r['status'] == 503 and r['expectedStatus'] == 404 and r['diffs'] for r in reload), reload
+          assert all(r['status'] == 200 and any(d['at'].endswith('up') for d in r['diffs']) for r in stats), stats
+          assert len(caps) == 1 and all(r['status'] == 200 and any(d['at'].endswith('kind') and 'llamacpp' in d['actual'] for d in r['diffs']) for r in caps), caps
+          assert len(providers) == 1 and all(r['status'] == 200 and any(d['at'] == 'body/providers/0/managed' and d['actual'] == 'true' for d in r['diffs']) for r in providers), providers
+          assert len(hardware) == 1 and all(r['status'] == 200 and r['expectedStatus'] == 404 and any(d['at'].endswith('supported') and d['actual'] == 'false' for d in r['diffs']) for r in hardware), hardware
+          print('only GET /api/stats, the model reads, the provider list, the evidence read and the preset reload differ, natively:', len(bad))
+          PY
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-stats-evidence
+          path: |
+            ${{ runner.temp }}/node-stats.json
+            ${{ runner.temp }}/stats-positive.json
+            ${{ runner.temp }}/stats-proof.json
+            ${{ runner.temp }}/stats-proof-state.json
+            ${{ runner.temp }}/node-state.json
+          if-no-files-found: ignore
+
+  # Folded from .github/workflows/storage-reads.yml (workflow "Native connected-storage metadata GET"): same steps,
+  # same timeout and runner; gated like the other ci.yml jobs (skipped only for docs-only pull requests).
+  storage-reads-native:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') }}
+    name: Required native storage metadata contracts (#1368)
+    # Heavy job: runner chosen by jobs.changes (see changed-areas.yml, step Choose runners).
+    runs-on: ${{ fromJSON(needs.changes.outputs.runners || '{}')['storage-reads-native'] || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Read actual merged core pin
+        id: core
+        run: |
+          set -euo pipefail
+          ref=$(tr -d ' \n' < contracts/http/core.ref)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: sbstndalton/noevia-core
+          token: ${{ secrets.NOEVIA_READ_TOKEN }}
+          persist-credentials: false
+          ref: ${{ steps.core.outputs.sha }}
+          path: core
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.3
+      - uses: dtolnay/rust-toolchain@70dec6087f2cb6bab9fbac4da23160afbe848e91
+        with:
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        if: runner.environment == 'github-hosted'
+        with:
+          # Only main saves caches: pull-request caches are scoped to their PR and evicted main's (10 GB repo cap).
+          save-if: ${{ github.event_name == 'push' }}
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked -p server-storage-reads -p noevia-server --all-targets --features noevia-server/rust-storage-browse -- -D warnings
+      - name: Bounded engine, owner projection, oracle process and qualification-gate controls
+        # The actual-source oracles need a private synthetic checkout (M4_CORE_ORACLE) and the
+        # installed Node 22 observations a prepared host (M4_NODE22_ORACLE=1). Each skip is logged
+        # and counted in the job summary below rather than passing silently.
+        env:
+          M4_ORACLE_SKIP_LOG: ${{ runner.temp }}/m4-oracle-skips.txt
+        run: cargo test --locked -p server-storage-reads
+      - name: Count skipped private oracles
+        if: always()
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/m4-oracle-skips.txt"
+          count=$( [ -f "$log" ] && wc -l < "$log" | tr -d ' ' || echo 0)
+          echo "::notice::$count private M4 oracle tests skipped (no M4_CORE_ORACLE / M4_NODE22_ORACLE on CI)"
+          {
+            echo "### Private M4 oracles skipped: $count"
+            [ -f "$log" ] && sed 's/^/- /' "$log"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Real headers, owner projection, worker and switch through the front
+        # storage_metadata.rs points the front at a dead legacy upstream (127.0.0.1:9) and still
+        # gets the metadata 200: the native-answer proof. The Node-refusal negative replay controls
+        # run below (core.ref's corpus launcher passes both storage switches through, core#133/#134).
+        env:
+          M4_ORACLE_SKIP_LOG: ${{ runner.temp }}/m4-oracle-skips-server.txt
+        run: |
+          set -euo pipefail
+          cargo test --locked -p noevia-server --features rust-storage-reads
+          # The list/read build; its Node differential runs below once core is installed.
+          cargo test --locked -p noevia-server --features rust-storage-browse
+      - name: Compiled capability and isolated featureless startup refusal
+        run: |
+          set -euo pipefail
+          cargo build --locked --target-dir target/storage-featureless -p noevia-server --no-default-features
+          if target/storage-featureless/debug/noevia-server --features | grep -qx rust-storage-reads; then exit 1; fi
+          if NOEVIA_LEGACY_UPSTREAM=http://127.0.0.1:9 target/storage-featureless/debug/noevia-server > "$RUNNER_TEMP/storage-featureless.log" 2>&1; then exit 1; fi
+          grep -q 'needs compiled rust-storage-reads' "$RUNNER_TEMP/storage-featureless.log"
+          cargo build --locked -p replay -p noevia-server --no-default-features --features noevia-server/rust-storage-reads
+          target/debug/noevia-server --features | grep -qx rust-storage-reads
+          if target/debug/noevia-server --features | grep -qx rust-storage-browse; then exit 1; fi
+          if NOEVIA_LEGACY_UPSTREAM=http://127.0.0.1:9 target/debug/noevia-server > "$RUNNER_TEMP/browse-featureless.log" 2>&1; then exit 1; fi
+          grep -q 'needs compiled rust-storage-browse' "$RUNNER_TEMP/browse-featureless.log"
+          cargo build --locked -p replay -p noevia-server --features noevia-server/rust-storage-browse
+          target/debug/noevia-server --features | grep -qx rust-storage-browse
+      - run: npm ci --no-fund --no-audit
+        working-directory: core/server
+      - name: Build dav-parse.wasm at core's pinned noevia-rs ref
+        working-directory: core
+        env:
+          NOEVIA_READ_TOKEN: ${{ secrets.NOEVIA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          eval "$(grep -E '^(NOEVIA_RS_REF|NOEVIA_RS_SHA256|DAV_PARSE_WASM_SHA256)=[0-9a-f]+$' server/dav-parse.lock)"
+          [[ "$NOEVIA_RS_REF" =~ ^[0-9a-f]{40}$ ]]
+          curl -fsSL -H @- <<<"Authorization: Bearer ${NOEVIA_READ_TOKEN:?the NOEVIA_READ_TOKEN secret is not set}" "https://codeload.github.com/sbstndalton/noevia-rs/tar.gz/$NOEVIA_RS_REF" -o "$RUNNER_TEMP/rs.tgz"
+          echo "$NOEVIA_RS_SHA256  $RUNNER_TEMP/rs.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/rs-pin" && tar -xzf "$RUNNER_TEMP/rs.tgz" --strip-components=1 -C "$RUNNER_TEMP/rs-pin"
+          "$RUNNER_TEMP/rs-pin/tools/build-dav-parse-wasm.sh" "$PWD/server/wasm/dav-parse.wasm"
+          echo "$DAV_PARSE_WASM_SHA256  server/wasm/dav-parse.wasm" | sha256sum -c -
+      # Front replays run behind the Core generation paired with this front (front-core.ref).
+      - uses: ./.github/actions/paired-core
+        with:
+          read-token: ${{ secrets.NOEVIA_READ_TOKEN }}
+      - name: "List/read differential: native routes vs core routes/storage.cjs on synthetic DAV + S3"
+        # Real gate, row projection, endpoint policy, engine and owned outbound child (release
+        # build: the child's pre-READY limits cap its address space) against the actual Node route
+        # and storage client, on one synthetic loopback server. Status, body bytes and the outbound
+        # requests must be equal. Also the refusal control: core's route with core's own ownership
+        # selectors answers 503 for the list, the read (POST /api/integrations/storage/file, which
+        # has no corpus exchange) and the metadata once confirmed, and does not when unconfirmed.
+        env:
+          NOEVIA_STORAGE_ORACLE_CORE: ${{ github.workspace }}/core
+        run: cargo test --release --locked -p noevia-server --features rust-storage-browse --test storage_browse -- --nocapture
+      - name: "Node's real MCP client against the front's credential broker (#2202)"
+        # tests/mcp_credentials.rs runs a real `node` process (tests/mcp_node_live.cjs) that loads the paired Core's
+        # store client, broker adapter, MCP wiring and MCP client, against this front's internal store and a
+        # synthetic MCP server + sign-in service on loopback: connect, callback, a tool call with a token the
+        # front hands out, a 401 and the refresh past it, disconnect. A missing Core checkout is a failure here
+        # (elsewhere the test says it skipped).
+        env:
+          NOEVIA_MCP_CORE: ${{ github.workspace }}/front-core
+          NOEVIA_MCP_CORE_REQUIRED: "1"
+        run: cargo test --locked -p noevia-server --features rust-storage-reads --test mcp_credentials node_signs_in -- --nocapture
+      - name: "Node's real MCP client over the directory the front writes (#2202 round 2)"
+        # tests/mcp_directory.rs runs a real `node` process (tests/mcp_node_live.cjs, phase `directory`) with the paired
+        # Core's directory re-reader, MCP wiring and MCP client over the shared database: the front adds a custom
+        # server with a shared key (preview, connect), Node lists its tools and runs one with the key the front
+        # sealed, the front removes it and Node drops it, all without a restart. A missing Core is a failure here.
+        env:
+          NOEVIA_MCP_CORE: ${{ github.workspace }}/front-core
+          NOEVIA_MCP_CORE_REQUIRED: "1"
+        run: cargo test --locked -p noevia-server --features rust-storage-reads --test mcp_directory node_lists_the_tools -- --nocapture
+      - name: "The front's research calls against a real Core (#2218)"
+        # tests/research_core_live.rs boots the paired Core's real server/index.cjs (tests/research_core_live.cjs: a
+        # stand-in project store, router and Diary on loopback) and shows its research bridge and admission lease
+        # answering the front's own calls: the secret the web supervisor hands both processes has to be the one Core
+        # wired (review H1 of #2218: Core read it after its store client deleted it, and every call was a 404). The
+        # synthetic Node of tests/research.rs accepts any token and could not see that. A missing Core is a failure.
+        env:
+          NOEVIA_RESEARCH_CORE: ${{ github.workspace }}/front-core
+          NOEVIA_RESEARCH_CORE_REQUIRED: "1"
+          DAV_PARSE_WASM_REQUIRED: "1"
+        run: cargo test --locked -p noevia-server --features rust-storage-reads --test research_core_live -- --nocapture
+      - name: "The reload's lease on Node's real maintenance gate (#2210)"
+        # tests/model_lease.rs runs the paired Core's lease route and maintenance gate in a real `node` process: chat
+        # refuses the reload, the reload holds chat and tune back, a lease whose front died expires. A missing Core
+        # is a failure here.
+        env:
+          NOEVIA_MCP_CORE: ${{ github.workspace }}/front-core
+          NOEVIA_MCP_CORE_REQUIRED: "1"
+        run: cargo test --locked -p noevia-server --features rust-storage-reads --test model_lease real_node -- --nocapture
+      - name: Replay against Node directly (reference data dir)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/seed"
+          # Native publication keeps this flock inode after release. Seed it in
+          # BOTH copies; retain the complete state comparison and validate it.
+          python3 tools/stats-seed.py initialize "$RUNNER_TEMP/seed"
+          target/debug/replay run --corpus contracts/http/corpus --base http://127.0.0.1:18021 \
+            --ignore-body hours --ignore-body peakHour/hour \
+            --seed "$RUNNER_TEMP/seed" --work "$RUNNER_TEMP/work-node" \
+            --server-cmd "exec '$GITHUB_WORKSPACE/target/debug/corpus-launcher' serve '$GITHUB_WORKSPACE/core'" \
+            --state-out "$RUNNER_TEMP/node-state.json"
+          python3 tools/stats-seed.py verify "$RUNNER_TEMP/seed" "$RUNNER_TEMP/work-node"
+      - name: Full replay through the front with NOEVIA_RUST_AUTH=1
+        run: |
+          set -euo pipefail
+          target/debug/replay run --corpus contracts/http/corpus --base http://127.0.0.1:18021 \
+            --ignore-body hours --ignore-body peakHour/hour \
+            --seed "$RUNNER_TEMP/seed" --work "$RUNNER_TEMP/work-storage" \
+            --native-move-state --server-cmd "exec env NOEVIA_RUST_AUTH=1 sh '$GITHUB_WORKSPACE/tools/front/replay-front.sh' '$GITHUB_WORKSPACE/front-core' '$GITHUB_WORKSPACE/target/debug/noevia-server'" \
+            --report "$RUNNER_TEMP/storage-positive.json" --state-ignore '*projects.json.lock' --state-ignore '*free-chats.json.lock' --state-ignore '*chat-transcripts.lock' --state-ignore '*chat-changes.jsonl' --state-ignore '*chat-retention.json.lock' --state-ignore '*rag-status.json' --state-ignore '*auto-roles-snapshot.json' --state-ignore '*mcp-discovery.json' --state-ignore '*toolbox-chat-facts.json' --state-ignore '*snapshot-demand' --state-ignore '*embedding-worker-status.json' --state-ignore '*embedding-worker.lock' --state-ignore '*chat-activity.json' --state-ignore '*/rag/' --expect-state "$RUNNER_TEMP/node-state.json"
+          python3 tools/stats-seed.py verify "$RUNNER_TEMP/seed" "$RUNNER_TEMP/work-storage"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-storage-reads-evidence
+          path: |
+            ${{ runner.temp }}/storage-positive.json
+            ${{ runner.temp }}/node-state.json
+          if-no-files-found: ignore
+
+  ci-ok:
+    # One check for the whole run: green only when every job above succeeded or was skipped (docs-only).
+    # Skipped jobs count as passing; a failed or cancelled job fails this one.
+    needs: [changes, rust, ci-scope-selftest, laya-native, docling-native, routes-check, corpus-replay-node, corpus-replay-front, corpus-replay-front-rust-auth, corpus-replay-front-rust-projects, dav-parse-wasm, sandbox-bridge-wasm, passkey-compat, auth-differential, native-model-manager, native-prompts, native-settings, native-downloads, native-model-delete, native-draft-heads, native-search, native-benchmark-overview, native-check-updates, native-benchmark-runner, validation-422-order, native-settings-write, native-backends, native-backend-control, native-model-updates, native-model-detail, native-model-list, native-section-autoconfig, native-telemetry, native-bench-observe, native-download-targets, native-badges, native-bench-runs, native-section-writes, native-diagnose, native-ocr, reasoning-native, backend-telemetry, native-token-test, native-db-init, native-safe-defaults, native-runtime-integration, native-download-plan, native-routing, browser-task, chat-edge-native, chat-lists-native, chat-prepare-recording, chat-turn-recording, chat-upstream-recording, chatgpt-status-native, diary-corpus-backend-recording, engine-facts-recording, export-native, feature-catalog, chat-framing-suggest-native, load-refusal-recording, machine-turns-recording, mcp-discovery, model-manager-proxy-recording, model-pull-recording, model-writes-recording, project-writes, routing-default-native, routing-native, stats-native, storage-reads-native]
+    if: ${{ always() }}
+    name: CI ok
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job succeeded or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          bad=$(printf '%s' "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"')
+          if [ -n "$bad" ]; then printf '%s\n' "$bad"; echo "::error::jobs failed or were cancelled"; exit 1; fi
+          echo "every job succeeded or was skipped"
