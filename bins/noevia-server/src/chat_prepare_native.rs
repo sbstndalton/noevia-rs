@@ -1690,7 +1690,7 @@ async fn serve(app: &Arc<App>, authn: &Identity, bytes: &[u8], new_chat: &mut bo
             // noevia-rs#687: core main's sealed deadline (env-only, read at startup), not the
             // decision settings' timeoutMs (that one is still the tool gate's).
             deadline_ms: app.config.system_one_deadline_ms,
-            service_model: crate::chat_decision_native::REPORTED_MODEL,
+            service_models: crate::chat_decision_native::REPORTED_MODELS,
         };
         let mut decided: Option<(chat_prepare::roles::Classification, JValue)> = None;
         // A skipped classifier's text-free entry (core records it after System One's route entry).

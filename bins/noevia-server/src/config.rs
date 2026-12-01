@@ -775,7 +775,13 @@ impl Config {
             .into_iter()
             .filter_map(|k| get(k).map(|v| (k.to_owned(), v)))
             .collect(),
-            decision: crate::decision_settings_routes::Deployment::from_lookup(&get),
+            decision: {
+                let d = crate::decision_settings_routes::Deployment::from_lookup(&get);
+                if let Some(w) = d.served_model_warning("") {
+                    eprintln!("{w}");
+                }
+                d
+            },
             framing: crate::chat_framing_native::Deployment::from_lookup(&get),
             #[cfg(feature = "rust-storage-reads")]
             mcp: crate::mcp_broker::Settings::from_lookup(&get),

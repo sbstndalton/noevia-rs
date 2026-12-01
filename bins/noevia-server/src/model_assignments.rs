@@ -192,6 +192,10 @@ fn decision_row(id: &str, facts: &JValue, admin: bool) -> JValue {
             row.push((key, facts.get(key).clone()));
         }
     }
+    // Phase 1 of the 2026-12-01 rename: the old profile id beside the new one, for one release.
+    if let JValue::Str(old) = facts.get("legacyModel") {
+        row.push(("legacyModel", JValue::Str(old.clone())));
+    }
     JValue::obj(row)
 }
 

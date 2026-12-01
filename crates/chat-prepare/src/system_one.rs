@@ -45,8 +45,8 @@ pub struct Router<'a> {
     /// The decision call's deadline: [`decision_deadline_from_env`] of this process's
     /// [`DECISION_DEADLINE_ENV`], read once at startup (core main 0c6f99f: no setting moves it).
     pub deadline_ms: u32,
-    /// `decision-models.cjs` `DECISION_SERVICE_REPORTED_MODEL`, the model id the service reports.
-    pub service_model: &'a str,
+    /// `decision-models.cjs` `PROFILE_IDS`: the only model ids a routing decision may report.
+    pub service_models: &'a [&'a str],
 }
 
 /// `DECISION_DEADLINE_DEFAULT_MS`: the decision call's deadline when the env does not move it.
@@ -89,12 +89,18 @@ pub enum Start {
     Decide(JValue),
 }
 
-/// `normalizeWording(value)`: `standard` or `compact`, the old names `laya` and `kev` mapped to them.
+/// decision-wording.cjs: the deprecated wording names, read where a backend still sends one.
+const LEGACY_WORDINGS: &[(&str, &str)] = &[("laya", "standard"), ("kev", "compact")];
+
+/// `normalizeWording(value)`: `standard` or `compact`, the deprecated names mapped to them.
 pub fn normalize_wording(value: &JValue) -> Option<&'static str> {
     match value.as_str()? {
-        "standard" | "laya" => Some("standard"),
-        "compact" | "kev" => Some("compact"),
-        _ => None,
+        "standard" => Some("standard"),
+        "compact" => Some("compact"),
+        other => LEGACY_WORDINGS
+            .iter()
+            .find(|(old, _)| *old == other)
+            .map(|(_, new)| *new),
     }
 }
 
@@ -330,10 +336,9 @@ impl Router<'_> {
             _ if accepted => "decision-service",
             _ => "legacy",
         };
-        let model = if accepted && meta.get("model").as_str() == Some(self.service_model) {
-            s(self.service_model)
-        } else {
-            JValue::Null
+        let model = match meta.get("model").as_str() {
+            Some(m) if accepted && self.service_models.contains(&m) => s(m),
+            _ => JValue::Null,
         };
         Classification {
             role,

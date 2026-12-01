@@ -113,7 +113,7 @@ fn decision_reply(mode: &str, body: &str) -> (u16, String) {
     let out = JValue::obj([
         ("selected", JValue::from(sel.as_str())),
         ("scores", scores),
-        ("model", JValue::from(native::REPORTED_MODEL)),
+        ("model", JValue::from("syn-service-model")),
     ]);
     (200, js_json::stringify(&out).unwrap())
 }
@@ -148,7 +148,7 @@ function decisionReply(mode, body) {
   let sel, p = 0.9;
   if (mode === 'low') { sel = ids[0]; p = 0.55; } else sel = mode.slice(5);
   const rest = (1 - p) / (ids.length - 1);
-  return [200, JSON.stringify({ selected: sel, scores: Object.fromEntries(ids.map((i) => [i, i === sel ? p : rest])), model: 'convaiinnovations/laya' })];
+  return [200, JSON.stringify({ selected: sel, scores: Object.fromEntries(ids.map((i) => [i, i === sel ? p : rest])), model: 'syn-service-model' })];
 }
 function stub(reply) {
   const seen = [];
@@ -351,7 +351,7 @@ async fn run_native(case: &JValue) -> NativeOut {
         }),
         precheck: true,
         deadline_ms: chat_prepare::system_one::DECISION_DEADLINE_DEFAULT_MS,
-        service_model: native::REPORTED_MODEL,
+        service_models: native::REPORTED_MODELS,
     };
     let admit = case.get("admit").as_str().map(str::to_owned);
     let ask = |with_code: bool| {
