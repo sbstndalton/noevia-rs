@@ -693,10 +693,12 @@ async fn drive_prepared(
     // noevia#3488 slice 3 (NOEVIA_RUST_CHAT_GRAPH=1, off by default: nothing below runs, no file is touched and
     // the prompt is not changed): the user's notes graph. Before the model call its bounded context is added to
     // the prompt, fenced as untrusted data (chat_graph.rs); after the turn the chat is written to it in the
-    // background. Neither can fail the turn.
+    // background. Neither can fail the turn. The chat is keyed like the transcript the turn's save writes
+    // (`p.title.chat_id`, the request's own id; `p.chat_id` is made up for a new project chat and would never
+    // match the saved transcript).
     let graph = chat_graph::enabled()
         .then(|| {
-            let chat = chat_turn::after::safe_chat_id(p.chat_id.as_deref().unwrap_or(""));
+            let chat = chat_turn::after::safe_chat_id(&p.title.chat_id);
             let list = p.title.list_id.clone().or_else(|| p.project_id.clone());
             let ok = p.record
                 && !chat.is_empty()

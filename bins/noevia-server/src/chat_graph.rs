@@ -36,9 +36,9 @@
 //! does not remove its page (the pages are the user's to keep); the old Node brain is still there (its
 //! removal is a separate change after the sandbox proof).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, OnceLock};
 use std::time::Duration;
 
 use chat_graph_writer::{
@@ -75,9 +75,11 @@ pub fn prompt_limits() -> ReadLimits {
     }
 }
 
-/// The switch: exactly `NOEVIA_RUST_CHAT_GRAPH=1`.
+/// The switch: exactly `NOEVIA_RUST_CHAT_GRAPH=1`, read once (like the other `NOEVIA_RUST_*` switches: a
+/// change takes a restart).
 pub fn enabled() -> bool {
-    chat_graph_writer::enabled()
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(chat_graph_writer::enabled)
 }
 
 /// The graph root of an account: [`FOLDER`] under its workspace directory.
@@ -94,9 +96,22 @@ pub fn eligible(space_id: Option<&str>, project_id: Option<&str>) -> bool {
 // Read side: the fenced block.
 // ---------------------------------------------------------------------------------------------
 
-/// The characters no note text may keep: invisible format characters and bidi controls.
+/// The characters no note text may keep: invisible format characters, bidi controls, the soft hyphen, the
+/// Mongolian vowel separator, variation selectors (FE00-FE0F and the supplement E0100-E01EF) and the tag
+/// characters (E0000-E007F, which can spell hidden ASCII).
 fn hidden(c: char) -> bool {
-    matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+    matches!(
+        c,
+        '\u{00AD}'
+            | '\u{180E}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{2069}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FEFF}'
+            | '\u{E0000}'..='\u{E007F}'
+            | '\u{E0100}'..='\u{E01EF}'
+    )
 }
 
 /// Untrusted text made inert: `<` `>` `[` `]` become look-alikes (U+2039/203A, U+27E6/27E7), control and
@@ -346,6 +361,35 @@ pub fn read_block(
     render_context(&ctx, &nonce()?)
 }
 
+/// Most context reads running at once, all accounts together (each holds a blocking thread).
+pub const MAX_READS: usize = 16;
+
+/// Accounts with a context read running (it may have outlived [`READ_DEADLINE`]).
+static READING: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(Mutex::default);
+
+/// An account's read slot, given back when the read ends (dropped on its blocking thread).
+pub struct ReadSlot(PathBuf);
+
+impl ReadSlot {
+    /// The account's slot, or `None` when its last read is still running or [`MAX_READS`] are.
+    pub fn take(user_dir: &Path) -> Option<ReadSlot> {
+        let mut set = READING.lock().ok()?;
+        if set.len() >= MAX_READS || set.contains(user_dir) {
+            return None;
+        }
+        set.insert(user_dir.to_path_buf());
+        Some(ReadSlot(user_dir.to_path_buf()))
+    }
+}
+
+impl Drop for ReadSlot {
+    fn drop(&mut self) {
+        if let Ok(mut set) = READING.lock() {
+            set.remove(&self.0);
+        }
+    }
+}
+
 /// Before the model call: adds the graph's context to the prompt `messages` when the switch is on (`on`; the
 /// caller passes [`enabled`]). Never fails and never waits past [`READ_DEADLINE`]; whatever goes wrong adds
 /// nothing. Returns whether context was added.
@@ -360,12 +404,18 @@ pub async fn add_context(
     let Some(chat) = chat.filter(|c| on && !c.is_empty()) else {
         return false;
     };
+    // One read per account at a time: a read that outlived its deadline keeps its blocking thread until the
+    // disk answers, and the account's next turns go without context meanwhile instead of piling up threads.
+    let Some(slot) = ReadSlot::take(user_dir) else {
+        return false;
+    };
     let (dir, chat, list) = (
         user_dir.to_path_buf(),
         chat.to_owned(),
         list_id.map(str::to_owned),
     );
     let read = tokio::task::spawn_blocking(move || {
+        let _slot = slot;
         read_block(&dir, &chat, list.as_deref(), now_ms, &prompt_limits())
     });
     match tokio::time::timeout(READ_DEADLINE, read).await {
@@ -1106,6 +1156,50 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_read_still_running_for_the_account_adds_nothing_and_piles_up_nothing() {
+        let t = data();
+        seed(&t, ALICE, "Tomatoes", HISTORY);
+        run(&t, ALICE).unwrap();
+        let dir = udir(&t, ALICE);
+        // A read that outlived its deadline still holds the account's slot.
+        let stuck = ReadSlot::take(&dir).unwrap();
+        assert!(ReadSlot::take(&dir).is_none(), "one read per account");
+        let mut messages = system_prompt();
+        assert!(!add_context(true, &dir, Some("c1"), None, NOW, &mut messages).await);
+        assert_eq!(messages, system_prompt());
+        // Another account is not held up by it.
+        seed(&t, BOB, "Peppers", HISTORY);
+        run(&t, BOB).unwrap();
+        let mut other = system_prompt();
+        assert!(add_context(true, &udir(&t, BOB), Some("c1"), None, NOW, &mut other).await);
+        // Once the slow read ends, the account's next turn reads again; the slot is given back after it.
+        drop(stuck);
+        assert!(add_context(true, &dir, Some("c1"), None, NOW, &mut messages).await);
+        assert!(
+            ReadSlot::take(&dir).is_some(),
+            "slot given back after the read"
+        );
+    }
+
+    #[test]
+    fn the_read_slots_are_capped_across_accounts() {
+        let dirs: Vec<PathBuf> = (0..MAX_READS + 1)
+            .map(|i| PathBuf::from(format!("/nonexistent/qa-read-cap/{i}")))
+            .collect();
+        let mut held = Vec::new();
+        for d in &dirs {
+            if let Some(s) = ReadSlot::take(d) {
+                held.push(s);
+            }
+        }
+        // Other tests may hold a slot or two meanwhile; never more than the cap in all.
+        assert!(held.len() <= MAX_READS);
+        assert!(!held.is_empty());
+        drop(held);
+        assert!(ReadSlot::take(&dirs[0]).is_some());
+    }
+
+    #[tokio::test]
     async fn no_graph_or_a_broken_one_adds_nothing() {
         let t = data();
         seed(&t, ALICE, "Tomatoes", HISTORY);
@@ -1180,6 +1274,20 @@ mod tests {
                 .trim_end()
                 .ends_with(&format!("===== NOTES {NONCE} END =====")));
         }
+    }
+
+    #[test]
+    fn invisible_tags_soft_hyphens_and_variation_selectors_are_dropped() {
+        // Tag characters spell hidden ASCII ("SYS" here); the others hide in plain sight.
+        let raw = "a\u{E0053}\u{E0059}\u{E0053}\u{E007F}b\u{00AD}c\u{180E}d\u{FE0F}e\u{FE00}f\u{E0100}g\u{E0001}h";
+        assert_eq!(neutralise(raw), "abcdefgh");
+        assert_eq!(title_line("Ti\u{00AD}tle\u{E0041}"), "Title");
+        let ctx = ctx_of(vec![page(&[raw], &[raw], "T\u{E0020}")]);
+        let block = render_context(&ctx, NONCE).unwrap();
+        for c in block.chars() {
+            assert!(!hidden(c), "{c:?} survived\n{block}");
+        }
+        assert!(block.contains("| abcdefgh"), "{block}");
     }
 
     #[test]
