@@ -1,11 +1,8 @@
 //! The chat change-journal consumer (core chat-change-journal.cjs `createChangeJournalReader`),
 //! now reading the journal in-process instead of through the store's HTTP op.
 //!
-//! For each new journal entry the chat's Diary mirror is scheduled. The chat's brain (a model
-//! call) is scheduled only for a history save: an entry with `op: "write"` and `origin:
-//! "history"` read in order. Imports, interrupted-turn appends, removals, entries without an
-//! `origin` (an older store) and every rescan schedule the mirror only (owner decision: no brain
-//! builds on import or restart).
+//! For each new journal entry the chat's Diary mirror is scheduled. (The per-chat brain that a
+//! history save used to schedule too was removed with the Logseq chat graph, noevia#3488.)
 //!
 //! - The cursor is kept per user, in memory. A source answers entries, the oldest and latest
 //!   sequence numbers kept, whether more follow, and the start id of the writer.
@@ -20,9 +17,8 @@
 //!   and rescanned. The timer reads a user only when the journal file's stamp changed since
 //!   the last good read, so an idle user costs one stat per tick.
 //! - Dedupe: an entry whose chat and revision were already scheduled is skipped.
-//! - Move events carry a durable identity: a notice is acted on once per event id, and a brain
-//!   is queued only for a live, fresh, validly-identified one from this start; replays, recovery
-//!   deliveries and everything seen during a rescan schedule the mirror only.
+//! - A live move event schedules the moved chat's mirror note; during a rescan the chat is
+//!   scheduled with every other chat still in the journal.
 //! - Failures are logged once per run of failures and retried on the next tick. An account the
 //!   source reports gone is forgotten. Nothing throws into a caller.
 use crate::timer::lock;
@@ -62,18 +58,9 @@ pub trait JournalSource: Send + Sync + 'static {
     fn stamp(&self, user: &str) -> Option<String>;
 }
 
-/// What a changed chat sets off, beyond its mirror note.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Change {
-    /// Build the chat's brain too.
-    pub brain: bool,
-    /// The chat whose brain is built, when it is not the one named (a raw metadata id).
-    pub brain_chat: Option<String>,
-}
-
 pub trait ChangeSink: Send + Sync + 'static {
-    /// Schedule the chat's mirror note, and its brain when `change.brain`.
-    fn changed(&self, user: &str, chat: &str, change: &Change);
+    /// Schedule the chat's mirror note.
+    fn changed(&self, user: &str, chat: &str);
     /// A rescan finished: schedule one full mirror scan for the user.
     fn rescanned(&self, user: &str);
 }
@@ -90,12 +77,6 @@ pub fn system_clock() -> Clock {
             .map(|d| d.as_millis() as f64)
             .unwrap_or(0.0)
     })
-}
-
-struct Mark {
-    seq: u64,
-    ids: HashSet<String>,
-    full: bool,
 }
 
 struct Cursor {
@@ -134,7 +115,6 @@ impl Recent {
 
 #[derive(Default)]
 struct State {
-    moves: HashMap<String, Mark>,
     cursors: HashMap<String, Cursor>,
     seen: HashMap<String, f64>,
     running: HashSet<String>,
@@ -161,27 +141,7 @@ pub struct Consumer {
     timer: Mutex<Option<JoinHandle<()>>>,
 }
 
-type Emit = (String, Change);
-
-fn safe_id(raw: &str) -> String {
-    raw.chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
-        .collect()
-}
-
-/// `grants.decimal`: a canonical decimal string that fits an unsigned 64-bit number.
-fn decimal(v: &Value) -> bool {
-    let Some(s) = v.as_str() else {
-        return false;
-    };
-    let canonical = s == "0" || (!s.starts_with('0') && !s.is_empty());
-    canonical && s.len() <= 20 && s.bytes().all(|b| b.is_ascii_digit()) && s.parse::<u64>().is_ok()
-}
-
-fn event_id(v: &Value) -> Option<&str> {
-    v.as_str()
-        .filter(|s| s.len() == 32 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
-}
+type Emit = String;
 
 fn seq_of(e: &Value) -> u64 {
     e.get("seq").and_then(Value::as_u64).unwrap_or(0)
@@ -189,11 +149,6 @@ fn seq_of(e: &Value) -> u64 {
 
 fn str_of<'a>(e: &'a Value, key: &str) -> Option<&'a str> {
     e.get(key).and_then(Value::as_str)
-}
-
-/// A history POST's save: the only entry that schedules the chat's brain.
-pub fn is_history_save(e: &Value) -> bool {
-    str_of(e, "op") == Some("write") && str_of(e, "origin") == Some("history")
 }
 
 fn needs_rescan(cursor: Option<&Cursor>, body: &JournalRead) -> bool {
@@ -221,7 +176,6 @@ impl Inner {
         user: &str,
         chat: Option<&str>,
         revision: Option<&str>,
-        brain: bool,
         out: &mut Vec<Emit>,
     ) {
         let Some(chat) = chat.filter(|c| !c.is_empty()) else {
@@ -234,71 +188,19 @@ impl Inner {
             }
         }
         st.recent.insert(key, revision.map(str::to_string));
-        out.push((
-            chat.to_string(),
-            Change {
-                brain,
-                brain_chat: None,
-            },
-        ));
+        out.push(chat.to_string());
     }
 
-    fn move_notice(
-        st: &mut State,
-        user: &str,
-        entry: &Value,
-        start: &str,
-        live: bool,
-        out: &mut Vec<Emit>,
-    ) {
-        let mark = st.moves.entry(user.to_string()).or_insert_with(|| Mark {
-            seq: 0,
-            ids: HashSet::new(),
-            full: false,
-        });
-        let chat = str_of(entry, "chatId");
-        let raw = str_of(entry, "rawChatId");
-        let id = entry.get("eventId").and_then(event_id);
-        let valid = id.is_some()
-            && entry.get("generation").is_some_and(decimal)
-            && chat.is_some_and(|c| !c.is_empty() && safe_id(c) == c)
-            && raw.is_some_and(|r| Some(safe_id(r).as_str()) == chat);
-        let known = valid && id.is_some_and(|i| mark.ids.contains(i));
-        let eseq = entry.get("seq").and_then(Value::as_u64);
-        let fresh = eseq.is_some_and(|s| s > mark.seq);
-        let brain = valid
-            && !known
-            && fresh
-            && !mark.full
-            && live
-            && str_of(entry, "delivery") == Some("live")
-            && str_of(entry, "start") == Some(start);
-        // Mark BEFORE any callback: partially delivered scheduling never starts a second brain.
-        mark.seq = mark.seq.max(eseq.unwrap_or(0));
-        if let (true, false, Some(i)) = (valid, known, id) {
-            if mark.ids.len() >= RECENT_CAP {
-                mark.full = true; // no evicted replay may become live
-            } else {
-                mark.ids.insert(i.to_string());
-            }
-        }
-        if !live {
-            return;
-        }
-        if let Some(chat) = chat {
-            out.push((
-                chat.to_string(),
-                Change {
-                    brain,
-                    brain_chat: if valid { raw.map(str::to_string) } else { None },
-                },
-            ));
+    /// A live move event schedules the moved chat's mirror note, without the revision dedupe.
+    fn move_notice(entry: &Value, out: &mut Vec<Emit>) {
+        if let Some(chat) = str_of(entry, "chatId") {
+            out.push(chat.to_string());
         }
     }
 
     fn emit(&self, user: &str, out: Vec<Emit>) {
-        for (chat, change) in out {
-            self.sink.changed(user, &chat, &change);
+        for chat in out {
+            self.sink.changed(user, &chat);
         }
     }
 
@@ -309,12 +211,8 @@ impl Inner {
         let mut after = 0u64;
         let mut pages = 0usize;
         let mut chats: Vec<(String, Option<String>)> = Vec::new();
-        let mut moves_seen: Vec<Value> = Vec::new();
         loop {
             for e in &body.entries {
-                if str_of(e, "op") == Some("move") {
-                    moves_seen.push(e.clone());
-                }
                 if let Some(chat) = str_of(e, "chatId") {
                     chats.retain(|(c, _)| c != chat);
                     chats.push((chat.to_string(), str_of(e, "revision").map(str::to_string)));
@@ -330,9 +228,6 @@ impl Inner {
         let mut out = Vec::new();
         {
             let mut st = lock(&self.state);
-            for e in &moves_seen {
-                Self::move_notice(&mut st, user, e, &start, false, &mut out);
-            }
             // A rescan schedules even a revision already scheduled: what was pending may have been lost.
             for (chat, revision) in &chats {
                 st.recent.delete(&(user.to_string(), chat.clone()));
@@ -341,12 +236,8 @@ impl Inner {
                     user,
                     Some(chat.as_str()),
                     revision.as_deref(),
-                    false,
                     &mut out,
                 );
-            }
-            if let Some(mark) = st.moves.get_mut(user) {
-                mark.seq = after;
             }
             st.cursors
                 .insert(user.to_string(), Cursor { seq: after, start });
@@ -392,14 +283,13 @@ impl Inner {
                     }
                     seq = s;
                     if str_of(e, "op") == Some("move") {
-                        Self::move_notice(&mut st, user, e, &start, true, &mut out);
+                        Self::move_notice(e, &mut out);
                     } else {
                         Self::schedule(
                             &mut st,
                             user,
                             str_of(e, "chatId"),
                             str_of(e, "revision"),
-                            is_history_save(e),
                             &mut out,
                         );
                     }
@@ -426,7 +316,6 @@ impl Inner {
     fn forget(&self, user: &str) {
         {
             let mut st = lock(&self.state);
-            st.moves.remove(user);
             st.cursors.remove(user);
             st.stamps.remove(user);
             st.seen.remove(user);

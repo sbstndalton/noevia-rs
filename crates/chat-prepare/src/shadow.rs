@@ -12,8 +12,7 @@
 //! reason, read from core's frame and the request, before anything is built: a project turn
 //! (`turn.projectId`, which is also a free chat's attachments project), a compaction, instruction
 //! skills, a turn routed to the Code role (its route note), a stored frame when the flags are
-//! unknown or the brain context may be on (its block is not ported), a free list that could not
-//! be read.
+//! unknown, a free list that could not be read.
 //!
 //! The clock is core's `startedAt` (the time part states only the day, so the two differ only for a
 //! turn that started within milliseconds of midnight in the zone); the zone is the caller's
@@ -58,11 +57,9 @@ pub struct ShadowTurn<'a> {
     pub last_loaded: Option<&'a str>,
     /// `serverTimeZone()`.
     pub time_zone: &'a str,
-    /// `features.enabled('chatFraming')` and `brainContext.enabled()` (`brainContext` and
-    /// `chatFraming`), `None` when the caller could not read them: a turn whose chat has a stored
-    /// frame is then skipped.
+    /// `features.enabled('chatFraming')`, `None` when the caller could not read it: a turn whose
+    /// chat has a stored frame is then skipped.
     pub chat_framing: Option<bool>,
-    pub brain_context: Option<bool>,
     /// `HISTORY_CAP`.
     pub history_cap: usize,
     /// `!!chatTitles` (the chat title store is wired) and `!!chatWorkspace` (the turn has the
@@ -228,11 +225,10 @@ fn covered(
         return Err("message");
     }
     if compact {
-        // chat.cjs: no stored frame (and so no brain block) and no Code route note on a compaction.
+        // chat.cjs: no stored frame and no Code route note on a compaction.
         return Ok(Vec::new());
     }
-    // chat.cjs reads the stored frame only with chat framing on; a confirmed one gives the frame
-    // block, and the brain block when brainContext is on too (not built here).
+    // chat.cjs reads the stored frame only with chat framing on; a confirmed one gives the frame block.
     let chat_id = body.get("chatId").as_str();
     // Node reads its list from memory; a list the caller could not read may hold a frame.
     if t.free_chats.is_none() && t.chat_framing != Some(false) {
@@ -250,9 +246,9 @@ fn covered(
         }),
     });
     let mut trailing = Vec::new();
-    match (stored, t.chat_framing, t.brain_context) {
-        (None, _, _) => {}
-        (Some(f), Some(true), Some(false)) => {
+    match (stored, t.chat_framing) {
+        (None, _) => {}
+        (Some(f), Some(true)) => {
             if let Some(p) = frame::frame_part(Some(&f)) {
                 trailing.push(p);
             }

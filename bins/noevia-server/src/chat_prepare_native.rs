@@ -13,7 +13,7 @@
 //! - Covers local default-provider turns (`DEFAULT_PROVIDER_ID`, no bearer key), and (port-18) the
 //!   Compact action (`compactOnly: true` on a chat id, no knowledge files), when `spaceId` does not start with `diary`, no external/ChatGPT/machine provider is
 //!   active, `routingModes`/`stepSupervision`/`toolGate` are off, `systemOneRouting` is off (or
-//!   unavailable), no `brainContext` block is owed on a framed chat, no attached images or
+//!   unavailable), no attached images or
 //!   instruction skills exist on the project, no write/once-only tools are offered (write tools
 //!   defer to Core so chat-wide grant checks and rs#566 held-approval turn fences remain on Core),
 //!   and the tool list is not narrowed (`more_tools`).
@@ -1100,7 +1100,7 @@ fn or_val<'v>(a: &'v JValue, b: &'v JValue) -> &'v JValue {
 /// `createReadOnlyFeatures` (`DecisionChoice` via `decision_settings_routes`, `SystemOne` via
 /// decision service or `COWORK_SYSTEM_ONE_URL`, `Static` always available). Returns `None` if the
 /// settings DB cannot be read (callers must fail closed and defer).
-fn read_chat_flags(app: &App) -> Option<(bool, bool, bool, bool, bool, bool, bool)> {
+fn read_chat_flags(app: &App) -> Option<(bool, bool, bool, bool, bool, bool)> {
     use crate::decision_settings_routes::{machine_url_for, parse_service_url, saved, view};
     use server_features::{Availability, AvailabilityKind};
 
@@ -1157,7 +1157,6 @@ fn read_chat_flags(app: &App) -> Option<(bool, bool, bool, bool, bool, bool, boo
     };
 
     let chat_framing = eval(Feature::ChatFraming)?;
-    let brain_context = chat_framing && eval(Feature::BrainContext)?;
     let step_supervision = eval(Feature::StepSupervision)?;
     let tool_gate = eval(Feature::ToolGate)?;
     let routing_modes = eval(Feature::RoutingModes)?;
@@ -1165,7 +1164,6 @@ fn read_chat_flags(app: &App) -> Option<(bool, bool, bool, bool, bool, bool, boo
     let provenance = eval(Feature::ProvenancePolicy)?;
     Some((
         chat_framing,
-        brain_context,
         step_supervision,
         tool_gate,
         routing_modes,
@@ -1277,15 +1275,7 @@ async fn serve(app: &Arc<App>, authn: &Identity, bytes: &[u8], new_chat: &mut bo
     })
     .await;
     let Ok(Some((
-        (
-            chat_framing,
-            brain_context,
-            step_supervision,
-            tool_gate,
-            routing_modes,
-            system_one,
-            provenance,
-        ),
+        (chat_framing, step_supervision, tool_gate, routing_modes, system_one, provenance),
         multimodal_enabled,
         (effort_default, sampling_presets),
     ))) = flags_and_settings
@@ -1565,9 +1555,6 @@ async fn serve(app: &Arc<App>, authn: &Identity, bytes: &[u8], new_chat: &mut bo
             free_chats: &free_chats,
         }),
     });
-    if stored_frame.is_some() && brain_context {
-        return Outcome::Defer("brain-context");
-    }
 
     // 3. Model & role selection (Automatic vs Manual).
     let wants_auto = project_for_prep.is_none_or(|p| p.get("routing").as_str() == Some("auto"))

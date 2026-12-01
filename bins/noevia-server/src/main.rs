@@ -539,7 +539,7 @@ async fn server_main() -> ExitCode {
                 None
             }
         };
-    // `rust-chat-mirror-v1`: the change-journal consumer and the mirror and brain schedules.
+    // `rust-chat-mirror-v1`: the change-journal consumer and the mirror schedule.
     if let Some(mirror) = noevia_server::chat_mirror::ChatMirror::start(
         std::sync::Arc::clone(&app.config.research),
         app.config.data_dir.clone(),

@@ -281,8 +281,8 @@ use std::sync::Arc;
 /// mirror on; the paired core refuses that path (rust-vault-mirror-preferences.cjs
 /// `RUST_VAULT_MIRROR_PREFERENCES_OWNED`).
 /// `rust-chat-mirror-v1`: this build reads every active account's chat change journal in process and
-/// owns the Diary mirror and chat brain schedules (chat_mirror.rs, crate chat-mirror-sched); the paired
-/// core keeps only their two work executors and nudges the schedule over the project store (core
+/// owns the Diary mirror schedule (chat_mirror.rs, crate chat-mirror-sched); the paired
+/// core keeps only its work executor and nudges the schedule over the project store (core
 /// rust-chat-mirror.cjs `RUST_CHAT_MIRROR_OWNED`). Both processes must carry it: a front without it
 /// beside this core leaves the journal unread, a core without it beside this front runs a second schedule.
 /// `rust-storage-integrations`: this build answers `POST /api/integrations/storage/folder`,
@@ -787,7 +787,7 @@ pub struct App {
     /// `connectorRate` of the Diary connector endpoint (core routes/diary.cjs): fixed windows, one
     /// per bucket key, in this process's memory like core's.
     diary_connector_rate: std::sync::Mutex<server_account::rate::RateLimiter>,
-    /// The chat mirror and brain schedule, set once the server runs (`rust-chat-mirror-v1`);
+    /// The chat mirror schedule, set once the server runs (`rust-chat-mirror-v1`);
     /// Node's triggers reach it over the project store.
     pub chat_mirror: std::sync::OnceLock<Arc<chat_mirror::ChatMirror>>,
     /// core index.cjs's `llmRateLimiter`, one map as in Node: the `chat-frame:<user>` buckets (chat

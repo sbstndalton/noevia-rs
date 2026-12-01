@@ -5,8 +5,8 @@
     clippy::indexing_slicing,
     clippy::expect_used
 )]
-use chat_mirror_sched::journal::{Change, ChangeSink, JournalRead, JournalSource, ReadError};
-use chat_mirror_sched::{BoxFut, BrainExecutor, Log, MirrorExecutor, MirrorOutcome};
+use chat_mirror_sched::journal::{ChangeSink, JournalRead, JournalSource, ReadError};
+use chat_mirror_sched::{BoxFut, Log, MirrorExecutor, MirrorOutcome};
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
@@ -134,30 +134,30 @@ pub fn save(seq: u64, chat: &str, rev: &str) -> Value {
 
 #[derive(Default)]
 pub struct Sink {
-    pub changed: Mutex<Vec<(String, String, Change)>>,
+    pub changed: Mutex<Vec<(String, String)>>,
     pub rescans: Mutex<Vec<String>>,
 }
 impl ChangeSink for Sink {
-    fn changed(&self, user: &str, chat: &str, change: &Change) {
+    fn changed(&self, user: &str, chat: &str) {
         self.changed
             .lock()
             .unwrap()
-            .push((user.into(), chat.into(), change.clone()));
+            .push((user.into(), chat.into()));
     }
     fn rescanned(&self, user: &str) {
         self.rescans.lock().unwrap().push(user.into());
     }
 }
 impl Sink {
-    pub fn chats(&self) -> Vec<(String, bool)> {
+    pub fn chats(&self) -> Vec<String> {
         self.changed
             .lock()
             .unwrap()
             .iter()
-            .map(|(_, c, ch)| (c.clone(), ch.brain))
+            .map(|(_, c)| c.clone())
             .collect()
     }
-    pub fn take(&self) -> Vec<(String, bool)> {
+    pub fn take(&self) -> Vec<String> {
         let v = self.chats();
         self.changed.lock().unwrap().clear();
         v
@@ -217,58 +217,6 @@ impl MirrorExecutor for MirrorFake {
                     MirrorOutcome::Done
                 }
             }
-        })
-    }
-}
-
-#[derive(Default)]
-pub struct BrainFake {
-    pub calls: Mutex<Vec<(String, String)>>,
-    pub script: Mutex<VecDeque<String>>,
-    pub running: Arc<Mutex<usize>>,
-    pub peak: Arc<Mutex<usize>>,
-    pub work: Mutex<std::time::Duration>,
-}
-impl BrainFake {
-    pub fn new() -> Arc<BrainFake> {
-        Arc::new(BrainFake::default())
-    }
-    pub fn then(&self, reason: &str) {
-        self.script.lock().unwrap().push_back(reason.to_string());
-    }
-    pub fn peak(&self) -> usize {
-        *self.peak.lock().unwrap()
-    }
-    pub fn calls(&self) -> Vec<(String, String)> {
-        self.calls.lock().unwrap().clone()
-    }
-}
-impl BrainExecutor for BrainFake {
-    fn run(&self, user: &str, chat: &str) -> BoxFut<String> {
-        self.calls.lock().unwrap().push((user.into(), chat.into()));
-        let reason = self
-            .script
-            .lock()
-            .unwrap()
-            .pop_front()
-            .unwrap_or_else(|| "current".into());
-        let work = *self.work.lock().unwrap();
-        let (r, p) = (Arc::clone(&self.running), Arc::clone(&self.peak));
-        Box::pin(async move {
-            {
-                let mut n = r.lock().unwrap();
-                *n += 1;
-                let mut peak = p.lock().unwrap();
-                *peak = (*peak).max(*n);
-            }
-            if work > std::time::Duration::ZERO {
-                tokio::time::sleep(work).await;
-            }
-            *r.lock().unwrap() -= 1;
-            if reason == "panic" {
-                panic!("executor panicked");
-            }
-            reason
         })
     }
 }

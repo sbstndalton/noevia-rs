@@ -1,19 +1,18 @@
-//! The chat change-journal consumer and the Diary mirror / chat brain schedules
-//! (sbstndalton/noevia#2153, #741, #742), moved from noevia-core `chat-change-journal.cjs`,
-//! `chat-vault-mirror.cjs` and `chat-brain.cjs`; capability `rust-chat-mirror-v1`.
+//! The chat change-journal consumer and the Diary mirror schedule
+//! (sbstndalton/noevia#2153, #741), moved from noevia-core `chat-change-journal.cjs` and
+//! `chat-vault-mirror.cjs`; capability `rust-chat-mirror-v1`. (The per-chat brain schedule, #742,
+//! and its `POST /internal/chat-mirror/brain` call were removed with the Logseq chat graph,
+//! noevia#3488.)
 //!
 //! This process now decides *when*: it reads each active account's journal in-process
-//! ([`server_projects::journal`]), debounces and coalesces the mirror passes, times the per-chat
-//! idle builds of the brains, and retries with backoff (crate `chat-mirror-sched`). What a mirror
-//! pass or a brain build *does* is still Node's — the Diary file writes, the note rendering, the
-//! reasoner call and its admission — and is reached over the loopback bridge with the per-start
+//! ([`server_projects::journal`]), debounces and coalesces the mirror passes, and retries with
+//! backoff (crate `chat-mirror-sched`). What a mirror pass *does* is still Node's — the Diary file
+//! writes and the note rendering — and is reached over the loopback bridge with the per-start
 //! secret, exactly as the research module reaches Node:
 //!
 //!   POST /internal/chat-mirror/sync  {user, chats: [id...]}   -> 200 {outcome: done|off|failed}
-//!   POST /internal/chat-mirror/brain {user, chatId}           -> 200 {reason}
 //!
-//! A failed transport does not prove Node stopped writing. Brain completion is reconciled
-//! with the same operation identity while the queue remains held. REMAINING: those two executors.
+//! A failed transport does not prove Node stopped writing. REMAINING: that executor.
 //!
 //! Node's own triggers (a project change, an import, its request starts) reach this schedule on
 //! the project store's loopback listener with the same secret:
@@ -23,12 +22,11 @@
 //! The front's activity record (`UI_DATA_DIR/chat-activity.json`, written by the front when it
 //! answers chat routes itself) is merged on every tick, as before.
 use crate::research_routes::Research;
-use chat_mirror_sched::brain::{self, Brains};
 use chat_mirror_sched::journal::{
-    self, Activity, Change, ChangeSink, Consumer, JournalRead, JournalSource, ReadError,
+    self, Activity, ChangeSink, Consumer, JournalRead, JournalSource, ReadError,
 };
 use chat_mirror_sched::mirror::{self, Mirror};
-use chat_mirror_sched::{BoxFut, BrainExecutor, Log, MirrorExecutor, MirrorOutcome, StderrLog};
+use chat_mirror_sched::{BoxFut, Log, MirrorExecutor, MirrorOutcome, StderrLog};
 use serde_json::{json, Value};
 use server_projects::journal as store_journal;
 use server_projects::store::StoreError;
@@ -38,11 +36,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 pub const SYNC_PATH: &str = "/internal/chat-mirror/sync";
-pub const BRAIN_PATH: &str = "/internal/chat-mirror/brain";
 /// A mirror pass walks every chat of an account and writes to the Diary: it may take a while.
 const SYNC_DEADLINE: Duration = Duration::from_secs(15 * 60);
-/// A brain build is one reasoner call (30 s) plus admission.
-const BRAIN_DEADLINE: Duration = Duration::from_secs(5 * 60);
 /// The front's record of authenticated requests.
 pub const ACTIVITY_FILE: &str = "chat-activity.json";
 
@@ -50,7 +45,6 @@ pub const ACTIVITY_FILE: &str = "chat-activity.json";
 #[derive(Debug, Clone, Copy)]
 pub struct Options {
     pub mirror: mirror::Timings,
-    pub brain: brain::Timings,
     /// How often active users' journals are looked at.
     pub interval: Duration,
     /// How long after a user's last request their journal keeps being read.
@@ -61,7 +55,6 @@ impl Default for Options {
     fn default() -> Self {
         Options {
             mirror: mirror::Timings::default(),
-            brain: brain::Timings::default(),
             interval: journal::INTERVAL,
             active: journal::ACTIVE,
         }
@@ -87,17 +80,9 @@ impl ChatMirror {
         let data_dir = data_dir?;
         let log: Arc<dyn Log> = Arc::new(StderrLog);
         let work = Arc::new(NodeWork { research });
-        let mirror = Mirror::new(work.clone(), Arc::clone(&log), options.mirror);
-        let built_mirror = mirror.clone();
-        let brains = Brains::new(
-            work,
-            Arc::new(move |user: &str, chat: &str| built_mirror.schedule(user, Some(chat), false)),
-            Arc::clone(&log),
-            options.brain,
-        );
+        let mirror = Mirror::new(work, Arc::clone(&log), options.mirror);
         let sink = Arc::new(Sink {
             mirror: mirror.clone(),
-            brains,
         });
         let source = Arc::new(Files {
             data_dir: data_dir.clone(),
@@ -139,16 +124,11 @@ impl ChatMirror {
 
 struct Sink {
     mirror: Mirror,
-    brains: Brains,
 }
 
 impl ChangeSink for Sink {
-    fn changed(&self, user: &str, chat: &str, change: &Change) {
+    fn changed(&self, user: &str, chat: &str) {
         self.mirror.schedule(user, Some(chat), false);
-        if change.brain {
-            self.brains
-                .schedule(user, change.brain_chat.as_deref().unwrap_or(chat));
-        }
     }
     fn rescanned(&self, user: &str) {
         self.mirror.schedule(user, None, false);
@@ -278,7 +258,7 @@ fn parse_activity(file: &Path) -> Result<HashMap<String, f64>, ()> {
     Ok(out)
 }
 
-/// The work executors: Node's, over the loopback bridge.
+/// The work executor: Node's, over the loopback bridge.
 struct NodeWork {
     research: Arc<Research>,
 }
@@ -300,44 +280,6 @@ impl MirrorExecutor for NodeWork {
                 Some("done") => MirrorOutcome::Done,
                 Some("off") => MirrorOutcome::Off,
                 _ => MirrorOutcome::Failed,
-            }
-        })
-    }
-}
-
-impl BrainExecutor for NodeWork {
-    fn run(&self, user: &str, chat: &str) -> BoxFut<String> {
-        let research = Arc::clone(&self.research);
-        use rand_core::{OsRng, RngCore};
-        use std::sync::atomic::{AtomicU64, Ordering};
-        use std::sync::OnceLock;
-        static INCARNATION: OnceLock<String> = OnceLock::new();
-        static SEQUENCE: AtomicU64 = AtomicU64::new(1);
-        let incarnation = INCARNATION.get_or_init(|| {
-            let mut bytes = [0u8; 16];
-            OsRng.fill_bytes(&mut bytes);
-            bytes.iter().map(|b| format!("{b:02x}")).collect()
-        });
-        let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        let body = json!({"user": user, "chatId": chat,
-            "incarnation": incarnation, "sequence": sequence});
-        Box::pin(async move {
-            loop {
-                if let Some((200, bytes)) =
-                    research.node_call(BRAIN_PATH, &body, BRAIN_DEADLINE).await
-                {
-                    if let Some(reason) = serde_json::from_slice::<Value>(&bytes)
-                        .ok()
-                        .and_then(|v| v.get("reason").and_then(Value::as_str).map(str::to_string))
-                        .filter(|r| !r.is_empty() && r.len() <= 64)
-                    {
-                        return reason;
-                    }
-                }
-                // No response, timeout, rejection or malformed response proves neither completion
-                // nor cancellation. Keep the queue held and reconcile the SAME operation. A Node
-                // restart has stopped the prior executor; replay there is safe (stored => current).
-                tokio::time::sleep(Duration::from_secs(1)).await;
             }
         })
     }

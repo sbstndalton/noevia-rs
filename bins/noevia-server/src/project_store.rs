@@ -45,7 +45,7 @@
 //!
 //! A chat's delete, the whole cascade in one hold of the transcript lock (sbstndalton/noevia#1071
 //! slice 6; crates/server-projects `chat_delete`): the tombstone, the list without the chat (written
-//! here, under its file's lock), then the chat's transcript, context meter, brain note and saved
+//! here, under its file's lock), then the chat's transcript, context meter, legacy brain note and saved
 //! partial reply. `kind` is `free` (free-chats.json), `project` (with `projectId`) or `unlisted`
 //! (a deleted project's chat, in no list any more); `origin` as above, absent or null `remove`:
 //!

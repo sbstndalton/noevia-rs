@@ -5,7 +5,7 @@
     clippy::expect_used
 )]
 mod common;
-use chat_mirror_sched::journal::{system_clock, Activity, Change, Consumer, ReadError};
+use chat_mirror_sched::journal::{system_clock, Activity, Consumer, ReadError};
 use common::*;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -44,13 +44,13 @@ async fn primed(fake: &Arc<Fake>, user: &str) -> (Consumer, Arc<Sink>, Arc<Lines
 }
 
 #[tokio::test]
-async fn a_history_save_schedules_the_mirror_and_the_brain() {
+async fn a_history_save_schedules_the_mirror() {
     let fake = Fake::new();
     fake.set(U1, vec![]);
     let (c, sink, _) = primed(&fake, U1).await;
     fake.push(U1, save(1, "c1", "r1"));
     c.poll(U1).await;
-    assert_eq!(sink.take(), vec![("c1".to_string(), true)]);
+    assert_eq!(sink.take(), vec!["c1".to_string()]);
     assert_eq!(c.cursor(U1), Some(1));
 }
 
@@ -63,14 +63,11 @@ async fn the_same_chat_and_revision_is_scheduled_once_a_new_revision_again() {
     fake.push(U1, save(2, "c1", "r1"));
     fake.push(U1, save(3, "c1", "r2"));
     c.poll(U1).await;
-    assert_eq!(
-        sink.take(),
-        vec![("c1".to_string(), true), ("c1".to_string(), true)]
-    );
+    assert_eq!(sink.take(), vec!["c1".to_string(), "c1".to_string()]);
 }
 
 #[tokio::test]
-async fn only_a_history_save_queues_a_brain() {
+async fn every_kind_of_entry_schedules_its_mirror() {
     let fake = Fake::new();
     fake.set(U1, vec![]);
     let (c, sink, _) = primed(&fake, U1).await;
@@ -84,12 +81,11 @@ async fn only_a_history_save_queues_a_brain() {
     fake.push(U1, entry(5, "oth", "r", "write", "other"));
     fake.push(U1, save(6, "hist", "r"));
     c.poll(U1).await;
-    let got = sink.take();
     assert_eq!(
-        got.iter().filter(|(_, b)| *b).collect::<Vec<_>>(),
-        vec![&("hist".to_string(), true)]
+        sink.take(),
+        ["imp", "app", "rem", "old", "oth", "hist"].map(String::from),
+        "every entry schedules its mirror, whatever its op and origin"
     );
-    assert_eq!(got.len(), 6, "every entry still schedules its mirror");
 }
 
 #[tokio::test]
@@ -103,8 +99,8 @@ async fn a_restart_rescans_every_chat_still_in_the_journal_once_each() {
     c.poll(U1).await;
     assert_eq!(
         sink.take(),
-        vec![("b".to_string(), false), ("a".to_string(), false)],
-        "newest revision per chat, mirror only, oldest-last-seen first"
+        vec!["b".to_string(), "a".to_string()],
+        "newest revision per chat, oldest-last-seen first"
     );
     assert_eq!(sink.rescans.lock().unwrap().clone(), vec![U1.to_string()]);
     assert_eq!(c.cursor(U1), Some(3));
@@ -122,18 +118,12 @@ async fn a_reader_behind_a_rotation_or_past_a_reset_journal_rescans() {
     // rotation: entries 2..9 are gone, the journal now starts at 10
     fake.set(U1, vec![save(10, "x", "r"), save(11, "y", "r")]);
     c.poll(U1).await;
-    assert_eq!(
-        sink.take()
-            .iter()
-            .map(|(c, _)| c.clone())
-            .collect::<Vec<_>>(),
-        vec!["x", "y"]
-    );
+    assert_eq!(sink.take(), vec!["x", "y"]);
     assert_eq!(sink.rescans.lock().unwrap().len(), 2);
     // reset: the journal starts over below the cursor
     fake.set(U1, vec![save(1, "z", "r")]);
     c.poll(U1).await;
-    assert_eq!(sink.take(), vec![("z".to_string(), false)]);
+    assert_eq!(sink.take(), vec!["z".to_string()]);
     assert_eq!(c.cursor(U1), Some(1));
 }
 
@@ -160,7 +150,7 @@ async fn a_failed_read_is_logged_once_retried_and_never_panics() {
         .count();
     assert_eq!(failed, 1, "once per run of failures");
     c.poll(U1).await;
-    assert_eq!(sink.take(), vec![("a".to_string(), true)]);
+    assert_eq!(sink.take(), vec!["a".to_string()]);
     assert!(log.all().iter().any(|l| l.contains("reading again")));
 }
 
@@ -198,7 +188,7 @@ async fn asked_again_while_a_read_runs_it_reads_once_more_after() {
     c.poll(U1).await;
     first.await.unwrap();
     c.poll(U1).await;
-    let mut got: Vec<String> = sink.take().into_iter().map(|(c, _)| c).collect();
+    let mut got: Vec<String> = sink.take();
     got.sort();
     assert_eq!(got, vec!["a", "b"]);
 }
@@ -222,7 +212,7 @@ async fn the_timer_reads_a_user_only_when_the_journal_stamp_changed() {
     fake.push(U1, save(1, "a", "r"));
     c.tick().await;
     assert!(fake.read_count(U1) > after_touch);
-    assert_eq!(sink.take().last(), Some(&("a".to_string(), true)));
+    assert_eq!(sink.take().last(), Some(&"a".to_string()));
 }
 
 #[tokio::test]
@@ -283,7 +273,7 @@ async fn only_users_seen_within_the_window_are_read_and_the_front_activity_count
     // a newer front time brings them back
     *doc.lock().unwrap() = Some(HashMap::from([(U2.to_string(), *now.lock().unwrap())]));
     c.tick().await;
-    assert_eq!(sink.take(), vec![("a".to_string(), true)]);
+    assert_eq!(sink.take(), vec!["a".to_string()]);
 }
 
 fn mv(seq: u64, chat: &str, raw: &str, id: &str, delivery: &str) -> Value {
@@ -293,38 +283,27 @@ const E1: &str = "0123456789abcdef0123456789abcdef";
 const E2: &str = "fedcba9876543210fedcba9876543210";
 
 #[tokio::test]
-async fn a_live_move_with_a_valid_identity_builds_the_brain_once_under_the_raw_id() {
+async fn a_live_move_notice_schedules_the_moved_chats_mirror_every_time() {
     let fake = Fake::new();
     fake.set(U1, vec![]);
     let (c, sink, _) = primed(&fake, U1).await;
     fake.push(U1, mv(1, "chat1", "chat1", E1, "live"));
     fake.push(U1, mv(2, "chat1", "chat1", E1, "live"));
     c.poll(U1).await;
-    let got = sink.changed.lock().unwrap().clone();
-    assert_eq!(got.len(), 2, "the mirror hears every notice");
     assert_eq!(
-        got[0].2,
-        Change {
-            brain: true,
-            brain_chat: Some("chat1".into())
-        }
+        sink.take(),
+        vec!["chat1".to_string(), "chat1".to_string()],
+        "the mirror hears every notice, a repeated event id included"
     );
-    assert!(!got[1].2.brain, "a duplicate event id never builds twice");
 }
 
 #[tokio::test]
-async fn recovery_unknown_invalid_and_first_scan_moves_never_build() {
+async fn a_move_notice_schedules_its_chat_whatever_its_identity_or_delivery() {
     let fake = Fake::new();
     fake.set(U1, vec![mv(1, "chat0", "chat0", E2, "live")]);
     let (c, sink, _) = make(&fake);
-    c.poll(U1).await; // first scan: mirror only, whatever the entry says
-    assert!(sink
-        .changed
-        .lock()
-        .unwrap()
-        .iter()
-        .all(|(_, _, ch)| !ch.brain));
-    sink.take();
+    c.poll(U1).await; // first scan: the chat once, with the rescan
+    assert_eq!(sink.take(), vec!["chat0".to_string()]);
     fake.push(U1, mv(2, "chat1", "chat1", E1, "recovery"));
     fake.push(U1, mv(3, "chat2", "chat2", "not-hex", "live"));
     fake.push(U1, mv(4, "chat3", "other", E1, "live"));
@@ -347,30 +326,26 @@ async fn recovery_unknown_invalid_and_first_scan_moves_never_build() {
     bad_gen["generation"] = json!("01");
     fake.push(U1, bad_gen);
     c.poll(U1).await;
-    let got = sink.changed.lock().unwrap().clone();
-    assert_eq!(got.len(), 5);
-    assert!(got.iter().all(|(_, _, ch)| !ch.brain), "{got:?}");
+    assert_eq!(
+        sink.take(),
+        ["chat1", "chat2", "chat3", "chat4", "chat5"].map(String::from)
+    );
 }
 
 #[tokio::test]
-async fn a_rescan_seeing_a_move_marks_it_known_so_a_later_replay_cannot_build() {
+async fn a_rescan_schedules_a_move_chat_once_and_a_later_live_notice_again() {
     let fake = Fake::new();
     fake.set(U1, vec![mv(1, "chat1", "chat1", E1, "live")]);
     let (c, sink, _) = make(&fake);
     c.poll(U1).await;
-    sink.take();
+    assert_eq!(sink.take(), vec!["chat1".to_string()]);
     fake.push(U1, mv(2, "chat1", "chat1", E1, "live"));
     c.poll(U1).await;
-    assert!(sink
-        .changed
-        .lock()
-        .unwrap()
-        .iter()
-        .all(|(_, _, ch)| !ch.brain));
+    assert_eq!(sink.take(), vec!["chat1".to_string()]);
 }
 
 #[tokio::test]
-async fn mirror_and_brain_scheduling_is_idempotent_under_a_second_consumer() {
+async fn mirror_scheduling_is_idempotent_under_a_second_consumer() {
     let fake = Fake::new();
     fake.set(U1, vec![save(1, "a", "r")]);
     let (c, sink, _) = make(&fake);

@@ -2,7 +2,7 @@
 //! chat-activity.cjs). That reader tails the journals of the users active within its `ACTIVE_MS`
 //! (15 minutes), and learned who they are from the requests reaching Node (its `touch` at every
 //! request start). A user who only uses routes this front answers itself never reaches Node, so their
-//! Diary mirror and chat brain would wait for some other request. The front sees every request:
+//! Diary mirror would wait for some other request. The front sees every request:
 //! the session upkeep that runs before each one (upkeep.rs) names the account it authenticated, and
 //! this records it in
 //!
