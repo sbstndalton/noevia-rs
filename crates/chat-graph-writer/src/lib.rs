@@ -41,7 +41,9 @@
 //! # Concurrency
 //!
 //! Every write takes a per-graph advisory lock (`.noevia-graph.lock` in the root, `flock`), so
-//! Noevia's writers (threads or processes) never interleave a read-merge-write. Other programs do
+//! Noevia's writers (threads or processes) never interleave a read-merge-write. The wait is
+//! bounded ([`DEFAULT_LOCK_WAIT`], [`GraphWriter::with_lock_wait`]): a write that cannot get the lock
+//! in time fails with [`GraphError::LockTimeout`] and writes nothing. Other programs do
 //! not take that lock: right before each rename the file on disk is compared with what was read,
 //! and on a difference the file is re-read, re-merged and written again (up to
 //! [`MAX_ATTEMPTS`] times, then [`GraphError::Conflict`]). New files are created exclusively.
@@ -82,8 +84,8 @@
 //!   never cut.
 //! - Errors carry kinds only, never titles, paths or message text.
 //!
-//! The writer is off unless [`SWITCH_ENV`] is `1`; nothing calls it yet (slice 3 wires it into
-//! the chat flow).
+//! The writer is off unless [`SWITCH_ENV`] is `1`; the server's `chat_graph` module (slice 3)
+//! wires it into the chat flow.
 
 mod date;
 mod doc;
@@ -96,6 +98,7 @@ mod text;
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::time::Duration;
 
 pub use date::journal_stem;
 pub use doc::OWNED_PROP;
@@ -159,6 +162,10 @@ pub enum GraphError {
     /// The file kept changing under the writer (another program edited it between read and
     /// write); nothing was written.
     Conflict,
+    /// The per-graph lock was still held after [`GraphWriter::lock_wait`]: nothing was written.
+    LockTimeout,
+    /// A message has an empty id: nothing was written (a position is never used as a key).
+    EmptyMessageId,
     Io(std::io::ErrorKind),
 }
 
@@ -173,6 +180,8 @@ impl std::fmt::Display for GraphError {
             GraphError::NotUtf8 => f.write_str("existing page is not UTF-8"),
             GraphError::NameTaken => f.write_str("no free page name"),
             GraphError::Conflict => f.write_str("page changed during the write"),
+            GraphError::LockTimeout => f.write_str("graph lock not free in time"),
+            GraphError::EmptyMessageId => f.write_str("message without an id"),
             GraphError::Io(k) => write!(f, "graph write failed: {k}"),
         }
     }
@@ -186,8 +195,8 @@ pub struct ChatMessage {
     /// message is edited or other messages are deleted, and must be unique within the chat (a
     /// repeated id gets a `-2`, `-3`, ... suffix in file order). A regenerated answer should get
     /// a new id. Never written to the page: only its hash is (see [`message_key`]). An empty id
-    /// falls back to the message's position, which re-attaches the user's notes to the wrong
-    /// message when earlier messages are deleted.
+    /// is refused ([`GraphError::EmptyMessageId`]): a position as key would re-attach the user's
+    /// notes to the wrong message when earlier messages are deleted.
     pub id: String,
     pub role: String,
     pub text: String,
@@ -274,7 +283,12 @@ impl Kind {
 #[derive(Debug, Clone)]
 pub struct GraphWriter {
     root: fs::Root,
+    lock_wait: Duration,
 }
+
+/// The longest a write waits for the per-graph lock unless [`GraphWriter::with_lock_wait`] says
+/// otherwise.
+pub const DEFAULT_LOCK_WAIT: Duration = Duration::from_secs(5);
 
 fn chat_key(id: &str) -> String {
     format!("c-{}", names::hash_hex(id))
@@ -289,13 +303,8 @@ fn message_keys(messages: &[ChatMessage]) -> Vec<String> {
     let mut seen: HashMap<String, usize> = HashMap::new();
     messages
         .iter()
-        .enumerate()
-        .map(|(i, m)| {
-            let base = if m.id.is_empty() {
-                format!("m-{i}")
-            } else {
-                message_key(&m.id)
-            };
+        .map(|m| {
+            let base = message_key(&m.id);
             let n = seen.entry(base.clone()).or_insert(0);
             *n += 1;
             if *n == 1 {
@@ -324,7 +333,22 @@ impl GraphWriter {
     pub fn open(user_root: &Path) -> Result<GraphWriter, GraphError> {
         let root = fs::Root::open(user_root)?;
         root.clean_stale_temps();
-        Ok(GraphWriter { root })
+        Ok(GraphWriter {
+            root,
+            lock_wait: DEFAULT_LOCK_WAIT,
+        })
+    }
+
+    /// The same graph with another longest wait for the per-graph lock (a write that cannot get
+    /// it in time fails with [`GraphError::LockTimeout`] and writes nothing).
+    pub fn with_lock_wait(mut self, wait: Duration) -> GraphWriter {
+        self.lock_wait = wait;
+        self
+    }
+
+    /// The longest wait for the per-graph lock.
+    pub fn lock_wait(&self) -> Duration {
+        self.lock_wait
     }
 
     /// The canonical root every write stays under.
@@ -477,7 +501,10 @@ impl GraphWriter {
 
     /// Write or update the chat's page, and list it in the journal of the day it was created.
     pub fn write_chat(&self, chat: &Chat) -> Result<ChatOutcome, GraphError> {
-        let _lock = self.root.lock()?;
+        if chat.messages.iter().any(|m| m.id.is_empty()) {
+            return Err(GraphError::EmptyMessageId);
+        }
+        let _lock = self.root.lock(self.lock_wait)?;
         let Located { name, stem, .. } = self.place(
             Kind::Chat,
             &chat.id,
@@ -533,7 +560,7 @@ impl GraphWriter {
 
     /// Write or update the project's page: its properties and one `[[chat]]` block per chat.
     pub fn write_project(&self, project: &Project) -> Result<Written, GraphError> {
-        let _lock = self.root.lock()?;
+        let _lock = self.root.lock(self.lock_wait)?;
         let Located { name, stem, .. } =
             self.place(Kind::Project, &project.id, &project.name, None)?;
         let props = [
@@ -561,7 +588,7 @@ impl GraphWriter {
         chat: &ChatRef,
         page_name: Option<&str>,
     ) -> Result<Written, GraphError> {
-        let _lock = self.root.lock()?;
+        let _lock = self.root.lock(self.lock_wait)?;
         let name = match page_name {
             Some(n) => n.to_string(),
             None => self.chat_page_name(&chat.id, &chat.title)?,

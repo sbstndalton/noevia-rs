@@ -22,7 +22,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::names;
 use crate::GraphError;
@@ -142,9 +142,10 @@ impl Root {
         &self.root
     }
 
-    /// Take the per-graph advisory lock (blocking). Every Noevia writer of this graph, in any
-    /// thread or process, holds it for a whole read-merge-write.
-    pub fn lock(&self) -> Result<GraphLock, GraphError> {
+    /// Take the per-graph advisory lock, waiting at most `wait` ([`GraphError::LockTimeout`]
+    /// after that: the write is not made, never an unbounded wait). Every Noevia writer of this
+    /// graph, in any thread or process, holds it for a whole read-merge-write.
+    pub fn lock(&self, wait: Duration) -> Result<GraphLock, GraphError> {
         let p = self.root.join(LOCK_FILE);
         let f = no_follow(OpenOptions::new().read(true).write(true).create(true))
             .open(&p)
@@ -159,8 +160,22 @@ impl Root {
         if !m.is_file() {
             return Err(GraphError::NotAFile);
         }
-        f.lock().map_err(|e| io_err(&e))?;
-        Ok(GraphLock { _file: f })
+        let deadline = Instant::now() + wait;
+        let mut pause = Duration::from_millis(2);
+        loop {
+            match f.try_lock() {
+                Ok(()) => return Ok(GraphLock { _file: f }),
+                Err(std::fs::TryLockError::WouldBlock) => {
+                    let now = Instant::now();
+                    if now >= deadline {
+                        return Err(GraphError::LockTimeout);
+                    }
+                    std::thread::sleep(pause.min(deadline - now));
+                    pause = (pause * 2).min(Duration::from_millis(50));
+                }
+                Err(std::fs::TryLockError::Error(e)) => return Err(io_err(&e)),
+            }
+        }
     }
 
     /// Remove temp files of crashed writes (older than [`STALE_TEMP_AGE`], or at any age when
