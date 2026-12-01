@@ -58,6 +58,7 @@ autotune-runner = { path = "../../crates/autotune-runner" }
 autoengine-link = { path = "../../crates/autoengine-link" }
 autotune-start = { path = "../../crates/autotune-start" }
 model-card-settings = { path = "../../crates/model-card-settings" }
+chat-graph-writer = { path = "../../crates/chat-graph-writer" }
 chat-mirror-sched = { path = "../../crates/chat-mirror-sched" }
 embedding-worker = { path = "../../crates/embedding-worker" }
 embedding-migration = { path = "../../crates/embedding-migration" }

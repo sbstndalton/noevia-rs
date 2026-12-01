@@ -62,7 +62,7 @@ use http_body::Frame;
 use js_json::{wtf16, JValue};
 use tokio::sync::mpsc;
 
-use crate::App;
+use crate::{chat_graph, App};
 
 /// The header core reads to hand the turn off (rust-chat-native.cjs HANDOFF_HEADER).
 pub const HANDOFF_HEADER: &str = "x-noevia-chat-handoff";
@@ -690,6 +690,32 @@ async fn drive_prepared(
     if let Some(body) = shadow {
         crate::chat_prepare_shadow::spawn(Arc::clone(&app), user_dir.clone(), body, frame);
     }
+    // noevia#3488 slice 3 (NOEVIA_RUST_CHAT_GRAPH=1, off by default: nothing below runs, no file is touched and
+    // the prompt is not changed): the user's notes graph. Before the model call its bounded context is added to
+    // the prompt, fenced as untrusted data (chat_graph.rs); after the turn the chat is written to it in the
+    // background. Neither can fail the turn.
+    let graph = chat_graph::enabled()
+        .then(|| {
+            let chat = chat_turn::after::safe_chat_id(p.chat_id.as_deref().unwrap_or(""));
+            let list = p.title.list_id.clone().or_else(|| p.project_id.clone());
+            let ok = p.record
+                && !chat.is_empty()
+                && chat_graph::eligible(p.space_id.as_deref(), list.as_deref());
+            ok.then_some((chat, list))
+        })
+        .flatten();
+    if let Some((chat, list)) = &graph {
+        chat_graph::add_context(
+            true,
+            &user_dir,
+            Some(chat),
+            list.as_deref(),
+            crate::identity::now_ms(),
+            &mut p.messages,
+        )
+        .await;
+    }
+    let graph_after = graph.map(|(chat, list)| (data_dir.clone(), user.clone(), chat, list));
     // #2936: where this turn's user message sits in the transcript when the turn starts; a card answered
     // after the client left runs only while the transcript still ends there (same length, same entry).
     let answers = match p
@@ -787,6 +813,17 @@ async fn drive_prepared(
         }
     })
     .await;
+    // noevia#3488 slice 3: the chat's page and journal, written in the background (returns at once).
+    if let Some((data_dir, user, chat, list)) = graph_after {
+        chat_graph::after_turn(
+            true,
+            data_dir,
+            user,
+            chat,
+            list,
+            chat_graph::Timing::default(),
+        );
+    }
 }
 
 /// The partial saver (4 s) while the native part runs (chat_wire.rs writes the keep-alive).

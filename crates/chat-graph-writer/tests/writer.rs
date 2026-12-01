@@ -644,25 +644,20 @@ fn deleting_or_regenerating_a_message_keeps_notes_on_the_right_message() {
 }
 
 #[test]
-fn duplicate_or_missing_message_ids_still_give_unique_blocks() {
+fn duplicate_message_ids_still_give_unique_blocks() {
     let tmp = tempfile::tempdir().unwrap();
     let w = GraphWriter::open(tmp.path()).unwrap();
     let c = chat(
         "c1",
         "Dups",
-        vec![
-            with_id("x", "user", "one"),
-            with_id("x", "user", "two"),
-            with_id("", "user", "three"),
-        ],
+        vec![with_id("x", "user", "one"), with_id("x", "user", "two")],
     );
     w.write_chat(&c).unwrap();
     let page = read(tmp.path(), "pages/Dups.md");
     let kx = message_key("x");
     assert!(page.contains(&format!("  noevia-owned:: {kx}\n")));
     assert!(page.contains(&format!("  noevia-owned:: {kx}-2\n")));
-    assert!(page.contains("  noevia-owned:: m-2\n"));
-    assert_eq!(page.matches("noevia-owned::").count(), 3);
+    assert_eq!(page.matches("noevia-owned::").count(), 2);
 }
 
 #[test]
@@ -908,4 +903,80 @@ fn the_rename_scan_finds_a_page_within_the_cap_by_a_small_head() {
     assert_eq!(out.page, Written::Updated);
     assert!(tmp.path().join("pages/New name.md").exists());
     assert!(!p.exists());
+}
+
+#[test]
+fn an_empty_message_id_is_refused_and_nothing_is_written() {
+    let tmp = tempfile::tempdir().unwrap();
+    let w = GraphWriter::open(tmp.path()).unwrap();
+    let c = chat(
+        "c1",
+        "Ids",
+        vec![
+            with_id("1", "user", "kept"),
+            with_id("", "assistant", "no id"),
+        ],
+    );
+    assert_eq!(w.write_chat(&c).unwrap_err(), GraphError::EmptyMessageId);
+    assert!(!tmp.path().join("pages/Ids.md").exists());
+    assert!(!tmp.path().join("journals").exists());
+    // Never a positional key: an all-valid transcript is written normally.
+    let ok = chat("c1", "Ids", vec![with_id("1", "user", "kept")]);
+    assert_eq!(w.write_chat(&ok).unwrap().page, Written::Created);
+}
+
+#[test]
+fn a_held_lock_ends_the_write_after_the_wait_and_never_blocks() {
+    let tmp = tempfile::tempdir().unwrap();
+    let w = GraphWriter::open(tmp.path())
+        .unwrap()
+        .with_lock_wait(std::time::Duration::from_millis(120));
+    assert_eq!(w.lock_wait(), std::time::Duration::from_millis(120));
+    let c = chat("c1", "Locked", vec![msg("user", "x")]);
+    let holder = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(tmp.path().join(".noevia-graph.lock"))
+        .unwrap();
+    holder.lock().unwrap();
+    for _ in 0..2 {
+        let t = std::time::Instant::now();
+        let e = w.write_chat(&c).unwrap_err();
+        assert_eq!(e, GraphError::LockTimeout);
+        assert!(t.elapsed() >= std::time::Duration::from_millis(100));
+        assert!(t.elapsed() < std::time::Duration::from_secs(3));
+    }
+    assert!(!tmp.path().join("pages/Locked.md").exists());
+    let p = Project {
+        id: "p1".into(),
+        name: "P".into(),
+        created_ms: T0,
+        updated_ms: T0,
+        chats: vec![],
+    };
+    assert_eq!(w.write_project(&p).unwrap_err(), GraphError::LockTimeout);
+    assert_eq!(
+        w.add_to_journal(
+            T0,
+            &ChatRef {
+                id: "c1".into(),
+                title: "Locked".into()
+            },
+            None
+        )
+        .unwrap_err(),
+        GraphError::LockTimeout
+    );
+    drop(holder);
+    assert_eq!(w.write_chat(&c).unwrap().page, Written::Created);
+}
+
+#[test]
+fn the_default_lock_wait_is_bounded() {
+    let tmp = tempfile::tempdir().unwrap();
+    let w = GraphWriter::open(tmp.path()).unwrap();
+    assert_eq!(w.lock_wait(), DEFAULT_LOCK_WAIT);
+    assert!(DEFAULT_LOCK_WAIT <= std::time::Duration::from_secs(10));
 }

@@ -2575,6 +2575,7 @@ dependencies = [
  "browser-cdp",
  "browser-task",
  "bytes",
+ "chat-graph-writer",
  "chat-mirror-sched",
  "chat-prepare",
  "chat-template-caps",
