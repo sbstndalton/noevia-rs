@@ -177,7 +177,9 @@ fn symlinked_shard_is_refused() {
     write(&d, "m-00001-of-00002.gguf", &valid());
     let real = write(&d, "other.gguf", &valid());
     std::os::unix::fs::symlink(&real, d.join("m-00002-of-00002.gguf")).unwrap();
-    let e = err(read_gguf(&d.join("m-00001-of-00002.gguf").to_string_lossy()));
+    let e = err(read_gguf(
+        &d.join("m-00001-of-00002.gguf").to_string_lossy(),
+    ));
     assert!(e.contains("symlink"), "{e}");
 }
 
