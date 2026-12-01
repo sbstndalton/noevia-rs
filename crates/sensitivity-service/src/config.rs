@@ -106,7 +106,8 @@ impl Config {
             "LAYA_QUEUE_TIMEOUT_MS",
         ]
         .into_iter()
-        .filter_map(|key| std::env::var(key).ok().map(|value| (key.to_owned(), value)))
+        // The 2026-12-01 rename: NOEVIA_SYSTEM_ONE_* first, the old LAYA_* name otherwise.
+        .filter_map(|key| env_compat::var(key).map(|value| (key.to_owned(), value)))
         .collect();
         Self::from_env(&env)
     }

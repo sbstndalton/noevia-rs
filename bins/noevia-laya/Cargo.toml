@@ -11,6 +11,7 @@ native-laya = []
 [lints]
 workspace = true
 [dependencies]
+env-compat = { path = "../../crates/env-compat" }
 sensitivity-service = { path = "../../crates/sensitivity-service" }
 urlopen-probe = { path = "../../crates/urlopen-probe" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal"] }

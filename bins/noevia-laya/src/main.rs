@@ -12,10 +12,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[tokio::main]
 async fn serve() -> Result<(), Box<dyn std::error::Error>> {
-    match std::env::var("NOEVIA_LAYA_IMPL") {
-        Ok(value) if value == "rust" => {}
-        Err(std::env::VarError::NotPresent) => {}
-        Err(std::env::VarError::NotUnicode(_)) => {
+    // The 2026-12-01 rename: each setting is read under its NOEVIA_SYSTEM_ONE_* name first.
+    if let Some(line) = env_compat::startup_line(
+        "system-one",
+        &env_compat::still_old(|k| env_compat::has_value(std::env::var_os(k).as_deref())),
+    ) {
+        eprintln!("{line}");
+    }
+    match env_compat::var_os("NOEVIA_LAYA_IMPL").map(|v| v.into_string()) {
+        Some(Ok(value)) if value == "rust" => {}
+        None => {}
+        Some(Err(_)) => {
             return Err("NOEVIA_LAYA_IMPL must be UTF-8 rust".into());
         }
         _ => return Err("NOEVIA_LAYA_IMPL must be rust when set".into()),
