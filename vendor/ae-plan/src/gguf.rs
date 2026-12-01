@@ -21,6 +21,19 @@ const U64: u32 = 10;
 const I64: u32 = 11;
 const F64: u32 = 12;
 
+// Noevia hardening (#3110, local patch to the vendored bundle; see VENDOR.md). Real models sit far below every limit
+// (a 262k-token vocabulary header is a few MB); a hostile header must not be able to make the planner allocate,
+// loop or recurse without bound.
+const MAX_HEADER_BYTES: u64 = 256 << 20;
+const MAX_KV: u64 = 1 << 16;
+const MAX_TENSORS: u64 = 1 << 20;
+const MAX_ARRAY_LEN: u64 = 1 << 26;
+const MAX_ARRAY_DEPTH: u32 = 4;
+const MAX_STRING_LEN: u64 = 1 << 22;
+const MAX_DIMS: u32 = 8;
+const MAX_ALIGNMENT: i64 = 1 << 20;
+const MAX_SHARDS: usize = 4096;
+
 /// ggml type -> (name, block elements, bytes per block)
 pub fn ggml_type(t: u32) -> Option<(&'static str, u64, u64)> {
     Some(match t {
@@ -84,10 +97,17 @@ impl Gguf {
 
 struct Rd<'a> {
     f: &'a mut BufReader<File>,
+    /// header bytes consumed so far (counted before anything is allocated or skipped)
+    used: u64,
 }
 
 impl<'a> Rd<'a> {
+    fn take(&mut self, n: u64) -> Result<(), String> {
+        self.used = self.used.checked_add(n).filter(|u| *u <= MAX_HEADER_BYTES).ok_or("GGUF header exceeds the size limit")?;
+        Ok(())
+    }
     fn read(&mut self, n: usize) -> Result<Vec<u8>, String> {
+        self.take(n as u64)?;
         let mut b = vec![0u8; n];
         self.f.read_exact(&mut b).map_err(|_| "truncated GGUF".to_string())?;
         Ok(b)
@@ -100,8 +120,8 @@ impl<'a> Rd<'a> {
     }
     fn string(&mut self) -> Result<String, String> {
         let n = self.u64()?;
-        if n > 1 << 24 {
-            return Err("implausible GGUF string length".into());
+        if n > MAX_STRING_LEN {
+            return Err("GGUF string length exceeds the limit".into());
         }
         Ok(String::from_utf8_lossy(&self.read(n as usize)?).into_owned())
     }
@@ -132,22 +152,30 @@ impl<'a> Rd<'a> {
             _ => unreachable!(),
         })
     }
-    fn value(&mut self, t: u32, keep: bool) -> Result<Value, String> {
+    fn value(&mut self, t: u32, keep: bool, depth: u32) -> Result<Value, String> {
         if t == STR {
             return Ok(Value::String(self.string()?));
         }
         if t == ARR {
+            if depth >= MAX_ARRAY_DEPTH {
+                return Err("GGUF arrays nested too deeply".into());
+            }
             let et = self.u32()?;
             let n = self.u64()?;
+            if n > MAX_ARRAY_LEN {
+                return Err("GGUF array too long (over the limit)".into());
+            }
             if let Some(sz) = Self::scalar_size(et) {
                 if !keep {
-                    self.f.seek(SeekFrom::Current(n as i64 * sz as i64)).map_err(|e| e.to_string())?;
+                    let bytes = n * sz as u64; // n <= MAX_ARRAY_LEN: cannot overflow
+                    self.take(bytes)?;
+                    self.f.seek(SeekFrom::Current(bytes as i64)).map_err(|e| e.to_string())?;
                     return Ok(Value::from(n));
                 }
             }
             let mut items = Vec::new();
             for _ in 0..n {
-                items.push(self.value(et, keep)?);
+                items.push(self.value(et, keep, depth + 1)?);
             }
             return Ok(if keep { Value::Array(items) } else { Value::from(n) });
         }
@@ -165,11 +193,36 @@ fn keep_array(key: &str) -> bool {
     .is_match(key)
 }
 
-fn read_one(path: &str, shard: usize, want_kv: bool) -> Result<(u32, HashMap<String, Value>, Vec<Tensor>), String> {
+/// Open a GGUF shard only if it is a regular file and not a symlink (the link itself is refused, and the opened file
+/// must be the one that was inspected, so a swap between the check and the open is caught too).
+fn open_regular(path: &str) -> Result<File, String> {
+    let lm = std::fs::symlink_metadata(path).map_err(|e| format!("{}: {}", path, e))?;
+    if lm.file_type().is_symlink() {
+        return Err(format!("{}: refusing a symlinked GGUF file", path));
+    }
+    if !lm.is_file() {
+        return Err(format!("{}: not a regular file", path));
+    }
     let file = File::open(path).map_err(|e| format!("{}: {}", path, e))?;
-    let fsize = file.metadata().map_err(|e| e.to_string())?.len() as i64;
+    let fm = file.metadata().map_err(|e| e.to_string())?;
+    if !fm.is_file() {
+        return Err(format!("{}: not a regular file", path));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if fm.dev() != lm.dev() || fm.ino() != lm.ino() {
+            return Err(format!("{}: changed while opening (refusing a symlinked GGUF file)", path));
+        }
+    }
+    Ok(file)
+}
+
+fn read_one(path: &str, shard: usize, want_kv: bool) -> Result<(u32, HashMap<String, Value>, Vec<Tensor>), String> {
+    let file = open_regular(path)?;
+    let fsize = i64::try_from(file.metadata().map_err(|e| e.to_string())?.len()).map_err(|_| "GGUF file too large".to_string())?;
     let mut br = BufReader::with_capacity(1 << 20, file);
-    let mut r = Rd { f: &mut br };
+    let mut r = Rd { f: &mut br, used: 0 };
     if r.read(4)? != MAGIC {
         return Err(format!("{}: not a GGUF file", path));
     }
@@ -179,11 +232,17 @@ fn read_one(path: &str, shard: usize, want_kv: bool) -> Result<(u32, HashMap<Str
     }
     let n_tensors = r.u64()?;
     let n_kv = r.u64()?;
+    if n_kv > MAX_KV {
+        return Err(format!("{}: too many GGUF metadata entries", path));
+    }
+    if n_tensors > MAX_TENSORS {
+        return Err(format!("{}: too many GGUF tensors", path));
+    }
     let mut kv = HashMap::new();
     for _ in 0..n_kv {
         let key = r.string()?;
         let t = r.u32()?;
-        let v = r.value(t, keep_array(&key))?;
+        let v = r.value(t, keep_array(&key), 0)?;
         if want_kv || key == "general.alignment" || key == "split.count" {
             kv.insert(key, v);
         }
@@ -192,15 +251,22 @@ fn read_one(path: &str, shard: usize, want_kv: bool) -> Result<(u32, HashMap<Str
     for _ in 0..n_tensors {
         let name = r.string()?;
         let nd = r.u32()?;
+        if nd > MAX_DIMS {
+            return Err(format!("{}: GGUF tensor has too many dimensions", path));
+        }
         let mut shape = Vec::new();
         for _ in 0..nd {
             shape.push(r.u64()?);
         }
+        shape.iter().try_fold(1u64, |a, d| a.checked_mul(*d)).ok_or_else(|| format!("{}: GGUF tensor size overflow", path))?;
         let gt = r.u32()?;
-        let off = r.u64()? as i64;
+        let off = i64::try_from(r.u64()?).map_err(|_| format!("{}: GGUF tensor offset out of range", path))?;
         tensors.push(Tensor { name, shape, ggml_type: gt, offset: off, nbytes: 0, shard, data_start: 0 });
     }
     let align = kv.get("general.alignment").and_then(crate::pyutil::as_int).unwrap_or(32);
+    if !(1..=MAX_ALIGNMENT).contains(&align) {
+        return Err(format!("{}: implausible GGUF alignment {}", path, align));
+    }
     let pos = br.stream_position().map_err(|e| e.to_string())? as i64;
     let data_start = (pos + align - 1) / align * align;
     for t in tensors.iter_mut() {
@@ -215,7 +281,10 @@ fn read_one(path: &str, shard: usize, want_kv: bool) -> Result<(u32, HashMap<Str
         t.nbytes = (end - t.offset).max(0);
         if let Some((_, blk, bytes)) = ggml_type(t.ggml_type) {
             if blk != 0 {
-                let calc = (t.n_elements() / blk * bytes) as i64;
+                let calc = (t.n_elements() / blk)
+                    .checked_mul(bytes)
+                    .and_then(|c| i64::try_from(c).ok())
+                    .ok_or_else(|| format!("{}: GGUF tensor size overflow", path))?;
                 if t.nbytes == 0 || t.nbytes > calc + 4096 {
                     t.nbytes = calc;
                 }
@@ -243,10 +312,16 @@ pub fn shard_paths(path: &str) -> Vec<String> {
 
 pub fn read_gguf(path: &str) -> Result<Gguf, String> {
     let paths = shard_paths(path);
+    if paths.len() > MAX_SHARDS {
+        return Err(format!("{}: too many GGUF shards", path));
+    }
     let (version, kv, mut tensors) = read_one(&paths[0], 0, true)?;
     for (i, p) in paths.iter().enumerate().skip(1) {
         let (_, _, more) = read_one(p, i, false)?;
         tensors.extend(more);
+        if tensors.len() as u64 > MAX_TENSORS {
+            return Err(format!("{}: too many GGUF tensors", path));
+        }
     }
     Ok(Gguf { paths, version, kv, tensors })
 }
