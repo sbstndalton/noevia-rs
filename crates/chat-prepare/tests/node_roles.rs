@@ -274,7 +274,11 @@ fn the_auto_router_matches_node() {
 #[test]
 fn the_system_one_router_matches_node() {
     let f = fixture();
-    let service_model = f.get("serviceModel").as_str().unwrap();
+    // `serviceModels` (recorded since the 2026-12-01 rename) or the older single `serviceModel`.
+    let service_models: Vec<&str> = match f.get("serviceModels") {
+        JValue::Arr(ids) => ids.iter().map(|v| v.as_str().unwrap()).collect(),
+        _ => vec![f.get("serviceModel").as_str().unwrap()],
+    };
     let mut d = Diffs::default();
     for c in items(&f, "systemOne") {
         let backend = c.get("backend");
@@ -287,7 +291,7 @@ fn the_system_one_router_matches_node() {
             }),
             precheck: c.get("precheck").as_bool() != Some(false),
             deadline_ms: decision_deadline_from_env(c.get("deadlineEnv").as_str()).unwrap(),
-            service_model,
+            service_models: &service_models,
         };
         let message = c.get("message").as_str().unwrap();
         let fallback_role = Role::of(c.get("fallbackRole").as_str().unwrap()).unwrap();

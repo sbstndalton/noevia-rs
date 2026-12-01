@@ -61,13 +61,37 @@ const READY: &str = "Decision service is ready. No inference was run.";
 pub struct Deployment {
     /// `COWORK_DECISION_URL` exactly as set ('' when unset), as Node's `env.COWORK_DECISION_URL||''`.
     pub url: String,
+    /// `COWORK_DECISION_MODEL` ('' when unset): the deployment's own profile id, which a Settings
+    /// save without a model falls back to.
+    pub model: String,
+    /// The model a TypeSafe server is asked to run (`served_model_for`, from the deployment's own
+    /// environment): kept across a Settings save that rewrites an old id (review of #3525, B1).
+    pub served_model: Option<String>,
 }
 
 impl Deployment {
     pub fn from_lookup(get: &impl Fn(&str) -> Option<String>) -> Self {
         Deployment {
             url: get("COWORK_DECISION_URL").unwrap_or_default(),
+            model: get("COWORK_DECISION_MODEL").unwrap_or_default(),
+            served_model: crate::decision_state::served_model_for(get, None),
         }
+    }
+
+    /// A warning when `chosen` (a saved model, else the deployment's) selects the TypeSafe profile
+    /// but no served model resolves: every TypeSafe decision would then be refused (core
+    /// `startupWarnings`). `None` when the configuration can work. Never prints a value.
+    pub fn served_model_warning(&self, chosen: &str) -> Option<&'static str> {
+        let chosen = if chosen.trim().is_empty() {
+            self.model.as_str()
+        } else {
+            chosen
+        };
+        let typesafe = crate::decision_state::profile_for(chosen).protocol
+            == crate::decision_state::Protocol::TypeSafe;
+        (!self.url.trim().is_empty() && typesafe && self.served_model.is_none()).then_some(
+            "[system-one] the typesafe decision profile is chosen, but NOEVIA_DECISION_SERVED_MODEL is not set; every decision will fail. Set it to the model the TypeSafe server runs.",
+        )
     }
 }
 
@@ -447,8 +471,10 @@ impl Next {
     }
 }
 
-fn known(model: &str) -> bool {
-    PROFILES.contains(&model)
+/// A known profile id, by its id or an id saved before the 2026-12-01 rename; saves write the
+/// profile id (phase 1: read old, write new).
+fn known(model: &str) -> Option<&'static str> {
+    crate::decision_state::normalize_profile_id(model).filter(|p| PROFILES.contains(p))
 }
 
 fn validate(value: &JValue, saved: &JValue) -> Result<(Next, Option<String>), Refusal> {
@@ -466,20 +492,18 @@ fn validate(value: &JValue, saved: &JValue) -> Result<(Next, Option<String>), Re
         .as_str()
         .map(|m| js_trim(m).to_lowercase())
         .unwrap_or_default();
-    let kept = if known(&kept_raw) {
-        kept_raw
-    } else {
-        String::new()
-    };
+    let kept = known(&kept_raw).map(str::to_owned).unwrap_or_default();
     let model = match value.get("model") {
         JValue::Undefined => kept,
         JValue::Null => String::new(),
         JValue::Str(s) => js_trim(s).to_lowercase(),
         _ => return Err(Refusal::Model),
     };
-    if !model.is_empty() && !known(&model) {
-        return Err(Refusal::Model);
-    }
+    let model = if model.is_empty() {
+        model
+    } else {
+        known(&model).ok_or(Refusal::Model)?.to_owned()
+    };
     Ok((
         Next {
             url: parsed.base_url,
@@ -658,6 +682,9 @@ pub async fn serve(
                         ("model", JValue::Str(model)),
                     ]);
                     audit(tx, &actor, "decision.configure", &detail, now)?;
+                    if let Some(w) = deployment.served_model_warning(&next.model) {
+                        eprintln!("{w}");
+                    }
                     let machine = machine_url(&r)?;
                     Ok(Ok(view(&stored, machine.as_deref(), &deployment)))
                 }),
@@ -855,7 +882,7 @@ mod tests {
         let (n, _) = validate(&p(r#"{"url":"http://kev:1","timeoutMs":100.0}"#), &kev).unwrap();
         assert_eq!(
             js_json::stringify(&n.stored()).unwrap(),
-            r#"{"url":"http://kev:1","timeoutMs":100,"model":"kev-0.8b"}"#
+            r#"{"url":"http://kev:1","timeoutMs":100,"model":"typesafe"}"#
         );
         let (n, _) = validate(
             &p(r#"{"url":"http://kev:1","timeoutMs":2000,"model":null}"#),
@@ -868,7 +895,13 @@ mod tests {
             &none,
         )
         .unwrap();
-        assert_eq!(n.model, "laya");
+        assert_eq!(n.model, "system-one");
+        let (n, _) = validate(
+            &p(r#"{"url":"http://kev:1","timeoutMs":2000,"model":" TypeSafe "}"#),
+            &none,
+        )
+        .unwrap();
+        assert_eq!(n.model, "typesafe");
         let stale = p(r#"{"model":"retired"}"#);
         let (n, _) = validate(&p(r#"{"url":"http://kev:1","timeoutMs":2000}"#), &stale).unwrap();
         assert_eq!(n.model, "");
@@ -905,6 +938,7 @@ mod tests {
     fn view_is_core_get() {
         let dep = Deployment {
             url: "http://laya:8040".into(),
+            ..Default::default()
         };
         let v = |saved: &str, machine: Option<&str>| {
             js_json::stringify(&view(&p(saved), machine, &dep)).unwrap()

@@ -1730,7 +1730,7 @@ fn port6d_oracle_checks(name: &str, r: &js_json::JValue) {
                 }),
                 precheck: true,
                 deadline_ms: chat_prepare::system_one::DECISION_DEADLINE_DEFAULT_MS,
-                service_model: "",
+                service_models: &[],
             };
             let chat_prepare::system_one::Start::Simple(c) = router.start("tell me a joke") else {
                 panic!("{name}: expected the precheck");

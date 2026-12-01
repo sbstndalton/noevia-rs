@@ -63,7 +63,9 @@ const decisionIndex = serverRequire('decision/index.cjs');
 decisionIndex.createDecisions = () => ({ decide: async (request) => { decideCase.request = JSON.parse(JSON.stringify(request)); return decideCase.result; } });
 const { createAutoRouter } = serverRequire('auto-router.cjs');
 const { createSystemOneRouter, clearlySimple } = serverRequire('system-one-router.cjs');
-const { DECISION_SERVICE_REPORTED_MODEL } = serverRequire('decision-models.cjs');
+// Since the 2026-12-01 rename a reply is reported only as a profile id (decision-models.cjs PROFILE_IDS).
+const { PROFILE_IDS } = serverRequire('decision-models.cjs');
+const REPORTED = PROFILE_IDS[0];
 const check = serverRequire('auto-roles-check.cjs');
 const { isChatGenerationModel } = serverRequire('chat-model-kind.cjs');
 const modelSystem = serverRequire('model-system.cjs');
@@ -185,7 +187,7 @@ const addClassify = (roles, message, admit, replies) => {
 // ── system-one-router.cjs ───────────────────────────────────────────────────────────────────
 const BACKENDS = [null, { id: 'llama-logit', wording: 'compact' }, { id: 'qa-endpoint', wording: 'laya' }, { id: 'llama-logit' }, { wording: 'kev' },
   { id: 'llama-logit', wording: 'STANDARD' }];
-const RESULTS = [{ source: 'configured', selected: 'smart', scores: { fast: 0.1, smart: 0.9, qa: 1 }, metadata: { latencyMs: 12.5, model: DECISION_SERVICE_REPORTED_MODEL } },
+const RESULTS = [{ source: 'configured', selected: 'smart', scores: { fast: 0.1, smart: 0.9, qa: 1 }, metadata: { latencyMs: 12.5, model: REPORTED } },
   { source: 'configured', selected: 'fast', scores: { smart: 0.2, fast: 0.8 }, metadata: { latencyMs: -0, model: 'qa-model-other' } },
   { source: 'configured', selected: 'code', scores: { code: 0.7, fast: '0.1', smart: null }, metadata: { latencyMs: '5' } },
   { source: 'fallback', selected: null, scores: {}, metadata: { fellBack: 'deadline', cause: 'deadline' } },
@@ -381,7 +383,7 @@ const turn = (extra) => ({ project: null, autoRoles: { fast: 'qa-fast', smart: '
   const lines = (list) => list.map((x) => JSON.stringify(x)).join(',\n');
   const text = `{"version":1,"generator":"crates/chat-prepare/tests/record_roles.cjs",\n"node":${JSON.stringify(process.version)},\n`
     + `"sources":${JSON.stringify(sources)},\n"blocks":${JSON.stringify(blocks)},\n"defaultProviderId":${JSON.stringify(DEFAULT_PROVIDER_ID)},\n`
-    + `"serviceModel":${JSON.stringify(DECISION_SERVICE_REPORTED_MODEL)},\n`
+    + `"serviceModels":${JSON.stringify(PROFILE_IDS)},\n`
     + `"heuristics":[\n${lines(heuristics)}\n],\n"verdicts":[\n${lines(verdicts)}\n],\n"bodies":[\n${lines(bodies)}\n],\n`
     + `"classify":[\n${lines(classify)}\n],\n"systemOne":[\n${lines(systemOne)}\n],\n"deadlines":[\n${lines(deadlines)}\n],\n"missing":[\n${lines(missing)}\n],\n`
     + `"creative":[\n${lines(creative)}\n],\n"chatModels":[\n${lines(chatModels)}\n],\n"turns":[\n${lines(turns)}\n],\n"differences":[]}\n`;

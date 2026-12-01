@@ -253,7 +253,8 @@ async fn decision_settings_gate_save_reset_machine_and_restart() {
     assert_eq!(stored(&db), None);
     assert!(audits(&db).is_empty());
 
-    // Save: Node's stored bytes, view and audit row.
+    // Save: Node's stored bytes, view and audit row. An id saved before the 2026-12-01 rename is
+    // accepted and written as its profile id.
     let (s, b) = call(
         addr,
         "PUT",
@@ -267,12 +268,12 @@ async fn decision_settings_gate_save_reset_machine_and_restart() {
         (s, b.as_str()),
         (
             200,
-            r#"{"url":"http://192.168.1.20:8040","timeoutMs":900,"model":"kev-0.8b","source":"admin"}"#
+            r#"{"url":"http://192.168.1.20:8040","timeoutMs":900,"model":"typesafe","source":"admin"}"#
         )
     );
     assert_eq!(
         stored(&db).unwrap(),
-        r#"{"url":"http://192.168.1.20:8040","timeoutMs":900,"model":"kev-0.8b"}"#
+        r#"{"url":"http://192.168.1.20:8040","timeoutMs":900,"model":"typesafe"}"#
     );
     // A PUT without `model` keeps the saved one (#1816).
     let (s, b) = call(
@@ -288,7 +289,7 @@ async fn decision_settings_gate_save_reset_machine_and_restart() {
         (s, b.as_str()),
         (
             200,
-            r#"{"url":"http://laya:8041","timeoutMs":1000,"model":"kev-0.8b","source":"admin"}"#
+            r#"{"url":"http://laya:8041","timeoutMs":1000,"model":"typesafe","source":"admin"}"#
         )
     );
     assert_eq!(
@@ -298,13 +299,13 @@ async fn decision_settings_gate_save_reset_machine_and_restart() {
                 A.into(),
                 A.into(),
                 "decision.configure".into(),
-                r#"{"url":"http://192.168.1.20:8040","timeoutMs":900,"model":"kev-0.8b"}"#.into()
+                r#"{"url":"http://192.168.1.20:8040","timeoutMs":900,"model":"typesafe"}"#.into()
             ),
             (
                 A.into(),
                 A.into(),
                 "decision.configure".into(),
-                r#"{"url":"http://laya:8041","timeoutMs":1000,"model":"kev-0.8b"}"#.into()
+                r#"{"url":"http://laya:8041","timeoutMs":1000,"model":"typesafe"}"#.into()
             ),
         ]
     );
@@ -313,7 +314,7 @@ async fn decision_settings_gate_save_reset_machine_and_restart() {
     db.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('inference:machines',?1)", [r#"{"version":1,"machines":[{"id":"m1","name":"Pi","address":"http://10.0.0.7"}],"assignments":{"decision":{"machine":"m1","port":8040}}}"#]).unwrap();
     assert_eq!(
         call(addr, "GET", P, ADMIN, "", b"").await,
-        (200, r#"{"url":"http://10.0.0.7:8040","timeoutMs":1000,"model":"kev-0.8b","source":"machine"}"#.into())
+        (200, r#"{"url":"http://10.0.0.7:8040","timeoutMs":1000,"model":"typesafe","source":"machine"}"#.into())
     );
     db.execute("DELETE FROM settings WHERE key='inference:machines'", [])
         .unwrap();
@@ -327,7 +328,7 @@ async fn decision_settings_gate_save_reset_machine_and_restart() {
         call(addr, "GET", P, ADMIN, "", b"").await,
         (
             200,
-            r#"{"url":"http://laya:8041","timeoutMs":1000,"model":"kev-0.8b","source":"admin"}"#
+            r#"{"url":"http://laya:8041","timeoutMs":1000,"model":"typesafe","source":"admin"}"#
                 .into()
         )
     );

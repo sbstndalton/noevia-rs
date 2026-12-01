@@ -13,7 +13,7 @@
 //! a status, a bad answer), `used` or `ignored`. Nothing here loads, unloads or runs a model.
 //!
 //! The client: one question at a time per advisor; `POST <origin>/v1/decisions` with Node's body
-//! (the TypeSafe body and a bearer key for `kev-0.8b`), no redirect followed, no environment
+//! (the TypeSafe body and a bearer key for the `typesafe` profile), no redirect followed, no environment
 //! proxy, one connection per request, names resolved at connect time and refused unless every
 //! answer is on this network (link-local allowed: the decision service's rule); a non-2xx status,
 //! an empty or over-8 KiB body, text that is not JSON or an answer that fails Node's strict score
@@ -68,10 +68,8 @@ const OPTIONS: [(&str, &str); 5] = [
     ("unknown", "None of these, or the text does not say"),
 ];
 
-/// decision-models.cjs PROFILES['kev-0.8b']: the TypeSafe protocol, its served model id and its
-/// calibration temperature.
-const TYPESAFE_MODEL_ID: &str = "kev-0.8b";
-const TYPESAFE_SERVED_MODEL: &str = "ollaya.dev/library/kev:0.8b";
+/// decision-models.cjs PROFILES.typesafe: its calibration temperature (the protocol and served
+/// model come from decision_state).
 const TYPESAFE_TEMPERATURE: f64 = 0.45;
 /// decision-typesafe.cjs `TIE_EPSILON`.
 const TIE_EPSILON: f64 = 1e-9;
@@ -117,6 +115,8 @@ fn failure(reason: &'static str) -> Failure {
 struct Endpoint {
     url: String,
     typesafe: bool,
+    /// core `servedModelFor(env)`: the TypeSafe server's model; `None` is Node's `null`.
+    served_model: Option<String>,
     key: Option<String>,
     client: reqwest::Client,
     lane: Arc<tokio::sync::Mutex<()>>,
@@ -143,9 +143,14 @@ impl Endpoint {
         let raw = get("COWORK_DECISION_URL").unwrap_or_default();
         let parsed = crate::decision_settings_routes::parse_service_url(&raw, true)?;
         // profileFor: `id.trim().toLowerCase()`, unknown or unset is the default profile.
-        let typesafe = get("COWORK_DECISION_MODEL").is_some_and(|id| {
-            crate::decision_settings_routes::js_trim(&id).to_lowercase() == TYPESAFE_MODEL_ID
-        });
+        let chosen = get("COWORK_DECISION_MODEL");
+        let typesafe = crate::decision_state::profile_for(chosen.as_deref().unwrap_or("")).protocol
+            == crate::decision_state::Protocol::TypeSafe;
+        let served_model = if typesafe {
+            crate::decision_state::served_model_for(get, chosen.as_deref())
+        } else {
+            None
+        };
         // KEY_RE `^[\x21-\x7e]{1,256}$` on the trimmed key, and only for a TypeSafe server.
         let key = if typesafe {
             get("COWORK_DECISION_API_KEY")
@@ -169,6 +174,7 @@ impl Endpoint {
         Some(Endpoint {
             url: format!("{}/v1/decisions", parsed.base_url),
             typesafe,
+            served_model,
             key,
             client,
             lane: lane_for(&parsed.base_url),
@@ -182,7 +188,12 @@ impl Endpoint {
         let value = if self.typesafe {
             // decision-typesafe.cjs toTypeSafe.
             JValue::obj([
-                ("model", JValue::from(TYPESAFE_SERVED_MODEL)),
+                (
+                    "model",
+                    self.served_model
+                        .as_deref()
+                        .map_or(JValue::Null, JValue::from),
+                ),
                 ("state", JValue::from(state)),
                 (
                     "questions",
@@ -264,7 +275,7 @@ impl Endpoint {
             let (selected, scores) = from_typesafe(&top).ok_or(failure("invalid-result"))?;
             (selected, tempered(scores, TYPESAFE_TEMPERATURE))
         } else {
-            laya_answer(&top).ok_or(failure("invalid-result"))?
+            decisions_answer(&top).ok_or(failure("invalid-result"))?
         };
         let confidence = checked(&selected, &scores).ok_or(failure("invalid-result"))?;
         Ok((selected, confidence))
@@ -354,9 +365,9 @@ fn field<'a>(fields: &'a [raw::Field], name: &str) -> Option<&'a raw::Field> {
     fields.iter().find(|f| raw::is_key(&f.key, name))
 }
 
-/// A Laya answer `{ selected, scores }` (scores in the object's own order); `None` where Node's
+/// A system-one answer `{ selected, scores }` (scores in the object's own order); `None` where Node's
 /// checks fail or throw.
-fn laya_answer(top: &Top) -> Option<(String, Vec<(String, JValue)>)> {
+fn decisions_answer(top: &Top) -> Option<(String, Vec<(String, JValue)>)> {
     let Top::Object(fields) = top else {
         return None;
     };

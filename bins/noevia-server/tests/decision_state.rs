@@ -2,7 +2,7 @@
 //! `sensitivity_backend` against what Node's decision-settings.cjs answered over the same
 //! synthetic settings rows, deployment environments and machine assignments
 //! (fixtures/decision-state-oracle.json, written by fixtures/decision-state-oracle.cjs against
-//! noevia-core df93c62). Every key in the fixture is synthetic.
+//! noevia-core df93c62, re-recorded against the 2026-12-01 rename branch with its rename cases). Every key in the fixture is synthetic.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -62,7 +62,7 @@ fn backend_json(b: Option<noevia_server::decision_state::Backend>) -> Value {
             .iter()
             .map(|(k, v)| (k.clone(), json!(v)))
             .collect();
-        json!({"baseUrl": b.base_url, "model": b.model, "wording": b.wording, "healthHeaders": headers})
+        json!({"baseUrl": b.base_url, "model": b.model, "wording": b.wording, "servedModel": b.served_model, "healthHeaders": headers})
     })
 }
 
@@ -70,7 +70,7 @@ fn backend_json(b: Option<noevia_server::decision_state::Backend>) -> Value {
 fn matches_the_recorded_node_oracle() {
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("fixtures/decision-state-oracle.json")).unwrap();
-    assert!(cases.len() >= 39);
+    assert!(cases.len() >= 47);
     for case in &cases {
         let name = case["name"].as_str().unwrap();
         let (_dir, store) = store(case);
@@ -117,9 +117,9 @@ fn a_saved_row_is_read_again_on_every_use() {
 }
 
 #[test]
-fn the_switch_is_one_and_the_choosable_models_are_laya_and_kev() {
+fn the_switch_is_one_and_the_choosable_models_are_the_two_profiles() {
     assert_eq!(ENV, "NOEVIA_RUST_DECISION_STATE");
     assert!(enabled(Some("1")));
     assert!(!enabled(None) && !enabled(Some("true")) && !enabled(Some("")));
-    assert_eq!(DECISION_MODELS, ["laya", "kev-0.8b"]);
+    assert_eq!(DECISION_MODELS, ["system-one", "typesafe"]);
 }

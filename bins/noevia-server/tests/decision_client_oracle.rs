@@ -109,7 +109,7 @@ fn reply(mode: &str, body: &str) -> (u16, String) {
         JValue::obj([
             ("selected", JValue::from(sel.as_str())),
             ("scores", scores),
-            ("model", JValue::from(native::REPORTED_MODEL)),
+            ("model", JValue::from("syn-service-model")),
         ])
     };
     (200, js_json::stringify(&out).unwrap())
@@ -141,7 +141,7 @@ function reply(mode, body) {
   else sel = mode.slice(5);
   const rest = (1 - p) / (ids.length - 1);
   const scores = Object.fromEntries(ids.map((i) => [i, i === sel ? p : rest]));
-  return [200, JSON.stringify(typesafe ? { answers: { d: { probabilities: scores } } } : { selected: sel, scores, model: 'convaiinnovations/laya' })];
+  return [200, JSON.stringify(typesafe ? { answers: { d: { probabilities: scores } } } : { selected: sel, scores, model: 'syn-service-model' })];
 }
 const BIAS = { search: { prefer: ['search', 'drive'], hint: 'The user framed this chat as a lookup.' },
   action: { hint: 'The user framed this chat as a request to get something done, so a tool is expected.' }, idea: { noForce: true } };
@@ -340,7 +340,7 @@ async fn run_native(case: &JValue) -> (Vec<(String, bool, bool, String)>, JValue
                 case.get("deadlineEnv").as_str(),
             )
             .unwrap(),
-            service_model: native::REPORTED_MODEL,
+            service_models: native::REPORTED_MODELS,
         };
         let chat_prepare::system_one::Start::Decide(request) = router.start(message) else {
             panic!("expected a decision call");

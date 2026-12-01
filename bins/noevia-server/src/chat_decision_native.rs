@@ -35,10 +35,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-/// decision-models.cjs `DECISION_SERVICE_REPORTED_MODEL`.
-pub const REPORTED_MODEL: &str = "convaiinnovations/laya";
-/// decision-models.cjs PROFILES['kev-0.8b'].servedModel.
-const TYPESAFE_SERVED_MODEL: &str = "ollaya.dev/library/kev:0.8b";
+/// decision-models.cjs `PROFILE_IDS`: the only model ids a reply is reported as (#221).
+pub const REPORTED_MODELS: &[&str] = crate::decision_state::DECISION_MODELS;
 /// decision-endpoint.cjs `SLOT_HOLD_MAX_MS`.
 const SLOT_HOLD_MAX: Duration = Duration::from_millis(5000);
 const RESPONSE_CAP: usize = 8192;
@@ -324,11 +322,18 @@ fn lane_for(base_url: &str) -> Arc<tokio::sync::Mutex<()>> {
     }
 }
 
-/// The request body (`JSON.stringify` of the Laya or TypeSafe shape).
-fn body(typesafe: bool, state: &str, question: &str, shaped: &[(String, String)]) -> String {
+/// The request body (`JSON.stringify` of the system-one or TypeSafe shape). `served_model` is the
+/// TypeSafe server's model (`toTypeSafe(.., servedModel)`); unset is Node's `null`.
+fn body(
+    served_model: Option<&str>,
+    typesafe: bool,
+    state: &str,
+    question: &str,
+    shaped: &[(String, String)],
+) -> String {
     let value = if typesafe {
         JValue::obj([
-            ("model", JValue::from(TYPESAFE_SERVED_MODEL)),
+            ("model", served_model.map_or(JValue::Null, JValue::from)),
             ("state", JValue::from(state)),
             (
                 "questions",
@@ -584,7 +589,7 @@ fn read_answer(
         } else {
             scores
         };
-        (selected, scores, Some("kev-0.8b"))
+        (selected, scores, Some("typesafe"))
     } else {
         let selected = field(&fields, "selected").and_then(|f| raw::string_of(&f.value));
         let scores = field(&fields, "scores")
@@ -593,10 +598,11 @@ fn read_answer(
         let (Some(selected), Some(scores)) = (selected, scores) else {
             return Err(failure("invalid-result"));
         };
+        // #221: only the profile id, and only when the service named the model that answered.
         let model = field(&fields, "model")
             .and_then(|f| raw::string_of(&f.value))
-            .filter(|m| m == REPORTED_MODEL)
-            .map(|_| REPORTED_MODEL);
+            .filter(|m| !crate::decision_settings_routes::js_trim(m).is_empty())
+            .map(|_| "system-one");
         (selected, scores, model)
     };
     checked(ids, &selected, &scores).ok_or_else(|| failure("invalid-result"))?;
@@ -613,7 +619,13 @@ async fn choice(
 ) -> Result<Answer, Failure> {
     let profile = profile_for(backend.model);
     let typesafe = profile.protocol == Protocol::TypeSafe;
-    let body = body(typesafe, state, question, shaped);
+    let body = body(
+        backend.served_model.as_deref(),
+        typesafe,
+        state,
+        question,
+        shaped,
+    );
     let ids: Vec<String> = shaped.iter().map(|(i, _)| i.clone()).collect();
     let auth = backend
         .health_headers()
@@ -1738,14 +1750,31 @@ mod tests {
     fn answers_are_checked_like_choice() {
         let ids = vec!["fast".to_owned(), "smart".to_owned()];
         let ok = read_answer(
-            r#"{"selected":"smart","scores":{"fast":0.2,"smart":0.8},"model":"convaiinnovations/laya"}"#,
+            r#"{"selected":"smart","scores":{"fast":0.2,"smart":0.8},"model":"syn-service-model"}"#,
             &ids,
             false,
             1.0,
         )
         .unwrap();
         assert_eq!(ok.0, "smart");
-        assert_eq!(ok.2, Some(REPORTED_MODEL));
+        assert_eq!(ok.2, Some("system-one"));
+        // #221: whatever the service names itself, only the profile id is reported; no name, none.
+        let named = read_answer(
+            r#"{"selected":"smart","scores":{"fast":0.2,"smart":0.8},"model":"https://x.invalid/any"}"#,
+            &ids,
+            false,
+            1.0,
+        )
+        .unwrap();
+        assert_eq!(named.2, Some("system-one"));
+        let unnamed = read_answer(
+            r#"{"selected":"smart","scores":{"fast":0.2,"smart":0.8},"model":"  "}"#,
+            &ids,
+            false,
+            1.0,
+        )
+        .unwrap();
+        assert_eq!(unnamed.2, None);
         for (bad, why) in [
             (
                 r#"{"selected":"fast","scores":{"fast":0.2,"smart":0.8}}"#,
@@ -1773,7 +1802,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(ts.0, "smart");
-        assert_eq!(ts.2, Some("kev-0.8b"));
+        assert_eq!(ts.2, Some("typesafe"));
         assert!(ts.1[1].1 > 0.7);
     }
 }

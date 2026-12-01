@@ -15,7 +15,6 @@
 
 use js_json::JValue;
 use noevia_server::chat_bridges::{self, Verdict};
-use noevia_server::chat_decision_native as native;
 use noevia_server::decision_state::{DecisionEnv, DecisionState};
 use server_store::{rusqlite::Connection, Store};
 use std::path::PathBuf;
@@ -121,7 +120,7 @@ fn reply(mode: &str, body: &str) -> (u16, String) {
         JValue::obj([
             ("selected", JValue::from(sel.as_str())),
             ("scores", scores),
-            ("model", JValue::from(native::REPORTED_MODEL)),
+            ("model", JValue::from("syn-service-model")),
         ])
     };
     (200, js_json::stringify(&out).unwrap())
@@ -148,7 +147,7 @@ function reply(mode, body) {
   if (mode.startsWith('low:')) { sel = mode.slice(4); p = 0.55; } else sel = mode.slice(5);
   const rest = (1 - p) / (ids.length - 1);
   const scores = Object.fromEntries(ids.map((i) => [i, i === sel ? p : rest]));
-  return [200, JSON.stringify(typesafe ? { answers: { d: { probabilities: scores } } } : { selected: sel, scores, model: 'convaiinnovations/laya' })];
+  return [200, JSON.stringify(typesafe ? { answers: { d: { probabilities: scores } } } : { selected: sel, scores, model: 'syn-service-model' })];
 }
 function expand(c) {
   const o = JSON.parse(JSON.stringify(c));

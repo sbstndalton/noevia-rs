@@ -296,6 +296,10 @@ pub(crate) async fn facts(app: &Arc<App>, admin: bool) -> Option<JValue> {
             ("model", dec.get("model").clone()),
             ("state", dec.get("state").clone()),
         ];
+        // Phase 1 of the 2026-12-01 rename: the old id beside the profile id, for one release.
+        if let JValue::Str(old) = dec.get("legacyModel") {
+            decision_fields.push(("legacyModel", JValue::Str(old.clone())));
+        }
         if admin {
             decision_fields.push(("source", dec.get("source").clone()));
             if !matches!(dec.get("modelSource"), JValue::Undefined) {
@@ -316,14 +320,18 @@ pub(crate) async fn facts(app: &Arc<App>, admin: bool) -> Option<JValue> {
         let decision = JValue::obj(decision_fields);
 
         let sens = described.get("sensitivity");
-        let sensitivity = JValue::obj([
+        let mut sensitivity_fields = vec![
             ("model", sens.get("model").clone()),
             ("state", sens.get("state").clone()),
             (
                 "shared",
                 JValue::Bool(sens.get("shared").as_bool() == Some(true)),
             ),
-        ]);
+        ];
+        if let JValue::Str(old) = sens.get("legacyModel") {
+            sensitivity_fields.push(("legacyModel", JValue::Str(old.clone())));
+        }
+        let sensitivity = JValue::obj(sensitivity_fields);
 
         // 4. Document workers (OCR + Docling; fail-closed if machines store unreadable)
         let workers = document_workers::read(app_clone.config.data_dir.as_deref()).ok()?;
