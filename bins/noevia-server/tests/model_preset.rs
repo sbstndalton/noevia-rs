@@ -14,6 +14,8 @@
     clippy::panic
 )]
 mod maint_support;
+#[path = "system_one_roles/mod.rs"]
+mod system_one_roles;
 use maint_support::*;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -199,6 +201,7 @@ async fn front_with(case: &Value, dir: &Path, switch: bool, ttl_ms: u64) -> Fron
     if let Some(roles) = case["roles"].as_str() {
         std::fs::write(dir.join("models.roles.json"), roles).unwrap();
     }
+    system_one_roles::mark(dir, &[case]);
     let models = dir.join("models");
     if let Some(mount) = case["mount"].as_object() {
         std::fs::create_dir(&models).unwrap();

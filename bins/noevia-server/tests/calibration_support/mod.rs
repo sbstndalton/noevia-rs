@@ -287,6 +287,8 @@ pub async fn native(dir: &Path, gate: bool) -> (Arc<Engine>, Vec<(&'static str, 
     std::fs::write(models.join(FILE), gguf()).unwrap();
     std::fs::write(models.join("laya-mini.gguf"), gguf()).unwrap();
     std::fs::write(dir.join("models.ini"), format!("{INI}{LAYA_INI}")).unwrap();
+    // The routing model is a system-one model by its role (owner order 2026-12-01).
+    std::fs::write(dir.join("models.roles.json"), r#"{"laya-mini":"laya"}"#).unwrap();
     let e = engine(dir.join("models.ini")).await;
     let mut env = vec![
         ("MODEL_MANAGER_KIND", "llamacpp".to_owned()),

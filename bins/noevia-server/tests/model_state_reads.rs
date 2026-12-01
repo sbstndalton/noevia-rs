@@ -283,6 +283,13 @@ fn lay(dir: &Path) {
         "version = 1\n[good]\nmodel = /models/good.gguf\nctx-size = 16384\n[gone]\nmodel = /models/gone.gguf\n",
     )
     .unwrap();
+    // The system-one rows are marked by their role (owner order 2026-12-01), never by name or
+    // path: one with the persisted legacy role value, one with the role name.
+    std::fs::write(
+        dir.join("models.roles.json"),
+        r#"{"laya_multilingual_f16":"laya","syn-path-only-laya":"system-routing"}"#,
+    )
+    .unwrap();
 }
 
 fn listing() -> Value {
@@ -459,7 +466,7 @@ async fn the_installed_list_is_nodes_row_for_row() {
             row(
                 json!({"name":"laya_multilingual_f16","system":true,"status":"served-elsewhere","servedElsewhere":true,"chatCapable":false,"servable":false})
             ),
-            // #2267: a Laya row named only by its model path is the system model Node's list shows.
+            // #2267: a neutral id is the system model through its role (its path decides nothing).
             row(
                 json!({"name":"syn-path-only-laya","system":true,"status":"served-elsewhere","servedElsewhere":true,"chatCapable":false,"servable":false})
             ),
@@ -689,4 +696,50 @@ async fn with_no_model_manager_the_answers_are_nodes_recorded_ones() {
     let v = parse(&body);
     assert_eq!(v["models"], Value::Null);
     assert!(v.get("estimateError").is_none());
+}
+
+/// Owner order 2026-12-01: the installed list's `system` flag (pickers, Load/Unload, auto-tune) is
+/// the role in models.roles.json alone. Without a roles file the same rows are ordinary models,
+/// whatever their names or `--model` paths; any row can be the system-one row through its role.
+#[tokio::test]
+async fn the_installed_list_marks_system_rows_by_role_only() {
+    for (roles, want_named, want_path, want_good) in [
+        (
+            Some(r#"{"laya_multilingual_f16":"laya","syn-path-only-laya":"system-routing"}"#),
+            true,
+            true,
+            false,
+        ),
+        (Some(r#"{"good":"system-routing"}"#), false, false, true),
+        (None, false, false, false),
+    ] {
+        let d = tempfile::tempdir().unwrap();
+        lay(d.path());
+        match roles {
+            Some(text) => std::fs::write(d.path().join("models.roles.json"), text).unwrap(),
+            None => std::fs::remove_file(d.path().join("models.roles.json")).unwrap(),
+        }
+        let _db = seed(d.path(), None);
+        let (np, _n) = node(installed_facts()).await;
+        let (ep, _e) = router(listing()).await;
+        let addr = front(d.path(), np, Some(ep)).await;
+        let (status, _, body) = call(addr, "GET", "/api/models/installed", ADMIN).await;
+        assert_eq!(status, 200, "{body}");
+        let v = parse(&body);
+        let system = |n: &str| {
+            v.as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["name"] == n)
+                .map(|r| r["system"].clone())
+                .unwrap()
+        };
+        assert_eq!(
+            system("laya_multilingual_f16"),
+            json!(want_named),
+            "{roles:?}"
+        );
+        assert_eq!(system("syn-path-only-laya"), json!(want_path), "{roles:?}");
+        assert_eq!(system("good"), json!(want_good), "{roles:?}");
+    }
 }

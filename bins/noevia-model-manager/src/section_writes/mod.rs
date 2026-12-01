@@ -15,7 +15,7 @@
 //! the write lock, and the write itself is native.
 pub mod cfg;
 
-use crate::sections::role::{is_system_routing_role, LEGACY_SYSTEM_ROUTING_ROLE};
+use crate::sections::role::is_system_routing_role;
 use cfg::{Dict, ParseError, Parser};
 use model_files::json::Value as Json;
 use sha2::{Digest, Sha256};
@@ -896,55 +896,17 @@ impl SectionWrites {
     }
 }
 
-/// The legacy role key: the deprecated name/path rule matches it as a name prefix (the Python `ini`
-/// module's role constant). The roles-file check accepts the role name and this key
-/// (`sections::role`).
-const LEGACY_ROLE: &str = LEGACY_SYSTEM_ROUTING_ROLE;
-
-/// `re.match(r"^<role>(?:[_.-]|$)", part, re.I)` for [`LEGACY_ROLE`]; `$` also matches
-/// before one final newline.
-fn system_routing_name(part: &str) -> bool {
-    let role = LEGACY_ROLE.as_bytes();
-    let bytes = part.as_bytes();
-    if !bytes
-        .get(..role.len())
-        .is_some_and(|head| head.eq_ignore_ascii_case(role))
-    {
-        return false;
-    }
-    matches!(
-        bytes.get(role.len()..),
-        Some([] | [b'\n'] | [b'_' | b'.' | b'-', ..])
-    )
-}
-
-/// The Python `ini` module's system-routing-section check: the system routing role from `models.roles.json` when the
-/// section has a role (the role name or the legacy key, until phase 3 of noevia#2093), else the deprecated name/path rule (logged, as Python logs it).
+/// The system-routing-section check: the system routing role from `models.roles.json` (the role name
+/// or the persisted legacy value, until phase 3 of noevia#2093). A section without a role is not a
+/// system-one section, whatever its name or model path (owner order 2026-12-01).
 fn system_routing_section(cp: &Parser, name: &str, roles: &[(String, String)]) -> bool {
     if name == "*" || !cp.has_section(name) {
         return false;
     }
-    if let Some((_, role)) = roles.iter().find(|(k, _)| k == name) {
-        return is_system_routing_role(role);
-    }
-    let model = cp
-        .get(name, "model")
-        .or_else(|| cp.get(name, "m"))
-        .unwrap_or_default();
-    let matched = std::iter::once(name)
-        .chain(model.split(['\\', '/']))
-        .filter(|part| !part.is_empty())
-        .any(system_routing_name);
-    if matched {
-        // Once per section: the migration runs once per parent start. The wording is this
-        // side's own (no test compares it with Python's log line).
-        eprintln!(
-            "models.ini [{name}] is treated as a system routing section by the deprecated name/path \
-             rule; mark it in models.roles.json ('{{\"{name}\": \"{LEGACY_ROLE}\"}}'), not in \
-             models.ini, which the inference engine also reads (#1179, #1596)"
-        );
-    }
-    matched
+    roles
+        .iter()
+        .find(|(k, _)| k == name)
+        .is_some_and(|(_, role)| is_system_routing_role(role))
 }
 
 impl SectionWrites {

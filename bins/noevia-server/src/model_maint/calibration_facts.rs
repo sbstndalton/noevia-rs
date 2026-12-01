@@ -606,6 +606,38 @@ impl Worker {
     clippy::indexing_slicing
 )]
 mod tests {
+    /// The persisted legacy role for every section the former rule (`/^laya(?:[_.-]|$)/i` on the
+    /// section name or a `model =` path segment) matched; nothing when none did.
+    fn legacy_roles_for(dir: &std::path::Path, ini: &str) {
+        let token = |v: &str| {
+            let l = v.trim().to_ascii_lowercase();
+            let l = l.strip_suffix(".gguf").unwrap_or(&l).to_owned();
+            l.strip_prefix("laya")
+                .is_some_and(|r| r.is_empty() || r.starts_with(['_', '.', '-']))
+        };
+        let mut marked = Vec::new();
+        let mut section: Option<&str> = None;
+        for line in ini.lines().map(str::trim) {
+            if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+                section = Some(name);
+                if token(name) {
+                    marked.push(format!("{name:?}:\"laya\""));
+                }
+            } else if let (Some(name), Some((k, v))) = (section, line.split_once('=')) {
+                if matches!(k.trim(), "model" | "m") && v.split(['/', '\\']).any(token) {
+                    marked.push(format!("{name:?}:\"laya\""));
+                }
+            }
+        }
+        if !marked.is_empty() {
+            std::fs::write(
+                dir.join("models.roles.json"),
+                format!("{{{}}}", marked.join(",")),
+            )
+            .unwrap();
+        }
+    }
+
     use super::*;
 
     #[test]
@@ -734,6 +766,9 @@ mod tests {
                     .unwrap();
             }
             std::fs::write(d.path().join("models.ini"), case["ini"].as_str().unwrap()).unwrap();
+            // Owner order 2026-12-01: the routing model is marked by its role (these cases were
+            // recorded under core's former name/path rule, test code only).
+            legacy_roles_for(d.path(), case["ini"].as_str().unwrap());
             let port = stub(case["rows"].clone(), case["props"].clone()).await;
             let env = [
                 ("MODEL_MANAGER_KIND".to_owned(), "llamacpp".to_owned()),

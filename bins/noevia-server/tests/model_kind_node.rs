@@ -9,6 +9,9 @@
     clippy::indexing_slicing
 )]
 
+#[path = "system_one_roles/mod.rs"]
+mod system_one_roles;
+
 use noevia_server::model_kind;
 use serde_json::Value;
 
@@ -32,6 +35,7 @@ fn every_case_answers_as_core() {
     let cases = f["cases"].as_array().unwrap();
     assert!(cases.len() > 400, "{}", cases.len());
     let mut failures = Vec::new();
+    let mut by_former_rule = 0;
     for c in cases {
         let dir = tempfile::tempdir().unwrap();
         if let Some(hex) = c["roles"].as_str() {
@@ -39,12 +43,23 @@ fn every_case_answers_as_core() {
         }
         let roles = model_kind::roles_beside(Some(&dir.path().join("models.ini")));
         let name = c["name"].as_str().unwrap();
+        // Owner order 2026-12-01: core then marked a model with no role as the system model by
+        // its name or --model path. That rule is gone: such a case now answers "not system" (and
+        // so, with no other non-chat sign, "chat"). Only those differences are accepted.
+        let key = name.trim_matches(|ch: char| ch.is_whitespace() || ch == '\u{feff}');
+        let former = !roles.contains_key(key)
+            && (system_one_roles::former_token(name)
+                || c["path"]
+                    .as_str()
+                    .is_some_and(system_one_roles::former_path));
         if let Some(want) = c["system"].as_bool() {
             let got = match c["path"].as_str() {
                 Some(p) => model_kind::is_system_model_at(&roles, name, Some(p)),
                 None => model_kind::is_system_model(&roles, name),
             };
-            if got != want {
+            if got != want && former && want && !got {
+                by_former_rule += 1;
+            } else if got != want {
                 failures.push(format!("system {c}: got {got}"));
             }
         }
@@ -56,10 +71,16 @@ fn every_case_answers_as_core() {
                 .map(|l| l.as_str().unwrap().to_string())
                 .collect();
             let got = model_kind::is_chat_generation_model(&roles, name, Some(&labels));
-            if got != want {
+            if got != want && former && !want && got {
+                by_former_rule += 1;
+            } else if got != want {
                 failures.push(format!("chat {c}: got {got}"));
             }
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(
+        by_former_rule > 0,
+        "the recording still holds name-rule cases"
+    );
 }

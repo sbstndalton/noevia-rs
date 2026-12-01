@@ -1,7 +1,7 @@
 //! core chat-model-kind.cjs `isChatGenerationModel(name, labels)` and model-system.cjs
 //! `isSystemModel(name)` (sbstndalton/noevia#2191 round 9, the project configuration route): which
 //! served models can answer a chat prompt. Embedding and reranking models return vectors or
-//! scores, and Laya is the internal routing model; pinning one as a project's model would send
+//! scores, and the system-one model (marked by its role) routes; pinning one as a project's model would send
 //! every message to it (#409, #206).
 //!
 //! The labels are the router's: an entry of its `/models` listing whose `status.args` carry
@@ -9,8 +9,8 @@
 //! does not name, or a listing that could not be read, is judged by name alone, as core does with
 //! an unreadable catalogue. The explicit roles are `models.roles.json` beside `models.ini`
 //! (`LLAMACPP_PRESET_PATH`): a section named there is a system model when its role is
-//! `system-routing` (or the legacy `laya`); only a name without a role falls back to the
-//! deprecated Laya name rule.
+//! `system-routing` (or the persisted legacy role value); a section without a role is never a system
+//! model, whatever its name or file path (owner order 2026-12-01: no model names in logic).
 //!
 //! Strings are handled as core handles them (sbstndalton/noevia#2584): `String.prototype.trim`'s
 //! white space (U+FEFF yes, U+0085 no), the name and label patterns' ASCII-only `/i` folding, and
@@ -68,42 +68,28 @@ fn js_trim(value: &str) -> &str {
     value.trim_matches(|c: char| u16::try_from(u32::from(c)).is_ok_and(mcp_frame::is_js_space))
 }
 
-/// `/^laya(?:[_.-]|$)/i` on the trimmed value.
-fn laya_token(value: &str) -> bool {
-    let v = js_trim(value);
-    let lower = v.to_ascii_lowercase();
-    lower
-        .strip_prefix("laya")
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with(['_', '.', '-']))
+/// The legacy spelling of the system routing role that existing roles files still hold (read, never
+/// written; noevia#2093). It is a stored role value, not a model name.
+const LEGACY_SYSTEM_ROUTING_ROLE: &str = "laya";
+
+/// `isSystemRoutingRole(role)`.
+fn is_system_routing_role(role: &str) -> bool {
+    role == "system-routing" || role == LEGACY_SYSTEM_ROUTING_ROLE
 }
 
-/// `isSystemModel(id)` with no model path.
+/// `isSystemModel(id)`: the section's explicit role decides; no role, no system model.
 pub fn is_system_model(roles: &HashMap<String, String>, id: &str) -> bool {
     let key = js_trim(id);
-    if !key.is_empty() {
-        if let Some(role) = roles.get(key) {
-            return role == "system-routing" || role == "laya";
-        }
-    }
-    laya_token(key)
+    !key.is_empty()
+        && roles
+            .get(key)
+            .is_some_and(|role| is_system_routing_role(role))
 }
 
-/// `isSystemModel(id, modelPath)`: an explicit role or the name decides, then the path's segments.
-pub fn is_system_model_at(roles: &HashMap<String, String>, id: &str, path: Option<&str>) -> bool {
-    let key = js_trim(id);
-    if (!key.is_empty() && roles.contains_key(key)) || laya_token(key) {
-        return is_system_model(roles, id);
-    }
-    path.is_some_and(|p| {
-        p.split(['/', '\\']).filter(|s| !s.is_empty()).any(|seg| {
-            let lower = seg.to_ascii_lowercase();
-            let token = match lower.strip_suffix(".gguf") {
-                Some(_) => seg.get(..seg.len() - 5).unwrap_or(seg),
-                None => seg,
-            };
-            laya_token(token)
-        })
-    })
+/// `isSystemModel(id, modelPath)`: the path is never consulted (a file name does not make a model a
+/// system model); kept for the callers' signature.
+pub fn is_system_model_at(roles: &HashMap<String, String>, id: &str, _path: Option<&str>) -> bool {
+    is_system_model(roles, id)
 }
 
 /// The labels the router's listing gives `model` (`nativeLabels`), `None` when the listing does not
@@ -170,26 +156,24 @@ mod tests {
     }
 
     #[test]
-    fn names_roles_and_labels_decide() {
+    fn roles_and_labels_decide_names_never_mark_a_system_model() {
         let none = HashMap::new();
-        for chat in ["gemma-chat", "qwen3", "Llama"] {
-            assert!(is_chat_generation_model(&none, chat, None), "{chat}");
-        }
-        for not in [
-            "",
-            "embeddinggemma",
-            "BGE-Reranker",
-            "laya",
-            "Laya_v2",
-            "laya.x",
-            " laya-1 ",
+        // Without a role no name is a system model (owner order 2026-12-01), not even the
+        // former routing model's.
+        for chat in [
+            "syn-chat", "laya", "Laya_v2", "laya.x", " laya-1 ", "layaway",
         ] {
+            assert!(is_chat_generation_model(&none, chat, None), "{chat:?}");
+            assert!(!is_system_model(&none, chat), "{chat:?}");
+            assert!(!is_system_model_at(
+                &none,
+                chat,
+                Some("/models/laya_x.gguf")
+            ));
+        }
+        for not in ["", "syn-embed", "syn-Reranker"] {
             assert!(!is_chat_generation_model(&none, not, None), "{not:?}");
         }
-        assert!(
-            is_chat_generation_model(&none, "layaway", None),
-            "only the token Laya"
-        );
         let labelled = vec!["embeddings".to_string()];
         assert!(!is_chat_generation_model(
             &none,
@@ -198,16 +182,18 @@ mod tests {
         ));
         let vision = vec!["vision".to_string()];
         assert!(is_chat_generation_model(&none, "plain-name", Some(&vision)));
-        // An explicit role decides before the name rule, both ways.
+        // The role decides: the role name and the persisted legacy value both mark the system-one
+        // model, whatever its name; any other role is a chat model.
         let r = roles(
-            r#"{"laya":"chat","routing-x":" System-Routing ","old":"laya","*":"system-routing","bad":5}"#,
+            r#"{"syn-a":"chat","routing-x":" System-Routing ","old":"laya","*":"system-routing","bad":5}"#,
         );
-        assert!(
-            is_chat_generation_model(&r, "laya", None),
-            "a chat role beats the name rule"
-        );
+        assert!(is_chat_generation_model(&r, "syn-a", None));
         assert!(!is_chat_generation_model(&r, "routing-x", None));
-        assert!(!is_chat_generation_model(&r, "old", None));
+        assert!(
+            !is_chat_generation_model(&r, "old", None),
+            "the legacy stored role still works"
+        );
+        assert!(is_system_model_at(&r, "routing-x", None));
         assert!(is_chat_generation_model(&r, "bad", None));
         assert!(roles("not json").is_empty() && roles("[1]").is_empty());
     }

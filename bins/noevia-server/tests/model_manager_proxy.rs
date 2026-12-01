@@ -12,6 +12,8 @@
     clippy::panic
 )]
 mod maint_support;
+#[path = "system_one_roles/mod.rs"]
+mod system_one_roles;
 use maint_support::*;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
@@ -170,6 +172,8 @@ async fn rig_with(
         "[*]\nctx-size = 4096\n\n[qa-model]\nmodel = /models/qa.gguf\n\n[qa-chat]\nmodel = /models/qa-chat.gguf\n",
     )
     .unwrap();
+    // The routing-model ids these scenarios use are system-one models by role.
+    system_one_roles::mark(d.path(), &[&json!(["laya-mini", "laya-qa"])]);
     let models = d.path().join("models");
     std::fs::create_dir_all(&models).unwrap();
     std::fs::write(models.join("qa.gguf"), b"GGUF synthetic qa weights").unwrap();
