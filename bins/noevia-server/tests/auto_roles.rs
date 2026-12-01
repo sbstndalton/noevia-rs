@@ -1154,7 +1154,8 @@ async fn native_mode_serves_get_put_and_clear_with_zero_node_calls_under_nodeoff
     .unwrap();
     assert_eq!(cleared, vec!["creative"]);
 
-    // Engine unreachable -> PUT falls back to unknown-names-allowed (still refusing non-chat names),
+    // Engine unreachable -> PUT falls back to unknown-names-allowed (still refusing the embedding
+    // service's assigned model, #3516: its assignment, not its name),
     // GET reports missing: [] while preserving machineModels.
     *stub.models_body.lock().unwrap() = None;
     let saved_down = put_roles(
@@ -1172,7 +1173,7 @@ async fn native_mode_serves_get_put_and_clear_with_zero_node_calls_under_nodeoff
     );
     let bad_down = put_roles(
         addr_on,
-        r#"{"fast":"embedding-model","smart":"also-chat"}"#,
+        r#"{"fast":"sidecar-emb","smart":"also-chat"}"#,
         COOKIE_A,
     )
     .await;

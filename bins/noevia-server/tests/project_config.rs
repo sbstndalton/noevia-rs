@@ -94,6 +94,8 @@ async fn front_without_folder(value: Option<&str>) -> Front {
     env.insert("UI_DATA_DIR", data.display().to_string());
     env.insert("NOEVIA_WEB_DIST", data.join("dist").display().to_string());
     env.insert("PUBLIC_ORIGIN", ORIGIN.into());
+    // #3516: the embedding service's model is not a chat model (its assignment, not its name).
+    env.insert("EMBEDDING_MODEL", "embed-small".into());
     if let Some(value) = value {
         env.insert("NOEVIA_QA_SKILLS_RAW", value.into());
     }

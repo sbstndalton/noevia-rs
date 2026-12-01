@@ -274,7 +274,10 @@ pub fn fall_back_stale_roles(
         ]
         .iter()
         .any(|k| m.get(k).truthy())
-            || !is_chat_generation_model(name, m.get("labels"), system_roles).unwrap_or(false)
+            // #3516: a row the front marked `notChat` (assignments, the model's header, launch
+            // flags) or the roles file's system model; never the model's name.
+            || m.get("notChat").truthy()
+            || !is_chat_by_roles(name, m.get("labels"), system_roles).unwrap_or(false)
         {
             continue;
         }
@@ -517,6 +520,7 @@ fn chat_guard(
     system_roles: &HashMap<String, String>,
 ) -> Result<(), Halt> {
     let mut labels = &JValue::Undefined;
+    let mut not_chat = false;
     if let JValue::Arr(rows) = catalogue {
         for m in rows {
             if m.is_nullish() {
@@ -524,11 +528,13 @@ fn chat_guard(
             }
             if strict_eq(m.get("name"), model) {
                 labels = m.get("labels");
+                not_chat = m.get("notChat").truthy();
                 break;
             }
         }
     }
-    if is_chat_generation_model(model, labels, system_roles)? {
+    // #3516: the front's `notChat` mark and the labels decide, never the model's name.
+    if !not_chat && is_chat_by_roles(model, labels, system_roles)? {
         return Ok(());
     }
     let name = js_json::to_js_string(model).map_err(|_| Halt::Thrown)?;
@@ -883,7 +889,34 @@ impl<'a> Routing<'a> {
     }
 }
 
-/// `chat-model-kind.cjs` `isChatGenerationModel(name, labels)`. A copy of `noevia-server`'s
+/// The chat-model rule without the name pattern (sbstndalton/noevia#3516): a named model that is not
+/// the roles file's system model and has no embedding or reranking label. Assignments and the
+/// model's own header reach this rule as the catalogue row's `notChat`, set by the front.
+pub fn is_chat_by_roles(
+    name: &JValue,
+    labels: &JValue,
+    system_roles: &HashMap<String, String>,
+) -> Result<bool, Thrown> {
+    let n = if name.truthy() {
+        js_json::to_js_string(name).map_err(|_| Thrown)?
+    } else {
+        String::new()
+    };
+    if n.is_empty() || is_system_model(&n, system_roles) {
+        return Ok(false);
+    }
+    if let JValue::Arr(labels) = labels {
+        for l in labels {
+            if not_chat_label(l)? {
+                return Ok(false);
+            }
+        }
+    }
+    Ok(true)
+}
+
+/// `chat-model-kind.cjs` `isChatGenerationModel(name, labels)`, name pattern included: the Node
+/// oracle's rule, kept for its parity tests; the live checks use [`is_chat_by_roles`]. A copy of `noevia-server`'s
 /// `model_kind` (a bin this crate cannot depend on) over JS values, with JS trimming and ASCII-only
 /// case folding (its regexes are non-Unicode `/i`).
 pub fn is_chat_generation_model(
@@ -1076,6 +1109,45 @@ mod fallback_tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    fn not_chat(name: &str, loaded: bool) -> JValue {
+        let mut r = row(name, loaded, &[]);
+        if let JValue::Obj(b) = &mut r {
+            b.push(("notChat".into(), JValue::Bool(true)));
+        }
+        r
+    }
+
+    /// sbstndalton/noevia#3516: the name decides nothing (a chat model called `embedder-fan-chat`
+    /// is served), while the front's `notChat` mark (an assignment, the model's own header, a
+    /// launch flag) keeps a model out of the served list, whatever it is called.
+    #[test]
+    fn the_name_decides_nothing_but_the_not_chat_mark_does() {
+        let cat = JValue::Arr(vec![
+            not_chat("plain-name", true),
+            row("embedder-fan-chat", false, &[]),
+        ]);
+        let r = roles(&[("fast", "old-fast")]);
+        let (out, _) = fall_back_stale_roles(&r, &gone(&r), &cat, &HashMap::new()).unwrap();
+        assert_eq!(out.get("fast").as_str(), Some("embedder-fan-chat"));
+        let only_marked = JValue::Arr(vec![not_chat("plain-name", true)]);
+        assert!(fall_back_stale_roles(&r, &gone(&r), &only_marked, &HashMap::new()).is_none());
+    }
+
+    #[test]
+    fn a_stored_pick_is_refused_by_the_not_chat_mark_never_by_its_name() {
+        let cat = JValue::Arr(vec![
+            row("embedder-fan-chat", true, &[]),
+            not_chat("plain-name", true),
+            row("syn-vectors", true, &["embeddings"]),
+        ]);
+        let ok = |m: &str| chat_guard(&JValue::from(m), &cat, &HashMap::new()).is_ok();
+        assert!(ok("embedder-fan-chat"));
+        assert!(!ok("plain-name"));
+        assert!(!ok("syn-vectors"));
+        // A model the catalogue does not list is judged by the roles file and its labels alone.
+        assert!(ok("reranker-named-but-unlisted"));
     }
 
     #[test]

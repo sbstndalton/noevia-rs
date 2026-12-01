@@ -113,16 +113,27 @@ async fn run_config(work: Config) -> Response<Body> {
     // The engine's word on the model the patch names (a model of another provider is never judged,
     // but that is known only with the stored project, so the listing is read for any named model).
     let named = if over { None } else { model_of(&bytes) };
-    let labels = match (&named, app.config.rust_stats.as_ref()) {
+    let (labels, path) = match (&named, app.config.rust_stats.as_ref()) {
         (Some(model), Some(engine)) => match engine.listing().await {
-            server_stats::compose::Read::Done { ok: true, body } => {
-                crate::model_kind::labels_of(&body, model)
-            }
-            _ => None,
+            server_stats::compose::Read::Done { ok: true, body } => (
+                crate::model_kind::labels_of(&body, model),
+                crate::model_roles::path_of(&body, model),
+            ),
+            _ => (None, None),
         },
-        _ => None,
+        _ => (None, None),
     };
     let roles = crate::model_kind::roles_beside(app.config.sizing.presets_path());
+    // #3516: the assignments and the model's own header decide which models are not chat models,
+    // never their names.
+    let assigned = match &named {
+        Some(model) => crate::model_roles::assigned(&app).await.with_header_of(
+            &app.config.sizing,
+            model,
+            path.as_deref(),
+        ),
+        None => crate::model_roles::Assigned::default(),
+    };
     // Track R14 step 4: NOEVIA_RUST_PROJECT_CATALOGUE (unset = core's published file); composed only
     // for a patch that reads it (icon, toolboxes).
     let catalogue_source = if over || !server_projects::config::reads_catalogue(&bytes) {
@@ -142,7 +153,12 @@ async fn run_config(work: Config) -> Response<Body> {
             .unwrap_or_else(|| "default".into());
         let known = |id: &str| provider_registered(&data_dir, &user, id);
         let chat = |name: &str| {
-            crate::model_kind::is_chat_generation_model(&roles, name, labels.as_deref())
+            crate::model_roles::is_chat_model(
+                &roles,
+                &assigned,
+                name,
+                labels.as_deref().unwrap_or_default(),
+            )
         };
         let env = server_projects::config::Env {
             catalogue: catalogue.as_ref(),

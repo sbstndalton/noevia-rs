@@ -232,7 +232,7 @@ async fn budget(app: &Arc<crate::App>, admin: bool) -> Response<Body> {
     let mut failed = false;
     let models = if sizing.kind() == server_stats::Kind::LlamaCpp {
         let listing = sizing.listing().await;
-        match estimates(&sizing, &listing, budget_gib).await {
+        match estimates(app, &sizing, &listing, budget_gib).await {
             Some(rows) => {
                 // #1708: a model whose file was deleted is not in the table, as in the Models tab. An unreadable
                 // list leaves the rows as they are.
@@ -324,8 +324,9 @@ pub(crate) fn args_of(row: &Value) -> Vec<String> {
     }
 }
 
-/// llamacpp-manager.cjs `nativeLabels`.
-pub(crate) fn native_labels(row: &Value) -> Vec<&'static str> {
+/// The labels the router's launch flags give a row (llamacpp-manager.cjs `nativeLabels`, without
+/// `vision`): `embeddings` for `--embedding(s)`, `reranking` for `--rerank(ing)`.
+pub(crate) fn flag_labels(row: &Value) -> Vec<&'static str> {
     let args = args_of(row);
     let has = |names: [&str; 2]| args.iter().any(|a| names.contains(&a.as_str()));
     let mut labels = Vec::new();
@@ -335,6 +336,22 @@ pub(crate) fn native_labels(row: &Value) -> Vec<&'static str> {
     if has(["--rerank", "--reranking"]) {
         labels.push("reranking");
     }
+    labels
+}
+
+/// llamacpp-manager.cjs `nativeLabels`, with one deliberate difference (sbstndalton/noevia#3481,
+/// #3516): `vision` says the model can answer a chat about an image, so only a chat model gets it
+/// ([`crate::model_roles::is_chat_model`]: no non-chat section role, not the model of the embedding,
+/// reranker or decision service, not an embedding or reranking model by its header, no embedding or
+/// reranking flag), even when the router lists `image` among a non-chat model's input modalities (a
+/// multimodal embedding model served with an `--mmproj` is listed that way). Never decided by the
+/// model's name.
+pub(crate) fn native_labels(
+    row: &Value,
+    roles: &HashMap<String, String>,
+    assigned: &crate::model_roles::Assigned,
+) -> Vec<&'static str> {
+    let mut labels = flag_labels(row);
     let image = match row
         .get("architecture")
         .and_then(|a| a.get("input_modalities"))
@@ -344,10 +361,28 @@ pub(crate) fn native_labels(row: &Value) -> Vec<&'static str> {
             .any(|m| matches!(m, Value::Str(s) if text(s) == "image")),
         _ => false,
     };
-    if image {
+    // `labels` holds only "embeddings"/"reranking" here: empty means no non-chat flag.
+    if image
+        && labels.is_empty()
+        && id_of(row).is_some_and(|id| crate::model_roles::is_chat_model(roles, assigned, &id, &[]))
+    {
         labels.push("vision");
     }
     labels
+}
+
+/// Whether a loaded router row may become the first-loaded (default) chat model
+/// (sbstndalton/noevia#3516): the role checks' rule, [`crate::model_roles::is_chat_model`], over its
+/// launch-flag labels. An embedding model started without an embedding flag is refused because it
+/// is the embedding service's assigned model (or its header says so), not because of its name.
+pub(crate) fn is_chat_pick(
+    roles: &HashMap<String, String>,
+    assigned: &crate::model_roles::Assigned,
+    id: &str,
+    row: &Value,
+) -> bool {
+    let labels: Vec<String> = flag_labels(row).into_iter().map(str::to_owned).collect();
+    crate::model_roles::is_chat_model(roles, assigned, id, &labels)
 }
 
 /// Architectures (the GGUF `general.architecture` the folder scan reports as `shape.arch`) that
@@ -414,13 +449,20 @@ pub(crate) fn data_rows(listing: &Read) -> Option<&[Value]> {
 // ── The budget's rows ────────────────────────────────────────────────────────────────────────
 
 /// llamacpp-manager.cjs `inferenceEstimates`: `None` when the listing cannot be read.
-async fn estimates(sizing: &Arc<Sizing>, listing: &Read, budget_gib: f64) -> Option<Vec<JValue>> {
+async fn estimates(
+    app: &Arc<crate::App>,
+    sizing: &Arc<Sizing>,
+    listing: &Read,
+    budget_gib: f64,
+) -> Option<Vec<JValue>> {
     data_rows(listing)?;
     let sizing = Arc::clone(sizing);
     let listing = listing.clone();
+    let app = Arc::clone(app);
     tokio::task::spawn_blocking(move || {
         let roles = crate::model_kind::roles_beside(sizing.presets_path());
         let rows = data_rows(&listing).unwrap_or(&[]);
+        let assigned = crate::model_roles::Assigned::read(&app).with_header_kinds(&sizing, rows);
         rows.iter()
             .filter_map(|row| {
                 let id = id_of(row)?;
@@ -444,7 +486,10 @@ async fn estimates(sizing: &Arc<Sizing>, listing: &Read, budget_gib: f64) -> Opt
                         "sleeping",
                         JValue::Bool(value.as_deref() == Some("sleeping")),
                     ),
-                    ("labels", labels_json(&native_labels(row))),
+                    (
+                        "labels",
+                        labels_json(&native_labels(row, &roles, &assigned)),
+                    ),
                     (
                         "system",
                         JValue::Bool(crate::model_kind::is_system_model_at(
@@ -540,7 +585,7 @@ fn round1(n: f64) -> f64 {
 
 /// models.cjs `modelsInstalledFresh` over the listing `listing`.
 async fn installed_list(
-    app: &crate::App,
+    app: &Arc<crate::App>,
     sizing: &Arc<Sizing>,
     listing: &Read,
 ) -> Result<Vec<JValue>, ListFault> {
@@ -551,7 +596,7 @@ async fn installed_list(
 /// for Core's cached scan, as `modelsInstalledNow` does after the prune dropped the cache (`POST
 /// /api/models/prune-missing`). `Err`: the engine's list or Core's facts could not be had.
 pub(crate) async fn installed_now(
-    app: &crate::App,
+    app: &Arc<crate::App>,
     fresh_scan: &[JValue],
 ) -> Result<Vec<JValue>, ()> {
     let sizing = Arc::clone(&app.config.sizing);
@@ -566,7 +611,7 @@ pub(crate) async fn installed_now(
 
 /// The installed list read now with Core's own scan (`modelsInstalledNow`), for a delete's existence check.
 /// `Err`: the engine's list or Core's facts could not be had.
-pub(crate) async fn installed_cached(app: &crate::App) -> Result<Vec<JValue>, ()> {
+pub(crate) async fn installed_cached(app: &Arc<crate::App>) -> Result<Vec<JValue>, ()> {
     let sizing = Arc::clone(&app.config.sizing);
     if sizing.kind() != server_stats::Kind::LlamaCpp {
         return Err(());
@@ -618,21 +663,24 @@ pub(crate) fn listing_row_path(row: &serde_json::Value) -> Option<String> {
 }
 
 async fn installed_list_with(
-    app: &crate::App,
+    app: &Arc<crate::App>,
     sizing: &Arc<Sizing>,
     listing: &Read,
     fresh_scan: Option<&[JValue]>,
 ) -> Result<Vec<JValue>, ListFault> {
     let raw = data_rows(listing).ok_or(ListFault::Engine)?;
     let rows: Vec<&Value> = raw.iter().filter(|r| id_of(r).is_some()).collect();
-    let (pairs, roles) = {
+    let (pairs, roles, assigned) = {
         let sizing = Arc::clone(sizing);
         let listing = listing.clone();
+        let app = Arc::clone(app);
         tokio::task::spawn_blocking(move || {
             let presets = sizing.presets_path().and_then(|p| read_presets(p).ok());
+            let rows = data_rows(&listing).unwrap_or(&[]);
             (
-                long_pairs(data_rows(&listing).unwrap_or(&[]), presets.as_ref()),
+                long_pairs(rows, presets.as_ref()),
                 crate::model_kind::roles_beside(sizing.presets_path()),
+                crate::model_roles::Assigned::read(&app).with_header_kinds(&sizing, rows),
             )
         })
         .await
@@ -654,12 +702,10 @@ async fn installed_list_with(
     let listed = |r: &&&Value| {
         id_of(r).is_some_and(|id| !hash_id(&id) && !long_of.contains_key(id.as_str()))
     };
+    // #3516: the first loaded model the role checks would accept as a chat model.
     let first_loaded = rows.iter().filter(listed).find_map(|r| {
         let id = id_of(r)?;
-        let serving = native_labels(r)
-            .iter()
-            .any(|l| *l == "embeddings" || *l == "reranking");
-        (router_loaded.contains(&id) && !serving).then_some(id)
+        (router_loaded.contains(&id) && is_chat_pick(&roles, &assigned, &id, r)).then_some(id)
     });
     let presetted = rows
         .iter()
@@ -755,7 +801,10 @@ async fn installed_list_with(
             put("sizeGB", size);
             put("shape", shape);
             put("loaded", JValue::Bool(router_loaded.contains(name) || up));
-            put("labels", labels_json(&native_labels(row)));
+            put(
+                "labels",
+                labels_json(&native_labels(row, &roles, &assigned)),
+            );
             put("system", JValue::Bool(system));
             put("mtp", mtp.clone());
             put(
@@ -782,7 +831,10 @@ async fn installed_list_with(
             // Additive (noevia-web#228): the web hides a row when either is false.
             put(
                 "chatCapable",
-                JValue::Bool(chat_capable(system, &native_labels(row), arch.as_deref())),
+                JValue::Bool(
+                    is_chat_pick(&roles, &assigned, name, row)
+                        && chat_capable(system, &flag_labels(row), arch.as_deref()),
+                ),
             );
             put(
                 "servable",
@@ -815,5 +867,96 @@ mod tests {
             wtf16::stringify(&JValue::Str(t)).unwrap(),
             "\"a\\ud800\"".to_owned()
         );
+    }
+
+    fn mm_row(id: &str, args: &str) -> Value {
+        prompt_framing::json::parse_utf8(
+            format!(
+                r#"{{"id":"{id}","status":{{"value":"loaded","args":[{args}]}},"architecture":{{"input_modalities":["text","image","audio"]}}}}"#
+            )
+            .as_bytes(),
+            64,
+        )
+        .unwrap()
+    }
+
+    /// sbstndalton/noevia#3481, #3516: a multimodal model the embedding or reranker service is
+    /// assigned (an `--mmproj`, `image` in its input modalities, no `--embedding` flag) is not
+    /// labelled `vision`, nor is one with a non-chat section role; a chat model with the same
+    /// listing is. The name decides nothing.
+    #[test]
+    fn vision_is_a_chat_label_never_an_embedding_or_reranking_one() {
+        let none = HashMap::new();
+        let nobody = crate::model_roles::Assigned::default();
+        let assigned = crate::model_roles::Assigned::of(["syn-embed-mm", "syn-rank-mm"]);
+        let roles = crate::model_kind::roles_of(r#"{"syn-router-mm":"system-routing"}"#);
+        let mm = r#""--model","/models/m.gguf","--mmproj","/models/mmproj.gguf""#;
+        for id in ["syn-embed-mm", "syn-rank-mm"] {
+            assert_eq!(
+                native_labels(&mm_row(id, mm), &none, &assigned),
+                Vec::<&str>::new(),
+                "{id}"
+            );
+            assert_eq!(
+                native_labels(&mm_row(id, mm), &none, &nobody),
+                vec!["vision"],
+                "{id}: a name is no role"
+            );
+        }
+        assert_eq!(
+            native_labels(&mm_row("syn-router-mm", mm), &roles, &nobody),
+            Vec::<&str>::new()
+        );
+        assert_eq!(
+            native_labels(
+                &mm_row("syn-chat-mm", r#""--embeddings","--mmproj","/m""#),
+                &none,
+                &nobody
+            ),
+            vec!["embeddings"],
+            "an embedding flag is the label, never with vision"
+        );
+        assert_eq!(
+            native_labels(&mm_row("syn-chat-mm", r#""--reranking""#), &none, &nobody),
+            vec!["reranking"]
+        );
+        assert_eq!(
+            native_labels(&mm_row("syn-chat-mm", mm), &none, &assigned),
+            vec!["vision"]
+        );
+        let text_only = prompt_framing::json::parse_utf8(
+            br#"{"id":"syn-chat","status":{"value":"loaded","args":[]}}"#,
+            64,
+        )
+        .unwrap();
+        assert_eq!(
+            native_labels(&text_only, &none, &nobody),
+            Vec::<&str>::new()
+        );
+    }
+
+    /// #3516: the first-loaded pick is the role checks' rule: launch flags, the non-chat services'
+    /// assigned models and non-chat section roles are skipped; names are not.
+    #[test]
+    fn the_first_loaded_pick_is_the_role_checks_chat_rule() {
+        let none = HashMap::new();
+        let nobody = crate::model_roles::Assigned::default();
+        let assigned = crate::model_roles::Assigned::of(["syn-embed", "syn-decider"]);
+        let roles =
+            crate::model_kind::roles_of(r#"{"syn-router":"system-routing","syn-chat":"chat"}"#);
+        let pick = |roles: &HashMap<String, String>, assigned, id: &str, args: &str| {
+            is_chat_pick(roles, assigned, id, &mm_row(id, args))
+        };
+        assert!(pick(&roles, &assigned, "syn-chat", ""));
+        assert!(pick(&none, &nobody, "syn-embed", ""), "a name is no role");
+        for (id, args) in [
+            ("syn-embed", ""),
+            ("syn-decider", ""),
+            ("syn-x", r#""--embedding""#),
+            ("syn-x", r#""--rerank""#),
+        ] {
+            assert!(!pick(&none, &assigned, id, args), "{id} {args}");
+        }
+        assert!(!pick(&roles, &nobody, "syn-router", ""));
     }
 }

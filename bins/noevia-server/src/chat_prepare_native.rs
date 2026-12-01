@@ -36,8 +36,7 @@ use chat_prepare::offer::{self, OfferInput, ToolTurn};
 use chat_prepare::retrieval::{self, Answer as RetrievalAnswer, Loaded};
 use chat_prepare::roles::{
     chat_model_fallback_why, creative_move_is_free, fall_back_stale_roles, fallbacks_note,
-    fallbacks_note_with_chat, is_chat_generation_model, missing_roles, model_text,
-    stale_roles_error, Fallback, Role,
+    fallbacks_note_with_chat, missing_roles, model_text, stale_roles_error, Fallback, Role,
 };
 use chat_prepare::shadow::{ShadowRetrieval, CODE_ROUTE_NOTE};
 use chat_prepare::toolboxes::{Toolbox, Writes};
@@ -182,6 +181,10 @@ pub struct CatalogueRow {
     pub preset: bool,
     /// The model path the row's args name (a system model is told apart by it).
     pub model_path: Option<String>,
+    /// #3516: not a chat model by the roles and assignments (a non-chat section role, the model of
+    /// the embedding, reranker or decision service, or a header that says vectors or scores) or by
+    /// its launch flags; never by its name.
+    pub not_chat: bool,
     pub long_variant: Option<String>,
     pub long_loaded: bool,
 }
@@ -248,6 +251,9 @@ impl EngineCatalogue {
                     if r.missing_file {
                         fields.push(("missingFile".to_string(), JValue::Bool(true)));
                     }
+                    if r.not_chat {
+                        fields.push(("notChat".to_string(), JValue::Bool(true)));
+                    }
                     if let Some(lv) = &r.long_variant {
                         fields.push(("longVariant".to_string(), JValue::Str(lv.clone())));
                         fields.push(("longLoaded".to_string(), JValue::Bool(r.long_loaded)));
@@ -272,13 +278,14 @@ impl EngineCatalogue {
 
 /// Builds the local engine's served catalogue directly from `app.config.sizing.listing()` (no Node
 /// call) and adopts the first loaded chat model into `app.config.maint` if none is recorded yet.
-pub async fn served_catalogue_and_loaded(app: &App) -> Option<EngineCatalogue> {
+pub async fn served_catalogue_and_loaded(app: &Arc<App>) -> Option<EngineCatalogue> {
     let sizing = Arc::clone(&app.config.sizing);
     if sizing.kind() != server_stats::Kind::LlamaCpp {
         return None;
     }
     let listing = sizing.listing().await;
     crate::model_state_routes::data_rows(&listing)?;
+    let app_for_block = Arc::clone(app);
     let cat = tokio::task::spawn_blocking(move || {
         let raw = crate::model_state_routes::data_rows(&listing)?;
         let rows: Vec<_> = raw
@@ -299,6 +306,9 @@ pub async fn served_catalogue_and_loaded(app: &App) -> Option<EngineCatalogue> {
             .filter(|r| crate::model_state_routes::available(r))
             .filter_map(|r| crate::model_state_routes::id_of(r))
             .collect();
+        let roles = crate::model_kind::roles_beside(sizing.presets_path());
+        let assigned =
+            crate::model_roles::Assigned::read(&app_for_block).with_header_kinds(&sizing, raw);
         let mut out = Vec::new();
         let mut first_loaded: Option<String> = None;
         for row in rows {
@@ -308,13 +318,16 @@ pub async fn served_catalogue_and_loaded(app: &App) -> Option<EngineCatalogue> {
             if crate::model_state_routes::hash_id(&id) || long_of.contains(id.as_str()) {
                 continue;
             }
-            let labels: Vec<String> = crate::model_state_routes::native_labels(row)
-                .into_iter()
-                .map(str::to_owned)
-                .collect();
+            let labels: Vec<String> =
+                crate::model_state_routes::native_labels(row, &roles, &assigned)
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect();
             let loaded = router_loaded.contains(&id);
-            let serving = labels.iter().any(|l| l == "embeddings" || l == "reranking");
-            if loaded && !serving && first_loaded.is_none() {
+            // #3516: the role checks' chat-model rule (assignments, the model's header and launch
+            // flags), not only the embedding flag.
+            let chat = crate::model_state_routes::is_chat_pick(&roles, &assigned, &id, row);
+            if loaded && chat && first_loaded.is_none() {
                 first_loaded = Some(id.clone());
             }
             let long_variant = long_for.get(id.as_str()).map(|s| (*s).to_owned());
@@ -333,6 +346,7 @@ pub async fn served_catalogue_and_loaded(app: &App) -> Option<EngineCatalogue> {
                 missing_file: false,
                 preset,
                 model_path,
+                not_chat: !chat,
                 name: id,
                 labels,
                 loaded,
@@ -356,7 +370,7 @@ pub async fn served_catalogue_and_loaded(app: &App) -> Option<EngineCatalogue> {
 
 /// Returns the front's `last_loaded` model, adopting the first loaded chat model from the local
 /// engine's `/v1/models` if none has been recorded yet (fixes `skip manual-default` on fresh boot).
-pub async fn resolve_last_loaded(app: &App) -> Option<String> {
+pub async fn resolve_last_loaded(app: &Arc<App>) -> Option<String> {
     if let Some(existing) = app.config.maint.last_loaded() {
         return Some(existing);
     }
@@ -1664,7 +1678,7 @@ async fn serve(app: &Arc<App>, authn: &Identity, bytes: &[u8], new_chat: &mut bo
         Choice::Auto => roles.truthy(),
         Choice::Manual(m) => {
             // The same guard, and the same 409, as a project's manual model.
-            if let Some(refusal) = non_chat_model_refusal(app, catalogue.as_ref(), m) {
+            if let Some(refusal) = non_chat_model_refusal(app, catalogue.as_ref(), m).await {
                 return Outcome::Response(refusal);
             }
             // Only a chat that names an unloaded preset asks whether its file is there, and only the
@@ -1945,7 +1959,7 @@ async fn serve(app: &Arc<App>, authn: &Identity, bytes: &[u8], new_chat: &mut bo
                 .map(str::to_owned)
         });
         if let Some(pm) = project_model {
-            if let Some(refusal) = non_chat_model_refusal(app, catalogue.as_ref(), &pm) {
+            if let Some(refusal) = non_chat_model_refusal(app, catalogue.as_ref(), &pm).await {
                 return Outcome::Response(refusal);
             }
             model = pm;
@@ -2854,18 +2868,24 @@ fn stale_roles_body(error: &str, missing: &[(Role, JValue)]) -> String {
 /// The 409 for a model that is an embedding, reranking or routing model (or the roles file's system
 /// model) and so cannot answer chat messages: a project's manual model and a chat's own model are
 /// held to the same rule, with the same text. `None` when it may answer.
-fn non_chat_model_refusal(
-    app: &App,
+///
+/// #3516: decided by the roles and assignments, the model's own header and its launch flags (the
+/// catalogue row's `not_chat`), never by its name. A model the catalogue does not list is judged
+/// by the roles file and the assignments alone.
+async fn non_chat_model_refusal(
+    app: &Arc<App>,
     catalogue: Option<&EngineCatalogue>,
     model: &str,
 ) -> Option<Response<Body>> {
-    let labels = catalogue
-        .and_then(|c| c.rows.iter().find(|r| r.name == model))
-        .map(|r| JValue::Arr(r.labels.iter().map(|l| JValue::Str(l.clone())).collect()))
-        .unwrap_or(JValue::Undefined);
-    let sys_roles = crate::model_kind::roles_beside(app.config.sizing.presets_path());
-    if is_chat_generation_model(&JValue::Str(model.to_owned()), &labels, &sys_roles).unwrap_or(true)
-    {
+    let not_chat = match catalogue.and_then(|c| c.rows.iter().find(|r| r.name == model)) {
+        Some(row) => row.not_chat,
+        None => {
+            let roles = crate::model_kind::roles_beside(app.config.sizing.presets_path());
+            let assigned = crate::model_roles::assigned(app).await;
+            !crate::model_roles::is_chat_model(&roles, &assigned, model, &[])
+        }
+    };
+    if !not_chat {
         return None;
     }
     // Same body shape as core's 409 `{ error, code }` (the Node path and #3553 carry the code).

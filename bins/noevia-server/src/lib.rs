@@ -120,6 +120,7 @@ pub mod model_manager_routes;
 pub mod model_manager_scan;
 pub mod model_pull_post;
 pub mod model_pull_routes;
+pub mod model_roles;
 pub mod model_routes;
 pub mod model_sizing;
 pub mod model_state_routes;

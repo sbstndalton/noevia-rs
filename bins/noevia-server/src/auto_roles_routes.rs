@@ -380,6 +380,7 @@ fn prepared(
     previous: &JValue,
     catalogue: &JValue,
     section_roles: &std::collections::HashMap<String, String>,
+    assigned: &crate::model_roles::Assigned,
 ) -> Result<JValue, String> {
     let mut items = Vec::new();
     for role in ROLES {
@@ -429,7 +430,13 @@ fn prepared(
                 ),
                 _ => None,
             });
-        if !crate::model_kind::is_chat_generation_model(section_roles, name, labels.as_deref()) {
+        // #3516: assignments, launch labels and the model's own header decide, never its name.
+        if !crate::model_roles::is_chat_model(
+            section_roles,
+            assigned,
+            name,
+            labels.as_deref().unwrap_or_default(),
+        ) {
             return Err(format!("The {role} role needs a chat model; {name} is an embedding, reranking or routing model."));
         }
     }
@@ -449,10 +456,11 @@ fn commit_roles(
     body: &JValue,
     catalogue: &JValue,
     section_roles: &std::collections::HashMap<String, String>,
+    assigned: &crate::model_roles::Assigned,
 ) -> Result<JValue, Option<String>> {
     for _ in 0..32 {
         let (generation, previous) = writer.read(dir).map_err(|_| None)?;
-        let roles = prepared(body, &previous, catalogue, section_roles).map_err(Some)?;
+        let roles = prepared(body, &previous, catalogue, section_roles, assigned).map_err(Some)?;
         let staged = stage(dir, &roles).map_err(|_| None)?;
         if writer.publish(generation, &staged).map_err(|_| None)? {
             return Ok(roles);
@@ -596,6 +604,19 @@ pub(crate) fn sidecar_names_native(
     app: &App,
     data_dir: &Path,
 ) -> Result<std::collections::HashSet<String>, ()> {
+    let (names, complete) = sidecar_names_partial(app, Some(data_dir));
+    complete.then_some(names).ok_or(())
+}
+
+/// [`sidecar_names_native`], reading each source on its own (sbstndalton/noevia#3516): the names
+/// every source that could be read gave, and whether all of them could. An unreadable reranker
+/// store never drops the embedding environment, `embedding-config.json` or the reranker seed
+/// environment; no `data_dir` skips only the config file.
+pub(crate) fn sidecar_names_partial(
+    app: &App,
+    data_dir: Option<&Path>,
+) -> (std::collections::HashSet<String>, bool) {
+    let mut complete = true;
     let mut names: std::collections::HashSet<String> = app
         .config
         .embedding_admin
@@ -603,7 +624,7 @@ pub(crate) fn sidecar_names_native(
         .into_iter()
         .collect();
     // Embedding config file (active / next / previous model names).
-    if let Ok(bytes) = std::fs::read(data_dir.join("embedding-config.json")) {
+    if let Some(Ok(bytes)) = data_dir.map(|d| std::fs::read(d.join("embedding-config.json"))) {
         if let Ok(doc) = serde_json::from_slice::<serde_json::Value>(&bytes) {
             for slot in ["active", "next", "previous"] {
                 if let Some(model) = doc
@@ -636,37 +657,47 @@ pub(crate) fn sidecar_names_native(
     }
     // Effective reranker settings from SQLite (fail closed to Err if DB cannot be read, matching
     // core `rerankModelNames`).
-    let effective = crate::reranker_routes::effective_env(app).map_err(|_| ())?;
-    if effective
-        .get("NOEVIA_FEATURE_RAG_RERANK")
-        .is_some_and(|v| is_truthy_flag(v))
-    {
-        if let Some(model) = effective.get("RERANK_MODEL") {
-            let trimmed = model.trim();
-            if !trimmed.is_empty() {
-                names.insert(trimmed.to_owned());
+    match crate::reranker_routes::effective_env(app) {
+        Ok(effective) => {
+            if effective
+                .get("NOEVIA_FEATURE_RAG_RERANK")
+                .is_some_and(|v| is_truthy_flag(v))
+            {
+                if let Some(model) = effective.get("RERANK_MODEL") {
+                    let trimmed = model.trim();
+                    if !trimmed.is_empty() {
+                        names.insert(trimmed.to_owned());
+                    }
+                }
             }
         }
+        Err(_) => complete = false,
     }
-    Ok(names)
+    (names, complete)
 }
 
 /// Served catalogue built natively for `PUT /api/auto-roles` validation: `Null` when the model
 /// manager is disabled or the router listing cannot be read, else `[{ name, labels }]` filtered
 /// identically to core `modelsInstalledFresh` (no 32-40 hex hash ids, no `long_of` variants).
-async fn served_catalogue_for_put(app: &App) -> JValue {
+async fn served_catalogue_for_put(
+    app: &App,
+    assigned: crate::model_roles::Assigned,
+) -> (JValue, crate::model_roles::Assigned) {
     let sizing = Arc::clone(&app.config.sizing);
     if sizing.kind() != server_stats::Kind::LlamaCpp {
-        return JValue::Null;
+        return (JValue::Null, assigned);
     }
     let listing = sizing.listing().await;
     if crate::model_state_routes::data_rows(&listing).is_none() {
-        return JValue::Null;
+        return (JValue::Null, assigned);
     }
+    let kept = assigned.clone();
     tokio::task::spawn_blocking(move || {
         let Some(raw) = crate::model_state_routes::data_rows(&listing) else {
-            return JValue::Null;
+            return (JValue::Null, assigned);
         };
+        // #3516: the models whose own header says vectors or scores are not chat models either.
+        let assigned = assigned.with_header_kinds(&sizing, raw);
         let rows: Vec<_> = raw
             .iter()
             .filter(|r| crate::model_state_routes::id_of(r).is_some())
@@ -677,6 +708,7 @@ async fn served_catalogue_for_put(app: &App) -> JValue {
         let pairs = crate::model_state_routes::long_pairs(raw, presets.as_ref());
         let long_of: std::collections::HashSet<&str> =
             pairs.iter().map(|(l, _)| l.as_str()).collect();
+        let roles = crate::model_kind::roles_beside(sizing.presets_path());
         let out = rows
             .into_iter()
             .filter_map(|row| {
@@ -684,17 +716,17 @@ async fn served_catalogue_for_put(app: &App) -> JValue {
                 if crate::model_state_routes::hash_id(&id) || long_of.contains(id.as_str()) {
                     return None;
                 }
-                let labels = crate::model_state_routes::native_labels(row);
+                let labels = crate::model_state_routes::native_labels(row, &roles, &assigned);
                 Some(JValue::obj([
                     ("name", JValue::Str(id)),
                     ("labels", crate::model_state_routes::labels_json(&labels)),
                 ]))
             })
             .collect();
-        JValue::Arr(out)
+        (JValue::Arr(out), assigned)
     })
     .await
-    .unwrap_or(JValue::Null)
+    .unwrap_or((JValue::Null, kept))
 }
 
 /// Native `Published` state for `GET /api/auto-roles` (core `rust-auto-roles.cjs` `autoRolesState`
@@ -797,12 +829,13 @@ async fn save(
         return unavailable();
     };
     if app.config.auto_roles_native {
-        let catalogue = served_catalogue_for_put(app).await;
+        let (catalogue, assigned) =
+            served_catalogue_for_put(app, crate::model_roles::assigned(app).await).await;
         let writer = app.auto_roles.user(user);
         let presets = app.config.sizing.presets_path().map(Path::to_path_buf);
         let roles = match tokio::task::spawn_blocking(move || {
             let section_roles = crate::model_kind::roles_beside(presets.as_deref());
-            commit_roles(&writer, &dir, &body, &catalogue, &section_roles)
+            commit_roles(&writer, &dir, &body, &catalogue, &section_roles, &assigned)
         })
         .await
         {
@@ -831,11 +864,19 @@ async fn save(
             Some(f) => f,
             None => return unavailable(),
         };
+        let assigned = crate::model_roles::assigned(app).await;
         let writer = app.auto_roles.user(user);
         let presets = app.config.sizing.presets_path().map(Path::to_path_buf);
         let roles = match tokio::task::spawn_blocking(move || {
             let section_roles = crate::model_kind::roles_beside(presets.as_deref());
-            commit_roles(&writer, &dir, &body, facts.get("catalogue"), &section_roles)
+            commit_roles(
+                &writer,
+                &dir,
+                &body,
+                facts.get("catalogue"),
+                &section_roles,
+                &assigned,
+            )
         })
         .await
         {
@@ -1244,12 +1285,37 @@ mod writer_tests {
                 return;
             };
             wtf16::set(&mut body, role, JValue::from("vectors"));
-            assert_eq!(prepared(&JValue::Obj(body),&JValue::Null,&rows,&Default::default()).unwrap_err(),format!("The {role} role needs a chat model; vectors is an embedding, reranking or routing model."));
+            assert_eq!(prepared(&JValue::Obj(body),&JValue::Null,&rows,&Default::default(), &Default::default()).unwrap_err(),format!("The {role} role needs a chat model; vectors is an embedding, reranking or routing model."));
         }
+        // #3516: with no catalogue, the embedding service's assigned model is still refused (its
+        // assignment, not its name); an unassigned unknown name is allowed.
         let body = wtf16::parse(r#"{"fast":"embedding-synthetic","smart":"a"}"#).unwrap();
-        assert!(prepared(&body, &JValue::Null, &JValue::Null, &Default::default()).is_err());
+        let assigned = crate::model_roles::Assigned::of(["embedding-synthetic"]);
+        assert!(prepared(
+            &body,
+            &JValue::Null,
+            &JValue::Null,
+            &Default::default(),
+            &assigned
+        )
+        .is_err());
+        assert!(prepared(
+            &body,
+            &JValue::Null,
+            &JValue::Null,
+            &Default::default(),
+            &Default::default()
+        )
+        .is_ok());
         let body = wtf16::parse(r#"{"fast":"a","smart":"a","vision":"a","code":"a"}"#).unwrap();
-        assert!(prepared(&body, &JValue::Null, &rows, &Default::default()).is_ok());
+        assert!(prepared(
+            &body,
+            &JValue::Null,
+            &rows,
+            &Default::default(),
+            &Default::default()
+        )
+        .is_ok());
     }
 }
 
