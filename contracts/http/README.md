@@ -1007,7 +1007,7 @@ assembly pair the two. Every other method stays Node's (an administrator check, 
 
 | route | owner | reads |
 |---|---|---|
-| `/api/models/estimate` (GET) | rust | `LLAMACPP_PRESET_PATH` (models.ini, read only), `LLAMACPP_MODELS_PATH`/`LLAMACPP_CACHE_PATH` (the GGUF header and file sizes), the router's `GET /models` (the model's argv), the saved inference budget (`settings` key `inference:memory-budget`, `INFERENCE_MEMORY_BUDGET_GIB`, host RAM) lowered only by `LLAMACPP_AUTOCONFIG_MEMORY_GIB` |
+| `/api/models/estimate` (GET) | rust | `LLAMACPP_PRESET_PATH` (models.ini, read only), `LLAMACPP_MODELS_PATH`/`LLAMACPP_CACHE_PATH`, and the optional read-only `LLAMACPP_LIBRARY_PATH` for a preset's `/library/...` file (the GGUF header and file sizes), the router's `GET /models` (the model's argv), the saved inference budget (`settings` key `inference:memory-budget`, `INFERENCE_MEMORY_BUDGET_GIB`, host RAM) lowered only by `LLAMACPP_AUTOCONFIG_MEMORY_GIB` |
 | `/api/models/preset/suggest` (GET) | rust | the same, and the prompt-cache cap (`LLAMACPP_AUTOCONFIG_CACHE_RAM_MAX_MIB`, `LLAMACPP_CACHE_RAM_HARD_MAX_MIB`) |
 
 The sizing is crates/llamacpp-autoconfig's strict operations 1 and 2 and the header summary is crates/gguf's,
@@ -1802,6 +1802,14 @@ the capability `rust-model-state-reads`; Core refuses both with 503 `RUST_MODEL_
 (`server/rust-model-state-reads.cjs`). The budget's PUT stays Node's. `POST /internal/models/facts` (trusted-front
 check) gives the front the budget Node enforces, the sidecar names and reports and the shared folder scan; no answer
 from it is a 503. The figure is never read from `settings`: Node's boot copy decides what is enforced.
+
+`LLAMACPP_LIBRARY_PATH` (optional, read-only; unset changes nothing): the model library, which the inference host
+mounts as `/library`. A preset row whose `model =` path starts with `/library/`, whose file the models-folder scan
+lacks and which exists as a file inside the library (the real path must stay inside it, so a link out and a `..` are
+refused), is present: `missingFile` false, `sizeGB` from the file, and one added field `"library": true` on that
+row only. A file the models folder lists wins (no mark). Estimates and the maintenance reads follow `/library/`
+paths the same way. An unset, unmounted, unreadable or slow (3 s) library answers as if unset; the library is
+never written, and files in it that no preset names are not listed.
 
 ## sbstndalton/noevia#2286: native model evidence recheck
 

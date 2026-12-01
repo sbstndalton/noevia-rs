@@ -71,6 +71,9 @@ pub struct Sizing {
     /// `LLAMACPP_MODELS_PATH || ''` and `LLAMACPP_CACHE_PATH || ''`.
     models_path: String,
     cache_path: String,
+    /// `LLAMACPP_LIBRARY_PATH || ''`: the model library (read-only), the `/library/` of a preset's `model =` path.
+    /// Unset keeps every read exactly as it was.
+    library_path: String,
     /// `Number(LLAMACPP_AUTOCONFIG_MEMORY_GIB) || 0`.
     explicit_gib: f64,
     /// inference-budget.cjs `cacheRamLimits(env).capMib`.
@@ -111,6 +114,7 @@ impl std::fmt::Debug for Sizing {
             .field("kind", &self.kind)
             .field("presets", &self.presets)
             .field("models_path", &self.models_path)
+            .field("library_path", &self.library_path)
             .finish_non_exhaustive()
     }
 }
@@ -196,6 +200,7 @@ impl Sizing {
             presets: set("LLAMACPP_PRESET_PATH").map(PathBuf::from),
             models_path: set("LLAMACPP_MODELS_PATH").unwrap_or_default(),
             cache_path: set("LLAMACPP_CACHE_PATH").unwrap_or_default(),
+            library_path: set("LLAMACPP_LIBRARY_PATH").unwrap_or_default(),
             explicit_gib: or_zero(env_number(get("LLAMACPP_AUTOCONFIG_MEMORY_GIB").as_deref())),
             cache_ram_max_mib: cap,
             cache_ram_hard_max_mib: hard_max,
@@ -664,7 +669,20 @@ fn join(root: &str, rest: &str) -> String {
     out
 }
 
+/// Where the inference host mounts the model library (read-only): a preset's `model = /library/...`.
+pub(crate) const LIBRARY_PREFIX: &str = "/library/";
+
 impl Sizing {
+    /// The size of the file a library path (`/library/...`) names, read from `LLAMACPP_LIBRARY_PATH` with the same
+    /// containment as [`Sizing::local_file`] (the real path stays inside the library, so a link out is refused,
+    /// and it must be a file). `None`: no library configured, not a library path, not a file, or unreadable.
+    pub(crate) fn library_file_bytes(&self, container: &str) -> Option<u64> {
+        if self.library_path.is_empty() || !container.starts_with(LIBRARY_PREFIX) {
+            return None;
+        }
+        self.local_file_path(container).map(|(_, size)| size)
+    }
+
     /// [`Sizing::local_file`] for a container path (the maintenance work, model_maint).
     pub(crate) fn local_file_path(&self, container: &str) -> Option<(PathBuf, u64)> {
         self.local_file(Some(&FileRef::Path(container.to_owned())))
@@ -678,6 +696,7 @@ impl Sizing {
         for (prefix, root) in [
             ("/models/", &self.models_path),
             ("/cache/", &self.cache_path),
+            (LIBRARY_PREFIX, &self.library_path),
         ] {
             if root.is_empty() {
                 continue;
