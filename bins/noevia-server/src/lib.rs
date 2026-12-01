@@ -30,6 +30,7 @@ pub mod chat_grants;
 #[cfg(feature = "rust-storage-reads")]
 pub mod chat_facts_native;
 pub mod chat_framing_suggest;
+pub mod chat_framing_suggest_native;
 pub mod chat_mirror;
 pub mod chat_native;
 pub mod chat_prepare_native;

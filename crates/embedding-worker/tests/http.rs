@@ -225,3 +225,52 @@ async fn source_notification_carries_tenant_project_and_file_identity() {
     assert_eq!(body["project"], "p");
     assert_eq!(body["user"], "11111111-1111-4111-8111-111111111111");
 }
+
+#[tokio::test]
+async fn embed_framed_batches_in_index_order_and_retries_one_by_one_on_a_short_batch() {
+    let units = |s: &str| s.encode_utf16().collect::<Vec<u16>>();
+    // One batch answered in reverse index order.
+    let (base, captured, task) = stub(vec![(
+        200,
+        r#"{"data":[{"index":1,"embedding":[0,1]},{"index":0,"embedding":[1,0]}]}"#.into(),
+    )])
+    .await;
+    let http = Http::new("", None, "http://127.0.0.1:9", None).unwrap();
+    let got = http
+        .embed_framed(&target(Some(base)), &[units("a"), units("b")])
+        .await
+        .unwrap();
+    assert_eq!(got, vec![vec![1.0, 0.0], vec![0.0, 1.0]]);
+    task.await.unwrap();
+    assert_eq!(captured.lock().unwrap().len(), 1);
+    assert!(captured.lock().unwrap()[0].ends_with(r#""input":["a","b"]}"#));
+
+    // An empty batch answer: one request per text follows.
+    let (base, captured, task) = stub(vec![
+        (200, r#"{"data":[]}"#.into()),
+        (200, r#"{"data":[{"embedding":[3,4]}]}"#.into()),
+        (200, r#"{"data":[{"embedding":[5,6]}]}"#.into()),
+    ])
+    .await;
+    let got = http
+        .embed_framed(&target(Some(base)), &[units("x"), units("y")])
+        .await
+        .unwrap();
+    assert_eq!(got, vec![vec![3.0, 4.0], vec![5.0, 6.0]]);
+    task.await.unwrap();
+    let seen = captured.lock().unwrap().clone();
+    assert_eq!(seen.len(), 3);
+    assert!(seen[1].ends_with(r#""input":["x"]}"#) && seen[2].ends_with(r#""input":["y"]}"#));
+
+    // A failed request is an error, never a partial answer; nothing at all is no request.
+    let (base, _captured, task) = stub(vec![(500, "{}".into())]).await;
+    assert!(http
+        .embed_framed(&target(Some(base)), &[units("x"), units("y")])
+        .await
+        .is_err());
+    task.await.unwrap();
+    assert_eq!(
+        http.embed_framed(&target(None), &[]).await.unwrap(),
+        Vec::<Vec<f32>>::new()
+    );
+}

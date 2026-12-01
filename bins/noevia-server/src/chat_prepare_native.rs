@@ -1100,7 +1100,7 @@ fn or_val<'v>(a: &'v JValue, b: &'v JValue) -> &'v JValue {
 /// `createReadOnlyFeatures` (`DecisionChoice` via `decision_settings_routes`, `SystemOne` via
 /// decision service or `COWORK_SYSTEM_ONE_URL`, `Static` always available). Returns `None` if the
 /// settings DB cannot be read (callers must fail closed and defer).
-fn read_chat_flags(app: &App) -> Option<(bool, bool, bool, bool, bool, bool, bool)> {
+pub(crate) fn read_chat_flags(app: &App) -> Option<(bool, bool, bool, bool, bool, bool, bool)> {
     use crate::decision_settings_routes::{machine_url_for, parse_service_url, saved, view};
     use server_features::{Availability, AvailabilityKind};
 

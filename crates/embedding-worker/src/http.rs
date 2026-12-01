@@ -440,6 +440,33 @@ impl Http {
             _ => Err("embeddings returned no vector".into()),
         }
     }
+
+    /// Several framed texts, as core `rag.cjs` `embedFramed` embeds them: one text is
+    /// [`Http::embed_query`]; more go as one batch, and a batch answered with a different number of
+    /// rows (some OpenAI-compatible providers answer a batch with an empty `data`) is retried one
+    /// text at a time. Rows come back in `index` order when every row has one. A foreground read
+    /// like [`Http::embed_query`]: no admission lease, no ownership proof.
+    pub async fn embed_framed(
+        &self,
+        target: &Target,
+        input: &[Vec<u16>],
+    ) -> Result<Vec<Vec<f32>>, String> {
+        if let [one] = input {
+            return Ok(vec![self.embed_query(target, one).await?]);
+        }
+        if input.is_empty() {
+            return Ok(vec![]);
+        }
+        let batch = self.once(target, input).await?;
+        if batch.len() == input.len() {
+            return Ok(batch);
+        }
+        let mut out = Vec::with_capacity(input.len());
+        for text in input {
+            out.push(self.embed_query(target, text).await?);
+        }
+        Ok(out)
+    }
     /// Notify the still-owned media scheduler without delegating any outbox work.
     pub async fn source_changed(
         &self,

@@ -50,6 +50,10 @@ pub struct Config {
     /// eagerly at server startup and include `Retry-After: 3` on pending-revocation 503 responses.
     /// Strict: unset, empty or `0` off; `1` on; else no start.
     pub node_presence_eager: bool,
+    /// NOEVIA_RUST_FRAMING_SUGGEST=1 (Node-off area A, sbstndalton/noevia#3518): POST
+    /// /api/chat-framing/suggest makes the suggestion in this process (chat_framing_suggest_native.rs)
+    /// instead of asking core's bridge. Strict: unset, empty or `0` off; `1` on; else no start.
+    pub framing_suggest_native: bool,
     /// Whether Node's listener (`upstream`) is provably gone: see node_presence.rs.
     pub node_presence: std::sync::Arc<crate::node_presence::NodePresence>,
     /// Node's address and the store token, for the turn fences' closed-push.
@@ -621,6 +625,10 @@ impl Config {
             crate::node_presence::EAGER_SWITCH,
             get(crate::node_presence::EAGER_SWITCH).as_deref(),
         )?;
+        let framing_suggest_native = crate::node_presence::parse_strict(
+            crate::chat_framing_suggest_native::SWITCH,
+            get(crate::chat_framing_suggest_native::SWITCH).as_deref(),
+        )?;
         let node_presence = std::sync::Arc::new(crate::node_presence::NodePresence::new(
             &upstream.authority(),
         ));
@@ -723,6 +731,7 @@ impl Config {
             chat_grants,
             embedding_owner,
             node_presence_eager,
+            framing_suggest_native,
             node_presence,
             turn_fence_node: (
                 format!("http://{}", upstream.authority()),
@@ -1845,6 +1854,31 @@ mod export_tests {
                     "must not echo the value: {err}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn framing_suggest_switch_is_strict_and_off_by_default() {
+        let base = [
+            ("NOEVIA_LEGACY_UPSTREAM", "http://127.0.0.1:9"),
+            ("UI_DATA_DIR", "/tmp"),
+        ];
+        assert!(!lookup(&base).unwrap().framing_suggest_native);
+        let key = crate::chat_framing_suggest_native::SWITCH;
+        for off in ["", "0"] {
+            let mut pairs = base.to_vec();
+            pairs.push((key, off));
+            assert!(!lookup(&pairs).unwrap().framing_suggest_native, "{off:?}");
+        }
+        let mut on = base.to_vec();
+        on.push((key, "1"));
+        assert!(lookup(&on).unwrap().framing_suggest_native);
+        for bad in ["true", "on", "2", " 1", "01", "secret-val"] {
+            let mut pairs = base.to_vec();
+            pairs.push((key, bad));
+            let err = lookup(&pairs).unwrap_err();
+            assert!(err.contains(key), "{bad:?}: {err}");
+            assert!(!err.contains("secret-val"), "{err}");
         }
     }
 

@@ -141,6 +141,13 @@ pub async fn serve(app: &Arc<App>, req: Request<Body>, path: String) -> Response
         Ok(text) => text,
         Err(message) => return reply::error(StatusCode::BAD_REQUEST, message, true),
     };
+    // NOEVIA_RUST_FRAMING_SUGGEST=1: the suggestion is made here; a defer still asks the bridge.
+    if app.config.framing_suggest_native {
+        if let Some(text) = crate::chat_framing_suggest_native::answer(app, &user, &outgoing).await
+        {
+            return reply::json_text(StatusCode::OK, text, true);
+        }
+    }
     let reply = app
         .config
         .research
