@@ -1,11 +1,12 @@
 //! Owner order 2026-12-01: the system-one model is whatever model has the system routing role; no
 //! model or model-file name is keyed in the role checks. This test reads the role-check sources
-//! (Rust and core's Node twin) and refuses a model-family name outside their test modules. The only
-//! allowed `laya` is the persisted legacy role value, spelled once per module as
-//! `LEGACY_SYSTEM_ROUTING_ROLE` (or core's `LEGACY_SYSTEM_ROUTING_ROLES`).
+//! and refuses a model-family name outside their test modules. The only allowed `laya` is the
+//! persisted legacy role value, spelled once per module as `LEGACY_SYSTEM_ROUTING_ROLE`. (The
+//! monorepo copy also reads core's Node twins `model-system.cjs` / `chat-model-kind.cjs`; those
+//! files do not exist in this repository.)
 #![allow(clippy::unwrap_used, clippy::panic)]
 
-const SOURCES: [(&str, &str); 5] = [
+const SOURCES: [(&str, &str); 3] = [
     ("model_kind.rs", include_str!("../src/model_kind.rs")),
     (
         "role-engine lib.rs",
@@ -14,14 +15,6 @@ const SOURCES: [(&str, &str); 5] = [
     (
         "chat-prepare roles.rs",
         include_str!("../../../crates/chat-prepare/src/roles.rs"),
-    ),
-    (
-        "core model-system.cjs",
-        include_str!("../../../../core/server/model-system.cjs"),
-    ),
-    (
-        "core chat-model-kind.cjs",
-        include_str!("../../../../core/server/chat-model-kind.cjs"),
     ),
 ];
 
