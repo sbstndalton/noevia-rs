@@ -9,10 +9,12 @@ use crate::sections::role::{is_system_routing_role, LEGACY_SYSTEM_ROUTING_ROLE};
 use crate::sections::{access::Root, ini, Budget, Error as WalkError};
 use std::path::{Path, PathBuf};
 
-/// The legacy role key: the deprecated name/path rule matches it as a name prefix, and the route's
-/// own answer (its wording and the `laya_section` code) is spelled with it whichever key the roles
-/// file uses. The roles-file check accepts the role name and this key (`sections::role`).
-const LEGACY_ROLE: &str = LEGACY_SYSTEM_ROUTING_ROLE;
+/// The error code of the route's answer for a system-one section: an API contract that predates the
+/// rename (renamed with the API-field aliases, not here). It is built from the persisted legacy role
+/// value, never matched against a model name.
+fn routing_code() -> String {
+    format!("{LEGACY_SYSTEM_ROUTING_ROLE}_section")
+}
 /// Largest roles file read (Python reads any size; a larger one refuses).
 const ROLES_CAP: u64 = 1024 * 1024;
 
@@ -46,34 +48,15 @@ fn error_body(message: &str, code: Option<&str>) -> Vec<u8> {
     out.into_bytes()
 }
 
-/// The answer for a section with the system routing role (the wording is the route's own).
+/// The answer for a section with the system routing role (the wording is the route's own; it names
+/// the role, never a model).
 fn routing_answer(name: &str) -> Vec<u8> {
-    let mut role = LEGACY_ROLE.to_owned();
-    if let Some(first) = role.get_mut(0..1) {
-        first.make_ascii_uppercase();
-    }
     error_body(
         &format!(
-            "'{name}' is the {role} routing model. {role} runs as its own service, so llama.cpp \
+            "'{name}' is the system-one model. It runs as its own service, so llama.cpp \
              auto-configuration does not apply to it."
         ),
-        Some(&format!("{LEGACY_ROLE}_section")),
-    )
-}
-
-/// `re.match(r"^<role>(?:[_.-]|$)", part, re.I)`; `$` also matches before one final newline.
-fn routing_name(part: &str) -> bool {
-    let role = LEGACY_ROLE.as_bytes();
-    let bytes = part.as_bytes();
-    if !bytes
-        .get(..role.len())
-        .is_some_and(|head| head.eq_ignore_ascii_case(role))
-    {
-        return false;
-    }
-    matches!(
-        bytes.get(role.len()..),
-        Some([] | [b'\n'] | [b'_' | b'.' | b'-', ..])
+        Some(&routing_code()),
     )
 }
 
@@ -147,56 +130,18 @@ fn read_roles(path: &Path) -> Result<Vec<(String, String)>, Stop> {
     Ok(out)
 }
 
-/// The services ini module's role check: the system routing role from `models.roles.json` when the
-/// section has a role (the role name or the legacy key, until phase 3 of noevia#2093), else the
-/// deprecated name/path rule.
+/// The role check: the system routing role from `models.roles.json` (the role name or the persisted
+/// legacy value, until phase 3 of noevia#2093). A section without a role is not a system-one section,
+/// whatever its name or model path (owner order 2026-12-01: no model names in logic).
 fn routing_section(parsed: &ini::Ini, ini_path: &Path, name: &str) -> Result<bool, Stop> {
     if name == "*" || !parsed.names().any(|n| n == name) {
         return Ok(false);
     }
     let roles = read_roles(&ini_path.with_file_name("models.roles.json"))?;
-    if let Some((_, role)) = roles.iter().find(|(k, _)| k == name) {
-        return Ok(is_system_routing_role(role));
-    }
-    let items = parsed
-        .items(name, &mut Budget::default())
-        .map_err(|_| Stop::Refused)?
-        .unwrap_or_default();
-    let value = |key: &str| {
-        items
-            .iter()
-            .rev()
-            .find(|(k, _)| k == key)
-            .map(|(_, v)| v.clone())
-    };
-    let model = value("model").or_else(|| value("m")).unwrap_or_default();
-    let matched = std::iter::once(name)
-        .chain(model.split(['\\', '/']))
-        .filter(|part| !part.is_empty())
-        .any(routing_name);
-    if matched {
-        warn_once(name);
-    }
-    Ok(matched)
-}
-
-/// Sections already warned about (bounded: past the cap nothing more is logged).
-static WARNED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-const WARNED_CAP: usize = 64;
-
-/// Logs the deprecated name/path rule once per section.
-fn warn_once(name: &str) {
-    let Ok(mut warned) = WARNED.lock() else {
-        return;
-    };
-    if warned.len() >= WARNED_CAP || warned.iter().any(|n| n == name) {
-        return;
-    }
-    warned.push(name.to_owned());
-    eprintln!(
-        "models.ini [{name:?}] is treated as a system routing section by the deprecated name/path \
-         rule; mark it in models.roles.json instead"
-    );
+    Ok(roles
+        .iter()
+        .find(|(k, _)| k == name)
+        .is_some_and(|(_, role)| is_system_routing_role(role)))
 }
 
 /// `PurePosixPath(name).suffix` (Python 3.12).
@@ -488,20 +433,37 @@ mod tests {
     }
 
     #[test]
-    fn a_role_decides_over_the_name_rule_and_the_rule_still_covers_a_section_without_one() {
-        let named = format!("[{LEGACY_ROLE}-x]\nctx-size = 1\n");
-        let name = format!("{LEGACY_ROLE}-x");
-        assert!(routing(&named, None, &name));
-        let chat = format!(r#"{{"{name}": "chat"}}"#);
-        assert!(!routing(&named, Some(&chat), &name));
-        let routed = format!(r#"{{"{name}": "system-routing"}}"#);
-        assert!(routing(&named, Some(&routed), &name));
+    fn only_a_role_marks_a_section_never_its_name_or_model_path() {
+        // Without a role no name or path is a system-one section (owner order 2026-12-01).
+        for (ini_text, name) in [
+            ("[laya-x]\nctx-size = 1\n", "laya-x"),
+            (
+                "[laya_multilingual_f16]\nctx-size = 1\n",
+                "laya_multilingual_f16",
+            ),
+            ("[syn]\nmodel = /models/laya_x.gguf\n", "syn"),
+        ] {
+            assert!(!routing(ini_text, None, name), "{name}");
+            let chat = format!(r#"{{"{name}": "chat"}}"#);
+            assert!(!routing(ini_text, Some(&chat), name), "{name}");
+            let routed = format!(r#"{{"{name}": "system-routing"}}"#);
+            assert!(routing(ini_text, Some(&routed), name), "{name}");
+        }
+        // Any section can be the system-one model through its role.
+        assert!(routing(
+            "[syn-any]\nctx-size = 1\n",
+            Some(r#"{"syn-any": "system-routing"}"#),
+            "syn-any"
+        ));
     }
 
     #[test]
-    fn the_answer_keeps_the_legacy_error_code() {
+    fn the_answer_keeps_the_error_code_and_names_no_model() {
         // The error code is the route's own contract, whichever key the roles file uses.
         let body = String::from_utf8(routing_answer("a")).unwrap();
-        assert!(body.contains(&format!(r#""code":"{LEGACY_ROLE}_section""#)));
+        assert!(body.contains(r#""code":"laya_section""#), "{body}");
+        let text = body.replace(r#""code":"laya_section""#, "");
+        assert!(!text.to_ascii_lowercase().contains("laya"), "{body}");
+        assert!(text.contains("system-one model"), "{body}");
     }
 }

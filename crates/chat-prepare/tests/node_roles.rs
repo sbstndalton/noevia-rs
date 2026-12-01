@@ -396,7 +396,7 @@ fn the_roles_checks_match_node() {
 }
 
 fn system_roles(c: &JValue) -> HashMap<String, String> {
-    items(c, "systemRoles")
+    let mut map: HashMap<String, String> = items(c, "systemRoles")
         .iter()
         .map(|pair| match pair {
             JValue::Arr(kv) => (
@@ -405,7 +405,39 @@ fn system_roles(c: &JValue) -> HashMap<String, String> {
             ),
             other => panic!("a section role that is not a pair: {other:?}"),
         })
-        .collect()
+        .collect();
+    // Owner order 2026-12-01: the system-one model is marked by its role only. These cases were
+    // recorded while core still had a name rule; the install they stand for marks such a model in
+    // models.roles.json, so every name the former rule matched gets the persisted legacy role
+    // (roles the case already sets win). The former rule lives here, in test code only.
+    let mut names = Vec::new();
+    strings(c, &mut names);
+    for name in names {
+        let key = name
+            .trim_matches(|ch: char| ch.is_whitespace() || ch == '\u{feff}')
+            .to_string();
+        if former_token(&key) {
+            map.entry(key).or_insert_with(|| "laya".to_string());
+        }
+    }
+    map
+}
+
+fn strings(v: &JValue, out: &mut Vec<String>) {
+    match v {
+        JValue::Str(s) => out.push(s.clone()),
+        JValue::Arr(a) => a.iter().for_each(|x| strings(x, out)),
+        JValue::Obj(o) => o.iter().for_each(|(_, x)| strings(x, out)),
+        _ => {}
+    }
+}
+
+/// The former name rule `/^laya(?:[_.-]|$)/i` (test code only).
+fn former_token(v: &str) -> bool {
+    let lower = v.to_ascii_lowercase();
+    lower
+        .strip_prefix("laya")
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(['_', '.', '-']))
 }
 
 #[test]

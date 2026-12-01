@@ -12,6 +12,8 @@
     clippy::panic
 )]
 mod maint_support;
+#[path = "system_one_roles/mod.rs"]
+mod system_one_roles;
 use maint_support::*;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
@@ -146,6 +148,7 @@ async fn run(
     let _db = seed_database(d.path());
     let ini = d.path().join("models.ini");
     std::fs::write(&ini, "version = 1\n").unwrap();
+    system_one_roles::mark(d.path(), &[case]);
     let reloads = Arc::new(Mutex::new(0usize));
     let sections = Arc::new(Mutex::new(
         sc["models"]

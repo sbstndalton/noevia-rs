@@ -351,39 +351,24 @@ pub fn section_roles_of(text: &str) -> HashMap<String, String> {
     roles
 }
 
-/// `/^laya(?:[_.-]|$)/i` on the trimmed value.
-fn laya_token(v: &str) -> bool {
-    let v = js_trim(v).as_bytes();
-    v.get(..4).is_some_and(|p| p.eq_ignore_ascii_case(b"laya"))
-        && v.get(4).is_none_or(|c| b"_.-".contains(c))
-}
-
-/// model-system.cjs `isSystemModel(id, modelPath)` with the explicit roles given.
-pub fn is_system_model(roles: &HashMap<String, String>, id: &JValue, model_path: &str) -> bool {
+/// model-system.cjs `isSystemModel(id, modelPath)` with the explicit roles given: the section's role
+/// (`system-routing`, or the persisted legacy value) decides; a name or `model_path` never does
+/// (owner order 2026-12-01). `model_path` is kept for the callers' signature.
+pub fn is_system_model(roles: &HashMap<String, String>, id: &JValue, _model_path: &str) -> bool {
     let key = if id.is_nullish() {
         String::new()
     } else {
         js_trim(&js_string(id)).to_owned()
     };
-    if !key.is_empty() {
-        if let Some(role) = roles.get(&key) {
-            return role == "system-routing" || role == "laya";
-        }
-    }
-    if laya_token(&key) {
-        return true;
-    }
-    model_path
-        .split(['/', '\\'])
-        .filter(|s| !s.is_empty())
-        .any(|seg| {
-            let cut = seg.len().checked_sub(5).filter(|&n| {
-                seg.get(n..)
-                    .is_some_and(|t| t.eq_ignore_ascii_case(".gguf"))
-            });
-            laya_token(cut.and_then(|n| seg.get(..n)).unwrap_or(seg))
-        })
+    !key.is_empty()
+        && roles
+            .get(&key)
+            .is_some_and(|role| role == "system-routing" || role == LEGACY_SYSTEM_ROUTING_ROLE)
 }
+
+/// The legacy spelling of the system routing role in existing roles files (read, never written;
+/// noevia#2093). A stored role value, not a model name.
+const LEGACY_SYSTEM_ROUTING_ROLE: &str = "laya";
 
 /// model-system.cjs `modelPathFromArgs(args)`.
 pub fn model_path_from_args(args: &[JValue]) -> String {

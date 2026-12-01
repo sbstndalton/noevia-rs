@@ -104,6 +104,12 @@ fn lay_models(dir: &Path) {
         "version = 1\n[good]\nmodel = /models/good.gguf\nctx-size = 16384\n[gone]\nmodel = /models/gone.gguf\n",
     )
     .unwrap();
+    // The listing's routing model is a system-one model by role (owner order 2026-12-01).
+    std::fs::write(
+        dir.join("models.roles.json"),
+        r#"{"laya_multilingual_f16":"laya"}"#,
+    )
+    .unwrap();
 }
 
 async fn http_call(

@@ -34,6 +34,58 @@ fn s(v: &JValue) -> String {
     v.as_str().unwrap_or_default().to_owned()
 }
 
+/// Owner order 2026-12-01: a system-one model is marked by its role, never by its name or file. These
+/// rows were recorded while core still had a name/path rule (`/^laya(?:[_.-]|$)/i` on an id or a
+/// `--model`/`-m` path segment); a real install now marks such a model in models.roles.json. This
+/// gives every row id the former rule matched the persisted legacy role value, under any role the
+/// case already sets, so the recorded outcomes still hold. The former rule lives only here.
+fn former_token(value: &str) -> bool {
+    let v = value.trim().to_ascii_lowercase();
+    v.strip_prefix("laya")
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(['_', '.', '-']))
+}
+
+fn former_path(path: &str) -> bool {
+    path.split(['/', '\\'])
+        .filter(|seg| !seg.is_empty())
+        .any(|seg| {
+            let cut = if seg.to_ascii_lowercase().ends_with(".gguf") {
+                seg.get(..seg.len() - 5).unwrap_or(seg)
+            } else {
+                seg
+            };
+            former_token(cut)
+        })
+}
+
+fn former_ids(v: &JValue, out: &mut Vec<String>) {
+    match v {
+        JValue::Arr(items) => items.iter().for_each(|x| former_ids(x, out)),
+        JValue::Obj(items) => {
+            if let Some(id) = v.get("id").as_str() {
+                let args = arr(v.get("status").get("args"));
+                if former_token(id) || former_path(&model_path_from_args(args)) {
+                    out.push(id.trim().to_owned());
+                }
+            }
+            items.iter().for_each(|(_, x)| former_ids(x, out));
+        }
+        _ => {}
+    }
+}
+
+fn with_former_roles(
+    mut roles: HashMap<String, String>,
+    scope: &JValue,
+) -> HashMap<String, String> {
+    let mut ids = Vec::new();
+    former_ids(scope, &mut ids);
+    for id in ids {
+        roles.entry(id).or_insert_with(|| "laya".to_owned());
+    }
+    roles
+}
+
 /// The fixture's tagged form back to JS values.
 fn decode(v: &JValue) -> JValue {
     match v {
@@ -142,13 +194,15 @@ fn pure_rows() {
                 let ids = loaded_from_model_list(
                     a.get("body"),
                     &keep,
-                    &section_roles_of(&s(a.get("roles"))),
+                    &with_former_roles(section_roles_of(&s(a.get("roles"))), a.get("body")),
                 );
                 JValue::Arr(ids.into_iter().map(JValue::from).collect())
             }
-            "isNonChatRow" => {
-                is_non_chat_row(&section_roles_of(&s(a.get("roles"))), a.get("row")).into()
-            }
+            "isNonChatRow" => is_non_chat_row(
+                &with_former_roles(section_roles_of(&s(a.get("roles"))), a.get("row")),
+                a.get("row"),
+            )
+            .into(),
             "sseDeltas" => sse(arr(a.get("chunks")), a.get("take").as_num()),
             other => panic!("unknown fn {other}"),
         };
@@ -482,7 +536,10 @@ impl Deps for Stub {
         self.transport(0, req, cancel).await
     }
     fn system_roles(&self) -> HashMap<String, String> {
-        section_roles_of(&s(self.sc.get("roles")))
+        with_former_roles(
+            section_roles_of(&s(self.sc.get("roles"))),
+            self.sc.get("fetch"),
+        )
     }
     async fn keep(&self) -> Option<Vec<String>> {
         self.call("keep".into());

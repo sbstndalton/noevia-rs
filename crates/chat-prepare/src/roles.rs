@@ -859,17 +859,16 @@ pub fn is_chat_generation_model(
     Ok(true)
 }
 
-/// `model-system.cjs` `isSystemModel(id)` (no model path): the roles file's explicit role, else the
-/// deprecated Laya name rule (`/^laya(?:[_.-]|$)/i` on the trimmed name).
+/// `model-system.cjs` `isSystemModel(id)` (no model path): the roles file's explicit role decides
+/// (`system-routing`, or the persisted legacy value); a name never does (owner order 2026-12-01).
 pub fn is_system_model(id: &str, system_roles: &HashMap<String, String>) -> bool {
+    /// The legacy spelling of the role in existing roles files (read, never written; noevia#2093).
+    const LEGACY_SYSTEM_ROUTING_ROLE: &str = "laya";
     let key = js::trim(id);
-    if let Some(role) = (!key.is_empty()).then(|| system_roles.get(key)).flatten() {
-        return role == "system-routing" || role == "laya";
-    }
-    key.get(..4).is_some_and(|p| p.eq_ignore_ascii_case("laya"))
-        && key
-            .get(4..)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with(['_', '.', '-']))
+    !key.is_empty()
+        && system_roles
+            .get(key)
+            .is_some_and(|role| role == "system-routing" || role == LEGACY_SYSTEM_ROUTING_ROLE)
 }
 
 #[cfg(test)]
