@@ -164,7 +164,7 @@ async fn switched_routes_are_answered_by_the_front() {
     .await;
     assert_eq!(s, 201, "{body}");
     let cookies = &h["set-cookie"];
-    assert_eq!(cookies.len(), 2);
+    assert_eq!(cookies.len(), 4); // the cowork_* pair, then the same values as noevia_* (2026-12-01 rename)
     let session = cookies[0].split(';').next().unwrap().to_string();
     let csrf_pair = cookies[1].split(';').next().unwrap().to_string();
     let csrf = csrf_pair.split_once('=').unwrap().1.to_string();

@@ -203,7 +203,7 @@ impl Store {
             if list.specialists.len() >= MAX_SPECIALISTS {
                 return Err(Error::Limit {
                     code: "specialist_limit",
-                    message: format!("At most {MAX_SPECIALISTS} coworkers"),
+                    message: format!("At most {MAX_SPECIALISTS} assistants"),
                 });
             }
             let spaces = self.granted(new.spaces.as_deref().unwrap_or(&[]))?;

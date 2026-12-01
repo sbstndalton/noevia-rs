@@ -118,7 +118,7 @@ async fn front_new_account() -> Front {
                 .map(|v| v.split(';').next().unwrap().to_string())
         })
         .collect();
-    assert_eq!(cookies.len(), 2, "{text}");
+    assert_eq!(cookies.len(), 4, "{text}"); // the cowork_* pair, then the same values as noevia_* (2026-12-01 rename)
     let csrf = cookies[1].split_once('=').unwrap().1.to_string();
     let jar = cookies.join("; ");
     let user: String = c

@@ -154,13 +154,15 @@ pub fn is_client_route(p: &str) -> bool {
         "plugins",
         "spaces",
         "coworkers",
+        // 2026-12-01 rename: the web client calls the feature Assistants; /coworkers stays.
+        "assistants",
     ];
     const CUSTOMISE: &[&str] = &["customise", "customize", "plugins"];
     const CUSTOMISE_TABS: &[&str] = &["skills", "connectors", "plugins", "mcp", "connected"];
     const PROJECT_TABS: &[&str] = &["new", "chats", "sources", "research", "code", "browser"];
     match segs.as_slice() {
         [one] => PLACES.contains(one) || *one == "c" || *one == "p" || *one == "device",
-        ["c", x] | ["p", x] | ["spaces", x] | ["coworkers", x] => id(x),
+        ["c", x] | ["p", x] | ["spaces", x] | ["coworkers", x] | ["assistants", x] => id(x),
         ["spaces", x, page] => id(x) && id(page),
         ["p", x, tab] => id(x) && PROJECT_TABS.contains(tab),
         ["settings", s] => section(s),
@@ -474,6 +476,9 @@ mod tests {
             "/spaces/abc/def/",
             "/coworkers",
             "/coworkers/abc-1/",
+            "/assistants",
+            "/assistants/",
+            "/assistants/abc-1/",
         ] {
             assert!(is_client_route(p), "{p}");
         }
@@ -497,6 +502,8 @@ mod tests {
             "/spaces/a/b/c",
             "/coworkers/a/b",
             "/coworkers//a",
+            "/assistants/a/b",
+            "/assistants//a",
         ] {
             assert!(!is_client_route(p), "{p}");
         }

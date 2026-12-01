@@ -69,7 +69,7 @@ fn saved_by_ok(s: &str) -> Result<(), Error> {
         Ok(())
     } else {
         Err(Error::Invalid(
-            "savedBy must be \"you\" or a coworker id".into(),
+            "savedBy must be \"you\" or an assistant id".into(),
         ))
     }
 }

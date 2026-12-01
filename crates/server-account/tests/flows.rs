@@ -126,12 +126,24 @@ fn world_with(native: bool, dav: server_account::DavEnv) -> World {
     World { dir, node, acct }
 }
 
+/// Which cookie names a browser sends back (2026-12-01 rename): the old pair, the Noevia pair, or both.
+#[derive(Default, Clone, Copy, PartialEq)]
+enum Names {
+    #[default]
+    Old,
+    New,
+    Both,
+}
+
 /// A browser: its cookie jar and CSRF token.
 #[derive(Default, Clone)]
 struct Browser {
     session: Option<String>,
     csrf: Option<String>,
     ip: String,
+    names: Names,
+    /// One more cookie sent as is (a stale or forged pair member).
+    extra: Option<String>,
 }
 
 impl Browser {
@@ -152,12 +164,20 @@ fn call(
     now: i64,
 ) -> (u16, serde_json::Value, Reply) {
     let mut cookie = Vec::new();
-    if let Some(s) = &b.session {
-        cookie.push(format!("cowork_session={s}"));
+    let prefixes: &[&str] = match b.names {
+        Names::Old => &["cowork"],
+        Names::New => &["noevia"],
+        Names::Both => &["cowork", "noevia"],
+    };
+    for p in prefixes {
+        if let Some(s) = &b.session {
+            cookie.push(format!("{p}_session={s}"));
+        }
+        if let Some(c) = &b.csrf {
+            cookie.push(format!("{p}_csrf={c}"));
+        }
     }
-    if let Some(c) = &b.csrf {
-        cookie.push(format!("cowork_csrf={c}"));
-    }
+    cookie.extend(b.extra.clone());
     let req = Request {
         method: method.into(),
         path: path.into(),
@@ -179,11 +199,17 @@ fn call(
     let Outcome::Reply(r) = w.acct.handle(&req, now) else {
         panic!("{method} {path} passed to Node");
     };
-    for c in &r.cookies {
-        let (pair, _) = c.split_once(';').unwrap();
-        let (name, value) = pair.split_once('=').unwrap();
-        let v = (!value.is_empty()).then(|| value.to_string());
-        match name {
+    // 2026-12-01 rename: every reply that sets or clears a session sets or clears the old and the
+    // Noevia pair together, with the same values (checked on every call of every flow here).
+    let set = jar(&r.cookies);
+    if !set.is_empty() {
+        assert_eq!(set.len(), 4, "{method} {path}: {:?}", r.cookies);
+        assert_eq!(set.get("cowork_session"), set.get("noevia_session"));
+        assert_eq!(set.get("cowork_csrf"), set.get("noevia_csrf"));
+    }
+    for (name, value) in set {
+        let v = (!value.is_empty()).then_some(value);
+        match name.as_str() {
             "cowork_session" => b.session = v,
             "cowork_csrf" => b.csrf = v,
             _ => {}
@@ -191,6 +217,18 @@ fn call(
     }
     let v = serde_json::from_str(&r.body).unwrap_or(serde_json::Value::Null);
     (r.status, v, r)
+}
+
+/// The Set-Cookie values as name -> value.
+fn jar(cookies: &[String]) -> std::collections::BTreeMap<String, String> {
+    cookies
+        .iter()
+        .map(|c| {
+            let (pair, _) = c.split_once(';').unwrap();
+            let (name, value) = pair.split_once('=').unwrap();
+            (name.to_string(), value.to_string())
+        })
+        .collect()
 }
 
 fn count(w: &World, sql: &str) -> i64 {
@@ -207,7 +245,7 @@ fn setup(w: &World, b: &mut Browser) -> String {
     assert_eq!(v["user"]["role"], "admin");
     assert_eq!(v["user"]["onboarded"], false);
     assert_eq!(v["user"]["diaryEnabled"], true);
-    assert_eq!(r.cookies.len(), 2);
+    assert_eq!(r.cookies.len(), 4);
     assert!(
         r.cookies[0].ends_with("Max-Age=2592000; Secure"),
         "{}",
@@ -432,6 +470,125 @@ fn password_sign_in_and_its_limits() {
         ),
         2
     );
+}
+
+/// 2026-12-01 rename: sign-in, a second sign-in (the session rotates) and sign-out set or clear
+/// `noevia_session`/`noevia_csrf` together with `cowork_session`/`cowork_csrf`, always with the same
+/// values; a client holding only the old pair, only the new pair, or both is signed in and passes
+/// the CSRF check.
+#[test]
+fn session_cookies_are_set_rotated_and_cleared_together_with_one_value() {
+    let w = world(false);
+    let mut owner = Browser::new("10.0.0.1");
+    setup(&w, &mut owner);
+    let right = format!(r#"{{"username":"owner","password":"{PASSWORD}"}}"#);
+    for names in [Names::Old, Names::New, Names::Both] {
+        let mut b = Browser::new("10.0.0.20");
+        b.names = names;
+        let (s, _, r) = call(&w, &mut b, "POST", "/api/auth/login/password", &right, T0);
+        assert_eq!(s, 200);
+        let set = jar(&r.cookies);
+        assert!(set.keys().eq([
+            "cowork_csrf",
+            "cowork_session",
+            "noevia_csrf",
+            "noevia_session"
+        ]));
+        assert!(r.cookies.iter().all(|c| c.contains("Max-Age=2592000")));
+        // A sign-in while signed in issues a fresh pair: new values, still equal across names.
+        let (s, _, again) = call(
+            &w,
+            &mut b,
+            "POST",
+            "/api/auth/login/password",
+            &right,
+            T0 + 1,
+        );
+        assert_eq!(s, 200);
+        let rotated = jar(&again.cookies);
+        assert_ne!(rotated.get("noevia_session"), set.get("noevia_session"));
+        assert_ne!(rotated.get("noevia_csrf"), set.get("noevia_csrf"));
+        let (s, v, _) = call(&w, &mut b, "GET", "/api/auth/session", "", T0 + 2);
+        assert_eq!(s, 200);
+        assert_eq!(
+            v["csrfToken"].as_str(),
+            rotated.get("noevia_csrf").map(String::as_str)
+        );
+        let (s, _, _) = call(
+            &w,
+            &mut b,
+            "PATCH",
+            "/api/profile",
+            r#"{"displayName":"Owner"}"#,
+            T0 + 3,
+        );
+        assert_eq!(s, 200, "a write with the CSRF token passes");
+        // A stale new cookie beside the live old pair (a rollback to a release that set only the
+        // old names, then forward again) never hides it: the write passes with the live token,
+        // and the stale value is refused as a token (it is not this session's).
+        let mut mixed = b.clone();
+        mixed.names = Names::Old;
+        mixed.extra = Some("noevia_session=stale-session; noevia_csrf=not-the-token".into());
+        let (s, v, _) = call(
+            &w,
+            &mut mixed.clone(),
+            "GET",
+            "/api/auth/session",
+            "",
+            T0 + 3,
+        );
+        assert_eq!(
+            s, 200,
+            "a stale new session cookie does not sign the browser out"
+        );
+        assert_eq!(
+            v["csrfToken"].as_str(),
+            rotated.get("cowork_csrf").map(String::as_str),
+            "the session view hands out this session's own CSRF token"
+        );
+        let (s, _, _) = call(
+            &w,
+            &mut mixed.clone(),
+            "PATCH",
+            "/api/profile",
+            r#"{"displayName":"Owner"}"#,
+            T0 + 3,
+        );
+        assert_eq!(
+            s, 200,
+            "a stale new CSRF cookie does not refuse the live pair"
+        );
+        let mut forged = mixed.clone();
+        forged.csrf = Some("not-the-token".into());
+        let (s, _, _) = call(
+            &w,
+            &mut forged,
+            "PATCH",
+            "/api/profile",
+            r#"{"displayName":"Owner"}"#,
+            T0 + 3,
+        );
+        assert_eq!(s, 403, "a token that is not the session's is refused");
+        let mut missing = b.clone();
+        missing.csrf = None;
+        let (s, _, _) = call(
+            &w,
+            &mut missing,
+            "PATCH",
+            "/api/profile",
+            r#"{"displayName":"Owner"}"#,
+            T0 + 3,
+        );
+        assert_eq!(s, 403, "no CSRF cookie or token is refused");
+        let (s, _, out) = call(&w, &mut b, "POST", "/api/auth/logout", "{}", T0 + 4);
+        assert_eq!(s, 200);
+        let cleared = jar(&out.cookies);
+        assert_eq!(cleared.len(), 4);
+        assert!(cleared.values().all(String::is_empty));
+        assert!(out.cookies.iter().all(|c| c.contains("Max-Age=0")));
+        let (s, _, _) = call(&w, &mut b, "GET", "/api/auth/session", "", T0 + 5);
+        assert_eq!(s, 401);
+    }
 }
 
 /// noevia-rs#517: the `invite.create` audit records the role the invitation grants. A role
