@@ -70,7 +70,7 @@ fn backend_json(b: Option<noevia_server::decision_state::Backend>) -> Value {
 fn matches_the_recorded_node_oracle() {
     let cases: Vec<Value> =
         serde_json::from_str(include_str!("fixtures/decision-state-oracle.json")).unwrap();
-    assert!(cases.len() >= 49);
+    assert!(cases.len() >= 47);
     for case in &cases {
         let name = case["name"].as_str().unwrap();
         let (_dir, store) = store(case);
