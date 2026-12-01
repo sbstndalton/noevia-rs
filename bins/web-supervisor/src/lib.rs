@@ -139,6 +139,9 @@ pub fn prepare(
     for w in env.scrub() {
         warn(w);
     }
+    if let Some(line) = env.apply_renames() {
+        warn(line);
+    }
     let env: &Env = env;
     // Rust is the only front (#1071, #2094): unset or empty means rust.
     match env.get_or("NOEVIA_FRONT", "rust") {

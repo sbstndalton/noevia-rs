@@ -1,0 +1,13 @@
+[package]
+name = "env-compat"
+version = "0.1.0"
+description = "The 2026-12-01 rename of deployment settings: NOEVIA_* names beside the old COWORK_*/LAYA_* ones (new wins, old still read)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

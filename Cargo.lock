@@ -1416,6 +1416,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "env-compat"
+version = "0.1.0"
+
+[[package]]
 name = "equivalent"
 version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2483,6 +2487,7 @@ name = "noevia-laya"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "env-compat",
  "nix",
  "sensitivity-service",
  "serde_json",
@@ -3647,6 +3652,7 @@ name = "sensitivity-service"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "env-compat",
  "nix",
  "prompt-framing",
  "proptest",
@@ -4857,6 +4863,7 @@ dependencies = [
 name = "web-supervisor"
 version = "0.1.0"
 dependencies = [
+ "env-compat",
  "nix",
  "tempfile",
  "tokio",
