@@ -305,6 +305,55 @@ pub(crate) async fn fits(
     .unwrap_or_default()
 }
 
+/// The refusal text a turn or a manual load shows when [`preflight`] finds a mismatch.
+pub(crate) const MISMATCH_TEXT: &str = "This model's projector file does not match it, so it cannot load. Pick another model; the current one stays loaded.";
+/// The refusal code for the same.
+pub(crate) const MISMATCH_CODE: &str = "model_files_mismatch";
+
+/// noevia#3551 part 2: the fit of `model`'s files, asked BEFORE any gate lease is taken (a lease makes the
+/// gate unload the resident model, and a load that then fails leaves nothing loaded). A model the router
+/// already runs (loaded, sleeping, loading) is not checked: it plainly loaded once. Anything the front
+/// cannot tell (no router answer, file not visible) is Unknown, which never refuses.
+pub(crate) async fn preflight(
+    sizing: &std::sync::Arc<Sizing>,
+    router: &crate::model_maint::router::Router,
+    model: &str,
+) -> Fit {
+    let args = match router.models(None).await {
+        Ok(listing) if listing.ok => {
+            let row = crate::model_maint::router::rows(&listing.body).and_then(|rows| {
+                rows.iter()
+                    .find(|m| m.get("id").and_then(serde_json::Value::as_str) == Some(model))
+            });
+            let status = row.and_then(|m| m.get("status"));
+            let value = status
+                .and_then(|s| s.get("value"))
+                .and_then(serde_json::Value::as_str);
+            if matches!(value, Some("loaded" | "sleeping" | "loading")) {
+                return Fit::Ok;
+            }
+            status
+                .and_then(|s| s.get("args"))
+                .and_then(serde_json::Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .map(|x| x.as_str().unwrap_or_default().to_owned())
+                        .collect()
+                })
+                .unwrap_or_default()
+        }
+        _ => Vec::new(),
+    };
+    // The engine loads text-only under --no-mmproj: nothing to fit (review of #786, item 8).
+    if args.iter().any(|a| a == "--no-mmproj") {
+        return Fit::Ok;
+    }
+    fits(sizing, vec![(model.to_owned(), args)])
+        .await
+        .remove(model)
+        .unwrap_or(Fit::Unknown("the files could not be checked"))
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {

@@ -207,6 +207,22 @@ async fn load(app: &Arc<App>, router: &Router, name: &str) -> Answer {
             return refuse(503, LOAD_UNCHECKED)
         }
     }
+    // noevia#3551: files that cannot fit are refused before any lease (the lease is what unloads the resident model).
+    if crate::model_files_fit::preflight(&app.config.sizing, router, name)
+        .await
+        .is_mismatch()
+    {
+        return refused(
+            409,
+            &Some(json!({
+                "error": crate::model_files_fit::MISMATCH_TEXT,
+                "code": crate::model_files_fit::MISMATCH_CODE,
+                "retryable": false,
+            })),
+            &[],
+        )
+        .unwrap_or_else(|| failed(Verb::Load, 409));
+    }
     // noevia#2115: the gate's queue; leaving it (this future dropped) starts no switch.
     let lease = match maint.gate.as_ref() {
         Some(gate) => match gate.lease(name).await {
