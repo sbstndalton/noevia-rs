@@ -338,6 +338,17 @@ async fn local_exchange(app: &Arc<App>, req: Request<Body>, path: String) -> Res
     into_response(diary.local_exchange(ctx, request, body, admit).await)
 }
 
+/// The person pressed Retry (#1168): exactly one `X-Noevia-Storage-Retry: 1`, or (the name before
+/// the 2026-12-01 rename, still accepted) exactly one `X-Cowork-Storage-Retry: 1`.
+pub(crate) fn storage_retry_pressed(headers: &hyper::HeaderMap) -> bool {
+    ["x-noevia-storage-retry", "x-cowork-storage-retry"]
+        .iter()
+        .any(|name| {
+            headers.get_all(*name).iter().count() == 1
+                && headers.get(*name).is_some_and(|v| v == "1")
+        })
+}
+
 /// The routes crates/server-diary answers from the sidecar and the person's files.
 async fn proxied(app: &Arc<App>, req: Request<Body>, path: String, route: Route) -> Response<Body> {
     let (parts, body) = req.into_parts();
@@ -345,16 +356,7 @@ async fn proxied(app: &Arc<App>, req: Request<Body>, path: String, route: Route)
         Ok(found) => found,
         Err(answer) => return *answer,
     };
-    let retry = parts
-        .headers
-        .get_all("x-cowork-storage-retry")
-        .iter()
-        .count()
-        == 1
-        && parts
-            .headers
-            .get("x-cowork-storage-retry")
-            .is_some_and(|v| v == "1");
+    let retry = storage_retry_pressed(&parts.headers);
     if matches!(
         route,
         Route::Files
@@ -675,5 +677,44 @@ fn audit_write(
         eprintln!(
             "noevia-server: a Diary connector write could not be recorded in the audit trail"
         );
+    }
+}
+
+#[cfg(test)]
+mod storage_retry_tests {
+    use super::storage_retry_pressed;
+    use hyper::HeaderMap;
+
+    fn map(pairs: &[(&'static str, &'static str)]) -> HeaderMap {
+        let mut h = HeaderMap::new();
+        for (k, v) in pairs {
+            h.append(*k, hyper::header::HeaderValue::from_static(v));
+        }
+        h
+    }
+
+    #[test]
+    fn retry_under_the_new_or_the_old_header_name_once_with_one() {
+        assert!(storage_retry_pressed(&map(&[(
+            "x-noevia-storage-retry",
+            "1"
+        )])));
+        assert!(storage_retry_pressed(&map(&[(
+            "x-cowork-storage-retry",
+            "1"
+        )])));
+        assert!(storage_retry_pressed(&map(&[
+            ("x-noevia-storage-retry", "1"),
+            ("x-cowork-storage-retry", "1")
+        ])));
+        assert!(!storage_retry_pressed(&map(&[])));
+        assert!(!storage_retry_pressed(&map(&[(
+            "x-noevia-storage-retry",
+            "0"
+        )])));
+        assert!(!storage_retry_pressed(&map(&[
+            ("x-noevia-storage-retry", "1"),
+            ("x-noevia-storage-retry", "1")
+        ])));
     }
 }

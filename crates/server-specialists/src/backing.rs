@@ -271,7 +271,7 @@ impl Store {
                 Err(e) => Err(e),
             };
             if let Err(e) = done {
-                eprintln!("noevia-server: a coworker's chat was not removed: {e:?}");
+                eprintln!("noevia-server: an assistant's chat was not removed: {e:?}");
                 // The project stays too: removing it first would strand the chat's files.
                 return;
             }
@@ -284,7 +284,7 @@ impl Store {
         };
         if let Err(r) = lifecycle::remove(ctx, self.dir(), project, false) {
             eprintln!(
-                "noevia-server: a coworker's project was not removed ({})",
+                "noevia-server: an assistant's project was not removed ({})",
                 r.status
             );
         }

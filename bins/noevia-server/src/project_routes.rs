@@ -731,10 +731,15 @@ pub async fn serve(
                 body: Arc::new(bytes),
                 over,
                 plain: false,
-                retry: parts
-                    .headers
-                    .get("x-cowork-storage-retry")
-                    .is_some_and(|v| v.as_bytes() == b"1"),
+                // #1168 Retry, under the new or the old header name (2026-12-01 rename).
+                retry: ["x-noevia-storage-retry", "x-cowork-storage-retry"]
+                    .iter()
+                    .any(|name| {
+                        parts
+                            .headers
+                            .get(*name)
+                            .is_some_and(|v| v.as_bytes() == b"1")
+                    }),
             };
             if !background {
                 return crate::source_job_routes::run_sync(app, authn.clone(), account, work).await;

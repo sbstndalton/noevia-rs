@@ -1041,7 +1041,7 @@ async fn page_save(
         }
     }
     if status == 404 {
-        return text(page_refusal("This conversation is not a coworker's"));
+        return text(page_refusal("This conversation is not an assistant's"));
     }
     if (400..500).contains(&status) {
         if let JValue::Str(e) = body.get("error") {

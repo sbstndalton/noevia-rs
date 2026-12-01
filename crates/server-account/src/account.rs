@@ -37,16 +37,36 @@ pub fn account(
     let legacy = matches!(authn.credential, Credential::Legacy);
     let reply = |r: Reply| Ok(Some(Outcome::Reply(r)));
     if p == "/api/auth/session" && m == "GET" {
+        use server_auth::request::{CSRF_COOKIE, LEGACY_CSRF_COOKIE};
         let header = req.creds.cookie.clone().unwrap_or_default();
+        // The CSRF cookie that belongs to this session (2026-12-01 rename): the first of
+        // `noevia_csrf`, `cowork_csrf` whose value hashes to the session's CSRF hash, else the
+        // first present. A stale new cookie (after a rollback) never hides the live old one.
+        let own = match &authn.credential {
+            Credential::Session { csrf_hash, .. } => {
+                [CSRF_COOKIE, LEGACY_CSRF_COOKIE].into_iter().find(|n| {
+                    req.creds
+                        .cookie(n)
+                        .is_some_and(|v| server_auth::js::digest(&v) == *csrf_hash)
+                })
+            }
+            _ => None,
+        };
+        let name = own.unwrap_or(if req.creds.cookie(CSRF_COOKIE).is_some() {
+            CSRF_COOKIE
+        } else {
+            LEGACY_CSRF_COOKIE
+        });
+        let prefix = format!("{name}=");
         let csrf = header
             .split(';')
             .map(util::js_trim)
-            .find(|x| x.starts_with("cowork_csrf="))
+            .find(|x| x.starts_with(prefix.as_str()))
             .unwrap_or("");
         let token = if legacy {
             JValue::Null
         } else {
-            let raw = csrf.get(12..).unwrap_or("");
+            let raw = csrf.get(prefix.len()..).unwrap_or("");
             JValue::from(server_auth::js::decode_uri_component(raw).ok_or(Fault::Internal)?)
         };
         return reply(Reply::json(
@@ -59,7 +79,14 @@ pub fn account(
         ));
     }
     if p == "/api/auth/logout" && m == "POST" {
-        if let Some(raw) = req.creds.cookie("cowork_session").filter(|v| !v.is_empty()) {
+        // Both session cookie names (2026-12-01 rename): each non-empty value's row is deleted.
+        use server_auth::request::{LEGACY_SESSION_COOKIE, SESSION_COOKIE};
+        let mut raws: Vec<String> = [SESSION_COOKIE, LEGACY_SESSION_COOKIE]
+            .iter()
+            .filter_map(|n| req.creds.cookie(n).filter(|v| !v.is_empty()))
+            .collect();
+        raws.dedup();
+        for raw in raws {
             acct.writer.write(|tx| {
                 tx.execute(
                     "DELETE FROM sessions WHERE id_hash=?1",

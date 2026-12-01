@@ -221,21 +221,34 @@ pub fn js_number(s: &str) -> f64 {
 /// auth.cjs ABSOLUTE_MS / 1000, the cookies' Max-Age.
 pub const ABSOLUTE_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
-/// The two Set-Cookie values of auth.cjs `issueSession`.
+/// The Set-Cookie values of auth.cjs `issueSession` (sign-in and every session rotation). Since the
+/// 2026-12-01 rename the Noevia names are set beside the old ones, ALWAYS together and with the SAME
+/// values, so a client reading either name holds a matching pair: this is the only place a session
+/// is issued.
 pub fn session_cookies(raw: &str, csrf: &str, secure: bool) -> Vec<String> {
+    use server_auth::request::{
+        CSRF_COOKIE, LEGACY_CSRF_COOKIE, LEGACY_SESSION_COOKIE, SESSION_COOKIE,
+    };
     let s = if secure { "; Secure" } else { "" };
     let age = ABSOLUTE_MS / 1000;
     vec![
-        format!("cowork_session={raw}; Path=/; HttpOnly; SameSite=Lax; Max-Age={age}{s}"),
-        format!("cowork_csrf={csrf}; Path=/; SameSite=Lax; Max-Age={age}{s}"),
+        format!("{LEGACY_SESSION_COOKIE}={raw}; Path=/; HttpOnly; SameSite=Lax; Max-Age={age}{s}"),
+        format!("{LEGACY_CSRF_COOKIE}={csrf}; Path=/; SameSite=Lax; Max-Age={age}{s}"),
+        format!("{SESSION_COOKIE}={raw}; Path=/; HttpOnly; SameSite=Lax; Max-Age={age}{s}"),
+        format!("{CSRF_COOKIE}={csrf}; Path=/; SameSite=Lax; Max-Age={age}{s}"),
     ]
 }
 
-/// auth.cjs `logout`'s clearing cookies.
+/// auth.cjs `logout`'s clearing cookies: the old and the Noevia names together.
 pub fn cleared_cookies() -> Vec<String> {
+    use server_auth::request::{
+        CSRF_COOKIE, LEGACY_CSRF_COOKIE, LEGACY_SESSION_COOKIE, SESSION_COOKIE,
+    };
     vec![
-        "cowork_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0".into(),
-        "cowork_csrf=; Path=/; SameSite=Lax; Max-Age=0".into(),
+        format!("{LEGACY_SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"),
+        format!("{LEGACY_CSRF_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0"),
+        format!("{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"),
+        format!("{CSRF_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0"),
     ]
 }
 

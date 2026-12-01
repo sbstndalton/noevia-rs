@@ -69,36 +69,41 @@ impl Authenticator {
                 }
                 return device_upkeep(tx, bearer, now_ms);
             }
-            let Some(raw) = creds.cookie("cowork_session").filter(|v| !v.is_empty()) else {
+            let raws = creds.session_cookies();
+            if raws.is_empty() {
                 return Ok((Upkept::Nothing, None));
-            };
-            let id_hash = js::digest(&raw);
-            let row = r.row(
-                "SELECT u.disabled_at, s.expires_at, s.last_seen_at, s.user_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id_hash=?1",
-                [&id_hash],
-                |row| {
-                    Ok((
-                        row.get::<_, Value>(0)?,
-                        row.get::<_, Value>(1)?,
-                        row.get::<_, Value>(2)?,
-                        row.get::<_, Value>(3)?,
-                    ))
-                },
-            )?;
-            let now = now_ms as f64;
-            if let Some((disabled_at, expires_at, last_seen_at, user_id)) = row {
-                let live = !js::truthy(&disabled_at)
-                    && gt(js::number(&expires_at), now)
-                    && gt(js::number(&last_seen_at).map(|l| l + IDLE_MS), now);
-                if live {
-                    tx.execute(
-                        "UPDATE sessions SET last_seen_at=?1 WHERE id_hash=?2",
-                        (now_ms, &id_hash),
-                    )?;
-                    return Ok((Upkept::Touched, js::text(&user_id).map(str::to_owned)));
-                }
             }
-            tx.execute("DELETE FROM sessions WHERE id_hash=?1", [&id_hash])?;
+            // Each session cookie in turn (new name first): the first live one is touched, and a
+            // rejected one is deleted as before, so a stale new cookie never hides a live old one.
+            let now = now_ms as f64;
+            for raw in &raws {
+                let id_hash = js::digest(raw);
+                let row = r.row(
+                    "SELECT u.disabled_at, s.expires_at, s.last_seen_at, s.user_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id_hash=?1",
+                    [&id_hash],
+                    |row| {
+                        Ok((
+                            row.get::<_, Value>(0)?,
+                            row.get::<_, Value>(1)?,
+                            row.get::<_, Value>(2)?,
+                            row.get::<_, Value>(3)?,
+                        ))
+                    },
+                )?;
+                if let Some((disabled_at, expires_at, last_seen_at, user_id)) = row {
+                    let live = !js::truthy(&disabled_at)
+                        && gt(js::number(&expires_at), now)
+                        && gt(js::number(&last_seen_at).map(|l| l + IDLE_MS), now);
+                    if live {
+                        tx.execute(
+                            "UPDATE sessions SET last_seen_at=?1 WHERE id_hash=?2",
+                            (now_ms, &id_hash),
+                        )?;
+                        return Ok((Upkept::Touched, js::text(&user_id).map(str::to_owned)));
+                    }
+                }
+                tx.execute("DELETE FROM sessions WHERE id_hash=?1", [&id_hash])?;
+            }
             Ok((Upkept::Deleted, None))
         })
     }

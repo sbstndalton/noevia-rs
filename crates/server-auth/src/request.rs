@@ -63,7 +63,47 @@ impl Creds {
     pub fn cookie(&self, name: &str) -> Option<String> {
         cookie_value(self.cookie.as_deref().unwrap_or(""), name)
     }
+
+    /// The session cookie (2026-12-01 rename, phase 1): a non-empty `noevia_session`, else a
+    /// non-empty `cowork_session`. Every response that sets one sets both with the same value.
+    pub fn session_cookie(&self) -> Option<String> {
+        self.cookie(SESSION_COOKIE)
+            .filter(|v| !v.is_empty())
+            .or_else(|| self.cookie(LEGACY_SESSION_COOKIE).filter(|v| !v.is_empty()))
+    }
+
+    /// Every non-empty session cookie, new name first, without repeats. A stale new cookie (left
+    /// by a rollback to a release that set only the old one) must not hide a live old one: the
+    /// caller tries each until one authenticates (review of noevia#3525, the same kind of bug).
+    pub fn session_cookies(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for name in [SESSION_COOKIE, LEGACY_SESSION_COOKIE] {
+            if let Some(v) = self.cookie(name).filter(|v| !v.is_empty()) {
+                if !out.contains(&v) {
+                    out.push(v);
+                }
+            }
+        }
+        out
+    }
+
+    /// The CSRF cookies the `X-CSRF-Token` header may match, new name first. The header must
+    /// equal one of them and hash to the session's own CSRF hash, so a stale cookie never matches
+    /// (its value was minted for another session) and a live one is never hidden by it.
+    pub fn csrf_cookies(&self) -> Vec<String> {
+        [CSRF_COOKIE, LEGACY_CSRF_COOKIE]
+            .into_iter()
+            .filter_map(|n| self.cookie(n))
+            .collect()
+    }
 }
+
+/// The session and CSRF cookie names (2026-12-01 rename, phase 1): the Noevia names, and the old
+/// ones still set beside them with the same values and still read.
+pub const SESSION_COOKIE: &str = "noevia_session";
+pub const CSRF_COOKIE: &str = "noevia_csrf";
+pub const LEGACY_SESSION_COOKIE: &str = "cowork_session";
+pub const LEGACY_CSRF_COOKIE: &str = "cowork_csrf";
 
 /// core auth.cjs `parseCookies`: split on `;`, the first `=` separates; the name is trimmed, the
 /// value is not; `decodeURIComponent`, keeping the raw value where it throws; later names win.
@@ -110,9 +150,7 @@ pub fn cookie_value(header: &str, wanted: &str) -> Option<String> {
 /// read: no non-empty `cowork_session` cookie (auth.cjs `authenticate`) and no Authorization
 /// header (a device bearer, or the legacy token, which is never empty when it is accepted).
 pub fn could_authenticate(creds: &Creds) -> bool {
-    creds
-        .cookie("cowork_session")
-        .is_some_and(|v| !v.is_empty())
+    creds.session_cookie().is_some()
         || creds
             .authorization
             .as_deref()
@@ -120,7 +158,7 @@ pub fn could_authenticate(creds: &Creds) -> bool {
 }
 
 /// device-auth.cjs `hasSessionCookie`: any `;` part whose text before the first `=` (or all of
-/// it), trimmed, is `cowork_session` or `cowork_csrf`.
+/// it), trimmed, is a session or CSRF cookie name, new or old.
 pub fn has_session_cookie(creds: &Creds) -> bool {
     creds
         .cookie
@@ -133,7 +171,13 @@ pub fn has_session_cookie(creds: &Creds) -> bool {
                 .next()
                 .unwrap_or("")
                 .trim_matches(js::is_space);
-            name == "cowork_session" || name == "cowork_csrf"
+            [
+                SESSION_COOKIE,
+                CSRF_COOKIE,
+                LEGACY_SESSION_COOKIE,
+                LEGACY_CSRF_COOKIE,
+            ]
+            .contains(&name)
         })
 }
 
@@ -185,6 +229,66 @@ mod tests {
             authorization: Some(v.to_string()),
             ..Creds::default()
         }
+    }
+
+    #[test]
+    fn new_and_old_cookie_names_old_old_new_new_both_equal_mixed_and_missing() {
+        let c = |v: &str| Creds {
+            cookie: Some(v.to_string()),
+            ..Creds::default()
+        };
+        // CSRF: the cookies the header may match (it must also hash to the session's own hash).
+        assert_eq!(c("cowork_csrf=t1").csrf_cookies(), ["t1"]);
+        assert_eq!(c("noevia_csrf=t1").csrf_cookies(), ["t1"]);
+        assert_eq!(
+            c("cowork_csrf=t1; noevia_csrf=t1").csrf_cookies(),
+            ["t1", "t1"]
+        );
+        assert_eq!(
+            c("noevia_csrf=t2; cowork_csrf=t1").csrf_cookies(),
+            ["t2", "t1"]
+        );
+        assert!(c("theme=dark").csrf_cookies().is_empty());
+        assert!(Creds::default().csrf_cookies().is_empty());
+        // Sessions in the order tried: new first, empty skipped, no repeats.
+        assert_eq!(
+            c("cowork_session=s1; noevia_session=s2").session_cookies(),
+            ["s2", "s1"]
+        );
+        assert_eq!(
+            c("cowork_session=s1; noevia_session=s1").session_cookies(),
+            ["s1"]
+        );
+        assert_eq!(
+            c("cowork_session=s1; noevia_session=").session_cookies(),
+            ["s1"]
+        );
+        assert!(c("noevia_session=").session_cookies().is_empty());
+        // Session: the non-empty new cookie, else the old one.
+        assert_eq!(
+            c("cowork_session=s1").session_cookie().as_deref(),
+            Some("s1")
+        );
+        assert_eq!(
+            c("noevia_session=s2").session_cookie().as_deref(),
+            Some("s2")
+        );
+        assert_eq!(
+            c("cowork_session=s1; noevia_session=s2")
+                .session_cookie()
+                .as_deref(),
+            Some("s2")
+        );
+        assert_eq!(
+            c("cowork_session=s1; noevia_session=")
+                .session_cookie()
+                .as_deref(),
+            Some("s1")
+        );
+        assert_eq!(c("noevia_session=").session_cookie(), None);
+        assert!(could_authenticate(&c("noevia_session=s2")));
+        assert!(has_session_cookie(&c("noevia_csrf")));
+        assert!(has_session_cookie(&c(" noevia_session=x")));
     }
 
     #[test]

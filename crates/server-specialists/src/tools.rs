@@ -85,14 +85,14 @@ fn destination<'a>(who: &'a Specialist, asked: Option<&'a str>) -> Result<&'a st
         Some(s) => s,
         None => who.default_space.as_deref().ok_or_else(|| {
             Error::Invalid(
-                "This coworker has no default Space, so spaceId is required; none was saved."
+                "This assistant has no default Space, so spaceId is required; none was saved."
                     .into(),
             )
         })?,
     };
     if !is_id(space) || !who.spaces.iter().any(|s| s == space) {
         return Err(Error::Invalid(
-            "That Space is not one this coworker may save to; nothing was saved.".into(),
+            "That Space is not one this assistant may save to; nothing was saved.".into(),
         ));
     }
     Ok(space)

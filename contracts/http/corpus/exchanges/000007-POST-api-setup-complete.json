@@ -33,7 +33,9 @@
       "referrer-policy": "same-origin",
       "set-cookie": [
         "cowork_session=<secret:3>; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000",
-        "cowork_csrf=<secret:4>; Path=/; SameSite=Lax; Max-Age=2592000"
+        "cowork_csrf=<secret:4>; Path=/; SameSite=Lax; Max-Age=2592000",
+        "noevia_session=<secret:3>; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000",
+        "noevia_csrf=<secret:4>; Path=/; SameSite=Lax; Max-Age=2592000"
       ],
       "strict-transport-security": "max-age=15552000",
       "x-content-type-options": "nosniff",
