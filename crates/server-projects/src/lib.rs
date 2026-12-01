@@ -39,12 +39,12 @@
 //!   publish, each re-checking the tombstones under the lock; [`history_sanitize`] bounds what is
 //!   stored as Node's `sanitizeHistory` does.
 //! - [`journal`]: each user's chat change journal (`chat-changes.jsonl`), one entry per transcript
-//!   mutation, written under the transcript lock; Node tails it to run the chat mirror and brain
+//!   mutation, written under the transcript lock; the front tails it to run the chat mirror
 //!   (sbstndalton/noevia#2153).
 //! - [`chat_delete`]: a chat's delete (core `DELETE /api/freechats/{id}` and
 //!   `DELETE /api/projects/{id}/chats/{chatId}`, and Node's remaining delete paths through the
 //!   internal store), the whole cascade in one hold of the transcript lock: tombstone, list save,
-//!   then the transcript, context meter, brain note and partial reply (sbstndalton/noevia#1071
+//!   then the transcript, context meter, legacy brain note and partial reply (sbstndalton/noevia#1071
 //!   slice 6, #2147, #2154). The attachments project stays Node's to free.
 //! - [`chat_move`]: slice7 foundation, canonical generations, tagged grant contexts, strict
 //!   prepared metadata moves and pending-intent fences for every participating list writer.
@@ -61,7 +61,6 @@
 
 pub mod assets;
 pub mod autotune_settings;
-pub mod chat_brain;
 pub mod chat_delete;
 pub mod chat_download;
 pub mod chat_meta;

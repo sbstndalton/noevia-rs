@@ -572,7 +572,7 @@ async fn native_prepare_serves_covered_turns_with_zero_node_hits_and_defers_unco
     // auto-roles.json stays saved, so free-chat turns below are Automatic: their messages match a
     // Smart rule (a classifier-ask turn defers to Core).
 
-    // 4. Confirmed chatFrame free-chat turn (`NOEVIA_FEATURE_CHAT_FRAMING=1`, `brainContext` off).
+    // 4. Confirmed chatFrame free-chat turn (`NOEVIA_FEATURE_CHAT_FRAMING=1`).
     std::fs::write(
         f.user_dir.join(server_projects::chats::FREE_CHATS_FILE),
         r#"[{"id":"qa-framed-1","title":"QA framed","frame":{"kind":"search","tags":["qa-tag"],"links":[],"confirmed":true,"source":"user"}}]"#,
@@ -1203,7 +1203,6 @@ fn live_core_chat_prepare_parity_oracle() {
             time_zone: "UTC",
             flags: noevia_server::chat_prepare_shadow::Flags {
                 chat_framing: Some(name == "framed_free" || name == "compact_framed"),
-                brain_context: Some(false),
             },
             tools: Some(&tools),
             settings: Some(&rows),

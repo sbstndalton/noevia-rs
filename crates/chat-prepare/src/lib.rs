@@ -262,10 +262,9 @@ impl SystemParts {
 ///   attachments has a hidden shadow project (`cowork-chat-context-*`), so it is a project turn.
 ///   [`ProjectTurn`] lists what a project turn must not hold yet; its skills come
 ///   from [`skills::parts`] in [`ProjectTurn::skills`].
-/// - Chat framing: chat.cjs ~745-765 pushes the confirmed frame's block and the linked brain
-///   block after everything else. The frame block is [`frame::frame_part`] of
-///   [`frame::chat_frame`], passed in `trailing`; the brain block (`features.brainContext`, off by
-///   default) is not ported yet, so a turn with it on is not covered.
+/// - Chat framing: chat.cjs ~745-765 pushes the confirmed frame's block after everything else
+///   (the linked brain block that used to follow it was removed, noevia#3488). The frame block is
+///   [`frame::frame_part`] of [`frame::chat_frame`], passed in `trailing`.
 /// - No Diary space and no `compactOnly` side effects beyond the replay and the parts
 ///   (`message: None`).
 pub struct Turn<'a> {

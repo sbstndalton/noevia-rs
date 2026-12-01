@@ -11,7 +11,7 @@
 //!    [`store::update`]). A list save that fails restores the prior ordered tombstone list
 //!    (including old ids displaced by the cap) and removes nothing;
 //! 3. only then the chat's own files: its transcript (`history-<safe id>.json`), context meter
-//!    (`context-<sha256(JSON.stringify(id))>.json`), brain note (`chat-brains/<sha256(id)>.json`)
+//!    (`context-<sha256(JSON.stringify(id))>.json`), legacy brain note (`chat-brains/<sha256(id)>.json`, no longer written)
 //!    and saved partial reply (`chat-partials/<sha256(id)>.json`; Node never removed it,
 //!    sbstndalton/noevia#2147).
 //!
@@ -61,7 +61,8 @@ pub const CHAT_DELETE_STORE_MARKER: &str = "noevia-chat-delete-store/1";
 
 /// chat-lists.cjs `TOMBSTONE_CAP`.
 pub const TOMBSTONE_CAP: usize = 5000;
-/// chat-brain.cjs `BRAIN_DIR`.
+/// The folder of the per-chat brain notes the removed chat brain (noevia#3488) used to write. Nothing reads or
+/// writes it any more; a delete still removes a chat's file from it so no orphan is left behind.
 pub const BRAIN_DIR: &str = "chat-brains";
 /// The routes' `saveFailureReply` message (routes/chat-lists.cjs, routes/projects.cjs).
 pub const DELETE_FAILED: &str = "could not delete the chat; nothing was changed";
@@ -124,7 +125,7 @@ fn sha_hex(text: &str) -> String {
         .collect()
 }
 
-/// chat-brain.cjs `fileFor(dir, chatId)`.
+/// A chat's legacy brain note (`chat-brains/<sha256(id)>.json`); only ever deleted now.
 pub fn brain_file(dir: &Path, chat_id: &str) -> PathBuf {
     dir.join(BRAIN_DIR)
         .join(format!("{}.json", sha_hex(chat_id)))

@@ -1,7 +1,9 @@
-//! The chat mirror and brain schedule (capability `rust-chat-mirror-v1`, src/chat_mirror.rs) end to
-//! end: the real internal store writes transcripts and their journal, the consumer reads it in
-//! process, and the work executors reach a stub of Node's two private endpoints over the loopback
-//! bridge with the per-start secret. Synthetic, QA-named data only.
+//! The chat mirror schedule (capability `rust-chat-mirror-v1`, src/chat_mirror.rs) end to end: the
+//! real internal store writes transcripts and their journal, the consumer reads it in process, and
+//! the work executor reaches a stub of Node's private sync endpoint over the loopback bridge with
+//! the per-start secret. The per-chat brain build (`/internal/chat-mirror/brain`) is gone
+//! (noevia#3488): the stub still answers that path 404 and the tests assert it is never called.
+//! Synthetic, QA-named data only.
 #![cfg(target_os = "linux")]
 #![allow(
     clippy::unwrap_used,
@@ -36,8 +38,6 @@ struct Node {
     addr: SocketAddr,
     calls: Calls,
     fail_syncs: Arc<AtomicUsize>,
-    fail_brains: Arc<AtomicUsize>,
-    brain_reason: Arc<Mutex<String>>,
 }
 
 impl Node {
@@ -50,6 +50,7 @@ impl Node {
             .map(|(_, b)| b.clone())
             .collect()
     }
+    /// Every call to the removed brain endpoint: there must never be one.
     fn brains(&self) -> Vec<Value> {
         self.calls
             .lock()
@@ -61,17 +62,13 @@ impl Node {
     }
 }
 
-/// A stub of Node's two private endpoints, behind the per-start secret.
+/// A stub of Node's private endpoints, behind the per-start secret; the brain endpoint is a 404 (it is gone).
 async fn node() -> Node {
     let calls: Calls = Arc::default();
     let fail_syncs = Arc::new(AtomicUsize::new(0));
-    let fail_brains = Arc::new(AtomicUsize::new(0));
-    let brain_reason = Arc::new(Mutex::new("built".to_string()));
-    let (c, f, b) = (calls.clone(), fail_syncs.clone(), brain_reason.clone());
-    let failure = fail_brains.clone();
+    let (c, f) = (calls.clone(), fail_syncs.clone());
     let app = Router::new().fallback(any(move |uri: Uri, headers: HeaderMap, body: Bytes| {
-        let (c, f, b) = (c.clone(), f.clone(), b.clone());
-        let failure = failure.clone();
+        let (c, f) = (c.clone(), f.clone());
         async move {
             let ok = headers
                 .get(TOKEN_HEADER)
@@ -81,12 +78,6 @@ async fn node() -> Node {
             }
             let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
             c.lock().unwrap().push((uri.path().to_string(), body));
-            if uri.path() == "/internal/chat-mirror/brain" && failure.load(Ordering::SeqCst) != 0 {
-                return (
-                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                    "{}".to_string(),
-                );
-            }
             match uri.path() {
                 "/internal/chat-mirror/sync" => {
                     if f.load(Ordering::SeqCst) > 0 {
@@ -101,10 +92,6 @@ async fn node() -> Node {
                         json!({"outcome": "done"}).to_string(),
                     )
                 }
-                "/internal/chat-mirror/brain" => (
-                    axum::http::StatusCode::OK,
-                    json!({"reason": b.lock().unwrap().clone()}).to_string(),
-                ),
                 _ => (axum::http::StatusCode::NOT_FOUND, "{}".to_string()),
             }
         }
@@ -116,8 +103,6 @@ async fn node() -> Node {
         addr,
         calls,
         fail_syncs,
-        fail_brains,
-        brain_reason,
     }
 }
 
@@ -134,10 +119,6 @@ fn quick() -> Options {
             max_wait: Duration::from_millis(150),
             retry: Duration::from_millis(60),
             max_retry: Duration::from_millis(240),
-        },
-        brain: chat_mirror_sched::brain::Timings {
-            idle: Duration::from_millis(150),
-            retry: Duration::from_millis(300),
         },
         interval: Duration::from_millis(25),
         active: Duration::from_secs(60),
@@ -230,8 +211,7 @@ fn chats_of(call: &Value) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn a_history_save_reaches_the_mirror_and_after_its_idle_time_the_brain_then_the_mirror_again()
-{
+async fn a_history_save_reaches_the_mirror_and_never_a_brain_build() {
     let root = data_dir();
     let store_addr = store(root.path()).await;
     let node = node().await;
@@ -244,19 +224,14 @@ async fn a_history_save_reaches_the_mirror_and_after_its_idle_time_the_brain_the
         json!([{"role": "user", "content": "hi"}]),
     )
     .await;
-    // The first read of a user is a rescan: the mirror only, one pass over the chat, no brain.
+    // The first read of a user is a rescan: one mirror pass over the chat.
     mirror.touch(USER);
     until("the rescan's mirror pass", || !node.syncs().is_empty()).await;
     assert_eq!(chats_of(&node.syncs()[0]), vec!["qa-c1"]);
     assert_eq!(node.syncs()[0]["user"], USER);
-    tokio::time::sleep(Duration::from_millis(400)).await;
-    assert!(
-        node.brains().is_empty(),
-        "no brain build on restart (owner decision)"
-    );
     let before = node.syncs().len();
 
-    // A history save after that: the mirror within the debounce, the brain after the idle time.
+    // A history save after that: the mirror within the debounce.
     save(
         store_addr,
         "qa-c1",
@@ -265,15 +240,14 @@ async fn a_history_save_reaches_the_mirror_and_after_its_idle_time_the_brain_the
     .await;
     until("the save's mirror pass", || node.syncs().len() > before).await;
     assert_eq!(chats_of(&node.syncs()[before]), vec!["qa-c1"]);
-    until("the brain build", || !node.brains().is_empty()).await;
-    assert_eq!(node.brains()[0]["user"], USER);
-    assert_eq!(node.brains()[0]["chatId"], "qa-c1");
-    // The brain reported built: the mirror is nudged for that chat once more.
-    let after_save = node.syncs().len();
-    until("the mirror pass after the brain", || {
-        node.syncs().len() > after_save
-    })
-    .await;
+    // The brain used to be built after the chat's idle time (150 ms here). Wait well past it: the
+    // removed endpoint is never called.
+    tokio::time::sleep(Duration::from_millis(900)).await;
+    assert!(
+        node.brains().is_empty(),
+        "the brain endpoint is gone: {:?}",
+        node.brains()
+    );
 }
 
 #[tokio::test]
@@ -281,7 +255,6 @@ async fn a_failed_pass_keeps_its_chats_and_is_retried_on_the_backoff() {
     let root = data_dir();
     let store_addr = store(root.path()).await;
     let node = node().await;
-    *node.brain_reason.lock().unwrap() = "current".into();
     let mirror =
         ChatMirror::start_with(research(&node), Some(root.path().to_path_buf()), quick()).unwrap();
     mirror.touch(USER);
@@ -323,8 +296,6 @@ async fn an_unreachable_node_is_a_failed_pass_never_a_success() {
         addr,
         calls: Arc::default(),
         fail_syncs: Arc::default(),
-        fail_brains: Arc::default(),
-        brain_reason: Arc::default(),
     };
     let mirror =
         ChatMirror::start_with(research(&stub), Some(root.path().to_path_buf()), quick()).unwrap();
@@ -453,43 +424,4 @@ async fn nodes_triggers_reach_the_schedule_over_the_store_behind_the_secret() {
         status, 200,
         "a touch of a non-account id is taken and reads nothing"
     );
-}
-
-#[tokio::test]
-async fn uncertain_brain_completion_keeps_the_queue_held_and_reconciles_the_same_operation() {
-    let root = data_dir();
-    let store_addr = store(root.path()).await;
-    let node = node().await;
-    let mirror =
-        ChatMirror::start_with(research(&node), Some(root.path().to_path_buf()), quick()).unwrap();
-    mirror.touch(USER);
-    until("rescan", || !node.syncs().is_empty()).await;
-    node.fail_brains.store(1, Ordering::SeqCst);
-    save(
-        store_addr,
-        "qa-first",
-        json!([{"role":"user","content":"first"}]),
-    )
-    .await;
-    until("first build starts", || !node.brains().is_empty()).await;
-    save(
-        store_addr,
-        "qa-second",
-        json!([{"role":"user","content":"second"}]),
-    )
-    .await;
-    until("completion reconciliation", || node.brains().len() >= 2).await;
-    let calls = node.brains();
-    assert!(
-        calls.iter().all(|c| c == &calls[0]),
-        "transport failures must retain the exact operation and queue"
-    );
-    assert!(calls[0]["incarnation"].as_str().is_some());
-    let before = node.syncs().len();
-    node.fail_brains.store(0, Ordering::SeqCst);
-    until("queued newer brain", || {
-        node.brains().iter().any(|c| c["chatId"] == "qa-second")
-    })
-    .await;
-    until("recovered built nudge", || node.syncs().len() > before).await;
 }
