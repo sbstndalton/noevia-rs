@@ -514,6 +514,28 @@ pub fn run_extended(
     code_tasks: Option<&[JValue]>,
     long_pairs: Option<&[(String, String)]>,
 ) -> Verdict {
+    run_extended_capped(
+        user_dir,
+        body,
+        frame,
+        facts,
+        code_tasks,
+        long_pairs,
+        MAX_FILE_BYTES,
+    )
+}
+
+/// [`run_extended`] with the file cap given (noevia#2980: no account file is read past `cap`, and
+/// a turn whose account has a larger one is skipped as `skip size` before any read).
+fn run_extended_capped(
+    user_dir: &Path,
+    body: &[u8],
+    frame: &JValue,
+    facts: Facts<'_>,
+    code_tasks: Option<&[JValue]>,
+    long_pairs: Option<&[(String, String)]>,
+    cap: u64,
+) -> Verdict {
     let Facts {
         time_zone,
         flags,
@@ -528,10 +550,24 @@ pub fn run_extended(
     else {
         return Verdict::Skip("body");
     };
-    let read = |name: &str| std::fs::read(user_dir.join(name)).ok();
+    let project_id = body.get("projectId").as_str();
+    let ctx_id = if project_id.is_none() {
+        chat_prepare::retrieval::chat_project_id(body.get("chatId"))
+    } else {
+        None
+    };
+    if over_cap(
+        user_dir,
+        account_files(project_id.is_some() || ctx_id.is_some()),
+        cap,
+    ) {
+        return Verdict::Skip("size");
+    }
+    let read = |name: &str| read_capped(&user_dir.join(name), cap).ok();
     let instructions = read("account-instructions.json");
     let memory = read("account-memory.json");
-    let free_chats = match std::fs::read(user_dir.join(server_projects::chats::FREE_CHATS_FILE)) {
+    let free_chats = match read_capped(&user_dir.join(server_projects::chats::FREE_CHATS_FILE), cap)
+    {
         Ok(bytes) => chat_prepare::js::parse_file(&bytes),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(JValue::Arr(Vec::new())),
         Err(_) => None,
@@ -547,12 +583,6 @@ pub fn run_extended(
             || !boxes.is_some_and(|b| b.iter().any(|b| b.offers(name)))
     };
     let in_app = |name: &str| tools.is_some_and(|t| t.in_app.contains(name));
-    let project_id = body.get("projectId").as_str();
-    let ctx_id = if project_id.is_none() {
-        chat_prepare::retrieval::chat_project_id(body.get("chatId"))
-    } else {
-        None
-    };
     let projects = if project_id.is_some() || ctx_id.is_some() {
         server_projects::store::read_json(&user_dir.join(server_projects::store::PROJECTS_FILE))
             .ok()
@@ -855,6 +885,57 @@ mod tests {
         std::fs::write(&path, vec![b' '; 65]).unwrap();
         assert!(read_capped(&path, 64).is_err());
         assert_eq!(read_capped(&path, 65).unwrap().len(), 65);
+    }
+
+    /// noevia#2980 on the live path: the extended shadow (the one `spawn` runs) skips a turn whose
+    /// account file is over the cap before any read, and reads one at the cap as before.
+    #[test]
+    fn the_extended_shadow_skips_an_account_file_over_the_cap() {
+        let frame = JValue::Null;
+        let unknown = Facts {
+            time_zone: "UTC",
+            flags: Flags::default(),
+            tools: None,
+            settings: None,
+            last_loaded: None,
+        };
+        for name in account_files(false) {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join(name), vec![b' '; 65]).unwrap();
+            assert_eq!(
+                run_extended_capped(dir.path(), b"{}", &frame, unknown, None, None, 64),
+                Verdict::Skip("size"),
+                "{name}"
+            );
+            assert_ne!(
+                run_extended_capped(dir.path(), b"{}", &frame, unknown, None, None, 65),
+                Verdict::Skip("size"),
+                "{name}"
+            );
+        }
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join(server_projects::store::PROJECTS_FILE),
+            vec![b' '; 65],
+        )
+        .unwrap();
+        assert_ne!(
+            run_extended_capped(dir.path(), b"{}", &frame, unknown, None, None, 64),
+            Verdict::Skip("size"),
+            "a free chat reads no project list"
+        );
+        assert_eq!(
+            run_extended_capped(
+                dir.path(),
+                br#"{"projectId":"qa-project"}"#,
+                &frame,
+                unknown,
+                None,
+                None,
+                64
+            ),
+            Verdict::Skip("size")
+        );
     }
 
     /// noevia#2980: a shadow that panics, and one that is not done in time, each leave their own
