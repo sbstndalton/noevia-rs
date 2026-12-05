@@ -186,7 +186,9 @@ async fn switch_unset_the_path_is_nodes_as_any_unlisted_one() {
             ("NOEVIA_PROJECT_TEXT_SEARCH", bad.to_string()),
         ]);
         assert_eq!(
-            Config::from_lookup(|k| env.get(k).cloned()).err().as_deref(),
+            Config::from_lookup(|k| env.get(k).cloned())
+                .err()
+                .as_deref(),
             Some("NOEVIA_PROJECT_TEXT_SEARCH must be unset, 0 or 1"),
             "{bad:?}"
         );
