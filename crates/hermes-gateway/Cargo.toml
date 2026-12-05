@@ -1,0 +1,17 @@
+[package]
+name = "hermes-gateway"
+version = "0.1.0"
+description = "Noevia auth gateway in front of an upstream Hermes Agent API server (Hermes P1 prep scaffold; switch NOEVIA_HERMES_GATEWAY, default off, wired into nothing)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hmac = "=0.12.1"
+sha2 = "=0.10.9"
+subtle = { version = "=2.6.1", default-features = false }
+zeroize = { version = "=1.9.1", default-features = false, features = ["alloc"] }
