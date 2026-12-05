@@ -97,7 +97,7 @@ async fn roles(app: &Arc<App>, user: &str) -> JValue {
     let user = user.to_string();
     let saved = tokio::task::spawn_blocking(move || {
         server_projects::store::user_dir(&data_dir, &user)
-            .map(|dir| auto_roles_routes::read_roles(&dir))
+            .map(|dir| auto_roles_routes::read_effective_roles(&dir))
             .unwrap_or(JValue::Null)
     })
     .await

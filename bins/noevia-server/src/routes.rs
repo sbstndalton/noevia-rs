@@ -538,7 +538,9 @@ pub fn native_for(route: &Route) -> Option<Native> {
         }
         p if auth && STORAGE_INTEGRATIONS.contains(&p) => return Some(Native::StorageIntegrations),
         crate::health_routes::PATH if auth => return Some(Native::Health),
-        crate::auto_roles_routes::PATH if auth => return Some(Native::AutoRoles),
+        crate::auto_roles_routes::PATH | crate::auto_roles_routes::DEFAULT_PATH if auth => {
+            return Some(Native::AutoRoles)
+        }
         p if auth && crate::specialists_routes::ROUTES.contains(&p) => {
             return Some(Native::Specialists)
         }
@@ -922,6 +924,7 @@ mod tests {
                         || r.path == "/api/admin/web-address/remove" => {}
                 Some(Native::DecisionSettings)
                     if crate::decision_settings_routes::ROUTES.contains(&r.path) => {}
+                Some(Native::AutoRoles) if r.path == crate::auto_roles_routes::DEFAULT_PATH => {}
                 Some(Native::StorageIntegrations) if STORAGE_INTEGRATIONS.contains(&r.path) => {}
                 Some(Native::ProviderTest) if r.path == PROVIDER_TEST => {}
                 Some(Native::ChatgptOAuth) if CHATGPT_OAUTH.contains(&r.path) => {}

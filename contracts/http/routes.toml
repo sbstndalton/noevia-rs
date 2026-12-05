@@ -54,6 +54,12 @@ owner = "rust"
 path = "/api/admin/decision-settings/test"
 owner = "rust"
 
+# noevia-rs#991: the administrators' server-wide default chat roles (shared-default-roles.json),
+# every method (administrators only; each answers its own 405). An account's own role wins.
+[[route]]
+path = "/api/admin/default-roles"
+owner = "rust"
+
 [[route]]
 path = "/api/admin/features"
 owner = "rust"
