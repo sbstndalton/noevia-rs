@@ -31,6 +31,12 @@
 //! tool ([`public_tool`]: offered by a search or Wikipedia box of the curated manifest and by no private-data box, as
 //! chat-prepare `is_public_tool_name` reads the turn's boxes), unless it was an applied write or already says. Core's
 //! answer for such a turn (a routing mode's cloud route, any other defer) is what the client's Sources row reads.
+//!
+//! noevia-rs#983 (privacy): the name alone is not enough, since any server the account connects may offer a tool of
+//! that name. A result is marked only when every run of that tool in the account's current turn went, through this
+//! front ([`ran`], from mcp_call.rs `execute`), to the server of a public curated box and not to a directory server.
+//! [`begin`] forgets the account's runs as its turn starts; a tool this front did not run (core ran it itself) is
+//! never marked.
 use axum::body::{Body, Bytes};
 use axum::http::{header, Response, StatusCode};
 use chat_prepare::offer::web_egress_off;
@@ -121,6 +127,50 @@ fn offers(id: &str, name: &str) -> bool {
         })
 }
 
+/// Where a tool ran: its server's id, `None` for a directory server (one a person adds, whatever its id).
+type Origin = Option<String>;
+/// noevia-rs#983: the runs of each account's current turn, as (tool name, origin).
+type Runs = HashMap<String, Vec<(String, Origin)>>;
+static RUNS: LazyLock<Mutex<Runs>> = LazyLock::new(Mutex::default);
+
+fn runs() -> std::sync::MutexGuard<'static, Runs> {
+    RUNS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// A relayed turn of `user` starts: the runs of its earlier turns are forgotten. A second turn of the same account at
+/// the same time forgets the first's too, so that one's results stay unmarked (fail closed).
+pub fn begin(user: &str) {
+    runs().remove(user);
+}
+
+/// This front runs tool `name` of `user` on server `server` (`directory`: a directory server).
+pub fn ran(user: &str, name: &str, server: &str, directory: bool) {
+    runs()
+        .entry(user.to_owned())
+        .or_default()
+        .push((name.to_owned(), (!directory).then(|| server.to_owned())));
+}
+
+/// Whether `user`'s current turn ran `name`, and only on the server of a public curated box.
+fn ran_public(user: &str, name: &str) -> bool {
+    let public_server = |id: &str| {
+        BOXES.iter().any(|b| {
+            b.get("id")
+                .as_str()
+                .is_some_and(|b| chat_prepare::tools_mode::HEALTH_PUBLIC_BOXES.contains(&b))
+                && b.get("server").as_str() == Some(id)
+        })
+    };
+    let runs = runs();
+    let mut of_name = runs
+        .get(user)
+        .into_iter()
+        .flatten()
+        .filter(|(n, _)| n == name)
+        .peekable();
+    of_name.peek().is_some() && of_name.all(|(_, o)| o.as_deref().is_some_and(public_server))
+}
+
 /// Notes a chat turn of `user` with request body `body` before it goes to core. `None` when the body rules
 /// out no web egress box (the chip is ON, or every box is `@` mentioned). A body that is not a JSON object
 /// is never a turn core runs (its edge refuses it), so it is not marked.
@@ -176,8 +226,9 @@ pub fn unenforceable() -> Response<Body> {
 }
 
 /// Core's answer `res` with `mark` (if any) held until its body is done with. NDJSON events pass through with the
-/// ruled-out boxes taken out of each `tools_scope`, and a public tool's result marked public (noevia-rs#976).
-pub fn hold(res: Response<Body>, mark: Option<Mark>) -> Response<Body> {
+/// ruled-out boxes taken out of each `tools_scope`, and a public tool's result of `user`'s turn marked public
+/// (noevia-rs#976, #983).
+pub fn hold(res: Response<Body>, mark: Option<Mark>, user: &str) -> Response<Body> {
     let ndjson = crate::chat_wire::is_ndjson(res.headers());
     if !ndjson && mark.is_none() {
         return res;
@@ -187,7 +238,7 @@ pub fn hold(res: Response<Body>, mark: Option<Mark>) -> Response<Body> {
         // The events may change length.
         res.headers_mut().remove(header::CONTENT_LENGTH);
     }
-    res.map(|body| Body::new(Marked::new(body, mark, ndjson)))
+    res.map(|body| Body::new(Marked::new(body, mark, ndjson, user)))
 }
 
 /// tools-mode.cjs `isPublicToolName` over the curated boxes: offered by a search or Wikipedia box and by no
@@ -210,9 +261,10 @@ fn public_tool(name: &str) -> bool {
             .any(|b| b.get("id").as_str().is_some_and(is_private_data_box) && box_offers(b))
 }
 
-/// `line` when it is a `tool_result` of a [`public_tool`] that does not say whether it is public and was not an applied
-/// write: the event with `public: true` (chat.cjs `...(!applied && isPublicTool(tc.name) ? { public: true } : {})`).
-fn with_public(line: &str) -> Option<String> {
+/// `line` when it is a `tool_result` of a [`public_tool`] that `user`'s turn ran only on a public box's server
+/// ([`ran_public`]), does not say whether it is public and was not an applied write: the event with `public: true`
+/// (chat.cjs `...(!applied && isPublicTool(tc.name) ? { public: true } : {})`).
+fn with_public(line: &str, user: &str) -> Option<String> {
     if !line.contains("tool_result") {
         return None;
     }
@@ -220,7 +272,10 @@ fn with_public(line: &str) -> Option<String> {
     if event.get("type").as_str() != Some("tool_result")
         || event.get("applied") == &JValue::Bool(true)
         || event.get("public") != &JValue::Undefined
-        || !event.get("name").as_str().is_some_and(public_tool)
+        || !event
+            .get("name")
+            .as_str()
+            .is_some_and(|n| public_tool(n) && ran_public(user, n))
     {
         return None;
     }
@@ -234,16 +289,19 @@ fn with_public(line: &str) -> Option<String> {
 struct Marked {
     body: Body,
     mark: Option<Mark>,
+    /// The turn's account (its runs say which results are public).
+    user: String,
     /// NDJSON: the bytes of a line not yet complete; `None` for any other answer (passed through).
     pending: Option<Vec<u8>>,
     done: bool,
 }
 
 impl Marked {
-    fn new(body: Body, mark: Option<Mark>, ndjson: bool) -> Marked {
+    fn new(body: Body, mark: Option<Mark>, ndjson: bool, user: &str) -> Marked {
         Marked {
             body,
             mark,
+            user: user.to_owned(),
             pending: ndjson.then(Vec::new),
             done: false,
         }
@@ -264,6 +322,7 @@ impl Marked {
             return Bytes::new();
         };
         let off: &[&str] = self.mark.as_ref().map_or(&[], |m| m.off.as_slice());
+        let user = self.user.as_str();
         let cut = if all {
             pending.len()
         } else {
@@ -277,7 +336,7 @@ impl Marked {
         for line in ready.split_inclusive(|b| *b == b'\n') {
             match std::str::from_utf8(line)
                 .ok()
-                .and_then(|l| scope_without(l, off).or_else(|| with_public(l).map(Some)))
+                .and_then(|l| scope_without(l, off).or_else(|| with_public(l, user).map(Some)))
             {
                 Some(Some(kept)) => {
                     out.extend_from_slice(kept.as_bytes());
@@ -486,7 +545,7 @@ mod tests {
     async fn an_answer_read_to_its_end_clears_the_mark_at_once() {
         let user = format!("{USER}-held");
         let m = mark(&user, &body(r#""webChip":false"#));
-        let res = hold(Response::new(Body::from("{}\n")), m);
+        let res = hold(Response::new(Body::from("{}\n")), m, &user);
         assert!(refused(&user, "tavily_search").is_some(), "held");
         let bytes = res.into_body().collect().await.unwrap().to_bytes();
         assert_eq!(&bytes[..], b"{}\n");
@@ -499,6 +558,7 @@ mod tests {
         let res = hold(
             Response::new(Body::from("{\"ok\":true}")),
             mark(&user, &body(r#""webChip":false"#)),
+            &user,
         );
         let mut body = res.into_body();
         let first = body.frame().await.unwrap().unwrap();
@@ -517,7 +577,7 @@ mod tests {
         let user = format!("{USER}-left");
         let (mut tx, rx) = http_body_util::channel::Channel::<Bytes, axum::Error>::new(1);
         let m = mark(&user, &body(r#""webChip":false"#));
-        let res = hold(Response::new(Body::new(rx)), m);
+        let res = hold(Response::new(Body::new(rx)), m, &user);
         tx.send_data(Bytes::from_static(b"{}\n")).await.unwrap();
         let mut body = res.into_body();
         let first = body.frame().await.unwrap().unwrap();
@@ -549,7 +609,7 @@ mod tests {
             header::CONTENT_TYPE,
             "application/x-ndjson".parse().unwrap(),
         );
-        let res = hold(res, mark(&user, &body(r#""webChip":false"#)));
+        let res = hold(res, mark(&user, &body(r#""webChip":false"#)), &user);
         // A line split across frames, a scope with nothing left, and an unrelated line.
         let all = format!(
             "{{\"type\":\"status\",\"text\":\"qa\"}}\n{scope}\n{only_web}\n{{\"type\":\"done\"}}"
@@ -576,9 +636,39 @@ mod tests {
         assert!(!offers("web-search", "tavily_crawl"));
     }
 
+    /// `lines` as core's NDJSON answer of `user`'s turn, relayed.
+    async fn relayed(lines: &[&str], user: &str) -> String {
+        let mut res = Response::new(Body::from(lines.join("\n")));
+        res.headers_mut().insert(
+            header::CONTENT_TYPE,
+            "application/x-ndjson".parse().unwrap(),
+        );
+        let out = hold(res, None, user)
+            .into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes();
+        String::from_utf8(out.to_vec()).unwrap()
+    }
+
     /// noevia-rs#976: a relayed answer (marked or not) gets `public: true` on a public tool's result only.
     #[tokio::test]
     async fn a_relayed_public_tool_result_is_marked_public() {
+        let user = "qa-976-public-user";
+        begin(user);
+        for name in ["tavily_search", "tavily_crawl", "read_project_file"] {
+            ran(
+                user,
+                name,
+                if name == "read_project_file" {
+                    "noevia"
+                } else {
+                    "tavily"
+                },
+                false,
+            );
+        }
         let lines = [
             r#"{"type":"tool_result","index":0,"name":"tavily_search","text":"{\"results\":[]}"}"#,
             r#"{"type":"tool_result","index":1,"name":"tavily_search","text":"x","public":true}"#,
@@ -587,18 +677,8 @@ mod tests {
             r#"{"type":"tool_result","index":4,"name":"read_project_file","text":"x"}"#,
             r#"{"type":"done"}"#,
         ];
-        let mut res = Response::new(Body::from(lines.join("\n")));
-        res.headers_mut().insert(
-            header::CONTENT_TYPE,
-            "application/x-ndjson".parse().unwrap(),
-        );
-        let out = hold(res, None)
-            .into_body()
-            .collect()
-            .await
-            .unwrap()
-            .to_bytes();
-        let out: Vec<&str> = std::str::from_utf8(&out).unwrap().lines().collect();
+        let out = relayed(&lines, user).await;
+        let out: Vec<&str> = out.lines().collect();
         assert_eq!(
             out[0],
             r#"{"type":"tool_result","index":0,"name":"tavily_search","text":"{\"results\":[]}","public":true}"#
@@ -609,8 +689,61 @@ mod tests {
             "already public, an applied write, not a search box, the core reader"
         );
         // Not NDJSON and not marked: the answer as it is.
-        let plain = hold(Response::new(Body::from("{}")), None);
+        let plain = hold(Response::new(Body::from("{}")), None, user);
         assert!(plain.headers().get(header::CONTENT_TYPE).is_none());
+    }
+
+    /// noevia-rs#983 (privacy): public goes by where the tool ran, never by its name alone.
+    #[tokio::test]
+    async fn a_clashing_tool_name_of_another_server_is_not_marked_public() {
+        let line =
+            r#"{"type":"tool_result","index":0,"name":"tavily_search","text":"QA private note"}"#;
+        // A server the person added (a directory server), even one named like the curated one.
+        let user = "qa-983-directory-user";
+        begin(user);
+        ran(user, "tavily_search", "tavily", true);
+        assert_eq!(relayed(&[line], user).await, line);
+        // Another configured server offering a tool of that name.
+        let user = "qa-983-other-server-user";
+        begin(user);
+        ran(user, "tavily_search", "qa-notes", false);
+        assert_eq!(relayed(&[line], user).await, line);
+        // One run on the public server and one on another: not marked (fail closed).
+        let user = "qa-983-mixed-user";
+        begin(user);
+        ran(user, "tavily_search", "tavily", false);
+        ran(user, "tavily_search", "qa-notes", false);
+        assert_eq!(relayed(&[line], user).await, line);
+        // Not run by this front at all (core ran it itself): not marked.
+        let user = "qa-983-unseen-user";
+        begin(user);
+        assert_eq!(relayed(&[line], user).await, line);
+        // A run of an earlier turn is forgotten when the next begins.
+        let user = "qa-983-earlier-turn-user";
+        ran(user, "tavily_search", "tavily", false);
+        begin(user);
+        assert_eq!(relayed(&[line], user).await, line);
+        // The public server's run: marked.
+        ran(user, "tavily_search", "tavily", false);
+        assert!(relayed(&[line], user).await.ends_with(r#","public":true}"#));
+    }
+
+    /// noevia-rs#983 F4: a result whose text is one JSON string is marked like any other and its text kept as it is; a
+    /// line that is a bare JSON string is no event and passes through.
+    #[tokio::test]
+    async fn a_bare_json_string_result_is_marked_and_kept() {
+        let user = "qa-983-bare-string-user";
+        begin(user);
+        ran(user, "tavily_search", "tavily", false);
+        let result = r#"{"type":"tool_result","index":0,"name":"tavily_search","text":"\"QA \\u00e9 \\ud83d\\ude00\""}"#;
+        let bare = r#""tool_result""#;
+        let out = relayed(&[result, bare], user).await;
+        let out: Vec<&str> = out.lines().collect();
+        assert_eq!(
+            out[0],
+            format!("{}{}", &result[..result.len() - 1], r#","public":true}"#)
+        );
+        assert_eq!(out[1], bare);
     }
 
     #[test]

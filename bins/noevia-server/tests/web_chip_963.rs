@@ -59,6 +59,8 @@ enum Mode {
     Scope,
     /// NDJSON: a web search and its result as core streamed it live (no `public`), then `done` (rs#976).
     Search,
+    /// The search result without a run through the front (noevia-rs#983).
+    SearchUnseen,
 }
 
 /// The stand-in core: every turn it was sent, and what the front answered the web call it made for it.
@@ -133,7 +135,13 @@ async fn core_service(
                 .boxed(),
         ));
     }
-    if mode == Mode::Search {
+    if mode == Mode::Search || mode == Mode::SearchUnseen {
+        // noevia-rs#983: core runs the search through the front (as with `NOEVIA_RUST_MCP_CALLS=1`), so the front
+        // knows where it ran; `SearchUnseen` streams the same result without that run.
+        if mode == Mode::Search {
+            let answer = web_call(&core).await;
+            core.calls.lock().unwrap().push(answer);
+        }
         let lines = concat!(
             r#"{"type":"tool","index":0,"name":"tavily_search"}"#,
             "\n",
@@ -610,18 +618,31 @@ async fn a_chip_off_turn_never_shows_web_search_in_use() {
 async fn a_relayed_web_search_reaches_the_client_marked_public() {
     let _serial = SERIAL.lock().await;
     let s = setup(B, MEMBER, "native").await;
+    let result = |text: &str| {
+        text.lines()
+            .filter_map(|l| l.find('{').map(|i| &l[i..]))
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .find(|v| v["type"] == "tool_result")
+            .unwrap_or_else(|| panic!("a tool result: {text}"))
+    };
     *s.core.mode.lock().unwrap() = Mode::Search;
     let (status, text) = chat(&s, &home_turn(Some(true))).await;
     assert_eq!(status, 200, "{text}");
     assert_eq!(s.core.turns.lock().unwrap().len(), 1, "relayed: {text}");
-    let result = text
-        .lines()
-        .filter_map(|l| l.find('{').map(|i| &l[i..]))
-        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
-        .find(|v| v["type"] == "tool_result")
-        .unwrap_or_else(|| panic!("a tool result: {text}"));
-    assert_eq!(result["name"], "tavily_search");
-    assert_eq!(result["public"], true, "{result}");
+    assert_eq!(
+        s.core.calls.lock().unwrap().len(),
+        1,
+        "run through the front"
+    );
+    let found = result(&text);
+    assert_eq!(found["name"], "tavily_search");
+    assert_eq!(found["public"], true, "{found}");
+    // noevia-rs#983: the same result of a run the front never saw (another server's tool of that name) is not public.
+    *s.core.mode.lock().unwrap() = Mode::SearchUnseen;
+    let (status, text) = chat(&s, &home_turn(Some(true))).await;
+    assert_eq!(status, 200, "{text}");
+    let found = result(&text);
+    assert_eq!(found["public"], serde_json::Value::Null, "{found}");
 }
 
 /// The stand-in engine of a native turn: `good` served and loaded; a streamed call that offers `tavily_search` and

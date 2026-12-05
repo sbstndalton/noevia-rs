@@ -425,6 +425,8 @@ pub async fn execute<B: Backend>(b: &B, limits: &Mutex<RateLimit>, req: &Request
     if req.edit_target.as_deref().is_some_and(|t| !t.is_empty()) && server.auth != "internal" {
         return Answer::plain(format!("ERROR: {name} was approved as a project file edit, but \"{name}\" was offered by MCP server \"{}\"; it was not run.", server.id));
     }
+    // noevia-rs#983: where this tool ran, for the relayed answer's public marking (web_chip_turns.rs).
+    crate::web_chip_turns::ran(&req.user, name, &server.id, server.directory);
     let user = req.user.as_str();
     let mut session: Option<Session> = None;
     // Track R13/R14: the in-process server's call identity (the token's uid, pid and edit pin),

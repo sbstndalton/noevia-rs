@@ -268,6 +268,8 @@ pub async fn serve(app: &Arc<App>, conn: Conn, req: Request<Body>, path: String)
     // noevia-rs#963 (privacy): core reads no Web chip, so a turn whose chip is OFF is marked here, before it
     // is relayed, and its account's web egress tool calls (which all come back through this front) are
     // refused until the turn's answer is done (web_chip_turns.rs).
+    // noevia-rs#983: the results this turn may mark public are of the tool runs it makes from here on.
+    crate::web_chip_turns::begin(&authn.user.id);
     let web_off = (target == TURN_PATH)
         .then(|| crate::web_chip_turns::mark(&authn.user.id, &bytes))
         .flatten();
@@ -348,7 +350,7 @@ pub async fn serve(app: &Arc<App>, conn: Conn, req: Request<Body>, path: String)
     let Some(res) = res else {
         return unavailable();
     };
-    let res = crate::web_chip_turns::hold(res, web_off);
+    let res = crate::web_chip_turns::hold(res, web_off, &authn.user.id);
     // Chat port S7 (chat_wire.rs): the turn's events come as NDJSON and the front writes the event
     // stream. A Core that writes its own event stream is not this front's pair: its answer is dropped
     // (which stops that turn) and the client gets the 502 of a Core that did not answer.
