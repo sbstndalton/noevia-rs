@@ -109,6 +109,10 @@ pub const ADDRESS_UNRESOLVED_TEXT: &str =
 /// its checked client cannot be built.
 pub const ADDRESS_INVALID_TEXT: &str =
     "This provider's address could not be used, so nothing was sent to it.";
+/// noevia-rs#969 (rs#961 review): what a member is told for an address not allowed and for one that resolves to
+/// nothing alike (an admin is told which: [`ADDRESS_NOT_ALLOWED_TEXT`], [`ADDRESS_UNRESOLVED_TEXT`]).
+pub const ADDRESS_UNREACHABLE_TEXT: &str =
+    "This provider's address could not be reached, so nothing was sent to it.";
 /// How long the turn's one lookup of the row's address may take (the probe's deadline).
 const ADDRESS_DEADLINE: std::time::Duration = crate::provider_probe::DEADLINE;
 
@@ -575,7 +579,8 @@ pub async fn setup(
     };
     // noevia-rs#953: the turn's every request goes to the checked, pinned addresses of the bound
     // address, or the turn is refused (never an unchecked client).
-    let client = match row_client(Some(data_dir), &cut.target.url).await {
+    let admin = account.as_ref().is_some_and(|u| u.admin);
+    let client = match row_client(Some(data_dir), &cut.target.url, admin).await {
         Ok(c) => c,
         Err(text) => {
             eprintln!(
@@ -799,19 +804,29 @@ pub fn read_facts<A: Accounts>(
 /// [`check_row_address`](crate::provider_probe::check_row_address) (one lookup, every address
 /// allowed for a stored row's own) then its
 /// [`pinned_client`](crate::provider_probe::pinned_client). `Err` is the client's error text; nothing
-/// was sent. `data_dir` keys the tests' resolver seam.
+/// was sent. `data_dir` keys the tests' resolver seam. noevia-rs#969: the text is told as
+/// [`Refusal::told`](crate::provider_probe::Refusal::told) gives it for `admin` (a member is told one text for an
+/// address not allowed and a name that resolves to nothing).
 pub async fn row_client(
     data_dir: Option<&Path>,
     url: &str,
+    admin: bool,
 ) -> Result<reqwest::Client, &'static str> {
     use crate::provider_probe::{check_row_address, pinned_client, Refusal};
     let deadline = tokio::time::Instant::now() + ADDRESS_DEADLINE;
-    match check_row_address(data_dir, url, deadline).await {
-        Ok(target) => pinned_client(&target).ok_or(ADDRESS_NOT_ALLOWED_TEXT),
-        Err(Refusal::NotAllowed) => Err(ADDRESS_NOT_ALLOWED_TEXT),
-        Err(Refusal::Unresolved) => Err(ADDRESS_UNRESOLVED_TEXT),
-        Err(Refusal::Invalid) => Err(ADDRESS_INVALID_TEXT),
-    }
+    let refused = match check_row_address(data_dir, url, deadline).await {
+        Ok(target) => match pinned_client(&target) {
+            Some(client) => return Ok(client),
+            None => Refusal::NotAllowed,
+        },
+        Err(r) => r,
+    };
+    Err(match refused.told(admin) {
+        Refusal::NotAllowed => ADDRESS_NOT_ALLOWED_TEXT,
+        Refusal::Unresolved => ADDRESS_UNRESOLVED_TEXT,
+        Refusal::Unreachable => ADDRESS_UNREACHABLE_TEXT,
+        Refusal::Invalid => ADDRESS_INVALID_TEXT,
+    })
 }
 
 /// The default row's client (a deployment key's turn on the front's own engine, not a provider

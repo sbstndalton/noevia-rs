@@ -757,7 +757,12 @@ mod client {
 
     /// The turn as chat_provider.rs `setup` runs it: the row's client, then a chat request with it.
     async fn chat(dir: &Path, url: &str) -> Result<u16, &'static str> {
-        let client = row_client(Some(dir), url).await?;
+        chat_as(dir, url, true).await
+    }
+
+    /// [`chat`] for an admin's (`admin`) or a member's turn (noevia-rs#969: the refusal texts each is told).
+    async fn chat_as(dir: &Path, url: &str, admin: bool) -> Result<u16, &'static str> {
+        let client = row_client(Some(dir), url, admin).await?;
         let answer = client
             .post(url)
             .header("content-type", "application/json")
@@ -817,6 +822,49 @@ mod client {
         assert_eq!(hits.load(Ordering::SeqCst), 0);
     }
 
+    /// noevia-rs#969 (rs#961 review): a member's turn is told one text whether the row's name resolves to an
+    /// address not allowed or to nothing; an admin's keeps the two texts. Nothing is sent either way.
+    #[tokio::test]
+    async fn a_member_is_told_one_text_for_both_address_refusals() {
+        let (base, hits) = stub(OK.into()).await;
+        let port = port(&base);
+        let dir = tempfile::tempdir().unwrap();
+        resolve(
+            dir.path(),
+            &[
+                ("qa-metadata.test", vec![METADATA]),
+                ("qa-metadata.test", vec![METADATA]),
+                ("qa-nowhere.test", vec![]),
+                ("qa-nowhere.test", vec![]),
+            ],
+        );
+        let metadata = format!("http://qa-metadata.test:{port}/v1/chat/completions");
+        let nowhere = format!("http://qa-nowhere.test:{port}/v1/chat/completions");
+        let literal = format!("http://169.254.169.254:{port}/v1/chat/completions");
+        for url in [&metadata, &nowhere, &literal] {
+            assert_eq!(
+                chat_as(dir.path(), url, false).await,
+                Err(ADDRESS_UNREACHABLE_TEXT),
+                "member: {url}"
+            );
+        }
+        assert_eq!(
+            chat_as(dir.path(), &metadata, true).await,
+            Err(ADDRESS_NOT_ALLOWED_TEXT)
+        );
+        assert_eq!(
+            chat_as(dir.path(), &nowhere, true).await,
+            Err(ADDRESS_UNRESOLVED_TEXT)
+        );
+        assert_eq!(
+            chat_as(dir.path(), &literal, true).await,
+            Err(ADDRESS_NOT_ALLOWED_TEXT)
+        );
+        assert_ne!(ADDRESS_UNREACHABLE_TEXT, ADDRESS_NOT_ALLOWED_TEXT);
+        assert_ne!(ADDRESS_UNREACHABLE_TEXT, ADDRESS_UNRESOLVED_TEXT);
+        assert_eq!(hits.load(Ordering::SeqCst), 0, "a refused row was sent to");
+    }
+
     /// noevia-rs#953: a rebinding name is looked up once per turn; the turn's requests all go to the
     /// address that was checked, never to what a later lookup would answer.
     #[tokio::test]
@@ -830,7 +878,7 @@ mod client {
             &[(name, vec![LOOPBACK]), (name, vec![METADATA])],
         );
         let url = format!("http://{name}:{port}/v1/chat/completions");
-        let client = row_client(Some(dir.path()), &url).await.unwrap();
+        let client = row_client(Some(dir.path()), &url, true).await.unwrap();
         for n in 1..=2 {
             let answer = client
                 .post(&url)

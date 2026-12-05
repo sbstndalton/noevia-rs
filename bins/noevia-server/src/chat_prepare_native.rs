@@ -3063,9 +3063,16 @@ async fn serve(
     // port-6g (noevia-rs#566): the turn's fence, taken last (no defer above it may follow a started
     // fence) from core's registry exactly as chat.cjs takes its own turn's (op `turn-fence`). A write
     // turn whose fence cannot be had goes to core; a turn without writes keeps serving without one, as
-    // before this op existed (it has no write for a fence to hold).
+    // before this op existed (it has no write for a fence to hold). noevia-rs#969: nor does an egress turn
+    // (every tool call of one is refused without a fence, chat_native.rs `unfenced`): it goes to core too.
+    // This front's frame names the default row, which runs ungated (chat_provider.rs `setup`), so its turn is
+    // an egress turn exactly when the frame carries egress facts (chat_native.rs `turn_egress`).
+    let egress_turn = egress_turn(
+        app.config.chat_egress == crate::chat_native::ChatEgress::On,
+        &frame_fields,
+    );
     let fence = turn_fence(app, &authn.user.id, raw_chat_id.as_str().unwrap_or("")).await;
-    match fence_outcome(write_turn, fence) {
+    match fence_outcome(write_turn, egress_turn, fence) {
         Ok(Some(token)) => set_turn_fence(&mut frame_fields, token),
         Ok(None) => {}
         Err(reason) => return Outcome::Defer(reason),
@@ -3175,13 +3182,25 @@ async fn turn_fence(app: &Arc<App>, user: &str, chat: &str) -> Option<String> {
 }
 
 /// What a turn does with core's answer: a token goes in the frame; without one a write turn defers
-/// (`turn-fence`) and a turn without writes is served unfenced, as before the op.
-fn fence_outcome(write_turn: bool, token: Option<String>) -> Result<Option<String>, &'static str> {
+/// (`turn-fence`), an egress turn defers (`turn-fence-egress`, noevia-rs#969: served, its every tool call would
+/// be refused) and any other turn is served unfenced, as before the op.
+fn fence_outcome(
+    write_turn: bool,
+    egress_turn: bool,
+    token: Option<String>,
+) -> Result<Option<String>, &'static str> {
     match token {
         Some(t) => Ok(Some(t)),
         None if write_turn => Err("turn-fence"),
+        None if egress_turn => Err("turn-fence-egress"),
         None => Ok(None),
     }
+}
+
+/// noevia-rs#969: whether this front's frame is an egress turn's: the egress switch is on and the frame carries
+/// egress facts (its row is the default one, never gated).
+fn egress_turn(switch_on: bool, frame_fields: &[(String, JValue)]) -> bool {
+    switch_on && frame_fields.iter().any(|(k, _)| k == "egress")
 }
 
 /// turn-fence.cjs TOKEN: 32 lowercase hex.
@@ -3660,14 +3679,52 @@ mod fallback_3505_tests {
 mod tests {
     use super::*;
     #[test]
+    fn an_egress_turn_without_a_fence_defers_and_with_one_stays_native() {
+        // noevia-rs#969 (rs#968 review finding 1): an egress turn with no chat id gets no token from the fence
+        // step (`turn_fence` answers None for an empty chat, as for an unreachable or older core): it goes to
+        // core, as a write turn does, instead of running with every tool call refused.
+        let tok = "0123456789abcdef0123456789abcdef".to_owned();
+        let facts = vec![
+            ("x".to_owned(), JValue::Null),
+            ("egress".to_owned(), JValue::Obj(Vec::new())),
+        ];
+        let plain = vec![("x".to_owned(), JValue::Null)];
+        assert!(egress_turn(true, &facts));
+        assert!(
+            !egress_turn(false, &facts),
+            "switch off: never an egress turn"
+        );
+        assert!(!egress_turn(true, &plain), "no egress facts");
+        for write_turn in [false, true] {
+            let none = fence_outcome(write_turn, true, None);
+            assert!(none.is_err(), "no token defers (write {write_turn})");
+            assert_eq!(
+                fence_outcome(write_turn, true, Some(tok.clone())),
+                Ok(Some(tok.clone())),
+                "a token stays native (write {write_turn})"
+            );
+        }
+        assert_eq!(fence_outcome(false, true, None), Err("turn-fence-egress"));
+        assert_eq!(
+            fence_outcome(false, egress_turn(true, &facts), None),
+            Err("turn-fence-egress")
+        );
+        // A local turn without writes is still served unfenced, as before.
+        assert_eq!(
+            fence_outcome(false, egress_turn(true, &plain), None),
+            Ok(None)
+        );
+    }
+
+    #[test]
     fn port6g_turn_fence_helpers_fail_closed() {
         let tok = "0123456789abcdef0123456789abcdef".to_owned();
         assert_eq!(
-            fence_outcome(true, Some(tok.clone())),
+            fence_outcome(true, false, Some(tok.clone())),
             Ok(Some(tok.clone()))
         );
-        assert_eq!(fence_outcome(true, None), Err("turn-fence"));
-        assert_eq!(fence_outcome(false, None), Ok(None));
+        assert_eq!(fence_outcome(true, false, None), Err("turn-fence"));
+        assert_eq!(fence_outcome(false, false, None), Ok(None));
         assert!(is_turn_fence_token(&tok));
         for bad in [
             "",

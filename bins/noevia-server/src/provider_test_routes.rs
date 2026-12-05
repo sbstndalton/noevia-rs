@@ -309,9 +309,18 @@ pub(crate) async fn probe_models_endpoint(
         Ok(Probe::Reply { ok: true, body, .. }) => Ok(body),
         Ok(Probe::Reply { status, .. }) => Err(ProbeModelsError::ProviderStatus(status)),
         Ok(Probe::Thrown(message)) => Err(ProbeModelsError::Thrown(message)),
-        Err(Refusal::Invalid) => Err(ProbeModelsError::InvalidUrl("valid baseUrl required")),
-        Err(Refusal::NotAllowed) => Err(ProbeModelsError::NotAllowed),
-        Err(Refusal::Unresolved) => Err(ProbeModelsError::Thrown(FETCH_FAILED)),
+        Err(r) => Err(refusal_error(r.told(approve_as_admin))),
+    }
+}
+
+/// The answer for a refused probe, told as [`Refusal::told`] gives it (noevia-rs#969: a member gets core's
+/// `fetch failed` for an address not allowed as for a name that resolves to nothing; an admin keeps
+/// "not allowed").
+fn refusal_error(told: Refusal) -> ProbeModelsError {
+    match told {
+        Refusal::Invalid => ProbeModelsError::InvalidUrl("valid baseUrl required"),
+        Refusal::NotAllowed => ProbeModelsError::NotAllowed,
+        Refusal::Unresolved | Refusal::Unreachable => ProbeModelsError::Thrown(FETCH_FAILED),
     }
 }
 
@@ -460,6 +469,26 @@ pub async fn serve(
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    /// noevia-rs#969 (rs#961 review): the test route tells a member core's `fetch failed` for an address not
+    /// allowed as for a name that resolves to nothing; an admin is told "not allowed" for the first.
+    #[test]
+    fn the_test_route_tells_a_member_one_answer_for_both_address_refusals() {
+        for r in [Refusal::NotAllowed, Refusal::Unresolved] {
+            assert!(
+                matches!(refusal_error(r.told(false)), ProbeModelsError::Thrown(t) if t == FETCH_FAILED),
+                "member: {r:?}"
+            );
+        }
+        assert!(matches!(
+            refusal_error(Refusal::NotAllowed.told(true)),
+            ProbeModelsError::NotAllowed
+        ));
+        assert!(matches!(
+            refusal_error(Refusal::Unresolved.told(true)),
+            ProbeModelsError::Thrown(t) if t == FETCH_FAILED
+        ));
+    }
 
     #[test]
     fn a_row_in_the_shared_file_is_shared_whatever_its_flag_and_editable_by_administrators_only() {

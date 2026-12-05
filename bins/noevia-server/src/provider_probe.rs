@@ -177,6 +177,21 @@ pub(crate) enum Refusal {
     NotAllowed,
     /// The name resolved to nothing within the deadline: core's `fetch failed`.
     Unresolved,
+    /// noevia-rs#969 (rs#961 review): `NotAllowed` or `Unresolved` as a member is told it ([`Refusal::told`]);
+    /// never returned by a check.
+    Unreachable,
+}
+
+impl Refusal {
+    /// noevia-rs#969 (rs#961 review): the refusal as the caller is told it. An admin keeps the detail; a member
+    /// gets one [`Refusal::Unreachable`] for a name that resolves to nothing and for an address not allowed, so the
+    /// text never says whether an approved origin's name resolves, or to what class of address.
+    pub(crate) fn told(self, admin: bool) -> Refusal {
+        match self {
+            Refusal::NotAllowed | Refusal::Unresolved if !admin => Refusal::Unreachable,
+            r => r,
+        }
+    }
 }
 
 /// A checked target: the request URL and the addresses the connection may use.
@@ -729,6 +744,18 @@ mod tests {
         assert_eq!(u("http://u:p@h/v1"), None);
         assert_eq!(u("ftp://h/v1"), None);
         assert_eq!(u("nope"), None);
+    }
+
+    /// noevia-rs#969 (rs#961 review): a member is told one refusal for an address not allowed and a name that
+    /// resolves to nothing; an admin keeps both; an invalid address is the same for both.
+    #[test]
+    fn a_member_is_told_one_refusal_for_both_address_failures() {
+        for r in [Refusal::NotAllowed, Refusal::Unresolved] {
+            assert_eq!(r.told(false), Refusal::Unreachable, "{r:?}");
+            assert_eq!(r.told(true), r, "{r:?}");
+        }
+        assert_eq!(Refusal::Invalid.told(false), Refusal::Invalid);
+        assert_eq!(Refusal::Invalid.told(true), Refusal::Invalid);
     }
 
     #[tokio::test]

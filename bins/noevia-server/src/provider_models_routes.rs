@@ -329,7 +329,9 @@ pub async fn serve(
                     Ok((models, fetched_at))
                 }
                 Ok(Probe::Reply { status, .. }) => Err(Failure::Status(status)),
-                Ok(Probe::Thrown(_)) | Err(Refusal::Unresolved) => Err(Failure::Unreachable),
+                Ok(Probe::Thrown(_)) | Err(Refusal::Unresolved | Refusal::Unreachable) => {
+                    Err(Failure::Unreachable)
+                }
                 Err(Refusal::NotAllowed | Refusal::Invalid) => Err(Failure::NotAllowed),
             };
             let mut m = lists.mem();

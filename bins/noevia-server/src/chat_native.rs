@@ -604,10 +604,17 @@ fn turn_egress(facts: bool, gated: bool) -> bool {
     facts || gated
 }
 
+/// noevia-rs#957: why an egress turn's call (or, noevia-rs#969, its card lookup) without a turn fence was refused.
+fn unfenced_text(name: &str) -> String {
+    format!(
+        "{name} could not be checked against this chat, so it was not run. Nothing was changed."
+    )
+}
+
 /// noevia-rs#957: the tool answer for an egress turn's call that has no turn fence: not run, nothing sent to core.
 fn unfenced(name: &str) -> Ran {
     Ran::Done {
-        text: format!("ERROR: {name} could not be checked against this chat, so it was not run. Nothing was changed."),
+        text: format!("ERROR: {}", unfenced_text(name)),
         failed: true,
         not_run: true,
     }
@@ -2398,12 +2405,20 @@ impl Host for FrontHost {
                 return found;
             }
         }
-        let body = js::obj([
+        let mut body = vec![
             ("user", js::s(self.user.clone())),
             ("name", js::s(name)),
             ("args", js::s(args)),
             ("chatKey", chat_key.map_or(JValue::Null, js::s)),
-        ]);
+        ];
+        // noevia-rs#969: an egress turn's lookup goes to core only after the fence check, with the fence and mark.
+        if self.egress {
+            let Some(fence) = self.lookup_fence(chat_key) else {
+                return Target::Refused(unfenced_text(name));
+            };
+            body.extend(fence);
+        }
+        let body = js::obj(body);
         match self
             .core("/internal/chat/tools/target", &body, BRIDGE_TIMEOUT)
             .await
@@ -2728,12 +2743,20 @@ impl FrontHost {
                 return found;
             }
         }
-        let body = js::obj([
+        let mut body = vec![
             ("user", js::s(self.user.clone())),
             ("projectId", project_id.map_or(JValue::Null, js::s)),
             ("name", js::s(name)),
             ("args", js::s(args)),
-        ]);
+        ];
+        // noevia-rs#969: an egress turn's lookup goes to core only after the fence check, with the fence and mark.
+        if self.egress {
+            let Some(fence) = self.lookup_fence(None) else {
+                return EditTarget::Refused(unfenced_text(name));
+            };
+            body.extend(fence);
+        }
+        let body = js::obj(body);
         match self
             .core("/internal/chat/tools/edit-target", &body, BRIDGE_TIMEOUT)
             .await
@@ -2771,6 +2794,54 @@ impl FrontHost {
         self.turn_fence.is_some() && (self.answers.is_some() || (!held && run.chat_key.is_some()))
     }
 
+    /// Track R5: get_current_time answered here when `enabled` (NOEVIA_RUST_CURRENT_TIME, read once per process in
+    /// production) and the recording proves the answer equal to core's (current_time_tool.rs); core still counts it.
+    /// noevia-rs#969 (rs#968 review finding 2): never on an egress turn, whose call goes to core's execute bridge
+    /// after the fence check (nothing is asked of core, answered here or counted with core before that check).
+    async fn current_time_here(&self, run: &ToolRun, enabled: bool) -> Option<Ran> {
+        if self.egress || !enabled || run.name != crate::current_time_tool::NAME {
+            return None;
+        }
+        if !self.core_runtime_recorded().await {
+            return None;
+        }
+        let (data, user, call) = (self.data_dir.clone(), self.user.clone(), run.clone());
+        let native = tokio::task::spawn_blocking(move || {
+            crate::current_time_tool::answer(
+                &data,
+                &user,
+                &call,
+                crate::identity::now_ms() as f64,
+                |u| crate::project_file_read::account_active(&data, u),
+            )
+        });
+        match native.await {
+            Ok(Some((text, failed))) => Some(self.answered_here(run, text, failed).await),
+            _ => None,
+        }
+    }
+
+    /// noevia-rs#969 (rs#968 review finding 2): the fields an egress turn's card lookup carries to core: the turn
+    /// fence {chat, token} for the chat [`Self::fenced`] would name (the card's, or `chat_key` when no card holds
+    /// it) and the `"egress": true` mark, as the execute body does. `None`: no fence, the lookup is refused and
+    /// nothing reaches core.
+    fn lookup_fence(&self, chat_key: Option<&str>) -> Option<[(&'static str, JValue); 2]> {
+        let held = *self.hold.borrow();
+        let chat = self
+            .answers
+            .as_ref()
+            .map(|(chat, ..)| chat.clone())
+            .or_else(|| chat_key.filter(|_| !held).map(str::to_owned))?;
+        let token = self.turn_fence.clone()?;
+        Some([
+            (
+                "turnFence",
+                js::obj([("chat", js::s(chat)), ("token", js::s(token))]),
+            ),
+            ("egress", JValue::Bool(true)),
+        ])
+    }
+
     /// [`Self::run_tool`] with `NOEVIA_RUST_READ_FILE` as `read_file` (read once per process in production).
     async fn run_tool_with(&self, run: &ToolRun, read_file: bool) -> Ran {
         // noevia-rs#937 (review finding 2): an egress turn never takes the tools this front runs itself below
@@ -2793,25 +2864,12 @@ impl FrontHost {
                 return self.answered_here(run, text, failed).await;
             }
         }
-        // Track R5: get_current_time answered here when NOEVIA_RUST_CURRENT_TIME is on and the recording
-        // proves the answer equal to core's (current_time_tool.rs); core still counts it.
-        if crate::current_time_tool::enabled()
-            && run.name == crate::current_time_tool::NAME
-            && self.core_runtime_recorded().await
+        // Track R5: get_current_time answered here when NOEVIA_RUST_CURRENT_TIME is on (never on an egress turn).
+        if let Some(ran) = self
+            .current_time_here(run, crate::current_time_tool::enabled())
+            .await
         {
-            let (data, user, call) = (self.data_dir.clone(), self.user.clone(), run.clone());
-            let native = tokio::task::spawn_blocking(move || {
-                crate::current_time_tool::answer(
-                    &data,
-                    &user,
-                    &call,
-                    crate::identity::now_ms() as f64,
-                    |u| crate::project_file_read::account_active(&data, u),
-                )
-            });
-            if let Ok(Some((text, failed))) = native.await {
-                return self.answered_here(run, text, failed).await;
-            }
+            return ran;
         }
         // Chat executor slice 2 (NOEVIA_RUST_TOOL_EXEC): a call of a family this front runs itself never
         // reaches core's execute bridge (tool_runner.rs decides once, before any effect). The turn fence is the
@@ -4180,10 +4238,12 @@ mod tests {
             !local.iter().any(|p| p == TARGET || p == EDIT),
             "local turn sent {local:?}"
         );
-        // Egress turn: core's /tools/target and /tools/edit-target, nothing looked up here.
+        // Egress turn: core's /tools/target and /tools/edit-target, nothing looked up here (a card's chat gives
+        // the edit lookup its fence, noevia-rs#969).
         let d = tempfile::tempdir().unwrap();
         let (core, paths) = core_bridge().await;
-        let (host, _rx) = tool_host(d.path(), &core, exec, true);
+        let (mut host, _rx) = tool_host(d.path(), &core, exec, true);
+        host.answers = Some(qa_answers());
         let _ = host
             .write_target("qa_mcp_search", "{}", Some("qa-chat"))
             .await;
@@ -4191,6 +4251,119 @@ mod tests {
             .edit_target_with(Some("qa-proj"), edit, edit_args, true)
             .await;
         assert_eq!(paths.lock().unwrap().clone(), [TARGET, EDIT]);
+    }
+
+    /// A card's chat for a test host (`answers`): `qa-chat`, as the tool calls' chat key.
+    fn qa_answers() -> (String, String, Option<usize>, Arc<TurnMark>) {
+        (
+            "qa-chat".to_string(),
+            "QA message".to_string(),
+            None,
+            TurnMark::start(TOOL_USER, "qa-chat"),
+        )
+    }
+
+    /// noevia-rs#969 (rs#968 review finding 2): an egress turn's card lookups reach core only after the fence
+    /// check: with the turn's fence {chat, token} and the `"egress": true` mark, or refused with nothing sent when
+    /// the turn has no fence for the chat. A local turn's lookups are unchanged (no fence, no mark).
+    #[tokio::test]
+    async fn an_egress_turns_card_lookups_carry_the_fence_or_are_refused() {
+        const TARGET: &str = "/internal/chat/tools/target";
+        const EDIT: &str = "/internal/chat/tools/edit-target";
+        let (edit, edit_args) = ("project_append_file", r#"{"name":"QA-notes.md"}"#);
+        let fence_of = |v: &JValue| {
+            (
+                v.get("egress").clone(),
+                v.get("turnFence").get("chat").as_str().map(str::to_string),
+                v.get("turnFence").get("token").as_str().map(str::to_string),
+            )
+        };
+        let want = (
+            JValue::Bool(true),
+            Some("qa-chat".to_string()),
+            Some(QA_FENCE.to_string()),
+        );
+        // Fenced egress turn: the write lookup takes the call's chat key, the edit lookup the card's chat.
+        let d = tempfile::tempdir().unwrap();
+        let (core, paths, bodies) = core_bridge_bodies().await;
+        let (mut host, _rx) = tool_host(d.path(), &core, None, true);
+        let _ = host
+            .write_target("qa_mcp_search", "{}", Some("qa-chat"))
+            .await;
+        host.answers = Some(qa_answers());
+        let _ = host
+            .edit_target_with(Some("qa-proj"), edit, edit_args, false)
+            .await;
+        assert_eq!(paths.lock().unwrap().clone(), [TARGET, EDIT]);
+        for b in bodies.lock().unwrap().iter() {
+            let v = wtf16::parse(b).unwrap();
+            assert_eq!(fence_of(&v), want, "{b}");
+        }
+        // No fence (no token; or no chat for the edit lookup): refused, nothing reaches core.
+        for (token, card) in [(None, true), (Some(QA_FENCE), false)] {
+            let d = tempfile::tempdir().unwrap();
+            let (core, paths) = core_bridge().await;
+            let (mut host, _rx) = tool_host(d.path(), &core, None, true);
+            host.turn_fence = token.map(str::to_string);
+            if card {
+                host.answers = Some(qa_answers());
+            }
+            if token.is_none() {
+                let found = host
+                    .write_target("qa_mcp_search", "{}", Some("qa-chat"))
+                    .await;
+                assert!(
+                    matches!(&found, Target::Refused(t) if t.starts_with("qa_mcp_search could not be checked")),
+                    "{found:?}"
+                );
+            }
+            let found = host
+                .edit_target_with(Some("qa-proj"), edit, edit_args, false)
+                .await;
+            assert!(
+                matches!(&found, EditTarget::Refused(t) if t.starts_with("project_append_file could not be checked")),
+                "{token:?}: {found:?}"
+            );
+            let sent = paths.lock().unwrap().clone();
+            assert!(sent.is_empty(), "{token:?}: core saw {sent:?}");
+        }
+        // Local turn, fenced: the same lookups core always got, with no fence and no mark.
+        let d = tempfile::tempdir().unwrap();
+        let (core, paths, bodies) = core_bridge_bodies().await;
+        let (mut host, _rx) = tool_host(d.path(), &core, None, false);
+        host.turn_fence = Some(QA_FENCE.to_string());
+        host.answers = Some(qa_answers());
+        let _ = host
+            .write_target("qa_mcp_search", "{}", Some("qa-chat"))
+            .await;
+        let _ = host
+            .edit_target_with(Some("qa-proj"), edit, edit_args, false)
+            .await;
+        assert_eq!(paths.lock().unwrap().clone(), [TARGET, EDIT]);
+        for b in bodies.lock().unwrap().iter() {
+            let v = wtf16::parse(b).unwrap();
+            assert!(!names(&v, "egress") && !names(&v, "turnFence"), "{b}");
+        }
+    }
+
+    /// noevia-rs#969 (rs#968 review finding 2): with NOEVIA_RUST_CURRENT_TIME on, an egress turn's get_current_time
+    /// is not answered here: nothing is asked of core (no runtime question, no `tool-used` count) before the fence
+    /// check; the call goes on to core's execute bridge, refused there without a fence.
+    #[tokio::test]
+    async fn an_egress_turns_current_time_is_not_answered_or_counted_here() {
+        let call = tool_call("get_current_time", "{}", &["get_current_time"]);
+        let d = tempfile::tempdir().unwrap();
+        let (core, paths) = core_bridge().await;
+        let (host, _rx) = tool_host(d.path(), &core, None, true);
+        assert!(host.current_time_here(&call, true).await.is_none());
+        let sent = paths.lock().unwrap().clone();
+        assert!(sent.is_empty(), "core saw {sent:?} before the fence check");
+        // Through the executor without a fence: refused, nothing sent.
+        let mut unfenced_host = host;
+        unfenced_host.turn_fence = None;
+        let ran = unfenced_host.run_tool_with(&call, false).await;
+        assert!(done_text(&ran).starts_with("ERROR: get_current_time could not be checked"));
+        assert!(paths.lock().unwrap().is_empty());
     }
 
     /// noevia-rs#957 (rs#956 review finding 3): an egress call with no turn fence (no token, or no chat to fence)
