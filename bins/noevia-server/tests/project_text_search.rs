@@ -174,9 +174,26 @@ async fn switch_unset_the_path_is_nodes_as_any_unlisted_one() {
     seed_database(d.path());
     seed_files(d.path());
     let target = format!("{ROUTE}?q=heliotrope");
+    // noevia#3208: the switch is strict, so a misspelled "on" refuses startup instead of
+    // leaving the switch silently off.
+    for bad in ["true", "on", " 1", "2"] {
+        let env: HashMap<&str, String> = HashMap::from([
+            ("NOEVIA_LEGACY_UPSTREAM", "http://127.0.0.1:9".into()),
+            ("UI_DATA_DIR", d.path().display().to_string()),
+            ("TRUST_PROXY", "true".into()),
+            ("NOEVIA_FEATURE_NATIVE_CLIENT_AUTH", "1".into()),
+            ("PUBLIC_ORIGIN", "http://127.0.0.1:9".into()),
+            ("NOEVIA_PROJECT_TEXT_SEARCH", bad.to_string()),
+        ]);
+        assert_eq!(
+            Config::from_lookup(|k| env.get(k).cloned()).err().as_deref(),
+            Some("NOEVIA_PROJECT_TEXT_SEARCH must be unset, 0 or 1"),
+            "{bad:?}"
+        );
+    }
     for extra in [
         &[][..],
-        &[("NOEVIA_PROJECT_TEXT_SEARCH", "true")][..],
+        &[("NOEVIA_PROJECT_TEXT_SEARCH", "0")][..],
         &[("NOEVIA_PROJECT_TEXT_SEARCH", "")][..],
     ] {
         let (addr, stop) = start(d.path(), extra).await;
