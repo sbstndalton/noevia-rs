@@ -250,6 +250,10 @@ pub struct Config {
         crate::inference_budget::Mode,
         std::sync::Arc<crate::inference_budget::Reader>,
     )>,
+    /// sbstndalton/noevia#2953, NOEVIA_PROJECT_TEXT_SEARCH=1: the front answers
+    /// GET /api/workspace/search (project_routes.rs, crates/server-projects `file_search`). Unset
+    /// (anything but `1`): the path is not the front's and goes to Node like any unlisted one.
+    pub project_text_search: bool,
     /// The default provider row and engine variables GET /api/reasoning-settings reads, from the
     /// same environment core index.cjs and reasoning-effort.cjs read.
     pub reasoning_defaults: server_reasoning_settings::read::Defaults,
@@ -934,6 +938,7 @@ impl Config {
             framing_settings,
             auto_roles_native,
             inference_budget,
+            project_text_search: get(PROJECT_TEXT_SEARCH).as_deref() == Some("1"),
             reasoning_defaults: server_reasoning_settings::read::Defaults::from_lookup(&get),
             start_id,
             rust_chatgpt_status,
@@ -952,6 +957,9 @@ impl Config {
         })
     }
 }
+
+/// sbstndalton/noevia#2953's switch for the project file text search (see `Config::project_text_search`).
+pub const PROJECT_TEXT_SEARCH: &str = "NOEVIA_PROJECT_TEXT_SEARCH";
 
 /// sbstndalton/noevia#2641: `node` gives this front's leases on Node's gate Node's own lose-at-margin
 /// lifecycle and the settle driver (`model_maint::gate::Coverage`, read by `Maint::from_lookup`);
@@ -986,6 +994,7 @@ pub const STRICT_ONE_SWITCHES: &[&str] = &[
     "NOEVIA_RUST_KIWIX_TOOLS",
     "NOEVIA_RUST_MCP_INTERNAL",
     "NOEVIA_RUST_RERANK_READ",
+    "NOEVIA_PROJECT_TEXT_SEARCH",
 ];
 
 /// The refusal behind [`STRICT_ONE_SWITCHES`]: the first switch (in list order) with a reading other than unset,

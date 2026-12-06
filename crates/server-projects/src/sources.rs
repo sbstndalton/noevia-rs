@@ -30,6 +30,29 @@ pub fn text(
     {
         return Ok(String::new());
     }
+    let file = open_text(dir, project, reference)?;
+    let metadata = file.metadata().map_err(|_| TextUnavailable)?;
+    if !metadata.is_file() || metadata.len() > MAX_TEXT {
+        return Err(TextUnavailable);
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_TEXT + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| TextUnavailable)?;
+    if bytes.len() as u64 > MAX_TEXT {
+        return Err(TextUnavailable);
+    }
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// A source's text file, `users/<id>/project-sources/<safeId>/<ref>.txt`, opened for reading without
+/// following a symlink at any component (what [`text`] reads; the project text search reads a
+/// bounded prefix of it, sbstndalton/noevia#2953). `reference` is a checked `textRef`.
+pub(crate) fn open_text(
+    dir: &std::path::Path,
+    project: &str,
+    reference: &str,
+) -> Result<std::fs::File, TextUnavailable> {
     let id: String = project
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
@@ -51,19 +74,7 @@ pub fn text(
         Mode::empty(),
     )
     .map_err(|_| TextUnavailable)?;
-    let file = std::fs::File::from(fd);
-    let metadata = file.metadata().map_err(|_| TextUnavailable)?;
-    if !metadata.is_file() || metadata.len() > MAX_TEXT {
-        return Err(TextUnavailable);
-    }
-    let mut bytes = Vec::new();
-    file.take(MAX_TEXT + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| TextUnavailable)?;
-    if bytes.len() as u64 > MAX_TEXT {
-        return Err(TextUnavailable);
-    }
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
+    Ok(std::fs::File::from(fd))
 }
 
 /// Whether a source's text file can be opened (source-text.cjs's #1818 scan: `fs.access(file, R_OK)`

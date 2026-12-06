@@ -333,6 +333,11 @@ pub(crate) const WORKSPACE: &str = "/api/workspace";
 pub(crate) const CHAT_SEARCH: &str = "/api/chats/search";
 pub(crate) const CHAT_EXPORT: &str = "/api/chats/{chatId}/export";
 
+/// The project file text search (sbstndalton/noevia#2953), GET only: Node never had it and the routes
+/// file lists it as Node's, so it is the front's only under NOEVIA_PROJECT_TEXT_SEARCH=1 (lib.rs
+/// hands it to the project routes); unset, it is answered like any path nobody names.
+pub(crate) const PROJECT_TEXT_SEARCH: &str = "/api/workspace/search";
+
 /// A project upload, folder sync and folder-import plan (POST only; routes.toml), the front's under
 /// `rust-project-source-work` (sbstndalton/noevia#2191 round 8), and a source job's status (GET only),
 /// the front's under `rust-source-jobs` (round 6). Node refuses all of them (core

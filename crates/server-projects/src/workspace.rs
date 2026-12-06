@@ -244,7 +244,8 @@ pub fn get(ctx: Ctx<'_>) -> Reply {
         ("freeChats", JValue::Arr(free)),
     ]))
 }
-fn units(s: &str) -> Vec<u16> {
+/// `s` as the UTF-16 units Node holds it in (a mapped lone surrogate as its unit).
+pub(crate) fn units(s: &str) -> Vec<u16> {
     let mut out = Vec::new();
     for c in s.chars() {
         if let Some(u) = wtf16::lone_unit(c) {

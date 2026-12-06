@@ -487,6 +487,32 @@ Deliberate difference: the search also skips a chat whose reduced id is tombston
 only and could read a transcript a failed delete left behind, #2245). A list, tombstone file or transcript the
 lossless reader refuses is a 500 here.
 
+### Project file text search (`NOEVIA_PROJECT_TEXT_SEARCH`, off by default; sbstndalton/noevia#2953)
+
+`GET /api/workspace/search?q=` answers the signed-in account's project files whose text holds the query:
+`{"files":[{"projectId","name","excerpt"}],"truncated":bool}`, in the stored order of the projects and their
+files, one entry per file (its first match). Node never had the path. The front answers it only when its
+environment has `NOEVIA_PROJECT_TEXT_SEARCH=1` (read once at start); unset, or any other value, the request is
+proxied like any unlisted path and Node answers its 404, so routes.toml lists the row as Node's. Other methods
+are never the front's.
+
+- Gate: the project routes' own (session, device-token limits; 401 `unauthorized` as its siblings). Only the
+  gate's user id reaches a path, so an account reads its own `users/<id>` and nothing else.
+- Query: the chat search's rule. Trimmed; over 200 UTF-16 units is 400 `Search for at most 200 characters.`;
+  under two answers `{"files":[],"truncated":false}`; a plain substring under `toLowerCase`, never a pattern.
+- Text read: a source's inline `content` in projects.json, else its extracted text in
+  `users/<id>/project-sources/<project>/<textRef>.txt`, opened without following a symlink (as
+  `GET /api/projects/{id}/sources/text` opens it). Not read: a source with neither (an image, a file whose
+  extraction has not finished, a text file that is gone), anything in connected storage (no outbound request is
+  made, nothing is extracted on demand), the internal projects (Diary extras, chat attachments, specialists) and
+  archived projects. Diary data is not touched.
+- Caps (crates/server-projects `file_search::Limits::DEFAULT`): 20 files in the answer, 2000 files read, the
+  first 4 MiB of one file's text, 48 MiB in all, 2 s (checked before each file). `truncated` is `true` when any
+  of them ended or shortened the scan.
+- `excerpt`: one line of plain text, up to 40 characters before the first match and 120 from it on, runs of
+  white space and control characters as one space, zero-width and direction marks dropped, `…` where the text
+  goes on.
+
 The download's body is crates/server-export `markdown::render_as_node`: an ignored chat or message field of
 any depth does not refuse it, and `updatedAt` is `new Date(x).toISOString()` for every value Node takes
 (extended years, date-only and legacy strings; see the crate README). The workspace export keeps its own
