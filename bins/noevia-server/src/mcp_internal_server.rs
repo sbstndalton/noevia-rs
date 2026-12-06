@@ -333,9 +333,9 @@ pub fn diary_month_text(month: &str, log: &str) -> String {
     format!("{head}{}", out.trim_end())
 }
 
-/// The model's copy of the month list (noevia-rs#920): core's `months.map(m => typeof m === 'string' ? m : m.month
-/// || m.id).filter(Boolean)`, newest first, or core's "no entries yet" text.
-pub fn diary_months_text(months: &JValue) -> String {
+/// The month ids of the sidecar's month list (core's `months.map(m => typeof m === 'string' ? m : m.month || m.id)
+/// .filter(Boolean)`), newest first, each once.
+fn month_ids(months: &JValue) -> Vec<String> {
     let mut ids: Vec<String> = match months {
         JValue::Arr(items) => items
             .iter()
@@ -350,14 +350,38 @@ pub fn diary_months_text(months: &JValue) -> String {
             .collect(),
         _ => Vec::new(),
     };
-    if ids.is_empty() {
-        return "The diary has no entries yet.".to_owned();
-    }
     ids.sort_by(|a, b| b.cmp(a));
     ids.dedup();
-    let newest = ids.first().cloned().unwrap_or_default();
+    ids
+}
+
+/// The model's copy of the month list (noevia-rs#920): newest first, or core's "no entries yet" text.
+pub fn diary_months_text(months: &JValue) -> String {
+    let ids = month_ids(months);
+    let Some(newest) = ids.first() else {
+        return "The diary has no entries yet.".to_owned();
+    };
     format!(
         "Months with entries, newest first: {}. The newest month is {newest}.",
+        ids.join(", ")
+    )
+}
+
+/// An empty `month` (noevia-rs#978). A follow-up like "And the time before that?" reaches the model without the
+/// earlier Diary reads (#1700), so it read the current month, got "(no entries in <month>)" and told the user it
+/// had to load another month. Here the months that do have entries follow core's wording; with none to name, the
+/// wording is core's alone.
+pub fn diary_empty_month_text(month: &str, months: &JValue) -> String {
+    let empty = diary_month_text(month, "");
+    let ids: Vec<String> = month_ids(months)
+        .into_iter()
+        .filter(|m| m != month)
+        .collect();
+    let Some(newest) = ids.first() else {
+        return empty;
+    };
+    format!(
+        "{empty}. Months with entries, newest first: {}. The newest entry is in {newest}; read that month for it.",
         ids.join(", ")
     )
 }
@@ -767,6 +791,12 @@ impl<P: Ports> Server<P> {
                     JValue::Undefined | JValue::Null | JValue::Bool(false) => "",
                     _ => return None,
                 };
+                if log.trim().is_empty() {
+                    // The month list is only a hint: unreadable, the wording stays core's.
+                    let months = self.ports.diary_read(&uid, "/api/months").await;
+                    let months = months.unwrap_or(JValue::Undefined);
+                    return Some(diary_empty_month_text(&month, months.get("months")));
+                }
                 Some(diary_month_text(&month, log))
             }
             "diary_list_months" => {

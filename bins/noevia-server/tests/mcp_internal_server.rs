@@ -1274,3 +1274,50 @@ async fn the_front_listener_answers_what_cores_listener_answers() {
         fresh["requests"]
     );
 }
+
+/// noevia-rs#978 (PB48 r5): on "And the time before that?" the model had only its own earlier words, read the current
+/// month (empty) and said it had to load November. An empty month now says which months have entries.
+#[tokio::test]
+async fn an_empty_month_names_the_months_that_have_entries_978() {
+    let empty =
+        |month: &str| JValue::obj([("month", JValue::from(month)), ("log", JValue::from(""))]);
+    let s = server(Stub {
+        diary: vec![
+            ("/api/day?month=2026-12", empty("2026-12")),
+            (
+                "/api/months",
+                js_json::parse(r#"{"months":[{"id":"2026-10"},{"id":"2026-11"}]}"#).unwrap(),
+            ),
+        ],
+        ..Stub::default()
+    });
+    let r = post(
+        &s,
+        &call("diary_read_month", r#"{"month":"2026-12"}"#),
+        Some(&mint(&user(None))),
+    )
+    .await;
+    assert_eq!(r.status, 200);
+    assert_eq!(
+        result_text(&r),
+        "(no entries in 2026-12). Months with entries, newest first: 2026-11, 2026-10. The newest entry is in 2026-11; read that month for it."
+    );
+    // The month list unreadable, or the month itself the only one listed: core's plain wording.
+    let s = server(Stub {
+        diary: vec![
+            ("/api/day?month=2026-12", empty("2026-12")),
+            (
+                "/api/months",
+                js_json::parse(r#"{"months":[{"id":"2026-12"}]}"#).unwrap(),
+            ),
+        ],
+        ..Stub::default()
+    });
+    let r = post(
+        &s,
+        &call("diary_read_month", r#"{"month":"2026-12"}"#),
+        Some(&mint(&user(None))),
+    )
+    .await;
+    assert_eq!(result_text(&r), "(no entries in 2026-12)");
+}
