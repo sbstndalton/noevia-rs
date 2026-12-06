@@ -35,7 +35,7 @@ pub const PATH: &str = "/api/auto-roles";
 pub const NATIVE_SWITCH: &str = "NOEVIA_RUST_AUTO_ROLES_NATIVE";
 pub const SNAPSHOT_FILE: &str = "auto-roles-snapshot.json";
 pub const SNAPSHOT_KIND: &str = "auto-roles";
-const FILE: &str = "auto-roles.json";
+pub(crate) const FILE: &str = "auto-roles.json";
 /// core auto-roles-check.cjs `LABELS`, in its key order.
 const ROLES: [&str; 5] = ["fast", "smart", "vision", "code", "creative"];
 /// core chat-machines.cjs `CHAT_ROLES`, in its key order (differs from `ROLES`: `vision` is last).

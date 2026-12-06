@@ -4,10 +4,10 @@
   "wasmSha256": "2305d64d1a75a57b3c52eda673b384c819718aae540c570837b4aeb4ef5e5cb9",
   "sourcesRead": {
     "contracts/folder-import.json": "eb1ab98abd6fe6f2f881cfe3d09c1609f76af8feb21359ff48bfe7e338e84cb4",
-    "server/dav-listing.cjs": "b1f65d5ff574fb3ced5fc6b56f35fb874cb2487204ac6f17b1ebbf7fa2f0c7a4",
+    "server/dav-listing.cjs": "f4a8607ee25b21b29bed66034d900c523802b1d92b8eb147974698ce794ea7c5",
     "server/dav-parse-wasm.cjs": "29e749a2f00eeead883f06e76cde96e1a2d6083bd1687ef5d70edd82a287f2ca",
     "server/docling.cjs": "d142aad20e8b69fc97985a0bac47e69602ace1300788b692a89bc7a33d2484bf",
-    "server/document-sources.cjs": "b8aa26c11e25c86248e31becc41df67457ead6813ad8fb3f3f6dc907da06117a",
+    "server/document-sources.cjs": "03cdb712cd94b73d7cecb95eddc14eeb94e4f1975f790ca55fc6ed8287f5dbf2",
     "server/document-workers.cjs": "632148f83e3b23e8936543049252393905646583743a55344cd21979fe160aa3",
     "server/documents-native.cjs": "4506d5583e90fcca14ee90fa71071038ff0187982d6cec0487f0bd632a629330",
     "server/documents.cjs": "825fdeab3f54070f7d1aff56df6e6aa09410e61c2bdb240c7bb305b86ac4794f",
@@ -15,11 +15,11 @@
     "server/http.cjs": "d9bc3d67258f4adcbd10bfaaf9e6674086110fbba079fe8f6678340d3a0080e0",
     "server/large-document-file-lock.cjs": "0955ebcba59c13d2a79195b82e00ebd2aa92408c9ed2701c27145972c6f1d166",
     "server/large-document-lock.cjs": "fe577828157970c4473363494833a0e7cbcd25499bc314581f99c4c8a48b5821",
-    "server/mcp-internal-tools.cjs": "cf03c70cd9b384175ae7e95f8582438ebdc3bdc1d43e88b1a5909399ece2ca19",
-    "server/mcp-internal.cjs": "4a9c178a2f70a36a52e883d0db9a6e5e8a0923128baeb04f167f166fe6b07063",
+    "server/mcp-internal-tools.cjs": "ab6de85a483184c3a34d94cd2d490085daa82b03dc462e34be9405706f247ff7",
+    "server/mcp-internal.cjs": "6c5ea20889c35fddb007a536a718b45ffd05f2e7039017ae48c1b4dd540df002",
     "server/multimodal-rag.cjs": "32176635fc344ad4031590bf3332b8d89a983a860d3a95aef5949bdb388df377",
     "server/ocr.cjs": "55dcb43a2f82478ea28c517c0ac6783598b5edbc91cb49f7ed8bb6c63250c4d6",
-    "server/project-edit-target.cjs": "3f99c8fd3c2e6b948c3da827f07000bd543cb04508098446a6d10439fb721307",
+    "server/project-edit-target.cjs": "0b8c3f5be3b8538447f5799535646bf3ca53e3d5fab8d50d568135633d4b7fe2",
     "server/project-file-names.cjs": "b9f3d7e24bd1e08014be7a9d12b9843a6c79296a4bca55d04b75c4aba2302eb1",
     "server/quoted-name.cjs": "3e5aeb0c25b8d73f71ea7c7fb4f55a6db6cec9d1c6fa7fa03a7d6ea6cf044f86",
     "server/s3-listing.cjs": "d3574471ae7da239767b0eb3193ab3008c2a180ce0e66ea261e4a5515663972a",
@@ -28,11 +28,11 @@
     "server/service-endpoint.cjs": "9fff9cf54e2c2340c2c1311d94578a9768d5d46db36e0154488ec0cda9b7799e",
     "server/source-limits.cjs": "71e01df8ca285485dfebff6bd95dd556d4afc753748d5151005b80aab86a6179",
     "server/source-readability.cjs": "a04788baca24da87a5c83772fc32d145f6638a07d6027a278147474eccfb4902",
-    "server/storage-client.cjs": "0db7c80743c371e688b243ce9dfe9a7d4ec32e4ce86ff11b8584cb23af0ebf1c",
+    "server/storage-client.cjs": "d7662167d0d5292773270052268fe32d946ee6a9f4fb73c37833877005d19d3d",
     "server/storage-path.cjs": "9eead31508d453eb5e8ecb3f135c5b5dd46cc8ee30bc4dcf4836be23352b54ef",
     "server/upload-body.cjs": "ce5fd5f4f1dd03bdeaa35b4f74f69b344cfcb9d0fc8488503d1d05f83e0b8200",
     "server/upload-sniff.cjs": "410a0d6f57ddf2cf19b8c331f0d80bec5fc8c701104f445ee717add7cca255c1",
-    "server/uploads.cjs": "996a7a56488c0d22100a3a3f4840884be710b7f1d83c475596e4f93a720868a3"
+    "server/uploads.cjs": "98ff28761dc3033a96740585a98e1a480d34c2860ac7f0b783a6e9708ad74bf4"
   },
   "cases": [
     {
@@ -63,12 +63,10 @@
       "project": "{\"id\":\"qa-bare\",\"files\":[{\"name\":\"plain.txt\",\"content\":\"QA plain bare\"}]}",
       "node": {
         "status": 200,
-        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Created \\\"deep.md\\\" (2 chars).\"}]}",
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"ERROR: a file name cannot contain a folder (\\\"/\\\" or \\\"\\\\\\\"). Use a plain name such as \\\"deep.md\\\"\"}],\"isError\":true}",
         "error": null,
         "pin": null,
-        "writes": [
-          "{\"name\":\"deep.md\",\"text\":\"QA\",\"options\":null}"
-        ]
+        "writes": []
       }
     },
     {
@@ -85,6 +83,104 @@
         "error": null,
         "pin": null,
         "writes": []
+      }
+    },
+    {
+      "name": "create-folder-name",
+      "tool": "project_create_file",
+      "pid": "qa-bare",
+      "args": "{\"name\":\"qa/dir.md\",\"text\":\"QA\"}",
+      "account": null,
+      "writeFails": null,
+      "project": "{\"id\":\"qa-bare\",\"files\":[{\"name\":\"plain.txt\",\"content\":\"QA plain bare\"}]}",
+      "node": {
+        "status": 200,
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"ERROR: a file name cannot contain a folder (\\\"/\\\" or \\\"\\\\\\\"). Use a plain name such as \\\"dir.md\\\"\"}],\"isError\":true}",
+        "error": null,
+        "pin": null,
+        "writes": []
+      }
+    },
+    {
+      "name": "create-parent-name",
+      "tool": "project_create_file",
+      "pid": "qa-bare",
+      "args": "{\"name\":\"../x.md\",\"text\":\"QA\"}",
+      "account": null,
+      "writeFails": null,
+      "project": "{\"id\":\"qa-bare\",\"files\":[{\"name\":\"plain.txt\",\"content\":\"QA plain bare\"}]}",
+      "node": {
+        "status": 200,
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"ERROR: a file name cannot contain a folder (\\\"/\\\" or \\\"\\\\\\\"). Use a plain name such as \\\"x.md\\\"\"}],\"isError\":true}",
+        "error": null,
+        "pin": null,
+        "writes": []
+      }
+    },
+    {
+      "name": "create-folder-only",
+      "tool": "project_create_file",
+      "pid": "qa-bare",
+      "args": "{\"name\":\" qa/ \",\"text\":\"QA\"}",
+      "account": null,
+      "writeFails": null,
+      "project": "{\"id\":\"qa-bare\",\"files\":[{\"name\":\"plain.txt\",\"content\":\"QA plain bare\"}]}",
+      "node": {
+        "status": 200,
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"ERROR: a file name cannot contain a folder (\\\"/\\\" or \\\"\\\\\\\")\"}],\"isError\":true}",
+        "error": null,
+        "pin": null,
+        "writes": []
+      }
+    },
+    {
+      "name": "create-folder-dots",
+      "tool": "project_create_file",
+      "pid": "qa-bare",
+      "args": "{\"name\":\"qa\\\\..\",\"text\":\"QA\"}",
+      "account": null,
+      "writeFails": null,
+      "project": "{\"id\":\"qa-bare\",\"files\":[{\"name\":\"plain.txt\",\"content\":\"QA plain bare\"}]}",
+      "node": {
+        "status": 200,
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"ERROR: a file name cannot contain a folder (\\\"/\\\" or \\\"\\\\\\\")\"}],\"isError\":true}",
+        "error": null,
+        "pin": null,
+        "writes": []
+      }
+    },
+    {
+      "name": "create-folder-long",
+      "tool": "project_create_file",
+      "pid": "qa-bare",
+      "args": "{\"name\":\"qa/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn😀.md\",\"text\":\"QA\"}",
+      "account": null,
+      "writeFails": null,
+      "project": "{\"id\":\"qa-bare\",\"files\":[{\"name\":\"plain.txt\",\"content\":\"QA plain bare\"}]}",
+      "node": {
+        "status": 200,
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"ERROR: a file name cannot contain a folder (\\\"/\\\" or \\\"\\\\\\\"). Use a plain name such as \\\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\\ud83d\\\"\"}],\"isError\":true}",
+        "error": null,
+        "pin": null,
+        "writes": []
+      }
+    },
+    {
+      "name": "create-inner-dots",
+      "tool": "project_create_file",
+      "pid": "qa-bare",
+      "args": "{\"name\":\" v1..2 notes.md \",\"text\":\"QA\"}",
+      "account": null,
+      "writeFails": null,
+      "project": "{\"id\":\"qa-bare\",\"files\":[{\"name\":\"plain.txt\",\"content\":\"QA plain bare\"}]}",
+      "node": {
+        "status": 200,
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Created \\\"v1..2 notes.md\\\" (2 chars).\"}]}",
+        "error": null,
+        "pin": null,
+        "writes": [
+          "{\"name\":\"v1..2 notes.md\",\"text\":\"QA\",\"options\":null}"
+        ]
       }
     },
     {
@@ -401,7 +497,7 @@
       "project": "{\"id\":\"qa-alpha\",\"projectFolder\":\"noevia projects/QA Alpha\",\"files\":[{\"name\":\"noevia projects/QA Alpha/Text/notes.md\",\"source\":\"noevia projects/QA Alpha\",\"content\":\"QA line one\\nQA line two\\nQA two again two\",\"attachment\":{\"id\":\"2e200867bff8efbdf6c0f41da236dc797f2b6094a3461d9aa01bf44ecf69300c\",\"bytes\":40,\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"plain.txt\",\"content\":\"QA plain\"},{\"name\":\"empty.txt\",\"content\":\"\"},{\"name\":\"nl.txt\",\"content\":\"QA ends\\n\"},{\"name\":\"astral.txt\",\"content\":\"QA 😀 x 😀\"},{\"name\":\"orig.pdf\",\"attachment\":{\"state\":\"stored\",\"group\":\"Documents\"}},{\"name\":\"x/dup.md\",\"content\":\"a\"},{\"name\":\"y/dup.md\",\"content\":\"b\"},{\"name\":\"lone-end.txt\",\"content\":\"QA \\ud83d\"},{\"name\":\"pairs.txt\",\"content\":\"QA 😀 \\ud83dx\\ude00\"},{\"name\":\"noid.txt\",\"content\":\"QA noid\",\"attachment\":{\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"quo\\\"te\\\\.txt\",\"content\":\"QA q\"}]}",
       "node": {
         "status": 200,
-        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 7 chars to \\\"plain.txt\\\".\"}]}",
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 7 chars to \\\"plain.txt\\\" on a new line (one line break added).\"}]}",
         "error": null,
         "pin": "a1f6e2209c048f52916ac4bcef20c002057482b67b0857a1a05783fcfce4442b",
         "writes": [
@@ -424,6 +520,78 @@
         "pin": "6eb7ef1b4b08103ae637b97993305b7f8fe88b7466d3b733faafccf8f5251fcb",
         "writes": [
           "{\"name\":\"nl.txt\",\"text\":\"QA ends\\nQA more\",\"options\":{\"expectName\":\"nl.txt\",\"expectContent\":\"QA ends\\n\",\"expectAttachment\":null}}"
+        ]
+      }
+    },
+    {
+      "name": "append-leading-newline",
+      "tool": "project_append_file",
+      "pid": "qa-alpha",
+      "args": "{\"name\":\"plain.txt\",\"text\":\"\\nQA more\"}",
+      "account": null,
+      "writeFails": null,
+      "project": "{\"id\":\"qa-alpha\",\"projectFolder\":\"noevia projects/QA Alpha\",\"files\":[{\"name\":\"noevia projects/QA Alpha/Text/notes.md\",\"source\":\"noevia projects/QA Alpha\",\"content\":\"QA line one\\nQA line two\\nQA two again two\",\"attachment\":{\"id\":\"2e200867bff8efbdf6c0f41da236dc797f2b6094a3461d9aa01bf44ecf69300c\",\"bytes\":40,\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"plain.txt\",\"content\":\"QA plain\"},{\"name\":\"empty.txt\",\"content\":\"\"},{\"name\":\"nl.txt\",\"content\":\"QA ends\\n\"},{\"name\":\"astral.txt\",\"content\":\"QA 😀 x 😀\"},{\"name\":\"orig.pdf\",\"attachment\":{\"state\":\"stored\",\"group\":\"Documents\"}},{\"name\":\"x/dup.md\",\"content\":\"a\"},{\"name\":\"y/dup.md\",\"content\":\"b\"},{\"name\":\"lone-end.txt\",\"content\":\"QA \\ud83d\"},{\"name\":\"pairs.txt\",\"content\":\"QA 😀 \\ud83dx\\ude00\"},{\"name\":\"noid.txt\",\"content\":\"QA noid\",\"attachment\":{\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"quo\\\"te\\\\.txt\",\"content\":\"QA q\"}]}",
+      "node": {
+        "status": 200,
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 8 chars to \\\"plain.txt\\\".\"}]}",
+        "error": null,
+        "pin": "a1f6e2209c048f52916ac4bcef20c002057482b67b0857a1a05783fcfce4442b",
+        "writes": [
+          "{\"name\":\"plain.txt\",\"text\":\"QA plain\\nQA more\",\"options\":{\"expectName\":\"plain.txt\",\"expectContent\":\"QA plain\",\"expectAttachment\":null}}"
+        ]
+      }
+    },
+    {
+      "name": "append-only-newline",
+      "tool": "project_append_file",
+      "pid": "qa-alpha",
+      "args": "{\"name\":\"plain.txt\",\"text\":\"\\n\"}",
+      "account": null,
+      "writeFails": null,
+      "project": "{\"id\":\"qa-alpha\",\"projectFolder\":\"noevia projects/QA Alpha\",\"files\":[{\"name\":\"noevia projects/QA Alpha/Text/notes.md\",\"source\":\"noevia projects/QA Alpha\",\"content\":\"QA line one\\nQA line two\\nQA two again two\",\"attachment\":{\"id\":\"2e200867bff8efbdf6c0f41da236dc797f2b6094a3461d9aa01bf44ecf69300c\",\"bytes\":40,\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"plain.txt\",\"content\":\"QA plain\"},{\"name\":\"empty.txt\",\"content\":\"\"},{\"name\":\"nl.txt\",\"content\":\"QA ends\\n\"},{\"name\":\"astral.txt\",\"content\":\"QA 😀 x 😀\"},{\"name\":\"orig.pdf\",\"attachment\":{\"state\":\"stored\",\"group\":\"Documents\"}},{\"name\":\"x/dup.md\",\"content\":\"a\"},{\"name\":\"y/dup.md\",\"content\":\"b\"},{\"name\":\"lone-end.txt\",\"content\":\"QA \\ud83d\"},{\"name\":\"pairs.txt\",\"content\":\"QA 😀 \\ud83dx\\ude00\"},{\"name\":\"noid.txt\",\"content\":\"QA noid\",\"attachment\":{\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"quo\\\"te\\\\.txt\",\"content\":\"QA q\"}]}",
+      "node": {
+        "status": 200,
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 1 chars to \\\"plain.txt\\\".\"}]}",
+        "error": null,
+        "pin": "a1f6e2209c048f52916ac4bcef20c002057482b67b0857a1a05783fcfce4442b",
+        "writes": [
+          "{\"name\":\"plain.txt\",\"text\":\"QA plain\\n\",\"options\":{\"expectName\":\"plain.txt\",\"expectContent\":\"QA plain\",\"expectAttachment\":null}}"
+        ]
+      }
+    },
+    {
+      "name": "append-leading-cr",
+      "tool": "project_append_file",
+      "pid": "qa-alpha",
+      "args": "{\"name\":\"plain.txt\",\"text\":\"\\r\\nQA more\"}",
+      "account": null,
+      "writeFails": null,
+      "project": "{\"id\":\"qa-alpha\",\"projectFolder\":\"noevia projects/QA Alpha\",\"files\":[{\"name\":\"noevia projects/QA Alpha/Text/notes.md\",\"source\":\"noevia projects/QA Alpha\",\"content\":\"QA line one\\nQA line two\\nQA two again two\",\"attachment\":{\"id\":\"2e200867bff8efbdf6c0f41da236dc797f2b6094a3461d9aa01bf44ecf69300c\",\"bytes\":40,\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"plain.txt\",\"content\":\"QA plain\"},{\"name\":\"empty.txt\",\"content\":\"\"},{\"name\":\"nl.txt\",\"content\":\"QA ends\\n\"},{\"name\":\"astral.txt\",\"content\":\"QA 😀 x 😀\"},{\"name\":\"orig.pdf\",\"attachment\":{\"state\":\"stored\",\"group\":\"Documents\"}},{\"name\":\"x/dup.md\",\"content\":\"a\"},{\"name\":\"y/dup.md\",\"content\":\"b\"},{\"name\":\"lone-end.txt\",\"content\":\"QA \\ud83d\"},{\"name\":\"pairs.txt\",\"content\":\"QA 😀 \\ud83dx\\ude00\"},{\"name\":\"noid.txt\",\"content\":\"QA noid\",\"attachment\":{\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"quo\\\"te\\\\.txt\",\"content\":\"QA q\"}]}",
+      "node": {
+        "status": 200,
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 9 chars to \\\"plain.txt\\\" on a new line (one line break added).\"}]}",
+        "error": null,
+        "pin": "a1f6e2209c048f52916ac4bcef20c002057482b67b0857a1a05783fcfce4442b",
+        "writes": [
+          "{\"name\":\"plain.txt\",\"text\":\"QA plain\\n\\r\\nQA more\",\"options\":{\"expectName\":\"plain.txt\",\"expectContent\":\"QA plain\",\"expectAttachment\":null}}"
+        ]
+      }
+    },
+    {
+      "name": "append-newline-after-newline",
+      "tool": "project_append_file",
+      "pid": "qa-alpha",
+      "args": "{\"name\":\"nl.txt\",\"text\":\"\\nQA more\"}",
+      "account": null,
+      "writeFails": null,
+      "project": "{\"id\":\"qa-alpha\",\"projectFolder\":\"noevia projects/QA Alpha\",\"files\":[{\"name\":\"noevia projects/QA Alpha/Text/notes.md\",\"source\":\"noevia projects/QA Alpha\",\"content\":\"QA line one\\nQA line two\\nQA two again two\",\"attachment\":{\"id\":\"2e200867bff8efbdf6c0f41da236dc797f2b6094a3461d9aa01bf44ecf69300c\",\"bytes\":40,\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"plain.txt\",\"content\":\"QA plain\"},{\"name\":\"empty.txt\",\"content\":\"\"},{\"name\":\"nl.txt\",\"content\":\"QA ends\\n\"},{\"name\":\"astral.txt\",\"content\":\"QA 😀 x 😀\"},{\"name\":\"orig.pdf\",\"attachment\":{\"state\":\"stored\",\"group\":\"Documents\"}},{\"name\":\"x/dup.md\",\"content\":\"a\"},{\"name\":\"y/dup.md\",\"content\":\"b\"},{\"name\":\"lone-end.txt\",\"content\":\"QA \\ud83d\"},{\"name\":\"pairs.txt\",\"content\":\"QA 😀 \\ud83dx\\ude00\"},{\"name\":\"noid.txt\",\"content\":\"QA noid\",\"attachment\":{\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"quo\\\"te\\\\.txt\",\"content\":\"QA q\"}]}",
+      "node": {
+        "status": 200,
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 8 chars to \\\"nl.txt\\\".\"}]}",
+        "error": null,
+        "pin": "6eb7ef1b4b08103ae637b97993305b7f8fe88b7466d3b733faafccf8f5251fcb",
+        "writes": [
+          "{\"name\":\"nl.txt\",\"text\":\"QA ends\\n\\nQA more\",\"options\":{\"expectName\":\"nl.txt\",\"expectContent\":\"QA ends\\n\",\"expectAttachment\":null}}"
         ]
       }
     },
@@ -455,7 +623,7 @@
       "project": "{\"id\":\"qa-alpha\",\"projectFolder\":\"noevia projects/QA Alpha\",\"files\":[{\"name\":\"noevia projects/QA Alpha/Text/notes.md\",\"source\":\"noevia projects/QA Alpha\",\"content\":\"QA line one\\nQA line two\\nQA two again two\",\"attachment\":{\"id\":\"2e200867bff8efbdf6c0f41da236dc797f2b6094a3461d9aa01bf44ecf69300c\",\"bytes\":40,\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"plain.txt\",\"content\":\"QA plain\"},{\"name\":\"empty.txt\",\"content\":\"\"},{\"name\":\"nl.txt\",\"content\":\"QA ends\\n\"},{\"name\":\"astral.txt\",\"content\":\"QA 😀 x 😀\"},{\"name\":\"orig.pdf\",\"attachment\":{\"state\":\"stored\",\"group\":\"Documents\"}},{\"name\":\"x/dup.md\",\"content\":\"a\"},{\"name\":\"y/dup.md\",\"content\":\"b\"},{\"name\":\"lone-end.txt\",\"content\":\"QA \\ud83d\"},{\"name\":\"pairs.txt\",\"content\":\"QA 😀 \\ud83dx\\ude00\"},{\"name\":\"noid.txt\",\"content\":\"QA noid\",\"attachment\":{\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"quo\\\"te\\\\.txt\",\"content\":\"QA q\"}]}",
       "node": {
         "status": 200,
-        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 7 chars to \\\"noevia projects/QA Alpha/Text/notes.md\\\".\"}]}",
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 7 chars to \\\"noevia projects/QA Alpha/Text/notes.md\\\" on a new line (one line break added).\"}]}",
         "error": null,
         "pin": "82cea8b7efde82adc1e75995bca8a6d01220a6afa1ed213c40f083d2399703c9",
         "writes": [
@@ -473,7 +641,7 @@
       "project": "{\"id\":\"qa-alpha\",\"projectFolder\":\"noevia projects/QA Alpha\",\"files\":[{\"name\":\"noevia projects/QA Alpha/Text/notes.md\",\"source\":\"noevia projects/QA Alpha\",\"content\":\"QA line one\\nQA line two\\nQA two again two\",\"attachment\":{\"id\":\"2e200867bff8efbdf6c0f41da236dc797f2b6094a3461d9aa01bf44ecf69300c\",\"bytes\":40,\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"plain.txt\",\"content\":\"QA plain\"},{\"name\":\"empty.txt\",\"content\":\"\"},{\"name\":\"nl.txt\",\"content\":\"QA ends\\n\"},{\"name\":\"astral.txt\",\"content\":\"QA 😀 x 😀\"},{\"name\":\"orig.pdf\",\"attachment\":{\"state\":\"stored\",\"group\":\"Documents\"}},{\"name\":\"x/dup.md\",\"content\":\"a\"},{\"name\":\"y/dup.md\",\"content\":\"b\"},{\"name\":\"lone-end.txt\",\"content\":\"QA \\ud83d\"},{\"name\":\"pairs.txt\",\"content\":\"QA 😀 \\ud83dx\\ude00\"},{\"name\":\"noid.txt\",\"content\":\"QA noid\",\"attachment\":{\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"quo\\\"te\\\\.txt\",\"content\":\"QA q\"}]}",
       "node": {
         "status": 200,
-        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 7 chars to \\\"noevia projects/QA Alpha/Text/plain.txt\\\".\"}]}",
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 7 chars to \\\"noevia projects/QA Alpha/Text/plain.txt\\\" on a new line (one line break added).\"}]}",
         "error": null,
         "pin": "b5cff09f210972909cf66048b35427fd2f8f63e4696edc4577e6498498d27065",
         "writes": [
@@ -941,7 +1109,7 @@
       "project": "{\"id\":\"qa-alpha\",\"projectFolder\":\"noevia projects/QA Alpha\",\"files\":[{\"name\":\"noevia projects/QA Alpha/Text/notes.md\",\"source\":\"noevia projects/QA Alpha\",\"content\":\"QA line one\\nQA line two\\nQA two again two\",\"attachment\":{\"id\":\"2e200867bff8efbdf6c0f41da236dc797f2b6094a3461d9aa01bf44ecf69300c\",\"bytes\":40,\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"plain.txt\",\"content\":\"QA plain\"},{\"name\":\"empty.txt\",\"content\":\"\"},{\"name\":\"nl.txt\",\"content\":\"QA ends\\n\"},{\"name\":\"astral.txt\",\"content\":\"QA 😀 x 😀\"},{\"name\":\"orig.pdf\",\"attachment\":{\"state\":\"stored\",\"group\":\"Documents\"}},{\"name\":\"x/dup.md\",\"content\":\"a\"},{\"name\":\"y/dup.md\",\"content\":\"b\"},{\"name\":\"lone-end.txt\",\"content\":\"QA \\ud83d\"},{\"name\":\"pairs.txt\",\"content\":\"QA 😀 \\ud83dx\\ude00\"},{\"name\":\"noid.txt\",\"content\":\"QA noid\",\"attachment\":{\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"quo\\\"te\\\\.txt\",\"content\":\"QA q\"}]}",
       "node": {
         "status": 200,
-        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 2 chars to \\\"lone-end.txt\\\".\"}]}",
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 2 chars to \\\"lone-end.txt\\\" on a new line (one line break added).\"}]}",
         "error": null,
         "pin": "79ff1a2bc243d8bb41dcd73c4996acf804f2e42298fe1bd01a3b423c4328d7a9",
         "writes": [
@@ -959,7 +1127,7 @@
       "project": "{\"id\":\"qa-alpha\",\"projectFolder\":\"noevia projects/QA Alpha\",\"files\":[{\"name\":\"noevia projects/QA Alpha/Text/notes.md\",\"source\":\"noevia projects/QA Alpha\",\"content\":\"QA line one\\nQA line two\\nQA two again two\",\"attachment\":{\"id\":\"2e200867bff8efbdf6c0f41da236dc797f2b6094a3461d9aa01bf44ecf69300c\",\"bytes\":40,\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"plain.txt\",\"content\":\"QA plain\"},{\"name\":\"empty.txt\",\"content\":\"\"},{\"name\":\"nl.txt\",\"content\":\"QA ends\\n\"},{\"name\":\"astral.txt\",\"content\":\"QA 😀 x 😀\"},{\"name\":\"orig.pdf\",\"attachment\":{\"state\":\"stored\",\"group\":\"Documents\"}},{\"name\":\"x/dup.md\",\"content\":\"a\"},{\"name\":\"y/dup.md\",\"content\":\"b\"},{\"name\":\"lone-end.txt\",\"content\":\"QA \\ud83d\"},{\"name\":\"pairs.txt\",\"content\":\"QA 😀 \\ud83dx\\ude00\"},{\"name\":\"noid.txt\",\"content\":\"QA noid\",\"attachment\":{\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"quo\\\"te\\\\.txt\",\"content\":\"QA q\"}]}",
       "node": {
         "status": 200,
-        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 4 chars to \\\"noid.txt\\\".\"}]}",
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 4 chars to \\\"noid.txt\\\" on a new line (one line break added).\"}]}",
         "error": null,
         "pin": "567eda787c7e19e7199c2ae79ddc37b1d6f16da5a582763e06f9e3cbde9f5fc7",
         "writes": [
@@ -993,7 +1161,7 @@
       "project": "{\"id\":\"qa-alpha\",\"projectFolder\":\"noevia projects/QA Alpha\",\"files\":[{\"name\":\"noevia projects/QA Alpha/Text/notes.md\",\"source\":\"noevia projects/QA Alpha\",\"content\":\"QA line one\\nQA line two\\nQA two again two\",\"attachment\":{\"id\":\"2e200867bff8efbdf6c0f41da236dc797f2b6094a3461d9aa01bf44ecf69300c\",\"bytes\":40,\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"plain.txt\",\"content\":\"QA plain\"},{\"name\":\"empty.txt\",\"content\":\"\"},{\"name\":\"nl.txt\",\"content\":\"QA ends\\n\"},{\"name\":\"astral.txt\",\"content\":\"QA 😀 x 😀\"},{\"name\":\"orig.pdf\",\"attachment\":{\"state\":\"stored\",\"group\":\"Documents\"}},{\"name\":\"x/dup.md\",\"content\":\"a\"},{\"name\":\"y/dup.md\",\"content\":\"b\"},{\"name\":\"lone-end.txt\",\"content\":\"QA \\ud83d\"},{\"name\":\"pairs.txt\",\"content\":\"QA 😀 \\ud83dx\\ude00\"},{\"name\":\"noid.txt\",\"content\":\"QA noid\",\"attachment\":{\"group\":\"Text\",\"state\":\"ready\"}},{\"name\":\"quo\\\"te\\\\.txt\",\"content\":\"QA q\"}]}",
       "node": {
         "status": 200,
-        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 1 chars to \\\"plain.txt\\\".\"}]}",
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"Appended 1 chars to \\\"plain.txt\\\" on a new line (one line break added).\"}]}",
         "error": null,
         "pin": "a1f6e2209c048f52916ac4bcef20c002057482b67b0857a1a05783fcfce4442b",
         "writes": [
@@ -1393,7 +1561,7 @@
       "project": "{\"id\":\"qa-bare\",\"files\":[{\"name\":\"plain.txt\",\"content\":\"QA plain bare\"}]}",
       "node": {
         "status": 200,
-        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"ERROR: a filename is required\"}],\"isError\":true}",
+        "result": "{\"content\":[{\"type\":\"text\",\"text\":\"ERROR: a file name cannot contain a folder (\\\"/\\\" or \\\"\\\\\\\")\"}],\"isError\":true}",
         "error": null,
         "pin": null,
         "writes": []
