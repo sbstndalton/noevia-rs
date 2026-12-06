@@ -156,6 +156,27 @@ async fn months_and_day_for_a_recovered_managed_tenant() {
 }
 
 #[tokio::test]
+async fn a_monthly_layout_month_read_has_no_trailing_newline() {
+    // services#257: Python strips each document (a month file ends in a newline on disk) before it
+    // builds the month log, so the Rust read must not return that newline either.
+    let dir = tempfile::tempdir().unwrap();
+    let month = "## Sunday, January 6, 2030\n\n### 09:15 — walk\n\n**Me:** Walked.\n\n**Assistant:** Noted.\n\n<!-- xid:aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee -->\n";
+    managed_tenant(
+        dir.path(),
+        &[("2030-01.md", month)],
+        r#"{"entry_layout":"monthly","month_file_template":"{year}-{month02}.md","index_enabled":false}"#,
+    );
+    let addr = start(dir.path()).await;
+    let (s, _, body) = get(addr, "/api/day?month=2030-01", &forwarded()).await;
+    assert_eq!(s, 200);
+    let expected = format!(
+        r#"{{"month":"2030-01","log":{},"standing":""}}"#,
+        serde_json::to_string(month.trim()).unwrap()
+    );
+    assert_eq!(body, expected);
+}
+
+#[tokio::test]
 async fn a_missing_or_forged_forward_secret_gets_pythons_401() {
     let dir = tempfile::tempdir().unwrap();
     managed_tenant(dir.path(), &[], "{}");

@@ -1931,11 +1931,13 @@ fn read_month_text_legacy(
         if text.is_empty() {
             return String::new();
         }
-        return if include_xids {
+        let rendered = if include_xids {
             text
         } else {
             cw::strip_markers(&text)
         };
+        // Python strips every document before joining, so a month text never ends in the file newline.
+        return py::strip(&rendered).to_owned();
     }
     let mname = corpus::month_name(month);
     let year_str = year.to_string();

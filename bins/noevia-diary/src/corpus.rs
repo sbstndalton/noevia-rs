@@ -415,10 +415,12 @@ pub fn read_month_text(store: &Managed, l: &Layout, year: i32, month: u32) -> St
         return String::new();
     };
     if !l.daily {
+        // Python strips every document before joining, so a month text never ends in the file newline.
         return store
             .get_text(&document_path(l, first))
             .ok()
             .flatten()
+            .map(|text| py::strip(&text).to_owned())
             .unwrap_or_default();
     }
     let mut parts: Vec<String> = Vec::new();
