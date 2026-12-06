@@ -44,7 +44,8 @@ fn live_history() -> Vec<Entry> {
     ]
 }
 
-fn grounding(message: &str, history: &[Entry], local: bool, cloud_ungranted: bool) -> bool {
+/// Whether the turn needs the grounding line, and whether it offers the Diary at all.
+fn turn(message: &str, history: &[Entry], local: bool, cloud_ungranted: bool) -> (bool, bool) {
     let boxes = vec![
         mk_box("core", "current_time"),
         mk_box("web-search", "web_search"),
@@ -98,14 +99,24 @@ fn grounding(message: &str, history: &[Entry], local: bool, cloud_ungranted: boo
         },
     )
     .unwrap();
-    offered.diary_grounding(&turn)
+    (
+        offered.diary_grounding(&turn),
+        sel.selected.iter().any(|id| id == "diary"),
+    )
 }
 
-const FOLLOW_UPS: [&str; 4] = [
+fn grounding(message: &str, history: &[Entry], local: bool, cloud_ungranted: bool) -> bool {
+    turn(message, history, local, cloud_ungranted).0
+}
+
+const FOLLOW_UPS: [&str; 5] = [
     "And the one after that?",
     "Anything else that month?",
     "How was my mood then?",
     "Summarise that in two sentences.",
+    // noevia-rs#978: dropped from the forced-read tables in #967 (it may ask about the chat), so on a carried
+    // turn only this line keeps it grounded.
+    "Did I mention anything about testing?",
 ];
 
 #[test]
@@ -150,8 +161,58 @@ fn the_line_never_appears_on_a_cloud_route() {
 }
 
 #[test]
-fn no_line_without_a_carried_diary() {
-    // A first turn that routes the Diary itself (the gate rule requires a read), and a chat with no Diary turn.
-    assert!(!grounding(Q1, &[], true, false));
+fn no_line_without_any_diary_turn() {
+    // A chat with no Diary turn, and a turn that is not local.
     assert!(!grounding("And the one after that?", &[], true, false));
+    assert!(!grounding(Q1, &[], false, false));
+}
+
+/// noevia-rs#978 item 4: a turn whose own message routes the Diary gets the line too, so the model never answers it
+/// ungrounded when the gate picks no Diary read (its decision service is down, or it picks another tool). When the
+/// gate does run a Diary read, the line is dropped as on a carried turn.
+#[test]
+fn a_turn_that_routes_the_diary_itself_gets_the_line_unless_a_diary_tool_runs() {
+    for history in [Vec::new(), live_history()] {
+        assert!(grounding(Q1, &history, true, false));
+        assert_eq!(
+            offer::grounded_route_note(String::new(), true, None),
+            DIARY_GROUNDING
+        );
+        assert_eq!(
+            offer::grounded_route_note(String::new(), true, Some("diary_read_month")),
+            ""
+        );
+    }
+}
+
+/// noevia-rs#978, PB48 live round 1: a request for new writing after Diary turns offered the Diary only by
+/// carry-over ("Using: Core, Diary" on a poem). It neither carries the Diary nor gets the line, as in a fresh chat.
+#[test]
+fn a_creative_request_does_not_carry_the_diary() {
+    let history = vec![
+        entry("user", "What did I write most recently?"),
+        entry(
+            "assistant",
+            "Your newest entry is Tue Nov 24 (synthetic QA).",
+        ),
+        entry("user", "And the time before that?"),
+        entry("assistant", "The entry before is Nov 16 (synthetic QA)."),
+        entry("user", "Summarise my diary entries from last week."),
+        entry(
+            "assistant",
+            "Last week you wrote about QA runs (synthetic QA).",
+        ),
+    ];
+    // The follow-ups in that chat do carry it.
+    assert_eq!(
+        turn("And the one after that?", &history, true, false),
+        (true, true)
+    );
+    for q in [
+        "Write a short poem about autumn.",
+        "Tell me a story about a lighthouse keeper.",
+    ] {
+        assert_eq!(turn(q, &history, true, false), (false, false), "{q}");
+        assert_eq!(turn(q, &[], true, false), (false, false), "{q}");
+    }
 }

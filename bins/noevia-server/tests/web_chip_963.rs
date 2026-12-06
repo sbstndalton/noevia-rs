@@ -305,6 +305,18 @@ async fn setup_full(
     calls: bool,
     engine: Option<SocketAddr>,
 ) -> Setup {
+    setup_env(user, cookie, executor, calls, engine, &[]).await
+}
+
+/// [`setup_full`] with more environment for the front.
+async fn setup_env(
+    user: &'static str,
+    cookie: &'static str,
+    executor: &str,
+    calls: bool,
+    engine: Option<SocketAddr>,
+    more: &[(&'static str, String)],
+) -> Setup {
     // A Node start is registered with this process's admission authority before any lease is issued.
     engine_admission::authority::global()
         .node_session("web-chip-963-test", 1)
@@ -373,6 +385,7 @@ async fn setup_full(
             ("NOEVIA_RUST_USAGE_WRITES", "1".to_owned()),
         ]);
     }
+    env.extend(more.iter().cloned());
     let front = front_env(dir.path(), true, &env).await;
     core.store.set(front.store).unwrap();
     Setup {
@@ -816,4 +829,112 @@ async fn a_routing_mode_local_chip_off_turn_offers_no_web_search() {
     assert!(s.core.executed.lock().unwrap().is_empty());
     assert_eq!(tool_calls(&s.up), 0);
     assert!(text.contains("QA answer from the sources."), "{text}");
+}
+
+/// noevia-rs#978 (items 2 and 4, and PB48 live round 1) on a full request: an account on routing mode `local` with
+/// the Diary add-on, and the history the web client sends (no tool entries, #1700). A carried follow-up the gate
+/// picks no read for gets the grounding line in the model's system text; so does a turn that names the Diary
+/// itself with no read picked; one the gate requires a Diary read for does not; a request for new writing in that
+/// chat is offered no Diary tool and gets no line.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_diary_grounding_line_reaches_the_model_only_when_no_diary_read_runs() {
+    let _serial = SERIAL.lock().await;
+    let engine = engine().await;
+    // Nothing listens at the decision URL: the gate's Stage 2 has no answer and picks no tool.
+    let s = setup_env(
+        B,
+        MEMBER,
+        "native",
+        true,
+        Some(engine.addr),
+        &[
+            ("NOEVIA_FEATURE_TOOL_GATE", "1".to_owned()),
+            ("COWORK_DECISION_URL", "http://127.0.0.1:9".to_owned()),
+        ],
+    )
+    .await;
+    let home = s._dir.path().join("users").join(B);
+    std::fs::write(home.join("routing-mode.json"), r#"{"mode":"local"}"#).unwrap();
+    std::fs::remove_file(home.join("providers.json")).unwrap();
+    server_store::rusqlite::Connection::open(s._dir.path().join("cowork.db"))
+        .unwrap()
+        .execute(
+            "INSERT OR REPLACE INTO user_features(user_id, diary_enabled, onboarded, updated_at) VALUES(?1, 1, 1, 0)",
+            [B],
+        )
+        .unwrap();
+    let tool =
+        |n: &str| serde_json::json!({ "name": n, "description": "synthetic", "write": false });
+    write_snapshot(
+        &s.front,
+        s._dir.path(),
+        serde_json::json!({ "boxes": [{
+            "id": "diary", "label": "Diary", "description": "Read the diary", "source": "mcp",
+            "inApp": true, "server": "noevia",
+            "tools": [tool("diary_read_today"), tool("diary_read_month"), tool("diary_list_months")],
+        }] }),
+    );
+    let history = serde_json::json!([
+        { "role": "user", "content": "What did I write in my diary most recently?" },
+        { "role": "assistant", "content": "Your newest entry is Tue Nov 24 (synthetic QA)." },
+    ]);
+    let line = chat_prepare::offer::DIARY_GROUNDING;
+    // The first model request of the turn: its system text and the tool names it offers.
+    let ask = |chat_id: &'static str, message: &'static str, history: serde_json::Value| {
+        let (s, engine) = (&s, &engine);
+        async move {
+            engine.chats.lock().unwrap().clear();
+            let body =
+                serde_json::json!({ "chatId": chat_id, "message": message, "history": history });
+            let (status, text) = chat(s, &body).await;
+            assert_eq!(status, 200, "{text}");
+            assert!(
+                s.core.turns.lock().unwrap().is_empty(),
+                "prepared here: {text}"
+            );
+            let chats = engine.chats.lock().unwrap().clone();
+            let first = chats
+                .first()
+                .unwrap_or_else(|| panic!("the model was asked: {text}"))
+                .clone();
+            let system: Vec<&str> = first["messages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|m| m["role"] == "system")
+                .filter_map(|m| m["content"].as_str())
+                .collect();
+            let tools: Vec<String> = first["tools"]
+                .as_array()
+                .map(|t| {
+                    t.iter()
+                        .filter_map(|t| t["function"]["name"].as_str().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default();
+            (system.join("\n\n"), tools)
+        }
+    };
+    let diary_offered = |tools: &[String]| tools.iter().any(|t| t.starts_with("diary_"));
+
+    // Carried, and the gate picks nothing: the line is in the route note.
+    let (system, tools) = ask("qa-978-1", "And the one after that?", history.clone()).await;
+    assert!(diary_offered(&tools), "{tools:?}");
+    assert!(system.contains(line), "{system}");
+
+    // item 4: the message names the Diary itself and the gate picks no read (Automatic routes the misspelt
+    // "my dairy"; the gate rules do not know it).
+    let (system, tools) = ask("qa-978-2", "What is in my dairy?", serde_json::json!([])).await;
+    assert!(diary_offered(&tools), "{tools:?}");
+    assert!(system.contains(line), "{system}");
+
+    // Carried, and the gate requires a Diary read on the first round: no line.
+    let (system, tools) = ask("qa-978-3", "And the time before that?", history.clone()).await;
+    assert!(diary_offered(&tools), "{tools:?}");
+    assert!(!system.contains(line), "{system}");
+
+    // PB48 r1: a poem after Diary turns is offered no Diary tool and gets no line, as in a fresh chat.
+    let (system, tools) = ask("qa-978-4", "Write a short poem about autumn.", history).await;
+    assert!(!diary_offered(&tools), "{tools:?}");
+    assert!(!system.contains(line), "{system}");
 }

@@ -2517,8 +2517,6 @@ async fn serve(
         };
     let mut gate_frame: Option<JValue> = None;
     let mut gate_none = false;
-    // The tool the gate prefetches or requires (noevia-rs#920: a Diary one drops the grounding line).
-    let mut gate_tool: Option<String> = None;
     // chat.cjs: `toolGate && !body.compactOnly ? evaluate(...) : null` (no gate, no gate log).
     if tool_gate && !compact {
         if offered.resolved.tools.is_empty() {
@@ -2645,7 +2643,6 @@ async fn serve(
                         return Outcome::Defer("gate-reasoner");
                     }
                     let tool = d.get("tool").as_str().unwrap_or("");
-                    gate_tool = Some(tool.to_owned());
                     let active = offered
                         .active_tools
                         .iter()
@@ -2815,7 +2812,10 @@ async fn serve(
     } else {
         route_note_some
     };
-    let route_note = offer::grounded_route_note(route_note, grounding, gate_tool.as_deref());
+    // noevia-rs#920, #978: a Diary tool the gate prefetches or requires (in the frame, so only a tool that is
+    // active and not a write) drops the grounding line.
+    let gate_tool = gate_frame.as_ref().and_then(|g| g.get("tool").as_str());
+    let route_note = offer::grounded_route_note(route_note, grounding, gate_tool);
 
     // Recent writes fingerprints from history.
     let mut recent_writes: Vec<JValue> = Vec::new();

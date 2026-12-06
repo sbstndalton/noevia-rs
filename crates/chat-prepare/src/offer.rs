@@ -308,7 +308,7 @@ pub fn select(t: &ToolTurn<'_>) -> Selection {
     let mut added = Vec::new();
     if automatic_tools && !t.compact_only {
         let mut carried = tools_mode::carried_public_boxes(t.history, t.boxes);
-        if t.local && tools_mode::carried_local_diary(t.history, t.boxes) {
+        if carries_local_diary(t) {
             carried.push("diary".to_string());
         }
         let base = request_toolboxes(t, &[]);
@@ -478,8 +478,7 @@ pub fn offer(t: &ToolTurn<'_>, sel: &Selection, o: OfferInput<'_>) -> Result<Off
     // `carriedPublicBoxes(...).includes('diary')`.
     if sel.selected.iter().any(|id| id == "diary")
         && !pinned.iter().any(|id| id == "diary")
-        && (tools_mode::automatic_boxes_for(t.message).contains(&"diary")
-            || (t.local && tools_mode::carried_local_diary(t.history, t.boxes)))
+        && (tools_mode::automatic_boxes_for(t.message).contains(&"diary") || carries_local_diary(t))
     {
         pinned.push("diary".to_string());
     }
@@ -658,6 +657,15 @@ fn scope_event(boxes: &[Toolbox], ids: Option<&[String]>) -> JValue {
     JValue::Obj(event)
 }
 
+/// The #894 carry of the Diary: a local turn after a recent Diary turn. noevia-rs#978 (PB48): not on a request for
+/// new writing ("Write a short poem about autumn." offered the Diary only by carry-over), as the tool gate and
+/// Automatic treat one since #933; a request that says the Diary is the user's own routes it by itself.
+fn carries_local_diary(t: &ToolTurn<'_>) -> bool {
+    t.local
+        && !tool_gate::intent::creative_request(&t.message.encode_utf16().collect::<Vec<_>>())
+        && tools_mode::carried_local_diary(t.history, t.boxes)
+}
+
 /// noevia-rs#920: the system line of a local turn that carries the Diary (#894) when no Diary tool runs on it.
 /// The client never sends earlier Diary reads back (#1700), so without a read this turn the model has only
 /// its own earlier prose, and a follow-up the tool gate does not force a read for (PB44 r2) was answered with
@@ -677,14 +685,15 @@ pub fn grounded_route_note(note: String, grounding: bool, gate_tool: Option<&str
 }
 
 impl Offer {
-    /// noevia-rs#920: this turn needs [`DIARY_GROUNDING`] unless a Diary tool runs on it: a local turn (never a
-    /// cloud route) that offers the Diary only because a recent turn routed it (`carried_local_diary`), and
-    /// whose own message does not route it.
+    /// noevia-rs#920, #978: this turn needs [`DIARY_GROUNDING`] unless a Diary tool runs on it: a local turn (never
+    /// a cloud route) that offers the Diary because its own message routes it or because a recent turn did
+    /// ([`carries_local_diary`]). A turn whose own message routes the Diary gets the line too: when the gate picks
+    /// no Diary read for it, the model still never answers it ungrounded.
     pub fn diary_grounding(&self, t: &ToolTurn<'_>) -> bool {
         t.local
             && self.offered.iter().any(|id| id == "diary")
-            && !tools_mode::automatic_boxes_for(t.message).contains(&"diary")
-            && tools_mode::carried_local_diary(t.history, t.boxes)
+            && (tools_mode::automatic_boxes_for(t.message).contains(&"diary")
+                || carries_local_diary(t))
     }
 
     /// `routeNotes()`; `gate_none`: the tool gate ran on this request and picked no tool.
