@@ -441,6 +441,32 @@ pub fn write_root_shared_model_prefs(
     )
 }
 
+/// Writes [`crate::ROOT_DEFAULT_ROLES_FILE`] in `data_dir` (which must exist) atomically (temp file,
+/// fsync, rename) with text the caller serialised (noevia-rs#991).
+pub fn write_root_default_roles(data_dir: &Path, text: &str) -> Result<(), JsonError> {
+    write_text_atomic(
+        &data_dir.join(crate::ROOT_DEFAULT_ROLES_FILE),
+        text,
+        Parent::MustExist,
+        || true,
+    )
+}
+
+/// Removes [`crate::ROOT_DEFAULT_ROLES_FILE`] from `data_dir` under the same writer lock as
+/// [`write_root_default_roles`]; a file that is not there is not an error (noevia-rs#991).
+pub fn remove_root_default_roles(data_dir: &Path) -> Result<(), JsonError> {
+    let file = data_dir.join(crate::ROOT_DEFAULT_ROLES_FILE);
+    let _guard = lock_file(&file)?;
+    match std::fs::remove_file(&file) {
+        Ok(()) => {
+            sync_parent(&file);
+            Ok(())
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.into()),
+    }
+}
+
 /// Whether `name` is `<uuid>.md` with a lowercase hyphenated UUID: the only page file name.
 fn page_file_name(name: &str) -> bool {
     let Some(id) = name.strip_suffix(".md") else {

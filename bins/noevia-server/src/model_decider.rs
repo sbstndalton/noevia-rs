@@ -359,9 +359,13 @@ pub(crate) async fn apply(
     let last_loaded = app.config.maint.last_loaded();
     let auto_roles = frame.get("autoRoles").clone();
     let done = tokio::task::spawn_blocking(move || {
-        let roles = turn_roles(&auto_roles, || {
-            crate::auto_roles_routes::read_roles(&user_dir)
-        });
+        // noevia-rs#991: the server default fills the roles the account does not set.
+        let roles = crate::auto_roles_routes::with_default(
+            &user_dir,
+            turn_roles(&auto_roles, || {
+                crate::auto_roles_routes::read_roles(&user_dir)
+            }),
+        );
         let state = match table() {
             Ok(t) => TableState::Ready(t),
             Err(e) => TableState::Malformed(*e),
@@ -403,9 +407,12 @@ pub(crate) fn spawn(app: &Arc<App>, user_dir: PathBuf, frame: &JValue) {
     let auto_roles = frame.get("autoRoles").clone();
     drop(tokio::spawn(async move {
         let _ = tokio::task::spawn_blocking(move || {
-            let roles = turn_roles(&auto_roles, || {
-                crate::auto_roles_routes::read_roles(&user_dir)
-            });
+            let roles = crate::auto_roles_routes::with_default(
+                &user_dir,
+                turn_roles(&auto_roles, || {
+                    crate::auto_roles_routes::read_roles(&user_dir)
+                }),
+            );
             let state = match table() {
                 Ok(t) => TableState::Ready(t),
                 Err(e) => TableState::Malformed(*e),

@@ -1845,7 +1845,8 @@ async fn serve(
                 return Err("deleted");
             }
         }
-        let roles = crate::auto_roles_routes::read_roles(&ud);
+        // noevia-rs#991: the account's roles, the server default filling the ones it does not set.
+        let roles = crate::auto_roles_routes::read_effective_roles(&ud);
         Ok(WorkspaceLoad::Loaded {
             instructions,
             memory,

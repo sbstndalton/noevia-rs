@@ -402,6 +402,11 @@ pub const ROOT_PROVIDER_FILE: &str = "shared-providers.json";
 /// [`ROOT_PROVIDER_FILE`], never inside it, because that file holds the sealed keys.
 pub const ROOT_MODEL_PREFS_FILE: &str = "shared-provider-model-prefs.json";
 
+/// The administrators' server-wide default chat roles (`UI_DATA_DIR/shared-default-roles.json`,
+/// noevia-rs#991): the same shape as an account's `auto-roles.json`, used for a role the account
+/// has not set. Data only: no model is named in code.
+pub const ROOT_DEFAULT_ROLES_FILE: &str = "shared-default-roles.json";
+
 /// Columns Rust reads or writes, per table, with the core module that creates them. Each must
 /// exist; Node may add others. (`diary_connectors` is optional: core still creates the table at boot
 /// (diary-connectors.cjs `ensureTable`); Rust reads and writes it only when it is there.)

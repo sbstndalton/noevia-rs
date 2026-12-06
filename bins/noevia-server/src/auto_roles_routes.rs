@@ -20,6 +20,13 @@
 //!
 //! Order follows core: the session gate (401/403), then the answer. Like every route that reads the
 //! account's directory, the first request of an account makes it (project_routes::ensure_account).
+//!
+//! noevia-rs#991, server-wide default chat roles: `GET|PUT|DELETE /api/admin/default-roles`
+//! ([`DEFAULT_PATH`], administrators only) keeps one roles object, the same shape as an account's,
+//! in `UI_DATA_DIR/shared-default-roles.json` ([`server_store::ROOT_DEFAULT_ROLES_FILE`]). A chat
+//! turn resolves each role as the account's own, else the default's, else today's fallback (the
+//! last-loaded model) ([`merge_roles`]); nothing is ever written into an account's file. With a
+//! default set, the account's `GET` adds `effective`: each role's model and where it came from.
 
 use crate::{identity, project_routes, reply, snapshot, App};
 use axum::body::Body;
@@ -30,6 +37,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 pub const PATH: &str = "/api/auto-roles";
+/// noevia-rs#991: the administrators' server-wide default roles (every method answers here).
+pub const DEFAULT_PATH: &str = "/api/admin/default-roles";
 /// Switch enabling the native Node-free path for `GET`/`PUT /api/auto-roles` and role cleanup
 /// (`unset`/`""`/`0` = off, `1` = on; any other value refuses startup).
 pub const NATIVE_SWITCH: &str = "NOEVIA_RUST_AUTO_ROLES_NATIVE";
@@ -214,8 +223,105 @@ pub(crate) fn read_roles(dir: &Path) -> JValue {
         .unwrap_or(JValue::Null)
 }
 
+/// noevia-rs#991: the server-wide default roles, read as the account's file is (`null` when it does
+/// not read).
+pub fn read_default(data_dir: &Path) -> JValue {
+    std::fs::read(data_dir.join(server_store::ROOT_DEFAULT_ROLES_FILE))
+        .ok()
+        .and_then(|bytes| wtf16::parse(&String::from_utf8_lossy(&bytes)).ok())
+        .unwrap_or(JValue::Null)
+}
+
+/// A role's model when the roles name one (a non-empty string); anything else is no role.
+fn role_model<'a>(roles: &'a JValue, role: &str) -> Option<&'a str> {
+    roles.get(role).as_str().filter(|m| !m.is_empty())
+}
+
+/// noevia-rs#991 resolution, per role: the account's own model when it names one, else the
+/// default's, else no model (a turn then uses today's fallback, the last-loaded model). The
+/// account's object keeps its keys and their order; a role filled from the default replaces an
+/// empty value in place or is added after them. Without a default role to fill, the account's
+/// roles come back as they were read.
+pub fn merge_roles(account: JValue, default: &JValue) -> JValue {
+    let fill: Vec<(&str, &str)> = ROLES
+        .iter()
+        .filter(|role| role_model(&account, role).is_none())
+        .filter_map(|role| role_model(default, role).map(|model| (*role, model)))
+        .collect();
+    if fill.is_empty() {
+        return account;
+    }
+    let mut items = match account {
+        JValue::Obj(items) => items,
+        _ => Vec::new(),
+    };
+    for (role, model) in fill {
+        match items.iter_mut().find(|(key, _)| key == role) {
+            Some((_, value)) => *value = JValue::from(model),
+            None => items.push((role.to_owned(), JValue::from(model))),
+        }
+    }
+    JValue::Obj(items)
+}
+
+/// The data directory an account's directory (`<data>/users/<id>`) is in.
+fn data_dir_of(user_dir: &Path) -> Option<&Path> {
+    let users = user_dir.parent()?;
+    if users.file_name()? != "users" {
+        return None;
+    }
+    users.parent()
+}
+
+/// [`merge_roles`] of `account` (the account's roles, however they were read) and the server
+/// default beside the account's directory.
+pub fn with_default(user_dir: &Path, account: JValue) -> JValue {
+    match data_dir_of(user_dir) {
+        Some(data_dir) => merge_roles(account, &read_default(data_dir)),
+        None => account,
+    }
+}
+
+/// The roles a chat turn of the account in `user_dir` uses (noevia-rs#991): its own file with the
+/// server default filling the roles it does not set.
+pub fn read_effective_roles(user_dir: &Path) -> JValue {
+    with_default(user_dir, read_roles(user_dir))
+}
+
+/// noevia-rs#991, for the client: every role (core's order) with the model in effect and where it
+/// came from: `account`, `default`, or `fallback` (no model named; a turn uses the last-loaded one).
+pub fn effective(account: &JValue, default: &JValue) -> JValue {
+    JValue::Obj(
+        ROLES
+            .iter()
+            .map(|role| {
+                let (model, source) = match (role_model(account, role), role_model(default, role)) {
+                    (Some(model), _) => (JValue::from(model), "account"),
+                    (None, Some(model)) => (JValue::from(model), "default"),
+                    (None, None) => (JValue::Null, "fallback"),
+                };
+                (
+                    (*role).to_owned(),
+                    JValue::obj([("model", model), ("source", JValue::from(source))]),
+                )
+            })
+            .collect(),
+    )
+}
+
 /// The answer's JSON.
 pub fn answer(roles: JValue, published: &Published) -> String {
+    answer_with_default(roles, &JValue::Null, published)
+}
+
+/// [`answer`] with the server default (noevia-rs#991): when the default names any role, the answer
+/// adds `effective` ([`effective`]) after its other fields; without one it is byte for byte
+/// [`answer`]'s. `configured`, `roles` and `missing` stay the account's own.
+pub fn answer_with_default(roles: JValue, default: &JValue, published: &Published) -> String {
+    let effective = ROLES
+        .iter()
+        .any(|role| role_model(default, role).is_some())
+        .then(|| effective(&roles, default));
     let configured = roles.truthy();
     let missing = missing(&roles, published);
     let mut items = vec![
@@ -232,6 +338,9 @@ pub fn answer(roles: JValue, published: &Published) -> String {
             JValue::Arr(published.machine_models.clone()),
         ));
     }
+    if let Some(effective) = effective {
+        items.push(("effective".to_owned(), effective));
+    }
     wtf16::stringify(&JValue::Obj(items)).unwrap_or_default()
 }
 
@@ -241,6 +350,9 @@ pub async fn serve(
     req: Request<Body>,
     path: String,
 ) -> Response<Body> {
+    if path == DEFAULT_PATH {
+        return serve_default(app, req).await;
+    }
     if path != PATH || !matches!(*req.method(), Method::GET | Method::PUT) {
         return app.proxy.forward(conn.peer, req).await;
     }
@@ -302,7 +414,8 @@ pub async fn serve(
     let writer = app.auto_roles.user(&user);
     let done = tokio::task::spawn_blocking(move || {
         let dir = server_projects::store::user_dir(&data_dir, &user).ok()?;
-        Some(answer(writer.read(&dir).ok()?.1, &state))
+        let roles = writer.read(&dir).ok()?.1;
+        Some(answer_with_default(roles, &read_default(&data_dir), &state))
     })
     .await;
     match done {
@@ -482,13 +595,9 @@ fn commit_roles(
     Err(None)
 }
 
-async fn put(
-    app: &Arc<App>,
-    data_dir: &Path,
-    user: &str,
-    admin: bool,
-    body: Body,
-) -> Response<Body> {
+/// The PUT body as the per-account PUT reads and checks it: the role strings of a JSON object, with
+/// `fast` and `smart` required. Shared by the default's PUT (noevia-rs#991).
+async fn put_body(body: Body) -> Result<JValue, Box<Response<Body>>> {
     let bytes = match tokio::time::timeout(
         std::time::Duration::from_secs(10),
         axum::body::to_bytes(body, 1024 * 1024),
@@ -497,29 +606,44 @@ async fn put(
     {
         Ok(Ok(bytes)) => bytes,
         Ok(Err(e)) => {
-            return if e.into_inner().is::<http_body_util::LengthLimitError>() {
-                reply::error(
-                    StatusCode::PAYLOAD_TOO_LARGE,
-                    "Request exceeds size limit",
-                    true,
-                )
-            } else {
-                bad("invalid JSON")
-            }
+            return Err(Box::new(
+                if e.into_inner().is::<http_body_util::LengthLimitError>() {
+                    reply::error(
+                        StatusCode::PAYLOAD_TOO_LARGE,
+                        "Request exceeds size limit",
+                        true,
+                    )
+                } else {
+                    bad("invalid JSON")
+                },
+            ))
         }
-        _ => return bad("invalid JSON"),
+        _ => return Err(Box::new(bad("invalid JSON"))),
     };
-    let body = match input(&bytes) {
-        Ok(body) => body,
-        Err(e) => return bad(e),
-    };
+    let body = input(&bytes).map_err(|e| Box::new(bad(e)))?;
     if ["fast", "smart"].iter().any(|k| {
         body.get(k)
             .as_str()
             .is_none_or(|s| s.trim_matches(js_ws).is_empty())
     }) {
-        return bad("both fast and smart model names are required");
+        return Err(Box::new(bad(
+            "both fast and smart model names are required",
+        )));
     }
+    Ok(body)
+}
+
+async fn put(
+    app: &Arc<App>,
+    data_dir: &Path,
+    user: &str,
+    admin: bool,
+    body: Body,
+) -> Response<Body> {
+    let body = match put_body(body).await {
+        Ok(body) => body,
+        Err(response) => return *response,
+    };
     let (app, data_dir, user) = (Arc::clone(app), data_dir.to_path_buf(), user.to_owned());
     // A client disconnect cannot cancel a partially committed save or its final fence.
     tokio::spawn(async move { save(&app, &data_dir, &user, admin, body).await })
@@ -896,6 +1020,108 @@ async fn save(
     } else {
         unavailable()
     }
+}
+
+/// One writer of the default file at a time in this process: the read of the stored roles (an
+/// omitted Creative is kept, as for an account) and the atomic write are one step.
+static DEFAULT_COMMIT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// The default's answer: `{configured, roles}`, as the account's PUT answers.
+fn default_answer(roles: JValue) -> Response<Body> {
+    let configured = roles.truthy();
+    reply::json_text(
+        StatusCode::OK,
+        wtf16::stringify(&JValue::obj([
+            ("configured", JValue::Bool(configured)),
+            ("roles", if configured { roles } else { JValue::Null }),
+        ]))
+        .unwrap_or_default(),
+        true,
+    )
+}
+
+/// noevia-rs#991: `GET|PUT|DELETE` [`DEFAULT_PATH`]. The session gate (401, CSRF), then
+/// `Administrator required` (403) for every method, then 405 for the others. PUT validates as the
+/// account's PUT does (a JSON object, `fast` and `smart` required, known chat models when the
+/// catalogue is read) and writes the file atomically; DELETE removes it. No account's file is read
+/// or written.
+async fn serve_default(app: &Arc<App>, req: Request<Body>) -> Response<Body> {
+    let (parts, body) = req.into_parts();
+    let Some(data_dir) = app.config.data_dir.clone() else {
+        return identity::Rejection::Unavailable.into_response();
+    };
+    let creds = identity::creds_of(&parts);
+    let layer = Arc::clone(&app.identity);
+    let now = identity::now_ms();
+    let id =
+        match tokio::task::spawn_blocking(move || layer.gate_blocking(&creds, DEFAULT_PATH, now))
+            .await
+        {
+            Ok(Ok(id)) => id,
+            Ok(Err(rejection)) => return rejection.into_response(),
+            Err(_) => return identity::Rejection::Unavailable.into_response(),
+        };
+    if id.user.role != server_auth::Role::Admin {
+        return reply::error(StatusCode::FORBIDDEN, "Administrator required", true);
+    }
+    let method = parts.method.clone();
+    if method == Method::GET {
+        return match tokio::task::spawn_blocking(move || read_default(&data_dir)).await {
+            Ok(roles) => default_answer(roles),
+            Err(_) => unavailable(),
+        };
+    }
+    if method == Method::DELETE {
+        let done = tokio::spawn(async move {
+            tokio::task::spawn_blocking(move || {
+                let _held = DEFAULT_COMMIT.lock().unwrap_or_else(|p| p.into_inner());
+                server_store::json::remove_root_default_roles(&data_dir)
+            })
+            .await
+        })
+        .await;
+        return match done {
+            Ok(Ok(Ok(()))) => default_answer(JValue::Null),
+            _ => unavailable(),
+        };
+    }
+    if method != Method::PUT {
+        return reply::error(StatusCode::METHOD_NOT_ALLOWED, "method not allowed", true);
+    }
+    let body = match put_body(body).await {
+        Ok(body) => body,
+        Err(response) => return *response,
+    };
+    let app = Arc::clone(app);
+    // A client disconnect cannot cancel a write that has started.
+    tokio::spawn(async move {
+        let catalogue = if app.config.auto_roles_native {
+            served_catalogue_for_put(&app).await
+        } else {
+            match node(&app, "facts", &serde_json::json!({})).await {
+                Some(facts) => facts.get("catalogue").clone(),
+                None => return unavailable(),
+            }
+        };
+        let presets = app.config.sizing.presets_path().map(Path::to_path_buf);
+        let done = tokio::task::spawn_blocking(move || -> Result<JValue, Option<String>> {
+            let section_roles = crate::model_kind::roles_beside(presets.as_deref());
+            let _held = DEFAULT_COMMIT.lock().unwrap_or_else(|p| p.into_inner());
+            let previous = read_default(&data_dir);
+            let roles = prepared(&body, &previous, &catalogue, &section_roles).map_err(Some)?;
+            let text = wtf16::stringify_pretty(&roles).ok_or(None)?;
+            server_store::json::write_root_default_roles(&data_dir, &text).map_err(|_| None)?;
+            Ok(roles)
+        })
+        .await;
+        match done {
+            Ok(Ok(roles)) => default_answer(roles),
+            Ok(Err(Some(error))) => bad(&error),
+            _ => unavailable(),
+        }
+    })
+    .await
+    .unwrap_or_else(|_| unavailable())
 }
 
 /// Deletion cleanup, using the same per-user CAS fence as PUT. Scan disk so dormant
@@ -1414,5 +1640,103 @@ mod startup_note_tests {
         let secretish = "qa-value-not-printed";
         let warn = startup_note(Some(secretish)).expect("a warning");
         assert!(!warn.contains(secretish), "{warn}");
+    }
+
+    fn j(text: &str) -> JValue {
+        wtf16::parse(text).expect("synthetic")
+    }
+
+    /// noevia-rs#991: synthetic model names only.
+    #[test]
+    fn an_account_without_roles_gets_the_default() {
+        let default = j(r#"{"fast":"d-fast","smart":"d-smart","code":"d-code"}"#);
+        assert_eq!(
+            wtf16::stringify(&merge_roles(JValue::Null, &default)).expect("synthetic"),
+            r#"{"fast":"d-fast","smart":"d-smart","code":"d-code"}"#
+        );
+    }
+
+    #[test]
+    fn an_account_role_overrides_the_default_and_the_default_fills_the_rest() {
+        let default = j(r#"{"fast":"d-fast","smart":"d-smart","code":"d-code"}"#);
+        // The account's keys keep their order; an empty role is no role and is filled in place.
+        let account = j(r#"{"smart":"a-smart","code":"","fast":"a-fast"}"#);
+        assert_eq!(
+            wtf16::stringify(&merge_roles(account, &default)).expect("synthetic"),
+            r#"{"smart":"a-smart","code":"d-code","fast":"a-fast"}"#
+        );
+        let account = j(r#"{"fast":"a-fast","smart":"a-smart"}"#);
+        assert_eq!(
+            wtf16::stringify(&merge_roles(account, &default)).expect("synthetic"),
+            r#"{"fast":"a-fast","smart":"a-smart","code":"d-code"}"#
+        );
+    }
+
+    #[test]
+    fn no_default_leaves_the_accounts_roles_and_the_fallback_unchanged() {
+        for text in [
+            "null",
+            r#"{"fast":"a-fast","smart":"a-smart"}"#,
+            r#"{"fast":"a","code":""}"#,
+            "0",
+        ] {
+            for default in [JValue::Null, j("{}"), j(r#"{"fast":""}"#), j("[]")] {
+                assert_eq!(merge_roles(j(text), &default), j(text), "{text}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_effective_roles_read_the_default_beside_the_account_and_never_write() {
+        let root = tempfile::tempdir().expect("synthetic");
+        let user = root
+            .path()
+            .join("users")
+            .join("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+        std::fs::create_dir_all(&user).expect("synthetic");
+        // No default: no roles stays `null` (today's last-loaded fallback).
+        assert_eq!(read_effective_roles(&user), JValue::Null);
+        std::fs::write(
+            root.path().join(server_store::ROOT_DEFAULT_ROLES_FILE),
+            r#"{"fast":"d-fast","smart":"d-smart"}"#,
+        )
+        .expect("synthetic");
+        assert_eq!(
+            wtf16::stringify(&read_effective_roles(&user)).expect("synthetic"),
+            r#"{"fast":"d-fast","smart":"d-smart"}"#
+        );
+        assert!(!user.join(FILE).exists());
+        std::fs::write(user.join(FILE), r#"{"fast":"a-fast","smart":"a-smart"}"#)
+            .expect("synthetic");
+        assert_eq!(
+            wtf16::stringify(&read_effective_roles(&user)).expect("synthetic"),
+            r#"{"fast":"a-fast","smart":"a-smart"}"#
+        );
+        // A directory that is not an account's reads no default.
+        let elsewhere = root.path().join("other");
+        std::fs::create_dir_all(&elsewhere).expect("synthetic");
+        assert_eq!(read_effective_roles(&elsewhere), JValue::Null);
+    }
+
+    #[test]
+    fn effective_names_each_roles_source_and_no_default_keeps_the_answer() {
+        let default = j(r#"{"fast":"d-fast","smart":"d-smart","code":"d-code"}"#);
+        let account = j(r#"{"fast":"a-fast","smart":"a-smart"}"#);
+        assert_eq!(
+            wtf16::stringify(&effective(&account, &default)).expect("synthetic"),
+            r#"{"fast":{"model":"a-fast","source":"account"},"smart":{"model":"a-smart","source":"account"},"vision":{"model":null,"source":"fallback"},"code":{"model":"d-code","source":"default"},"creative":{"model":null,"source":"fallback"}}"#
+        );
+        let p = Published::default();
+        assert_eq!(
+            answer_with_default(account.clone(), &JValue::Null, &p),
+            answer(account.clone(), &p)
+        );
+        assert_eq!(
+            answer_with_default(account.clone(), &j("{}"), &p),
+            answer(account.clone(), &p)
+        );
+        assert!(answer_with_default(JValue::Null, &default, &p).starts_with(
+            r#"{"configured":false,"roles":null,"missing":[],"effective":{"fast":{"model":"d-fast","source":"default"}"#
+        ));
     }
 }

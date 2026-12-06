@@ -206,7 +206,7 @@ pub async fn route(
 /// `autoRoles()` read again (chat.cjs reads it at the move).
 pub async fn fresh_roles(user_dir: &Path) -> Option<JValue> {
     let ud = user_dir.to_path_buf();
-    tokio::task::spawn_blocking(move || crate::auto_roles_routes::read_roles(&ud))
+    tokio::task::spawn_blocking(move || crate::auto_roles_routes::read_effective_roles(&ud))
         .await
         .ok()
 }
