@@ -134,6 +134,7 @@ impl<H: Host> Turn<'_, H> {
             &p.messages,
             &tools,
             limit,
+            &p.model,
             // chat.cjs `force: body.compactOnly === true`.
             p.compact_only,
             &saved,
@@ -152,7 +153,7 @@ impl<H: Host> Turn<'_, H> {
             Err(refused) => {
                 // chat-context.cjs saves the meter before it refuses a turn that is still too full; that refusal
                 // only comes when no compaction ran, so the state is the saved one (its summary dropped if unused).
-                if refused.0.starts_with("Context is still too full") {
+                if refused.is_still_too_full() {
                     let original: Vec<JValue> =
                         p.messages.iter().filter(|m| others(m)).cloned().collect();
                     let (applied, covered) = context_fit::apply_summary(&original, &saved);
