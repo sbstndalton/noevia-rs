@@ -52,9 +52,14 @@
 //! `tool_result`, `paused`, `done` or `error` event, which first lets out what was held; a `preamble`'s
 //! own text is cut at a call the same way. When a step that ends the turn (`done`) had its answer cut
 //! and showed nothing, the reply gets the final-answer fallback note instead of an empty answer. Only
-//! `delta` and `preamble` lines of at most 64 KiB are parsed (any other event is only recognised by its
-//! leading `type`, with no copy), so the check stays within the holdback budget's bounds; a longer one, or a
-//! line that streams past the hold, goes out as it comes.
+//! lines of at most 64 KiB are parsed for the check (an event is recognised by its leading `type`, with no
+//! copy; one that does not lead with it is parsed for it), and only `delta` and `preamble` text is read. The
+//! guard keeps the step's answer text so far, which the holdback budget does not count: that is bounded by
+//! what one step streams, not by this module. A line the check does not read (a longer one, one that
+//! streams past the hold, a relayed frame) goes out only after what the guard held, so text keeps its
+//! order; the guard still reads on from where that held text starts, so a call it began is cut when later
+//! text completes it (noevia-rs#981). Once a step was cut, such a line that is answer text (`delta`) does
+//! not go out at all.
 use axum::{
     body::Body,
     http::{header, HeaderMap, HeaderValue, Response},
@@ -968,6 +973,9 @@ pub struct EventWire {
     pending: VecDeque<Bytes>,
     /// An event line streams as it comes (it did not fit): its `data: ` and start are out.
     overflow: bool,
+    /// noevia-rs#981: the line streaming past the hold is answer text after a cut: it is checked as it comes,
+    /// and none of it goes out.
+    quiet: bool,
     period: Duration,
     /// The heartbeat, from the first frame on.
     beat: Option<tokio::time::Interval>,
@@ -1060,21 +1068,29 @@ impl Marked {
 
 impl Markup {
     /// The check of the event `line`. Only a `delta` or `preamble` of at most [`MAX_CHECKED_LINE`] bytes is
-    /// parsed (its text is read); any other step end only ends the step, and nothing of the line is copied.
+    /// parsed for its text; any other step end only ends the step, and nothing of the line is copied.
     fn check(&mut self, line: &[u8]) -> Marked {
-        let Some(kind) = event_type(line) else {
-            return Marked::Same;
+        if line.len() > MAX_CHECKED_LINE {
+            return self.unread(event_type(line));
+        }
+        let parsed;
+        let kind = match event_type(line) {
+            Some(kind) => kind,
+            None => {
+                // Not led by its `type`: read it from the whole line.
+                parsed = std::str::from_utf8(line)
+                    .ok()
+                    .and_then(|l| wtf16::parse(l).ok())
+                    .and_then(|e| e.get("type").as_str().map(str::to_owned));
+                match parsed.as_deref() {
+                    Some(kind) => kind,
+                    None => return Marked::Same,
+                }
+            }
         };
         let texted = kind == "delta" || kind == "preamble";
-        if !texted && !STEP_ENDS.contains(&kind) {
-            return Marked::Same;
-        }
-        if !texted || line.len() > MAX_CHECKED_LINE {
-            return if kind == "delta" {
-                Marked::Same
-            } else {
-                Marked::from(self.end_step(kind == "done"))
-            };
+        if !texted {
+            return self.unread(Some(kind));
         }
         let Some(event) = std::str::from_utf8(line)
             .ok()
@@ -1113,14 +1129,30 @@ impl Markup {
         Marked::Instead(out)
     }
 
+    /// A line of event `kind` whose text the check does not read: what the guard held goes out before it, a
+    /// step end ends the step, and after a cut an answer `delta` goes out no more (module docs).
+    fn unread(&mut self, kind: Option<&str>) -> Marked {
+        match kind {
+            Some("delta") if self.cut => Marked::Instead(Vec::new()),
+            Some(k) if STEP_ENDS.contains(&k) => Marked::from(self.end_step(k == "done")),
+            Some(k) if k != "delta" => Marked::Same,
+            _ => Marked::from(Self::frames(self.guard.release())),
+        }
+    }
+
+    /// `tail` as a `delta` frame, when there is any.
+    fn frames(tail: String) -> Vec<Bytes> {
+        if tail.is_empty() {
+            Vec::new()
+        } else {
+            delta_frame(tail).into_iter().collect()
+        }
+    }
+
     /// The step ends: what was held goes out, and a cut step that ends the turn with nothing shown gets the
     /// fallback note.
     fn end_step(&mut self, ends_turn: bool) -> Vec<Bytes> {
-        let mut out = Vec::new();
-        let tail = self.guard.finish();
-        if !tail.is_empty() {
-            out.extend(delta_frame(tail));
-        }
+        let mut out = Self::frames(self.guard.finish());
         if ends_turn && self.cut && self.guard.shown().trim().is_empty() {
             out.extend(delta_frame(chat_turn::helpers::fallback_text::<&str>(&[])));
         }
@@ -1140,6 +1172,7 @@ impl EventWire {
             held: Held::new(Arc::clone(&budget)),
             pending: VecDeque::new(),
             overflow: false,
+            quiet: false,
             period,
             beat: None,
             beat_due: false,
@@ -1169,7 +1202,7 @@ impl EventWire {
     /// turn is already complete: no failure event follows `done`, #2494); Core's socket closes.
     fn fail(&mut self) {
         drop(self.held.take());
-        if !self.overflow && !self.complete {
+        if (!self.overflow || self.quiet) && !self.complete {
             self.send(Bytes::from_static(FAILED_FRAME.as_bytes()));
         }
         self.end();
@@ -1193,19 +1226,9 @@ impl EventWire {
                     return false;
                 };
                 self.complete |= completes;
-                match self.markup.check(&line) {
-                    Marked::Same => {}
-                    Marked::Before(frames) => {
-                        for f in frames {
-                            self.send(f);
-                        }
-                    }
-                    Marked::Instead(frames) => {
-                        for f in frames {
-                            self.send(f);
-                        }
-                        return true;
-                    }
+                let marked = self.markup.check(&line);
+                if !self.checked(marked) {
+                    return true;
                 }
                 // One reserved copy of the frame; when the budget cannot cover it, the line itself
                 // between its frame's two static ends (no copy at all).
@@ -1232,7 +1255,7 @@ impl EventWire {
                     Some(frame) => match frame_completes(&frame, self.held.reservation.none()) {
                         Some(completes) => {
                             self.complete |= completes;
-                            self.send(frame);
+                            self.send_relayed(frame);
                             true
                         }
                         None => false,
@@ -1241,6 +1264,28 @@ impl EventWire {
                 }
             }
             _ => false,
+        }
+    }
+
+    /// What the check made of a line goes out; true when the line itself goes out after it.
+    fn checked(&mut self, marked: Marked) -> bool {
+        let (frames, line_too) = match marked {
+            Marked::Same => return true,
+            Marked::Before(frames) => (frames, true),
+            Marked::Instead(frames) => (frames, false),
+        };
+        for f in frames {
+            self.send(f);
+        }
+        line_too
+    }
+
+    /// A relayed frame (module docs) goes out after what the check held, unless it is answer text after a cut.
+    fn send_relayed(&mut self, frame: Bytes) {
+        let kind = frame.strip_prefix(b"data: ").and_then(event_type);
+        let marked = self.markup.unread(kind);
+        if self.checked(marked) {
+            self.send(frame);
         }
     }
 
@@ -1263,22 +1308,11 @@ impl EventWire {
                         return false;
                     };
                     self.complete |= completes;
-                    let checked = frame
+                    let marked = frame
                         .get(6..frame.len().saturating_sub(2))
                         .map_or(Marked::Same, |l| self.markup.check(l));
-                    match checked {
-                        Marked::Same => self.send(frame),
-                        Marked::Before(frames) => {
-                            for f in frames {
-                                self.send(f);
-                            }
-                            self.send(frame);
-                        }
-                        Marked::Instead(frames) => {
-                            for f in frames {
-                                self.send(f);
-                            }
-                        }
+                    if self.checked(marked) {
+                        self.send(frame);
                     }
                     return true;
                 }
@@ -1291,11 +1325,16 @@ impl EventWire {
                     return false;
                 };
                 self.complete |= completes;
-                if let Some(start) = self.held.take() {
-                    self.send(start);
+                let kind = self.held.buf.get(6..).and_then(event_type);
+                let marked = self.markup.unread(kind);
+                let start = self.held.take();
+                if self.checked(marked) {
+                    if let Some(start) = start {
+                        self.send(start);
+                    }
+                    self.send(part);
+                    self.send(Bytes::from_static(b"\n\n"));
                 }
-                self.send(part);
-                self.send(Bytes::from_static(b"\n\n"));
                 true
             }
             Some(b'"') => {
@@ -1309,7 +1348,7 @@ impl EventWire {
                     Some(frame) => match frame_completes(&frame, self.held.reservation.none()) {
                         Some(completes) => {
                             self.complete |= completes;
-                            self.send(frame);
+                            self.send_relayed(frame);
                             true
                         }
                         None => false,
@@ -1330,7 +1369,10 @@ impl EventWire {
                 if data.contains(&b'\r') || !self.json.feed(&data) {
                     return self.fail();
                 }
-                return self.send(data);
+                if !self.quiet {
+                    self.send(data);
+                }
+                return;
             };
             let head = data.split_to(end);
             data = data.slice(1..);
@@ -1340,8 +1382,10 @@ impl EventWire {
             let Some(completes) = self.json.finish() else {
                 return self.fail();
             };
-            self.send(head);
-            self.send(Bytes::from_static(b"\n\n"));
+            if !std::mem::take(&mut self.quiet) {
+                self.send(head);
+                self.send(Bytes::from_static(b"\n\n"));
+            }
             self.overflow = false;
             self.complete |= completes;
             if std::mem::take(&mut self.beat_due) {
@@ -1383,11 +1427,18 @@ impl EventWire {
         if !self.json.feed(start) || !self.json.feed(&data) {
             return self.fail();
         }
-        match self.held.take() {
-            Some(start) => self.send(start),
-            None => self.send(Bytes::from_static(b"data: ")),
+        // Its text is not read: what the check held goes out first, and after a cut answer text not at all.
+        let kind = match self.held.buf.get(6..) {
+            Some(start) if !start.is_empty() => event_type(start),
+            _ => event_type(&data),
+        };
+        let marked = self.markup.unread(kind);
+        self.quiet = !self.checked(marked);
+        let start = self.held.take();
+        if !self.quiet {
+            self.send(start.unwrap_or_else(|| Bytes::from_static(b"data: ")));
+            self.send(data);
         }
-        self.send(data);
         self.overflow = true;
     }
 
@@ -1430,7 +1481,7 @@ impl EventWire {
                 Poll::Ready(None) => {
                     // An unfinished line at Core's end is not an event: it never reaches the client;
                     // nor does an end before the turn is complete.
-                    if self.overflow {
+                    if self.overflow && !self.quiet {
                         self.end();
                     } else if self.held.is_empty() && self.complete {
                         self.done = true;
@@ -2360,6 +2411,145 @@ mod tests {
         let out = through(vec![whole], false, Arc::clone(&budget)).await;
         assert_eq!(out, Bytes::from(frame));
         assert_eq!(budget.available_permits(), line.len() + 8);
+    }
+
+    /// noevia-rs#981 item 2: prose or maths with a bare `<word=letter`, and a template marker named in prose, go
+    /// out unchanged; a call is still cut.
+    #[test]
+    fn prose_with_a_bare_tag_goes_out_and_a_call_is_still_cut() {
+        let budget = Arc::new(Semaphore::new(HOLDBACK_BUDGET));
+        let lines = "{\"type\":\"delta\",\"text\":\"so a<b=c and 0<x=y; the <tool_call> tag wraps calls.\"}\n{\"type\":\"done\"}\n";
+        let mut w = wire(&budget);
+        let want: String = lines.lines().map(|l| format!("data: {l}\n\n")).collect();
+        assert_eq!(
+            String::from_utf8(read(&mut w, lines.as_bytes())).unwrap(),
+            want
+        );
+        let mut w = wire(&budget);
+        let got = read(
+            &mut w,
+            b"{\"type\":\"delta\",\"text\":\"ok <function=web_fetch>\"}\n{\"type\":\"done\"}\n",
+        );
+        assert_eq!(
+            String::from_utf8(got).unwrap(),
+            "data: {\"type\":\"delta\",\"text\":\"ok \"}\n\ndata: {\"type\":\"done\"}\n\n"
+        );
+    }
+
+    /// noevia-rs#981 item 3: a line whose text the check does not read (longer than it parses, a relayed frame) goes
+    /// out after what the check held, and a line not led by its `type` is checked too.
+    #[test]
+    fn an_unread_line_goes_out_after_the_held_text() {
+        let budget = Arc::new(Semaphore::new(HOLDBACK_BUDGET));
+        let mut w = wire(&budget);
+        assert_eq!(
+            read(&mut w, b"{\"type\":\"delta\",\"text\":\"a <\"}\n"),
+            b"data: {\"type\":\"delta\",\"text\":\"a \"}\n\n"
+        );
+        let big = format!(
+            "{{\"type\":\"delta\",\"text\":\"{}\"}}",
+            "y".repeat(MAX_CHECKED_LINE)
+        );
+        let mut want = b"data: {\"type\":\"delta\",\"text\":\"<\"}\n\n".to_vec();
+        want.extend(format!("data: {big}\n\n").bytes());
+        assert_eq!(read(&mut w, format!("{big}\n").as_bytes()), want);
+        assert_eq!(
+            read(&mut w, b"{\"type\":\"delta\",\"text\":\"b <\"}\n"),
+            b"data: {\"type\":\"delta\",\"text\":\"b \"}\n\n"
+        );
+        assert_eq!(
+            String::from_utf8(read(
+                &mut w,
+                b"\"data: {\\\"type\\\":\\\"delta\\\",\\\"text\\\":\\\"c\\\"}\\n\\n\"\n"
+            ))
+            .unwrap(),
+            "data: {\"type\":\"delta\",\"text\":\"<\"}\n\ndata: {\"type\":\"delta\",\"text\":\"c\"}\n\n"
+        );
+        assert_eq!(
+            read(&mut w, b"{\"type\":\"delta\",\"text\":\"d <\"}\n"),
+            b"data: {\"type\":\"delta\",\"text\":\"d \"}\n\n"
+        );
+        assert_eq!(
+            String::from_utf8(read(&mut w, b"{\"text\":\" e\",\"type\":\"delta\"}\n")).unwrap(),
+            "data: {\"text\":\"< e\",\"type\":\"delta\"}\n\n"
+        );
+    }
+
+    /// noevia-rs#981 item 3: once a step was cut, none of its answer text goes out, whether the check reads it or not
+    /// (longer than it parses, not led by its `type`, a relayed frame, or streaming past the hold).
+    #[test]
+    fn nothing_of_the_answer_goes_out_after_a_cut() {
+        let budget = Arc::new(Semaphore::new(HOLDBACK_BUDGET));
+        let mut w = wire(&budget);
+        assert_eq!(
+            read(
+                &mut w,
+                b"{\"type\":\"delta\",\"text\":\"<tool_call>\\n<function=x>\\n\"}\n"
+            ),
+            b""
+        );
+        let big = format!(
+            "{{\"type\":\"delta\",\"text\":\"{}\"}}\n",
+            "y".repeat(MAX_CHECKED_LINE)
+        );
+        assert_eq!(read(&mut w, big.as_bytes()), b"");
+        assert_eq!(
+            read(
+                &mut w,
+                b"\"data: {\\\"type\\\":\\\"delta\\\",\\\"text\\\":\\\"c\\\"}\\n\\n\"\n"
+            ),
+            b""
+        );
+        assert_eq!(read(&mut w, b"{\"text\":\"e\",\"type\":\"delta\"}\n"), b"");
+        // Past the hold: checked as it streams, never sent.
+        let huge = format!(
+            "{{\"type\":\"delta\",\"text\":\"{}",
+            "z".repeat(HOLDBACK + 16)
+        );
+        assert_eq!(read(&mut w, huge.as_bytes()), b"");
+        assert!(w.overflow);
+        assert_eq!(read(&mut w, b"zz\"}\n"), b"");
+        assert!(!w.overflow);
+        let mut want = delta_frame(chat_turn::helpers::fallback_text::<&str>(&[]))
+            .unwrap()
+            .to_vec();
+        want.extend(b"data: {\"type\":\"done\"}\n\n");
+        assert_eq!(read(&mut w, b"{\"type\":\"done\"}\n"), want);
+        assert!(!w.done);
+    }
+
+    /// noevia-rs#981 r1 item 4: text held at a line the check does not read goes out before it, and still counts
+    /// as the start of a call that the next `delta` completes: the rest of the step is cut.
+    #[test]
+    fn a_call_split_around_an_unread_line_is_still_cut() {
+        let budget = Arc::new(Semaphore::new(HOLDBACK_BUDGET));
+        let mut w = wire(&budget);
+        assert_eq!(
+            read(&mut w, b"{\"type\":\"delta\",\"text\":\"ok <tool_\"}\n"),
+            b"data: {\"type\":\"delta\",\"text\":\"ok \"}\n\n"
+        );
+        let big = format!(
+            "{{\"type\":\"delta\",\"text\":\"{}\"}}",
+            "y".repeat(MAX_CHECKED_LINE)
+        );
+        let mut want = b"data: {\"type\":\"delta\",\"text\":\"<tool_\"}\n\n".to_vec();
+        want.extend(format!("data: {big}\n\n").bytes());
+        assert_eq!(read(&mut w, format!("{big}\n").as_bytes()), want);
+        assert_eq!(
+            read(
+                &mut w,
+                b"{\"type\":\"delta\",\"text\":\"call>\\n{\\\"name\\\":\\\"s\\\",\\\"arguments\\\":{}}\"}\n"
+            ),
+            b""
+        );
+        assert_eq!(
+            read(&mut w, b"{\"type\":\"delta\",\"text\":\"more\"}\n"),
+            b""
+        );
+        assert_eq!(
+            read(&mut w, b"{\"type\":\"done\"}\n"),
+            b"data: {\"type\":\"done\"}\n\n"
+        );
     }
 }
 
