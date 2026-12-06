@@ -546,6 +546,80 @@ pub struct Prepared {
     pub history_count: usize,
 }
 
+/// The generic refusal of a turn that is still over its threshold after compaction (core `stillTooFull`).
+pub const STILL_TOO_FULL: &str = "Context is still too full after compaction. Reduce attached sources or start a new chat. No messages were deleted.";
+/// The start of the refusal that names an oversized message (#3491).
+pub const MESSAGE_TOO_LONG: &str = "This message is too long for the loaded model";
+
+impl Refused {
+    /// Whether this is the refusal of a turn that is still too full at the end of [`prepare`], either wording.
+    /// core saves the meter before it throws this one, and so does the native executor.
+    #[must_use]
+    pub fn is_still_too_full(&self) -> bool {
+        self.0.starts_with("Context is still too full") || self.0.starts_with(MESSAGE_TOO_LONG)
+    }
+}
+
+/// `Number.prototype.toLocaleString('en-US')` of a whole number: thousands grouped with commas.
+fn grouped(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// core `stillTooFull` (#3491): the refusal text when the context is still over its threshold at the end of
+/// `prepare`. A fresh chat has nothing older to compact, so one message larger than the model's context was
+/// refused with advice about attached sources the chat did not have. When the newest user message cannot fit by
+/// itself (with the tools), or does not fit with the instructions and is the largest part, the refusal names the
+/// message and the sizes. If the instructions, sources and tools are over the limit on their own too, it says so
+/// as well. Anything else keeps [`STILL_TOO_FULL`].
+fn still_too_full(
+    system: &[JValue],
+    original: &[JValue],
+    tools: &JValue,
+    limit: u64,
+    model: &str,
+    meter: &Meter,
+) -> String {
+    let Some(message) = original.iter().rev().find(|m| role(m) == Some("user")) else {
+        return STILL_TOO_FULL.to_owned();
+    };
+    let by_itself = measure(std::slice::from_ref(message), tools, limit);
+    let with_system: Vec<JValue> = system
+        .iter()
+        .chain(std::iter::once(message))
+        .cloned()
+        .collect();
+    let alone = measure(&with_system, tools, limit);
+    let named = over(&by_itself)
+        || (over(&alone) && biggest(&alone.parts).map(|p| p.name) == Some("Messages & summary"));
+    if !named {
+        return STILL_TOO_FULL.to_owned();
+    }
+    let sources = measure(system, tools, limit);
+    let also = if !system.is_empty() && over(&sources) {
+        format!(
+            " The instructions, attached sources and tools are also over the limit on their own (about {} tokens): reduce the attached sources too.",
+            grouped(sources.used)
+        )
+    } else {
+        String::new()
+    };
+    format!(
+        "{MESSAGE_TOO_LONG}: it is about {} tokens, and {} has a {}-token context, of which about {} tokens can hold the conversation (the rest is kept for the reply). Shorten or split the message, or choose a model with more context.{also} No inference call was made.",
+        grouped(tokens(message)),
+        if model.is_empty() { "the model" } else { model },
+        grouped(limit),
+        grouped(u64::try_from(meter.threshold.max(0)).unwrap_or(0)),
+    )
+}
+
 /// core `prepareUnlocked`, without its file: fits a turn's messages, compacting older exchanges into the
 /// saved summary when they do not fit (or when `force`). `summarize` is the caller's model call. `now` is
 /// the compaction's time. On a refusal the previous state stands: nothing is saved.
@@ -554,6 +628,7 @@ pub async fn prepare<S, F>(
     messages: &[JValue],
     tools: &JValue,
     limit: u64,
+    model: &str,
     force: bool,
     saved: &Saved,
     now: i64,
@@ -700,7 +775,9 @@ where
         }
     }
     if over(&meter) {
-        return Err(Refused::new("Context is still too full after compaction. Reduce attached sources or start a new chat. No messages were deleted."));
+        return Err(Refused::new(still_too_full(
+            &system, &original, tools, limit, model, &meter,
+        )));
     }
     Ok(Prepared {
         messages: wire,

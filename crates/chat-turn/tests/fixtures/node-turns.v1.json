@@ -25058,7 +25058,7 @@
     },
     {
      "type": "error",
-     "text": "Context is still too full after compaction. Reduce attached sources or start a new chat. No messages were deleted."
+     "text": "This message is too long for the loaded model: it is about 5,494 tokens, and qa-model has a 2,048-token context, of which about 1,228 tokens can hold the conversation (the rest is kept for the reply). Shorten or split the message, or choose a model with more context. The instructions, attached sources and tools are also over the limit on their own (about 1,461 tokens): reduce the attached sources too. No inference call was made."
     }
    ],
    "requests": [],
