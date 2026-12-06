@@ -34,6 +34,37 @@ pub const WEB_SEARCH_BOX: &str = "web-search";
 /// OFF is offered none of them, whatever the project's or home's saved list says (noevia-rs#924).
 /// Search-engine MCP connectors are explicit installs and are not covered by the chip.
 pub const WEB_EGRESS_BOXES: [&str; 2] = [WEB_SEARCH_BOX, "web-crawl"];
+/// noevia-rs#972 (privacy): whether tool `name`, offered by any box, reaches the public web by the
+/// maintained list in `web_egress_tools.json` (data, not code). The name is matched lower-cased with
+/// every character but `a-z0-9` dropped, against whole `names` and against `parts` anywhere in it, so a
+/// change of case or separator does not escape it. Only the tool's own name is read: never its server's,
+/// box's or the model's.
+pub fn is_web_egress_tool(name: &str) -> bool {
+    static LIST: OnceLock<(Vec<String>, Vec<String>)> = OnceLock::new();
+    let (names, parts) = LIST.get_or_init(|| {
+        let list = js_json::parse(include_str!("web_egress_tools.json")).unwrap_or(JValue::Null);
+        let words = |key: &str| match list.get(key) {
+            JValue::Arr(items) => items
+                .iter()
+                .filter_map(JValue::as_str)
+                .map(squash)
+                .filter(|w| !w.is_empty())
+                .collect(),
+            _ => Vec::new(),
+        };
+        (words("names"), words("parts"))
+    });
+    let name = squash(name);
+    names.contains(&name) || parts.iter().any(|p| name.contains(p.as_str()))
+}
+
+/// `name` lower-cased with every character but `a-z0-9` dropped.
+fn squash(name: &str) -> String {
+    name.chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
 /// `CLOUD_SAFE_BOXES`, `PRIVATE_CORE_TOOLS`, `HEALTH_PUBLIC_BOXES` and `isPrivateDataBox`: one copy, in
 /// chat-egress (the executor's egress gate classifies the runtime catalogue with them, #887 R1).
 pub use chat_egress::{

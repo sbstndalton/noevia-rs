@@ -1,0 +1,9 @@
+{
+  "about": "noevia-rs#972: the maintained list of web tools a user-connected or directory MCP server may offer. With the composer Web chip OFF none of them is offered or run. A tool name matches after it is lower-cased and every character but a-z and 0-9 is dropped (web_search, Web-Search and webSearch are one name). names: the whole name. parts: anywhere in the name. Server, box and model names are never read.",
+  "names": ["fetch", "navigate", "openurl", "geturl", "readurl", "httpget", "httprequest", "curl", "wget"],
+  "parts": [
+    "websearch", "searchweb", "webfetch", "fetchweb", "fetchurl", "urlfetch", "fetchpage", "webpage",
+    "browse", "crawl", "scrape", "internetsearch", "searchinternet", "googlesearch", "bingsearch",
+    "bravesearch", "duckduckgo", "searxng"
+  ]
+}

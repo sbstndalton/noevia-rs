@@ -251,21 +251,38 @@ fn mentioned(message: &str, id: &str, boxes: &[Toolbox]) -> bool {
 
 /// [`mentioned`] with the box's tools as `offers(name)`.
 fn mentions(message: &str, id: &str, offers: &dyn Fn(&str) -> bool) -> bool {
+    at_mentions(message)
+        .iter()
+        .any(|name| name == id || offers(name))
+}
+
+/// The names the message `@` mentions: the web client's `mentionedTools`
+/// (`/(?:^|\s)@([A-Za-z0-9_.-]+)/g`).
+pub fn at_mentions(message: &str) -> Vec<String> {
     let name_char = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-');
+    let mut out = Vec::new();
     let mut prev_space = true;
     let mut rest = message;
     while let Some(c) = rest.chars().next() {
         rest = &rest[c.len_utf8()..];
         if c == '@' && prev_space {
             let end = rest.find(|c: char| !name_char(c)).unwrap_or(rest.len());
-            let name = &rest[..end];
-            if !name.is_empty() && (name == id || offers(name)) {
-                return true;
+            if end > 0 {
+                out.push(rest[..end].to_string());
             }
         }
         prev_space = c.is_whitespace();
     }
-    false
+    out
+}
+
+/// noevia-rs#972 (privacy): with the Web chip OFF, tool `name` must not be offered or run: a web tool by
+/// the maintained list ([`tools_mode::is_web_egress_tool`]) of any server, a user-connected or directory
+/// one included, unless this turn's message `@` mentions it (`mentioned`, [`at_mentions`]) or a curated web
+/// egress box offers it (`curated`: those follow their box's own rule, [`web_egress_off`], which keeps a box
+/// the message mentions by id).
+pub fn web_tool_off(name: &str, mentioned: &[String], curated: &dyn Fn(&str) -> bool) -> bool {
+    tools_mode::is_web_egress_tool(name) && !curated(name) && !mentioned.iter().any(|m| m == name)
 }
 
 /// The boxes a turn carries before routing.
@@ -513,9 +530,18 @@ pub fn offer(t: &ToolTurn<'_>, sel: &Selection, o: OfferInput<'_>) -> Result<Off
             }
         }
     }
+    // noevia-rs#972: chip OFF also keeps any other server's web tools off (a user-connected or directory
+    // MCP server's `web_search`, `fetch_url`, ...), as `request_toolboxes` keeps the curated web boxes off.
+    let mentioned = at_mentions(t.message);
+    let curated = |name: &str| {
+        t.boxes
+            .iter()
+            .any(|b| tools_mode::WEB_EGRESS_BOXES.contains(&b.id.as_str()) && b.offers(name))
+    };
     let blocked = |name: &str| {
         (o.policy_blocks)(name, t.writes.is_write(name))
             || (t.cloud_ungranted && PRIVATE_CORE_TOOLS.contains(&name))
+            || (t.web_chip == Some(false) && web_tool_off(name, &mentioned, &curated))
     };
     let ids = if routing.routed {
         &routing.ids
